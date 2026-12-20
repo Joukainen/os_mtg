@@ -43,10 +43,16 @@ public final class StateBasedActionEngine {
   String restriction=text.lines().map(String::trim).filter(line->line.regionMatches(true,0,"Enchant ",0,8)).findFirst().orElse("");
   if(restriction.isBlank())return false;
   String q=restriction.substring(8).replaceAll("[.]+$","").toLowerCase(Locale.ROOT);
-  if(q.contains("creature")&&!targetCharacteristics.isCreature())return false;
-  if(q.contains("artifact")&&!targetCharacteristics.cardTypes().contains("Artifact"))return false;
-  if(q.contains("land")&&!targetCharacteristics.isLand())return false;
-  if(q.contains("enchantment")&&!targetCharacteristics.cardTypes().contains("Enchantment"))return false;
+  boolean creature=q.contains("creature")&&targetCharacteristics.isCreature();
+  boolean artifact=q.contains("artifact")&&targetCharacteristics.cardTypes().contains("Artifact");
+  boolean land=q.contains("land")&&targetCharacteristics.isLand();
+  boolean enchantment=q.contains("enchantment")&&targetCharacteristics.cardTypes().contains("Enchantment");
+  boolean typeConstraint=q.contains("creature")||q.contains("artifact")||q.contains("land")||q.contains("enchantment");
+  if(typeConstraint){
+   boolean typeMatch=q.contains(" or ")?(creature||artifact||land||enchantment):
+    (!q.contains("creature")||creature)&&(!q.contains("artifact")||artifact)&&(!q.contains("land")||land)&&(!q.contains("enchantment")||enchantment);
+   if(!typeMatch)return false;
+  }
   if(q.contains("nonblack")&&targetCharacteristics.colors().contains("B"))return false;
   if(q.contains("nonwhite")&&targetCharacteristics.colors().contains("W"))return false;
   if(q.contains("white")&&!q.contains("nonwhite")&&!targetCharacteristics.colors().contains("W"))return false;
