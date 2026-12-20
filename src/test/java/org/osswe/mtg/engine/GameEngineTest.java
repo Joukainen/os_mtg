@@ -21,6 +21,7 @@ class GameEngineTest {
         GameState state = withPriority(fixture.state, fixture.playerOne);
         EngineResult result = engine.playLand(state, fixture.playerOne, fixture.cardId);
         assertEquals(Zone.BATTLEFIELD, result.state().cardInstances().get(fixture.cardId).zone());
+        assertEquals(state.revision() + 1, result.state().cardInstances().get(fixture.cardId).battlefieldTimestamp());
         assertTrue(result.state().players().get(fixture.playerOne).battlefield().contains(fixture.cardId));
         assertTrue(result.state().stack().isEmpty());
         assertEquals(1, result.state().players().get(fixture.playerOne).landPlaysThisTurn());
