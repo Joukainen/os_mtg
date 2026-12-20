@@ -9,6 +9,7 @@ public final class StateBasedActionEngine {
   for(PlayerState p:state.players().values()){
    if(p.lifeTotal()<=0)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5a"));
    else if(facts.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
+   else if(p.poisonCounters()>=10)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5c"));
   }
   Map<LegendKey,List<CardObjectReference>> legends=new HashMap<>();
   List<CardInstance> worlds=new ArrayList<>();
@@ -112,7 +113,7 @@ public final class StateBasedActionEngine {
    case STACK -> throw new IllegalStateException("A token card cannot occupy the stack as a physical spell");
    case BATTLEFIELD -> {return;}
   }
-  players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),library,hand,owner.battlefield(),grave,exile,owner.landPlaysThisTurn()));
+  players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.poisonCounters(),owner.manaPool(),library,hand,owner.battlefield(),grave,exile,owner.landPlaysThisTurn()));
   cards.remove(token.instanceId());
  }
  private static CardInstance current(Map<UUID,CardInstance>cards,CardObjectReference ref){CardInstance c=cards.get(ref.instanceId());return c!=null&&c.matches(ref)?c:null;}
@@ -121,9 +122,9 @@ public final class StateBasedActionEngine {
   CardInstance c=current(cards,ref);if(c==null||c.zone()!=Zone.BATTLEFIELD||!moved.add(c.instanceId()))return;
   PlayerState controller=players.get(c.controllerId()),owner=players.get(c.ownerId());
   List<UUID> field=new ArrayList<>(controller.battlefield());field.remove(c.instanceId());List<UUID> grave=new ArrayList<>(owner.graveyard());grave.add(c.instanceId());
-  if(controller.id().equals(owner.id()))players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),owner.library(),owner.hand(),field,grave,owner.exile(),owner.landPlaysThisTurn()));
+  if(controller.id().equals(owner.id()))players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.poisonCounters(),owner.manaPool(),owner.library(),owner.hand(),field,grave,owner.exile(),owner.landPlaysThisTurn()));
   else{
-   players.put(controller.id(),new PlayerState(controller.id(),controller.displayName(),controller.lifeTotal(),controller.manaPool(),controller.library(),controller.hand(),field,controller.graveyard(),controller.exile(),controller.landPlaysThisTurn()));
+   players.put(controller.id(),new PlayerState(controller.id(),controller.displayName(),controller.lifeTotal(),controller.poisonCounters(),controller.manaPool(),controller.library(),controller.hand(),field,controller.graveyard(),controller.exile(),controller.landPlaysThisTurn()));
    players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),owner.library(),owner.hand(),owner.battlefield(),grave,owner.exile(),owner.landPlaysThisTurn()));
   }
   cards.put(c.instanceId(),c.moveTo(Zone.GRAVEYARD,c.ownerId()));
