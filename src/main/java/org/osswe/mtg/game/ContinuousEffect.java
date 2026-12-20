@@ -16,6 +16,10 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
   if(layer==Layer.POWER_TOUGHNESS?(sublayer<1||sublayer>4):sublayer!=0) throw new IllegalArgumentException("Invalid layer sublayer");
   if(operation==Operation.COPY_CHARACTERISTICS?(layer!=Layer.COPY||copySourceObjectId==null):copySourceObjectId!=null) throw new IllegalArgumentException("Invalid copy-effect source/layer");
   if(operation==Operation.SET_CONTROLLER&&layer!=Layer.CONTROL) throw new IllegalArgumentException("Control changes belong in layer 2");
+  if(operation==Operation.SET_ORACLE_TEXT&&layer!=Layer.TEXT) throw new IllegalArgumentException("Text changes belong in layer 3");
+  if((operation==Operation.ADD_SUPERTYPE||operation==Operation.REMOVE_SUPERTYPE||operation==Operation.ADD_CARD_TYPE||operation==Operation.REMOVE_CARD_TYPE||operation==Operation.ADD_SUBTYPE||operation==Operation.REMOVE_SUBTYPE)&&layer!=Layer.TYPE) throw new IllegalArgumentException("Type changes belong in layer 4");
+  if(operation==Operation.SET_COLORS&&layer!=Layer.COLOR) throw new IllegalArgumentException("Color changes belong in layer 5");
+  if((operation==Operation.ADD_ABILITY||operation==Operation.REMOVE_ABILITY)&&layer!=Layer.ABILITY) throw new IllegalArgumentException("Ability changes belong in layer 6");
   if((operation==Operation.SET_POWER_TOUGHNESS||operation==Operation.MODIFY_POWER_TOUGHNESS||operation==Operation.SWITCH_POWER_TOUGHNESS)&&layer!=Layer.POWER_TOUGHNESS) throw new IllegalArgumentException("P/T operations belong in layer 7");
   if(operation==Operation.SET_POWER_TOUGHNESS&&sublayer!=2) throw new IllegalArgumentException("P/T-setting effects belong in layer 7b");
   if(operation==Operation.MODIFY_POWER_TOUGHNESS&&sublayer!=3) throw new IllegalArgumentException("P/T-modifying effects belong in layer 7c");
