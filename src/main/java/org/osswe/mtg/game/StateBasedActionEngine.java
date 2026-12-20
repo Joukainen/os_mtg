@@ -84,7 +84,7 @@ public final class StateBasedActionEngine {
    CardInstance c=current(cards,x.object());if(c==null)continue;Map<String,Integer> counters=new HashMap<>(c.counters());
    int n=Math.min(x.count(),Math.min(counters.getOrDefault("+1/+1",0),counters.getOrDefault("-1/-1",0)));
    put(counters,"+1/+1",counters.getOrDefault("+1/+1",0)-n);put(counters,"-1/-1",counters.getOrDefault("-1/-1",0)-n);
-   cards.put(c.instanceId(),new CardInstance(c.instanceId(),c.cardDefinitionId(),c.ownerId(),c.controllerId(),c.zone(),c.tapped(),c.markedDamage(),counters,c.zoneChangeCount(),c.attachedTo(),c.battlefieldTimestamp()));
+   cards.put(c.instanceId(),new CardInstance(c.instanceId(),c.cardDefinitionId(),c.ownerId(),c.controllerId(),c.zone(),c.tapped(),c.markedDamage(),counters,c.zoneChangeCount(),c.attachedTo(),c.battlefieldTimestamp(),c.token()));
   }
   for(StateBasedAction a:batch){
    if(a instanceof StateBasedAction.PlayerLoses){playerLost=true;continue;}
