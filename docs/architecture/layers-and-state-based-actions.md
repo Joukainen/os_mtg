@@ -29,6 +29,7 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 
 - A player at 0 or less life loses (CR 704.5a).
 - A player who attempted to draw from an empty library since the previous check loses (CR 704.5b); this transient fact is passed through `StateBasedActionContext`.
+- A player with ten or more poison counters loses (CR 704.5c). Poison is stored on PlayerState and exposed in PlayerSummary.
 - A token in any zone other than the battlefield ceases to exist (CR 704.5d).
 - A creature with toughness 0 or less is put into its owner's graveyard (CR 704.5f).
 - A creature with lethal marked damage is destroyed (CR 704.5g), with a replacement-state hook.
@@ -69,4 +70,4 @@ These are model gaps, not edge cases to paper over in the SBA evaluator. Add the
 
 ## Regression tests
 
-The tests cover layer ordering, P/T sublayers and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, token ceasing, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
+The tests cover layer ordering, P/T sublayers and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, token ceasing, poison loss, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
