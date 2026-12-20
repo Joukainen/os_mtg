@@ -13,6 +13,7 @@ public final class StateBasedActionEngine {
   Map<LegendKey,List<CardObjectReference>> legends=new HashMap<>();
   List<CardInstance> worlds=new ArrayList<>();
   for(CardInstance card:state.cardInstances().values()){
+   if(card.token()&&card.zone()!=Zone.BATTLEFIELD){actions.add(new StateBasedAction.CeaseTokenToExist(card.objectReference()));continue;}
    if(card.zone()!=Zone.BATTLEFIELD)continue;
    int plus=card.counters().getOrDefault("+1/+1",0),minus=card.counters().getOrDefault("-1/-1",0);
    if(plus>0&&minus>0)actions.add(new StateBasedAction.AnnihilateCounters(card.objectReference(),Math.min(plus,minus)));
@@ -50,6 +51,7 @@ public final class StateBasedActionEngine {
   if(batch==null||batch.isEmpty())return state;
   Map<PlayerId,PlayerState> players=new HashMap<>(state.players());Map<UUID,CardInstance> cards=new HashMap<>(state.cardInstances());
   Set<UUID> moved=new HashSet<>();boolean playerLost=false;
+  for(StateBasedAction a:batch)if(a instanceof StateBasedAction.CeaseTokenToExist x)ceaseToken(x.object(),cards,players);
   for(StateBasedAction a:batch)if(a instanceof StateBasedAction.AnnihilateCounters x){
    CardInstance c=current(cards,x.object());if(c==null)continue;Map<String,Integer> counters=new HashMap<>(c.counters());
    int n=Math.min(x.count(),Math.min(counters.getOrDefault("+1/+1",0),counters.getOrDefault("-1/-1",0)));
@@ -58,6 +60,7 @@ public final class StateBasedActionEngine {
   }
   for(StateBasedAction a:batch){
    if(a instanceof StateBasedAction.PlayerLoses){playerLost=true;continue;}
+   if(a instanceof StateBasedAction.CeaseTokenToExist)continue;
    if(a instanceof StateBasedAction.LegendRuleChoiceRequired)throw new IllegalArgumentException("Legend-rule choice must be resolved by GameSettler before applying the batch");
    if(a instanceof StateBasedAction.PutPermanentIntoGraveyard x)move(x.object(),cards,players,moved);
    if(a instanceof StateBasedAction.DestroyCreature x){
@@ -69,6 +72,21 @@ public final class StateBasedActionEngine {
    }
   }
   return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn());
+ }
+ private static void ceaseToken(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players){
+  CardInstance token=cards.get(ref.instanceId());if(token==null||!token.matches(ref)||!token.token()||token.zone()==Zone.BATTLEFIELD)return;
+  PlayerState owner=players.get(token.ownerId());if(owner==null)throw new IllegalStateException("Token owner is not in game");
+  List<UUID> library=new ArrayList<>(owner.library()),hand=new ArrayList<>(owner.hand()),grave=new ArrayList<>(owner.graveyard()),exile=new ArrayList<>(owner.exile());
+  switch(token.zone()){
+   case LIBRARY -> library.remove(token.instanceId());
+   case HAND -> hand.remove(token.instanceId());
+   case GRAVEYARD -> grave.remove(token.instanceId());
+   case EXILE -> exile.remove(token.instanceId());
+   case STACK -> throw new IllegalStateException("A token card cannot occupy the stack as a physical spell");
+   case BATTLEFIELD -> {return;}
+  }
+  players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),library,hand,owner.battlefield(),grave,exile,owner.landPlaysThisTurn()));
+  cards.remove(token.instanceId());
  }
  private static CardInstance current(Map<UUID,CardInstance>cards,CardObjectReference ref){CardInstance c=cards.get(ref.instanceId());return c!=null&&c.matches(ref)?c:null;}
  private static void put(Map<String,Integer>m,String k,int v){if(v==0)m.remove(k);else m.put(k,v);}
