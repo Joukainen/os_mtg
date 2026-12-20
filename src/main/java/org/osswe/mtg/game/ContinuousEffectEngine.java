@@ -22,7 +22,7 @@ public final class ContinuousEffectEngine {
   String[] halves=d.typeLine().split("\\s+[—–-]\\s+",2);Set<String>s=new LinkedHashSet<>(),t=new LinkedHashSet<>(),u=new LinkedHashSet<>();
   if(halves.length>0)for(String x:halves[0].trim().split("\\s+"))if(!x.isBlank()){if(Set.of("Legendary","Basic","Snow","World").contains(x))s.add(x);else t.add(x);}
   if(halves.length>1)for(String x:halves[1].trim().split("\\s+"))if(!x.isBlank())u.add(x);
-  return new DerivedCharacteristics(c.controllerId(),s,t,u,d.colors(),Set.of(),number(d.power()),number(d.toughness()),d.oracleText());
+  return new DerivedCharacteristics(c.controllerId(),d.name(),d.manaCost(),s,t,u,d.colors(),Set.of(),number(d.power()),number(d.toughness()),d.oracleText());
  }
  private static Integer number(String s){return s!=null&&s.matches("-?\\d+")?Integer.valueOf(s):null;}
  private static List<ContinuousEffect> orderGroup(List<ContinuousEffect> effects){
@@ -37,18 +37,18 @@ public final class ContinuousEffectEngine {
   }return result;
  }
  private static void apply(ContinuousEffect e,Map<UUID,DerivedCharacteristics> out,Map<UUID,DerivedCharacteristics> base){
-  DerivedCharacteristics source=e.copySourceObjectId()==null?null:base.get(e.copySourceObjectId());
+  DerivedCharacteristics source=e.copySourceObjectId()==null?null:out.get(e.copySourceObjectId());
   for(UUID id:e.affectedObjectIds()){
    DerivedCharacteristics c=out.get(id);if(c==null)continue;Map<String,String>v=e.values();
    switch(e.operation()){
-    case COPY_CHARACTERISTICS->{if(source!=null)out.put(id,new DerivedCharacteristics(c.controllerId(),source.supertypes(),source.cardTypes(),source.subtypes(),source.colors(),source.abilities(),source.power(),source.toughness(),source.oracleText()));}
-    case SET_CONTROLLER->out.put(id,new DerivedCharacteristics(new PlayerId(UUID.fromString(req(v,"controllerId"))),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText()));
-    case SET_ORACLE_TEXT->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),req(v,"text")));
+    case COPY_CHARACTERISTICS->{if(source!=null)out.put(id,new DerivedCharacteristics(c.controllerId(),source.name(),source.manaCost(),source.supertypes(),source.cardTypes(),source.subtypes(),source.colors(),source.abilities(),source.power(),source.toughness(),source.oracleText()));}
+    case SET_CONTROLLER->out.put(id,new DerivedCharacteristics(new PlayerId(UUID.fromString(req(v,"controllerId"))),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText()));
+    case SET_ORACLE_TEXT->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),req(v,"text")));
     case ADD_SUPERTYPE,REMOVE_SUPERTYPE,ADD_CARD_TYPE,REMOVE_CARD_TYPE,ADD_SUBTYPE,REMOVE_SUBTYPE,ADD_ABILITY,REMOVE_ABILITY->out.put(id,change(c,e.operation(),req(v,"value")));
-    case SET_COLORS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),split(v.get("values")),c.abilities(),c.power(),c.toughness(),c.oracleText()));
-    case SET_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),number(req(v,"power")),number(req(v,"toughness")),c.oracleText()));
-    case MODIFY_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),plus(c.power(),e.powerDelta()),plus(c.toughness(),e.toughnessDelta()),c.oracleText()));
-    case SWITCH_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.toughness(),c.power(),c.oracleText()));
+    case SET_COLORS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),split(v.get("values")),c.abilities(),c.power(),c.toughness(),c.oracleText()));
+    case SET_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),number(req(v,"power")),number(req(v,"toughness")),c.oracleText()));
+    case MODIFY_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),plus(c.power(),e.powerDelta()),plus(c.toughness(),e.toughnessDelta()),c.oracleText()));
+    case SWITCH_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.toughness(),c.power(),c.oracleText()));
    }
   }
  }
@@ -56,7 +56,7 @@ public final class ContinuousEffectEngine {
   for(CardInstance card:state.cardInstances().values()){
    DerivedCharacteristics c=out.get(card.instanceId());if(c==null||c.power()==null||c.toughness()==null)continue;
    int delta=card.counters().getOrDefault("+1/+1",0)-card.counters().getOrDefault("-1/-1",0);
-   if(delta!=0)out.put(card.instanceId(),new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),Math.addExact(c.power(),delta),Math.addExact(c.toughness(),delta),c.oracleText()));
+   if(delta!=0)out.put(card.instanceId(),new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),Math.addExact(c.power(),delta),Math.addExact(c.toughness(),delta),c.oracleText()));
   }
  }
  private static Integer plus(Integer n,int d){return n==null?null:Math.addExact(n,d);}
@@ -65,10 +65,10 @@ public final class ContinuousEffectEngine {
  private static DerivedCharacteristics change(DerivedCharacteristics c,ContinuousEffect.Operation op,String value){
   boolean add=op.name().startsWith("ADD_");Set<String>s;
   switch(op){
-   case ADD_SUPERTYPE,REMOVE_SUPERTYPE->{s=new HashSet<>(c.supertypes());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),s,c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText());}
-   case ADD_CARD_TYPE,REMOVE_CARD_TYPE->{s=new HashSet<>(c.cardTypes());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.supertypes(),s,c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText());}
-   case ADD_SUBTYPE,REMOVE_SUBTYPE->{s=new HashSet<>(c.subtypes());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),s,c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText());}
-   default->{s=new HashSet<>(c.abilities());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),s,c.power(),c.toughness(),c.oracleText());}
+   case ADD_SUPERTYPE,REMOVE_SUPERTYPE->{s=new HashSet<>(c.supertypes());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),s,c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText());}
+   case ADD_CARD_TYPE,REMOVE_CARD_TYPE->{s=new HashSet<>(c.cardTypes());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),s,c.subtypes(),c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText());}
+   case ADD_SUBTYPE,REMOVE_SUBTYPE->{s=new HashSet<>(c.subtypes());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),s,c.colors(),c.abilities(),c.power(),c.toughness(),c.oracleText());}
+   default->{s=new HashSet<>(c.abilities());edit(s,value,add);return new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),s,c.power(),c.toughness(),c.oracleText());}
   }
  }
  private static void edit(Set<String>s,String v,boolean add){if(add)s.add(v);else s.remove(v);}
