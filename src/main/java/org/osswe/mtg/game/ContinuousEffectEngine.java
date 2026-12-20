@@ -37,7 +37,7 @@ public final class ContinuousEffectEngine {
  private static Integer number(String s){return s!=null&&s.matches("-?\\d+")?Integer.valueOf(s):null;}
  private static List<ContinuousEffect> orderGroup(List<ContinuousEffect> effects){
   Map<UUID,ContinuousEffect> ids=new HashMap<>();for(var e:effects)if(ids.put(e.effectId(),e)!=null)throw new IllegalArgumentException("Duplicate continuous effect id");
-  List<ContinuousEffect> remaining=new ArrayList<>(effects),result=new ArrayList<>();remaining.sort(Comparator.comparingLong(ContinuousEffect::timestamp).thenComparing(e->e.effectId().toString()));
+  List<ContinuousEffect> remaining=new ArrayList<>(effects),result=new ArrayList<>();remaining.sort(Comparator.comparing((ContinuousEffect e)->!e.characteristicDefining()).thenComparingLong(ContinuousEffect::timestamp).thenComparing(e->e.effectId().toString()));
   Set<UUID> done=new HashSet<>();
   while(!remaining.isEmpty()){
    ContinuousEffect next=remaining.stream().filter(e->e.dependsOnEffectIds().stream().allMatch(id->!ids.containsKey(id)||done.contains(id))).findFirst().orElse(null);
