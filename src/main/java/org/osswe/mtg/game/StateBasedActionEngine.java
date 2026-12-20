@@ -7,7 +7,7 @@ public final class StateBasedActionEngine {
   List<StateBasedAction> actions=new ArrayList<>();
   for(PlayerState p:state.players().values()){
    if(p.lifeTotal()<=0)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5a"));
-   if(context.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
+   else if(context.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
   }
   for(CardInstance card:state.cardInstances().values()){
    if(card.zone()!=Zone.BATTLEFIELD)continue;
