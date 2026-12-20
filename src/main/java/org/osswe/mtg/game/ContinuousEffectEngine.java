@@ -19,10 +19,10 @@ public final class ContinuousEffectEngine {
   for(ContinuousEffect.Layer layer:ContinuousEffect.Layer.values()){
    List<ContinuousEffect> group=activeEffects.stream().filter(e->e.layer()==layer).toList();
    if(layer==ContinuousEffect.Layer.POWER_TOUGHNESS){
-    for(int sub=1;sub<=5;sub++){
+    for(int sub=1;sub<=4;sub++){
      final int currentSub=sub;
      for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==currentSub).toList()))apply(e,out,base,state);
-     if(sub==4)applyPlusMinusCounters(state,out);
+     if(sub==3)applyPlusMinusCounters(state,out);
     }
    } else for(ContinuousEffect e:orderGroup(group))apply(e,out,base,state);
   }
