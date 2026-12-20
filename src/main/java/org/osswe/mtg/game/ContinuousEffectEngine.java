@@ -73,6 +73,7 @@ public final class ContinuousEffectEngine {
  }
  private static void applyPlusMinusCounters(GameState state,Map<UUID,DerivedCharacteristics> out){
   for(CardInstance card:state.cardInstances().values()){
+   if(card.zone()!=Zone.BATTLEFIELD)continue;
    DerivedCharacteristics c=out.get(card.instanceId());if(c==null||c.power()==null||c.toughness()==null)continue;
    int delta=card.counters().getOrDefault("+1/+1",0)-card.counters().getOrDefault("-1/-1",0);
    if(delta!=0)out.put(card.instanceId(),new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),Math.addExact(c.power(),delta),Math.addExact(c.toughness(),delta),c.oracleText()));
