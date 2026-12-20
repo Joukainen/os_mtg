@@ -17,5 +17,8 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
   if(operation==Operation.COPY_CHARACTERISTICS?(layer!=Layer.COPY||copySourceObjectId==null):copySourceObjectId!=null) throw new IllegalArgumentException("Invalid copy-effect source/layer");
   if(operation==Operation.SET_CONTROLLER&&layer!=Layer.CONTROL) throw new IllegalArgumentException("Control changes belong in layer 2");
   if((operation==Operation.SET_POWER_TOUGHNESS||operation==Operation.MODIFY_POWER_TOUGHNESS||operation==Operation.SWITCH_POWER_TOUGHNESS)&&layer!=Layer.POWER_TOUGHNESS) throw new IllegalArgumentException("P/T operations belong in layer 7");
+  if(operation==Operation.SET_POWER_TOUGHNESS&&sublayer!=2) throw new IllegalArgumentException("P/T-setting effects belong in layer 7b");
+  if(operation==Operation.MODIFY_POWER_TOUGHNESS&&sublayer!=3) throw new IllegalArgumentException("P/T-modifying effects belong in layer 7c");
+  if(operation==Operation.SWITCH_POWER_TOUGHNESS&&sublayer!=4) throw new IllegalArgumentException("P/T-switching effects belong in layer 7d");
  }
 }
