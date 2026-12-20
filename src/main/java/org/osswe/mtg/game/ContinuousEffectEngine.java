@@ -24,7 +24,7 @@ public final class ContinuousEffectEngine {
      for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==currentSub).toList()))apply(e,out,base,state);
      if(sub==3)applyPlusMinusCounters(state,out);
     }
-   } else for(ContinuousEffect e:orderGroup(group))apply(e,out,base);
+   } else for(ContinuousEffect e:orderGroup(group))apply(e,out,base,state);
   }
   return new DerivedGameState(out);
  }
