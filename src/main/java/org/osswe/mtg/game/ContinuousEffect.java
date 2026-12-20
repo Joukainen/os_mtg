@@ -6,7 +6,7 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
  public enum Layer { COPY, CONTROL, TEXT, TYPE, COLOR, ABILITY, POWER_TOUGHNESS }
  public enum Operation { COPY_CHARACTERISTICS, SET_CONTROLLER, SET_ORACLE_TEXT, ADD_SUPERTYPE, REMOVE_SUPERTYPE,
  ADD_CARD_TYPE, REMOVE_CARD_TYPE, ADD_SUBTYPE, REMOVE_SUBTYPE, SET_COLORS, ADD_ABILITY, REMOVE_ABILITY,
- SET_POWER_TOUGHNESS, MODIFY_POWER_TOUGHNESS, SWITCH_POWER_TOUGHNESS }
+ SET_POWER_TOUGHNESS, SET_POWER_TOUGHNESS_FROM_CONTROLLED_SUBTYPE_COUNT, MODIFY_POWER_TOUGHNESS, SWITCH_POWER_TOUGHNESS }
  public ContinuousEffect {
   if(effectId==null||layer==null||operation==null||timestamp<0) throw new IllegalArgumentException("Invalid continuous effect identity/layer/timestamp");
   affectedObjectIds=Set.copyOf(affectedObjectIds==null?Set.of():affectedObjectIds);
@@ -22,6 +22,7 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
   if((operation==Operation.ADD_ABILITY||operation==Operation.REMOVE_ABILITY)&&layer!=Layer.ABILITY) throw new IllegalArgumentException("Ability changes belong in layer 6");
   if((operation==Operation.SET_POWER_TOUGHNESS||operation==Operation.MODIFY_POWER_TOUGHNESS||operation==Operation.SWITCH_POWER_TOUGHNESS)&&layer!=Layer.POWER_TOUGHNESS) throw new IllegalArgumentException("P/T operations belong in layer 7");
   if(operation==Operation.SET_POWER_TOUGHNESS&&sublayer!=2) throw new IllegalArgumentException("P/T-setting effects belong in layer 7b");
+  if(operation==Operation.SET_POWER_TOUGHNESS_FROM_CONTROLLED_SUBTYPE_COUNT&&(layer!=Layer.POWER_TOUGHNESS||sublayer!=1)) throw new IllegalArgumentException("Characteristic-defining P/T effects belong in layer 7a");
   if(operation==Operation.MODIFY_POWER_TOUGHNESS&&sublayer!=3) throw new IllegalArgumentException("P/T-modifying effects belong in layer 7c");
   if(operation==Operation.SWITCH_POWER_TOUGHNESS&&sublayer!=4) throw new IllegalArgumentException("P/T-switching effects belong in layer 7d");
  }
