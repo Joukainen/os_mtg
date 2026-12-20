@@ -14,10 +14,12 @@ The current branch contains a deliberately narrow foundation:
 - A two-player immutable `GameState`, explicit zones, per-copy identity, stack model and priority state.
 - Validation that each card instance appears in exactly one matching zone.
 - A pure `GameEngine` slice for the normal turn draw (once per turn) and special-action land play.
+- Immutable derived characteristics and an initial continuous-effect projection engine for layers 1–7.
+- A state-based-action evaluator, simultaneous action batches, and a settlement loop with replacement/trigger integration hooks.
 - A WebSocket JSON envelope that uses the authenticated WebSocket principal instead of trusting a player ID in the payload.
 - Player-specific view projection and baseline JUnit tests.
 
-**This is not yet a playable online game.** Casting and mana payment, priority passing, stack resolution, APNAP trigger ordering, state-based actions, continuous effects, replacement effects, combat, authenticated lobby/match lifecycle, reconnect, deck builder, sideboard and Scryfall import are not complete. Game-changing WebSocket commands are deliberately rejected rather than simulated.
+**This is not yet a playable online game.** This is still not a playable online game. Casting and mana payment, priority passing, stack resolution, trigger detection/APNAP ordering, replacement-effect processing, combat, authenticated lobby/match lifecycle, reconnect, deck builder, sideboard and Scryfall import are not complete. The new layer/SBA code is an initial rules-engine slice, not full Comprehensive Rules coverage; see [the architecture note](docs/architecture/layers-and-state-based-actions.md) for supported rules and explicit model gaps. Game-changing WebSocket commands are deliberately rejected rather than simulated.
 
 ## Requirements
 
