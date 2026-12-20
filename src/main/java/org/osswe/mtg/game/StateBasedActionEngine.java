@@ -1,67 +1,82 @@
 package org.osswe.mtg.game;
-import java.util.*;
-import java.util.function.BiFunction;
-/** Evaluates and applies the SBA subset represented by the current domain model. */
+import java.util.*;import java.util.function.BiFunction;
+/** Evaluates supported SBAs against one immutable snapshot and applies them as a single transition. */
 public final class StateBasedActionEngine {
- public List<StateBasedAction> evaluate(GameState state,DerivedGameState derived,StateBasedActionContext context) {
+ private record LegendKey(PlayerId controller,String name){}
+ public List<StateBasedAction> evaluate(GameState state,DerivedGameState derived,StateBasedActionContext context){
   List<StateBasedAction> actions=new ArrayList<>();
   for(PlayerState p:state.players().values()){
    if(p.lifeTotal()<=0)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5a"));
    else if(context.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
   }
+  Map<LegendKey,List<CardObjectReference>> legends=new HashMap<>();
+  List<CardInstance> worlds=new ArrayList<>();
   for(CardInstance card:state.cardInstances().values()){
    if(card.zone()!=Zone.BATTLEFIELD)continue;
    int plus=card.counters().getOrDefault("+1/+1",0),minus=card.counters().getOrDefault("-1/-1",0);
    if(plus>0&&minus>0)actions.add(new StateBasedAction.AnnihilateCounters(card.objectReference(),Math.min(plus,minus)));
-   DerivedCharacteristics c=derived.characteristics(card.instanceId());
-   if(c==null||!c.isCreature()||c.toughness()==null)continue;
-   if(c.toughness()<=0)actions.add(new StateBasedAction.PutCreatureIntoGraveyard(card.objectReference(),"704.5f"));
-   else if(card.markedDamage()>=c.toughness())actions.add(new StateBasedAction.DestroyCreature(card.objectReference(),"704.5g"));
+   DerivedCharacteristics c=derived.characteristics(card.instanceId());if(c==null)continue;
+   if(c.supertypes().contains("Legendary"))legends.computeIfAbsent(new LegendKey(c.controllerId(),c.name()),k->new ArrayList<>()).add(card.objectReference());
+   if(c.supertypes().contains("World"))worlds.add(card);
+   if(c.isCreature()&&c.toughness()!=null){
+    if(c.toughness()<=0)actions.add(new StateBasedAction.PutPermanentIntoGraveyard(card.objectReference(),"704.5f"));
+    else if(card.markedDamage()>=c.toughness())actions.add(new StateBasedAction.DestroyCreature(card.objectReference(),"704.5g"));
+   }
+   if(c.subtypes().contains("Aura")&&!hasLegalBattlefieldAttachment(state,card))
+    actions.add(new StateBasedAction.PutPermanentIntoGraveyard(card.objectReference(),"704.5m"));
   }
+  for(var entry:legends.entrySet())if(entry.getValue().size()>1)
+   actions.add(new StateBasedAction.LegendRuleChoiceRequired(entry.getKey().controller(),entry.getKey().name(),entry.getValue()));
+  addWorldRuleActions(worlds,actions);
   return List.copyOf(actions);
  }
+ private static boolean hasLegalBattlefieldAttachment(GameState state,CardInstance aura){
+  CardObjectReference ref=aura.attachedTo();if(ref==null)return false;
+  CardInstance target=state.cardInstances().get(ref.instanceId());return target!=null&&target.matches(ref)&&target.zone()==Zone.BATTLEFIELD;
+ }
+ private static void addWorldRuleActions(List<CardInstance> worlds,List<StateBasedAction> actions){
+  if(worlds.size()<2)return;
+  long oldest=worlds.stream().mapToLong(CardInstance::battlefieldTimestamp).min().orElseThrow();
+  long oldestCount=worlds.stream().filter(c->c.battlefieldTimestamp()==oldest).count();
+  for(CardInstance world:worlds)if(oldestCount!=1||world.battlefieldTimestamp()!=oldest)
+   actions.add(new StateBasedAction.PutPermanentIntoGraveyard(world.objectReference(),"704.5k"));
+ }
  /**
-  * Applies a batch as one state transition. Every action was evaluated before any mutation.
-  * destroyReplacement returns true if destruction is replaced (for example by regeneration).
+  * Applies one evaluated batch. All references are incarnation-aware. A replacement handler
+  * returns the new battlefield state for a destroyed creature, or null when destruction occurs.
   */
- public GameState apply(GameState state,List<StateBasedAction> batch,BiFunction<GameState,CardInstance,CardInstance> destroyReplacement) {
+ public GameState apply(GameState state,List<StateBasedAction> batch,BiFunction<GameState,CardInstance,CardInstance> destroyReplacement){
   if(batch==null||batch.isEmpty())return state;
-  Map<PlayerId,PlayerState> players=new HashMap<>(state.players());
-  Map<UUID,CardInstance> cards=new HashMap<>(state.cardInstances());
+  Map<PlayerId,PlayerState> players=new HashMap<>(state.players());Map<UUID,CardInstance> cards=new HashMap<>(state.cardInstances());
   Set<UUID> moved=new HashSet<>();boolean playerLost=false;
-  // Counter annihilation first in implementation order; the batch was still evaluated from the original snapshot.
   for(StateBasedAction a:batch)if(a instanceof StateBasedAction.AnnihilateCounters x){
-   CardInstance c=current(cards,x.object());if(c==null)continue;
-   Map<String,Integer> counters=new HashMap<>(c.counters());
+   CardInstance c=current(cards,x.object());if(c==null)continue;Map<String,Integer> counters=new HashMap<>(c.counters());
    int n=Math.min(x.count(),Math.min(counters.getOrDefault("+1/+1",0),counters.getOrDefault("-1/-1",0)));
    put(counters,"+1/+1",counters.getOrDefault("+1/+1",0)-n);put(counters,"-1/-1",counters.getOrDefault("-1/-1",0)-n);
-   cards.put(c.instanceId(),new CardInstance(c.instanceId(),c.cardDefinitionId(),c.ownerId(),c.controllerId(),c.zone(),c.tapped(),c.markedDamage(),counters,c.zoneChangeCount()));
+   cards.put(c.instanceId(),new CardInstance(c.instanceId(),c.cardDefinitionId(),c.ownerId(),c.controllerId(),c.zone(),c.tapped(),c.markedDamage(),counters,c.zoneChangeCount(),c.attachedTo(),c.battlefieldTimestamp()));
   }
   for(StateBasedAction a:batch){
    if(a instanceof StateBasedAction.PlayerLoses){playerLost=true;continue;}
-   if(a instanceof StateBasedAction.PutCreatureIntoGraveyard x)move(x.object(),cards,players,moved);
+   if(a instanceof StateBasedAction.LegendRuleChoiceRequired)throw new IllegalArgumentException("Legend-rule choice must be resolved by GameSettler before applying the batch");
+   if(a instanceof StateBasedAction.PutPermanentIntoGraveyard x)move(x.object(),cards,players,moved);
    if(a instanceof StateBasedAction.DestroyCreature x){
-    CardInstance c=current(cards,x.object());
-    if(c!=null&&!moved.contains(c.instanceId())){
-     CardInstance replaced=destroyReplacement==null?null:destroyReplacement.apply(state,c);
-     if(replaced!=null){if(!replaced.matches(c.objectReference())||replaced.zone()!=Zone.BATTLEFIELD)throw new IllegalArgumentException("A destruction replacement must preserve the current battlefield object identity");cards.put(c.instanceId(),replaced);}
+    CardInstance c=current(cards,x.object());if(c!=null&&!moved.contains(c.instanceId())){
+     CardInstance replacement=destroyReplacement==null?null:destroyReplacement.apply(state,c);
+     if(replacement!=null){if(!replacement.matches(c.objectReference())||replacement.zone()!=Zone.BATTLEFIELD)throw new IllegalArgumentException("Destruction replacement must preserve the current battlefield object identity");cards.put(c.instanceId(),replacement);}
      else move(x.object(),cards,players,moved);
     }
    }
   }
-  return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),
-   playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn());
+  return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn());
  }
  private static CardInstance current(Map<UUID,CardInstance>cards,CardObjectReference ref){CardInstance c=cards.get(ref.instanceId());return c!=null&&c.matches(ref)?c:null;}
  private static void put(Map<String,Integer>m,String k,int v){if(v==0)m.remove(k);else m.put(k,v);}
  private static void move(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players,Set<UUID>moved){
   CardInstance c=current(cards,ref);if(c==null||c.zone()!=Zone.BATTLEFIELD||!moved.add(c.instanceId()))return;
   PlayerState controller=players.get(c.controllerId()),owner=players.get(c.ownerId());
-  List<UUID> field=new ArrayList<>(controller.battlefield());field.remove(c.instanceId());
-  List<UUID> grave=new ArrayList<>(owner.graveyard());grave.add(c.instanceId());
-  if(controller.id().equals(owner.id())){
-   players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),owner.library(),owner.hand(),field,grave,owner.exile(),owner.landPlaysThisTurn()));
-  }else{
+  List<UUID> field=new ArrayList<>(controller.battlefield());field.remove(c.instanceId());List<UUID> grave=new ArrayList<>(owner.graveyard());grave.add(c.instanceId());
+  if(controller.id().equals(owner.id()))players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),owner.library(),owner.hand(),field,grave,owner.exile(),owner.landPlaysThisTurn()));
+  else{
    players.put(controller.id(),new PlayerState(controller.id(),controller.displayName(),controller.lifeTotal(),controller.manaPool(),controller.library(),controller.hand(),field,controller.graveyard(),controller.exile(),controller.landPlaysThisTurn()));
    players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),owner.library(),owner.hand(),owner.battlefield(),grave,owner.exile(),owner.landPlaysThisTurn()));
   }
