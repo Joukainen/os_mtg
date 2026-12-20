@@ -125,7 +125,7 @@ public final class StateBasedActionEngine {
   if(controller.id().equals(owner.id()))players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.poisonCounters(),owner.manaPool(),owner.library(),owner.hand(),field,grave,owner.exile(),owner.landPlaysThisTurn()));
   else{
    players.put(controller.id(),new PlayerState(controller.id(),controller.displayName(),controller.lifeTotal(),controller.poisonCounters(),controller.manaPool(),controller.library(),controller.hand(),field,controller.graveyard(),controller.exile(),controller.landPlaysThisTurn()));
-   players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.manaPool(),owner.library(),owner.hand(),owner.battlefield(),grave,owner.exile(),owner.landPlaysThisTurn()));
+   players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.poisonCounters(),owner.manaPool(),owner.library(),owner.hand(),owner.battlefield(),grave,owner.exile(),owner.landPlaysThisTurn()));
   }
   cards.put(c.instanceId(),c.moveTo(Zone.GRAVEYARD,c.ownerId()));
  }
