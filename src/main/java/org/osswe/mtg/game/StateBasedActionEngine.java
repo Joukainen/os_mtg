@@ -1,6 +1,6 @@
 package org.osswe.mtg.game;
 import java.util.*;
-import java.util.function.Predicate;
+import java.util.function.BiFunction;
 /** Evaluates and applies the SBA subset represented by the current domain model. */
 public final class StateBasedActionEngine {
  public List<StateBasedAction> evaluate(GameState state,DerivedGameState derived,StateBasedActionContext context) {
@@ -24,7 +24,7 @@ public final class StateBasedActionEngine {
   * Applies a batch as one state transition. Every action was evaluated before any mutation.
   * destroyReplacement returns true if destruction is replaced (for example by regeneration).
   */
- public GameState apply(GameState state,List<StateBasedAction> batch,Predicate<CardInstance> destroyReplacement) {
+ public GameState apply(GameState state,List<StateBasedAction> batch,BiFunction<GameState,CardInstance,CardInstance> destroyReplacement) {
   if(batch==null||batch.isEmpty())return state;
   Map<PlayerId,PlayerState> players=new HashMap<>(state.players());
   Map<UUID,CardInstance> cards=new HashMap<>(state.cardInstances());
@@ -42,7 +42,11 @@ public final class StateBasedActionEngine {
    if(a instanceof StateBasedAction.PutCreatureIntoGraveyard x)move(x.object(),cards,players,moved);
    if(a instanceof StateBasedAction.DestroyCreature x){
     CardInstance c=current(cards,x.object());
-    if(c!=null&&!moved.contains(c.instanceId())&&(destroyReplacement==null||!destroyReplacement.test(c)))move(x.object(),cards,players,moved);
+    if(c!=null&&!moved.contains(c.instanceId())){
+     CardInstance replaced=destroyReplacement==null?null:destroyReplacement.apply(state,c);
+     if(replaced!=null){if(!replaced.instanceId().equals(c.instanceId())||replaced.zone()!=Zone.BATTLEFIELD)throw new IllegalArgumentException("A destruction replacement must preserve the battlefield object identity");cards.put(c.instanceId(),replaced);}
+     else move(x.object(),cards,players,moved);
+    }
    }
   }
   return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),
