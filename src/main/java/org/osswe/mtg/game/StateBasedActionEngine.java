@@ -5,9 +5,10 @@ public final class StateBasedActionEngine {
  private record LegendKey(PlayerId controller,String name){}
  public List<StateBasedAction> evaluate(GameState state,DerivedGameState derived,StateBasedActionContext context){
   List<StateBasedAction> actions=new ArrayList<>();
+  StateBasedActionContext facts=context==null?StateBasedActionContext.empty():context;
   for(PlayerState p:state.players().values()){
    if(p.lifeTotal()<=0)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5a"));
-   else if(context.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
+   else if(facts.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
   }
   Map<LegendKey,List<CardObjectReference>> legends=new HashMap<>();
   List<CardInstance> worlds=new ArrayList<>();
