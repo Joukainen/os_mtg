@@ -1,0 +1,63 @@
+# Continuous effects and state-based actions
+
+## Rules baseline
+
+The engine targets the current Magic Comprehensive Rules, not the historical rules in force when an individual card was printed. The baseline reviewed for this implementation is the November 6, 2026 CR, especially 613 (continuous effects) and 704 (state-based actions). Update this baseline when Wizards publishes a new CR.
+
+## Design
+
+- `GameState` and `CardInstance` remain the authoritative, immutable game snapshot.
+- `ContinuousEffectEngine` projects a fresh `DerivedGameState`; calculated values are never written back to card definitions or instances.
+- Continuous effects are explicit data with a layer, sublayer, timestamp, affected object ids, and dependency edges.
+- Layer 1 copy effects are applied before layers 2–7. Copying reads the source's current copiable projection and preserves the target's controller.
+- Layers 2–6 are applied in layer order. Layer 7 is ordered 7a–7d, with set effects in 7b, modifications and +1/+1/-1/-1 counters in 7c, and P/T switches in 7d.
+- `StateBasedActionEngine` evaluates all currently modeled actions against one snapshot. `apply` consumes the batch as one state transition.
+- Destruction is deliberately distinct from a put-into-graveyard action. A destruction-replacement callback can return a replacement battlefield state (for example, a regenerated creature).
+- `GameSettler` repeats projection and SBA evaluation until stable, then delegates placement of waiting triggered abilities. Trigger detection and APNAP ordering belong to the trigger subsystem, not the SBA engine.
+
+## Currently implemented
+
+### Continuous-effect projection
+
+- Base copiable characteristics: name, mana cost, type line, colors, rules text, power and toughness.
+- Copy, control, text, type, color, ability, and power/toughness effect operations.
+- Timestamp ordering and explicit dependency edges within the same layer/sublayer.
+- P/T setting, modification, switching, and +1/+1/-1/-1 counter arithmetic.
+- Fresh projection on every call, so an expired/removed effect is absent when the caller omits it.
+
+### State-based actions
+
+- A player at 0 or less life loses (CR 704.5a).
+- A player who attempted to draw from an empty library since the previous check loses (CR 704.5b); this transient fact is passed through `StateBasedActionContext`.
+- A creature with toughness 0 or less is put into its owner's graveyard (CR 704.5f).
+- A creature with lethal marked damage is destroyed (CR 704.5g), with a replacement hook.
+- +1/+1 and -1/-1 counters annihilate in equal quantities (CR 704.5).
+
+## Deliberate gaps — do not call this a complete CR implementation yet
+
+The existing domain model does not yet represent enough information to implement every applicable SBA or every CR 613 interaction correctly:
+
+1. Legendary permanents need a player choice under the legend rule (CR 704.5j). There is no choice request/response model yet.
+2. World permanents need battlefield-entry timestamps to determine which one survives the world rule (CR 704.5k). Card instances currently have no authoritative battlefield timestamp.
+3. Auras need attachment state and legal-attachment validation (CR 704.5m). The current card model has no attachment relation.
+4. Tokens and spell copies need zone-lifetime metadata to implement their cease-to-exist actions.
+5. Deathtouch damage needs damage-source metadata; the current model only stores a marked-damage total.
+6. Planeswalker loyalty SBAs are outside the Alpha–The Dark card pool and are not modeled.
+7. Layer 1 face-down rules, characteristic-defining abilities, dynamically detected CR 613.8 dependencies, and timestamped counter ordering are not fully modeled.
+8. Static abilities must be converted into active continuous-effect descriptors by a future effect collector. The current engine accepts descriptors; it does not yet discover them from card text or abilities.
+9. Layer operations are a typed foundation, not a complete interpreter for arbitrary Oracle text. Card-specific effect generation and duration/expiration tracking remain application responsibilities.
+
+These are model gaps, not edge cases to paper over in the SBA evaluator. Add the missing domain data and rule tests before enabling the corresponding cards or interactions.
+
+## Required integration contract
+
+- Run settlement only at rules-defined priority boundaries, after a spell or ability has finished resolving; do not run SBAs during the middle of resolution.
+- Pass failed-draw facts only for the current check window, then clear the context.
+- Supply only continuous effects that are active in the current state; remove effects whose duration ended or whose source/conditions no longer apply.
+- The trigger callback must return the exact same GameState instance when no waiting triggers were placed; after it changes the stack, settlement repeats.
+- A destruction replacement must return a valid replacement CardInstance with the same physical/object identity in the battlefield. A no-op replacement will correctly hit the settlement iteration guard rather than silently granting priority.
+- Do not grant priority until settlement returns stable.
+
+## Regression tests
+
+The tests cover layer ordering, P/T sublayers, copy characteristics, dependency ordering, counter arithmetic, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, and settlement convergence/loop protection.
