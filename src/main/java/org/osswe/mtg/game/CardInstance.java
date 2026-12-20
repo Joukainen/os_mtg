@@ -22,9 +22,11 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
  }
  public CardObjectReference objectReference(){return new CardObjectReference(instanceId,zoneChangeCount);}
  public boolean matches(CardObjectReference ref){return ref!=null&&instanceId.equals(ref.instanceId())&&zoneChangeCount==ref.zoneChangeCount();}
- public CardInstance attachTo(CardObjectReference target){
+ public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
+ public CardInstance attachTo(CardObjectReference target,long timestamp){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be attached");
-  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,battlefieldTimestamp);
+  if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp);
  }
  public CardInstance moveTo(Zone destination,PlayerId newController){return moveTo(destination,newController,battlefieldTimestamp);}
  /** timestamp must be supplied by the game transition when a new permanent enters the battlefield. */
