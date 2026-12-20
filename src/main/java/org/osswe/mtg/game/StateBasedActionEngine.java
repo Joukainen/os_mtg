@@ -24,7 +24,7 @@ public final class StateBasedActionEngine {
     if(c.toughness()<=0)actions.add(new StateBasedAction.PutPermanentIntoGraveyard(card.objectReference(),"704.5f"));
     else if(card.markedDamage()>=c.toughness())actions.add(new StateBasedAction.DestroyCreature(card.objectReference(),"704.5g"));
    }
-   if(c.subtypes().contains("Aura")&&!hasLegalBattlefieldAttachment(state,card))
+   if(c.subtypes().contains("Aura")&&!hasLegalBattlefieldAttachment(state,derived,card))
     actions.add(new StateBasedAction.PutPermanentIntoGraveyard(card.objectReference(),"704.5m"));
   }
   for(var entry:legends.entrySet())if(entry.getValue().size()>1)
@@ -32,9 +32,30 @@ public final class StateBasedActionEngine {
   addWorldRuleActions(worlds,actions);
   return List.copyOf(actions);
  }
- private static boolean hasLegalBattlefieldAttachment(GameState state,CardInstance aura){
+ private static boolean hasLegalBattlefieldAttachment(GameState state,DerivedGameState derived,CardInstance aura){
   CardObjectReference ref=aura.attachedTo();if(ref==null)return false;
-  CardInstance target=state.cardInstances().get(ref.instanceId());return !aura.matches(ref)&&target!=null&&target.matches(ref)&&target.zone()==Zone.BATTLEFIELD;
+  CardInstance target=state.cardInstances().get(ref.instanceId());
+  if(aura.matches(ref)||target==null||!target.matches(ref)||target.zone()!=Zone.BATTLEFIELD)return false;
+  DerivedCharacteristics auraCharacteristics=derived.characteristics(aura.instanceId());
+  DerivedCharacteristics targetCharacteristics=derived.characteristics(target.instanceId());
+  if(auraCharacteristics==null||targetCharacteristics==null)return false;
+  String text=state.cardDefinitions().get(aura.cardDefinitionId()).oracleText();
+  String restriction=text.lines().map(String::trim).filter(line->line.regionMatches(true,0,"Enchant ",0,8)).findFirst().orElse("");
+  if(restriction.isBlank())return false;
+  String q=restriction.substring(8).replaceAll("[.]+$","").toLowerCase(Locale.ROOT);
+  if(q.contains("creature")&&!targetCharacteristics.isCreature())return false;
+  if(q.contains("artifact")&&!targetCharacteristics.cardTypes().contains("Artifact"))return false;
+  if(q.contains("land")&&!targetCharacteristics.isLand())return false;
+  if(q.contains("enchantment")&&!targetCharacteristics.cardTypes().contains("Enchantment"))return false;
+  if(q.contains("nonblack")&&targetCharacteristics.colors().contains("B"))return false;
+  if(q.contains("nonwhite")&&targetCharacteristics.colors().contains("W"))return false;
+  if(q.contains("white")&&!q.contains("nonwhite")&&!targetCharacteristics.colors().contains("W"))return false;
+  if(q.contains("black")&&!q.contains("nonblack")&&!targetCharacteristics.colors().contains("B"))return false;
+  if(q.contains("you control")&&!targetCharacteristics.controllerId().equals(aura.controllerId()))return false;
+  if(q.contains("opponent controls")&&targetCharacteristics.controllerId().equals(aura.controllerId()))return false;
+  if(q.contains("nonbasic")&&targetCharacteristics.supertypes().contains("Basic"))return false;
+  if(q.contains("basic")&&!q.contains("nonbasic")&&!targetCharacteristics.supertypes().contains("Basic"))return false;
+  return q.contains("creature")||q.contains("artifact")||q.contains("land")||q.contains("enchantment")||q.contains("permanent");
  }
  private static void addWorldRuleActions(List<CardInstance> worlds,List<StateBasedAction> actions){
   if(worlds.size()<2)return;
