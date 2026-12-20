@@ -29,7 +29,7 @@ class PlayerViewFactoryTest {
                 bLibraryId, new CardInstance(bLibraryId, defId, b, b, Zone.LIBRARY, false, 0, Map.of()));
         PlayerState p1 = new PlayerState(a, "Alice", 20, ManaPool.empty(), List.of(), List.of(aHandId),
                 List.of(), List.of(), List.of(), 0);
-        PlayerState p2 = new PlayerState(b, "Bob", 20, ManaPool.empty(), List.of(bLibraryId), List.of(bHandId),
+        PlayerState p2 = new PlayerState(b, "Bob", 20, 3, ManaPool.empty(), List.of(bLibraryId), List.of(bHandId),
                 List.of(), List.of(), List.of(), 0);
         GameState state = new GameState(UUID.randomUUID(), 0, 1, a, GameStep.UPKEEP, GameStatus.ACTIVE,
                 Map.of(a, p1, b, p2), Map.of(defId, def), cards, List.of(), PriorityState.forPlayer(a));
@@ -37,6 +37,7 @@ class PlayerViewFactoryTest {
         assertEquals(List.of(aHandId), view.ownHand().stream().map(VisibleCard::instanceId).toList());
         assertEquals(1, view.players().get(b).handSize());
         assertEquals(1, view.players().get(b).librarySize());
+        assertEquals(3, view.players().get(b).poisonCounters());
         assertFalse(view.ownHand().stream().anyMatch(card -> card.instanceId().equals(bHandId)));
         assertFalse(view.ownHand().stream().anyMatch(card -> card.instanceId().equals(bLibraryId)));
     }
