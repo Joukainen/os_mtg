@@ -2,7 +2,12 @@ package org.osswe.mtg.game;
 import java.util.Map; import java.util.Set; import java.util.UUID;
 /** Data-driven continuous effect with timestamp and explicit dependency ordering. */
 public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int sublayer,Set<CardObjectReference> affectedObjects,
- Set<UUID> dependsOnEffectIds,Operation operation,Map<String,String> values,int powerDelta,int toughnessDelta,CardObjectReference copySourceObject) {
+ Set<UUID> dependsOnEffectIds,Operation operation,Map<String,String> values,int powerDelta,int toughnessDelta,CardObjectReference copySourceObject,boolean characteristicDefining) {
+ public ContinuousEffect(UUID effectId,long timestamp,Layer layer,int sublayer,Set<CardObjectReference> affectedObjects,
+  Set<UUID> dependsOnEffectIds,Operation operation,Map<String,String> values,int powerDelta,int toughnessDelta,CardObjectReference copySourceObject){
+  this(effectId,timestamp,layer,sublayer,affectedObjects,dependsOnEffectIds,operation,values,powerDelta,toughnessDelta,copySourceObject,
+   operation==Operation.SET_POWER_TOUGHNESS_FROM_CONTROLLED_SUBTYPE_COUNT);
+ }
  public enum Layer { COPY, CONTROL, TEXT, TYPE, COLOR, ABILITY, POWER_TOUGHNESS }
  public enum Operation { COPY_CHARACTERISTICS, SET_CONTROLLER, SET_ORACLE_TEXT, ADD_SUPERTYPE, REMOVE_SUPERTYPE,
  ADD_CARD_TYPE, REMOVE_CARD_TYPE, ADD_SUBTYPE, REMOVE_SUBTYPE, SET_COLORS, ADD_ABILITY, REMOVE_ABILITY,
@@ -25,5 +30,7 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
   if(operation==Operation.SET_POWER_TOUGHNESS_FROM_CONTROLLED_SUBTYPE_COUNT&&(layer!=Layer.POWER_TOUGHNESS||sublayer!=1)) throw new IllegalArgumentException("Characteristic-defining P/T effects belong in layer 7a");
   if(operation==Operation.MODIFY_POWER_TOUGHNESS&&sublayer!=3) throw new IllegalArgumentException("P/T-modifying effects belong in layer 7c");
   if(operation==Operation.SWITCH_POWER_TOUGHNESS&&sublayer!=4) throw new IllegalArgumentException("P/T-switching effects belong in layer 7d");
+  if(characteristicDefining&&!(layer==Layer.POWER_TOUGHNESS&&sublayer==1||layer==Layer.CONTROL||layer==Layer.TEXT||layer==Layer.TYPE||layer==Layer.COLOR||layer==Layer.ABILITY)) throw new IllegalArgumentException("Characteristic-defining effects must be in layer 2-6 or layer 7a");
+  if(layer==Layer.POWER_TOUGHNESS&&sublayer==1&&!characteristicDefining) throw new IllegalArgumentException("Layer 7a effects must be characteristic-defining");
  }
 }
