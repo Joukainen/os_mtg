@@ -17,6 +17,9 @@ public record PlayerState(PlayerId id,String displayName,int lifeTotal,int poiso
  }
  public static PlayerState empty(PlayerId id,String name){return new PlayerState(id,name,20,0,ManaPool.empty(),List.of(),List.of(),List.of(),List.of(),List.of(),0);}
  public List<UUID> cardsIn(Zone zone){return switch(zone){case LIBRARY->library;case HAND->hand;case BATTLEFIELD->battlefield;case GRAVEYARD->graveyard;case EXILE->exile;case STACK->List.of();};}
+ public PlayerState withPoisonCounters(int newPoisonCounters){
+  return new PlayerState(id,displayName,lifeTotal,newPoisonCounters,manaPool,library,hand,battlefield,graveyard,exile,landPlaysThisTurn);
+ }
  public PlayerState withZones(List<UUID> newLibrary,List<UUID> newHand,List<UUID> newBattlefield,List<UUID> newGraveyard,List<UUID> newExile,int newLandPlaysThisTurn){
   return new PlayerState(id,displayName,lifeTotal,poisonCounters,manaPool,newLibrary,newHand,newBattlefield,newGraveyard,newExile,newLandPlaysThisTurn);
  }
