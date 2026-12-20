@@ -30,18 +30,21 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 - A player at 0 or less life loses (CR 704.5a).
 - A player who attempted to draw from an empty library since the previous check loses (CR 704.5b); this transient fact is passed through `StateBasedActionContext`.
 - A creature with toughness 0 or less is put into its owner's graveyard (CR 704.5f).
-- A creature with lethal marked damage is destroyed (CR 704.5g), with a replacement hook.
+- A creature with lethal marked damage is destroyed (CR 704.5g), with a replacement-state hook.
+- The legend rule requests a controller choice and puts the other same-name legendary permanents into their owners' graveyards (CR 704.5j).
+- The world rule uses battlefield timestamps and handles ties for oldest timestamp (CR 704.5k).
+- An Aura with no current battlefield attachment is put into its owner's graveyard (CR 704.5m).
 - +1/+1 and -1/-1 counters annihilate in equal quantities (CR 704.5).
 
 ## Deliberate gaps — do not call this a complete CR implementation yet
 
 The existing domain model does not yet represent enough information to implement every applicable SBA or every CR 613 interaction correctly:
 
-1. Legendary permanents need a player choice under the legend rule (CR 704.5j). There is no choice request/response model yet.
-2. World permanents need battlefield-entry timestamps to determine which one survives the world rule (CR 704.5k). Card instances currently have no authoritative battlefield timestamp.
-3. Auras need attachment state and legal-attachment validation (CR 704.5m). The current card model has no attachment relation.
+1. The legend choice is represented by a callback, not yet by a client-facing choice protocol or APNAP choice UI.
+2. World-rule ordering requires every permanent entering the battlefield to use the timestamp-aware `moveTo(..., timestamp)` API. Existing legacy constructors default to timestamp zero; game transitions must be migrated before relying on this rule in live games.
+3. Aura legality currently checks that an Aura is attached to a current battlefield object. Enchant restrictions, player attachments, and all target-legality constraints are not modeled.
 4. Tokens and spell copies need zone-lifetime metadata to implement their cease-to-exist actions.
-5. Deathtouch damage needs damage-source metadata; the current model only stores a marked-damage total.
+5. Deathtouch damage needs damage-source metadata; the current model only stores a marked-damage total. Deathtouch is outside the Alpha–The Dark card pool.
 6. Planeswalker loyalty SBAs are outside the Alpha–The Dark card pool and are not modeled.
 7. Layer 1 face-down rules, characteristic-defining abilities, dynamically detected CR 613.8 dependencies, and timestamped counter ordering are not fully modeled.
 8. Static abilities must be converted into active continuous-effect descriptors by a future effect collector. The current engine accepts descriptors; it does not yet discover them from card text or abilities.
