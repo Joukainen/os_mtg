@@ -1,4 +1,4 @@
-name: Java CI
+name: Java CI # Java 21 verification for engine feature branches
 
 on:
   push:
