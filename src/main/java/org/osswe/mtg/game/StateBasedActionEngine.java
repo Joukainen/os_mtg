@@ -32,7 +32,7 @@ public final class StateBasedActionEngine {
  }
  private static boolean hasLegalBattlefieldAttachment(GameState state,CardInstance aura){
   CardObjectReference ref=aura.attachedTo();if(ref==null)return false;
-  CardInstance target=state.cardInstances().get(ref.instanceId());return target!=null&&target.matches(ref)&&target.zone()==Zone.BATTLEFIELD;
+  CardInstance target=state.cardInstances().get(ref.instanceId());return !aura.matches(ref)&&target!=null&&target.matches(ref)&&target.zone()==Zone.BATTLEFIELD;
  }
  private static void addWorldRuleActions(List<CardInstance> worlds,List<StateBasedAction> actions){
   if(worlds.size()<2)return;
