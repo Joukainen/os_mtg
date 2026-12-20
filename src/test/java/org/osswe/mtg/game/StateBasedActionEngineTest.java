@@ -1,0 +1,18 @@
+package org.osswe.mtg.game;
+import org.junit.jupiter.api.Test;import org.osswe.mtg.card.*;import java.util.*;import static org.junit.jupiter.api.Assertions.*;
+class StateBasedActionEngineTest {
+ record F(GameState state,CardInstance a,CardInstance b){}
+ F fixture(int da,int db,int toughness,int life,Map<String,Integer> counters){
+  PlayerId p=PlayerId.create(),q=PlayerId.create();CardDefinition d=new CardDefinition(UUID.randomUUID(),"Bear",ManaCost.zero(),"Creature — Bear","",Set.of("G"),"2",String.valueOf(toughness));
+  CardInstance a=new CardInstance(UUID.randomUUID(),d.oracleId(),p,p,Zone.BATTLEFIELD,false,da,counters),b=new CardInstance(UUID.randomUUID(),d.oracleId(),p,p,Zone.BATTLEFIELD,false,db,Map.of());
+  PlayerState ps=new PlayerState(p,"A",life,ManaPool.empty(),List.of(),List.of(),List.of(a.instanceId(),b.instanceId()),List.of(),List.of(),0);
+  GameState s=new GameState(UUID.randomUUID(),0,1,p,GameStep.PRECOMBAT_MAIN,GameStatus.ACTIVE,Map.of(p,ps,q,PlayerState.empty(q,"B")),Map.of(d.oracleId(),d),Map.of(a.instanceId(),a,b.instanceId(),b),List.of(),PriorityState.forPlayer(p));return new F(s,a,b);
+ }
+ List<StateBasedAction> eval(F f,StateBasedActionContext ctx){return new StateBasedActionEngine().evaluate(f.state,new ContinuousEffectEngine().project(f.state,List.of()),ctx);}
+ @Test void allLethalCreaturesAreDetectedFromSameSnapshotAndMovedAsBatch(){F f=fixture(2,3,2,20,Map.of());var e=new StateBasedActionEngine();var actions=eval(f,StateBasedActionContext.empty());assertEquals(2,actions.stream().filter(StateBasedAction.DestroyCreature.class::isInstance).count());var next=e.apply(f.state,actions,c->false);assertTrue(next.players().get(f.a.ownerId()).battlefield().isEmpty());assertEquals(2,next.players().get(f.a.ownerId()).graveyard().size());}
+ @Test void zeroToughnessUsesPutIntoGraveyardNotDestroy(){F f=fixture(0,0,0,20,Map.of());var a=eval(f,StateBasedActionContext.empty());assertEquals(2,a.stream().filter(StateBasedAction.PutCreatureIntoGraveyard.class::isInstance).count());assertFalse(a.stream().anyMatch(StateBasedAction.DestroyCreature.class::isInstance));}
+ @Test void lethalDamageCanBeReplacedByRegenerationHandler(){F f=fixture(2,0,2,20,Map.of());var e=new StateBasedActionEngine();var next=e.apply(f.state,eval(f,StateBasedActionContext.empty()),c->true);assertEquals(2,next.players().get(f.a.ownerId()).battlefield().size());assertTrue(next.players().get(f.a.ownerId()).graveyard().isEmpty());}
+ @Test void countersAnnihilateSimultaneously(){F f=fixture(0,0,2,20,Map.of("+1/+1",2,"-1/-1",1));var e=new StateBasedActionEngine();var next=e.apply(f.state,eval(f,StateBasedActionContext.empty()),c->false);var counters=next.cardInstances().get(f.a.instanceId()).counters();assertEquals(1,counters.get("+1/+1"));assertFalse(counters.containsKey("-1/-1"));}
+ @Test void zeroLifeAndFailedEmptyLibraryDrawCauseLoss(){F f=fixture(0,0,2,0,Map.of());var actions=eval(f,new StateBasedActionContext(Set.of(f.a.ownerId())));assertEquals(1,actions.stream().filter(StateBasedAction.PlayerLoses.class::isInstance).count());var next=new StateBasedActionEngine().apply(f.state,actions,c->false);assertEquals(GameStatus.COMPLETED,next.status());}
+ @Test void destructionAndZeroToughnessRemainDistinct(){F f=fixture(2,0,2,20,Map.of());var actions=eval(f,StateBasedActionContext.empty());assertTrue(actions.stream().anyMatch(StateBasedAction.DestroyCreature.class::isInstance));}
+}
