@@ -18,7 +18,7 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
   dependsOnEffectIds=Set.copyOf(dependsOnEffectIds==null?Set.of():dependsOnEffectIds);
   values=Map.copyOf(values==null?Map.of():values);
   if(affectedObjects.isEmpty()) throw new IllegalArgumentException("Continuous effect must affect at least one object");
-  if(layer==Layer.POWER_TOUGHNESS?(sublayer<1||sublayer>4):sublayer!=0) throw new IllegalArgumentException("Invalid layer sublayer");
+  if(layer==Layer.POWER_TOUGHNESS?(sublayer<1||sublayer>5):sublayer!=0) throw new IllegalArgumentException("Invalid layer sublayer");
   if(operation==Operation.COPY_CHARACTERISTICS?(layer!=Layer.COPY||copySourceObject==null):copySourceObject!=null) throw new IllegalArgumentException("Invalid copy-effect source/layer");
   if(operation==Operation.SET_CONTROLLER&&layer!=Layer.CONTROL) throw new IllegalArgumentException("Control changes belong in layer 2");
   if(operation==Operation.SET_ORACLE_TEXT&&layer!=Layer.TEXT) throw new IllegalArgumentException("Text changes belong in layer 3");
@@ -29,7 +29,7 @@ public record ContinuousEffect(UUID effectId,long timestamp,Layer layer,int subl
   if(operation==Operation.SET_POWER_TOUGHNESS&&sublayer!=2) throw new IllegalArgumentException("P/T-setting effects belong in layer 7b");
   if(operation==Operation.SET_POWER_TOUGHNESS_FROM_CONTROLLED_SUBTYPE_COUNT&&(layer!=Layer.POWER_TOUGHNESS||sublayer!=1)) throw new IllegalArgumentException("Characteristic-defining P/T effects belong in layer 7a");
   if(operation==Operation.MODIFY_POWER_TOUGHNESS&&sublayer!=3) throw new IllegalArgumentException("P/T-modifying effects belong in layer 7c");
-  if(operation==Operation.SWITCH_POWER_TOUGHNESS&&sublayer!=4) throw new IllegalArgumentException("P/T-switching effects belong in layer 7d");
+  if(operation==Operation.SWITCH_POWER_TOUGHNESS&&sublayer!=5) throw new IllegalArgumentException("P/T-switching effects belong in layer 7e");
   if(characteristicDefining&&!(layer==Layer.POWER_TOUGHNESS&&sublayer==1||layer==Layer.CONTROL||layer==Layer.TEXT||layer==Layer.TYPE||layer==Layer.COLOR||layer==Layer.ABILITY)) throw new IllegalArgumentException("Characteristic-defining effects must be in layer 2-6 or layer 7a");
   if(layer==Layer.POWER_TOUGHNESS&&sublayer==1&&!characteristicDefining) throw new IllegalArgumentException("Layer 7a effects must be characteristic-defining");
  }
