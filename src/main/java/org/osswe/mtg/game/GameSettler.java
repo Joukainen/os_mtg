@@ -13,12 +13,14 @@ public final class GameSettler {
   BiFunction<GameState,CardInstance,CardInstance> destructionReplacement,
   Function<StateBasedAction.LegendRuleChoiceRequired,CardObjectReference> legendChoiceProvider,
   Function<GameState,GameState> putWaitingTriggersOnStack){
-  GameState state=initial;StateBasedActionContext pending=context==null?StateBasedActionContext.empty():context;
+  GameState state=initial;if(state.status()!=GameStatus.ACTIVE)return state;StateBasedActionContext pending=context==null?StateBasedActionContext.empty():context;
   for(int i=0;i<MAX_ITERATIONS;i++){
    DerivedGameState projected=layers.project(state,effects==null?List.of():effects.apply(state));
    List<StateBasedAction> actions=new ArrayList<>(sbas.evaluate(state,projected,pending));pending=StateBasedActionContext.empty();
+   boolean playerLost=actions.stream().anyMatch(StateBasedAction.PlayerLoses.class::isInstance);
    List<StateBasedAction.LegendRuleChoiceRequired> choices=actions.stream().filter(StateBasedAction.LegendRuleChoiceRequired.class::isInstance).map(StateBasedAction.LegendRuleChoiceRequired.class::cast).toList();
-   if(!choices.isEmpty()){
+   if(playerLost)actions.removeIf(StateBasedAction.LegendRuleChoiceRequired.class::isInstance);
+   else if(!choices.isEmpty()){
     if(legendChoiceProvider==null)throw new IllegalStateException("Legend rule requires a player choice provider");
     actions.removeIf(StateBasedAction.LegendRuleChoiceRequired.class::isInstance);
     for(var choice:choices){
@@ -27,7 +29,7 @@ public final class GameSettler {
      for(CardObjectReference ref:choice.permanents())if(!ref.equals(keep))actions.add(new StateBasedAction.PutPermanentIntoGraveyard(ref,"704.5j"));
     }
    }
-   if(!actions.isEmpty()){state=sbas.apply(state,actions,destructionReplacement);continue;}
+   if(!actions.isEmpty()){state=sbas.apply(state,actions,destructionReplacement);if(state.status()!=GameStatus.ACTIVE)return state;continue;}
    GameState withTriggers=putWaitingTriggersOnStack==null?state:putWaitingTriggersOnStack.apply(state);
    if(withTriggers==null)throw new IllegalStateException("Trigger processor returned null");
    if(withTriggers!=state){state=withTriggers;continue;}
