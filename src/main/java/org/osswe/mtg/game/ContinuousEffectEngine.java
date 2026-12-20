@@ -21,7 +21,7 @@ public final class ContinuousEffectEngine {
    if(layer==ContinuousEffect.Layer.POWER_TOUGHNESS){
     for(int sub=1;sub<=4;sub++){
      final int currentSub=sub;
-     for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==currentSub).toList()))apply(e,out,base);
+     for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==currentSub).toList()))apply(e,out,base,state);
      if(sub==3)applyPlusMinusCounters(state,out);
     }
    } else for(ContinuousEffect e:orderGroup(group))apply(e,out,base);
@@ -46,7 +46,7 @@ public final class ContinuousEffectEngine {
    result.add(next);done.add(next.effectId());remaining.remove(next);
   }return result;
  }
- private static void apply(ContinuousEffect e,Map<UUID,DerivedCharacteristics> out,Map<UUID,DerivedCharacteristics> base){
+ private static void apply(ContinuousEffect e,Map<UUID,DerivedCharacteristics> out,Map<UUID,DerivedCharacteristics> base,GameState state){
   DerivedCharacteristics source=e.copySourceObjectId()==null?null:out.get(e.copySourceObjectId());
   for(UUID id:e.affectedObjectIds()){
    DerivedCharacteristics c=out.get(id);if(c==null)continue;Map<String,String>v=e.values();
@@ -57,6 +57,7 @@ public final class ContinuousEffectEngine {
     case ADD_SUPERTYPE,REMOVE_SUPERTYPE,ADD_CARD_TYPE,REMOVE_CARD_TYPE,ADD_SUBTYPE,REMOVE_SUBTYPE,ADD_ABILITY,REMOVE_ABILITY->out.put(id,change(c,e.operation(),req(v,"value")));
     case SET_COLORS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),split(v.get("values")),c.abilities(),c.power(),c.toughness(),c.oracleText()));
     case SET_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),number(req(v,"power")),number(req(v,"toughness")),c.oracleText()));
+    case SET_POWER_TOUGHNESS_FROM_CONTROLLED_SUBTYPE_COUNT->{String subtype=req(v,"subtype");int count=0;for(CardInstance candidate:state.cardInstances().values()){DerivedCharacteristics d=out.get(candidate.instanceId());if(candidate.zone()==Zone.BATTLEFIELD&&d!=null&&d.controllerId().equals(c.controllerId())&&d.cardTypes().contains("Land")&&d.subtypes().contains(subtype))count++;}out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),count,count,c.oracleText()));}
     case MODIFY_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),plus(c.power(),e.powerDelta()),plus(c.toughness(),e.toughnessDelta()),c.oracleText()));
     case SWITCH_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.toughness(),c.power(),c.oracleText()));
    }
