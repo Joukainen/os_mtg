@@ -1,6 +1,6 @@
 package org.osswe.mtg.game;
 import java.util.Map;import java.util.Objects;import java.util.UUID;
-/** Physical card copy; (instanceId, zoneChangeCount) identifies its current game object. */
+/** Card or token game object; (instanceId, zoneChangeCount) identifies its current incarnation. */
 public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,
  Zone zone,boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,
  CardObjectReference attachedTo,long battlefieldTimestamp,boolean token) {
