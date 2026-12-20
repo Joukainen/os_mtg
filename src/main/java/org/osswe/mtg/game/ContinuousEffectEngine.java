@@ -5,8 +5,14 @@ import java.util.*;
 public final class ContinuousEffectEngine {
  public DerivedGameState project(GameState state,List<ContinuousEffect> effects) {
   List<ContinuousEffect> activeEffects=effects==null?List.of():List.copyOf(effects);
-  Set<UUID> effectIds=new HashSet<>();
-  for(ContinuousEffect effect:activeEffects)if(!effectIds.add(effect.effectId()))throw new IllegalArgumentException("Duplicate continuous effect id");
+  Map<UUID,ContinuousEffect> effectById=new HashMap<>();
+  for(ContinuousEffect effect:activeEffects)if(effectById.put(effect.effectId(),effect)!=null)throw new IllegalArgumentException("Duplicate continuous effect id");
+  for(ContinuousEffect effect:activeEffects)for(UUID dependency:effect.dependsOnEffectIds()){
+   ContinuousEffect prerequisite=effectById.get(dependency);
+   if(prerequisite==null)throw new IllegalArgumentException("Unknown continuous-effect dependency: "+dependency);
+   if(prerequisite.layer()!=effect.layer()||prerequisite.sublayer()!=effect.sublayer())
+    throw new IllegalArgumentException("Continuous-effect dependencies must be in the same layer and sublayer");
+  }
   Map<UUID,DerivedCharacteristics> base=new HashMap<>();
   for(CardInstance card:state.cardInstances().values()){CardDefinition d=state.cardDefinitions().get(card.cardDefinitionId());if(d!=null)base.put(card.instanceId(),base(card,d));}
   Map<UUID,DerivedCharacteristics> out=new HashMap<>(base);
