@@ -9,7 +9,12 @@ public final class ContinuousEffectEngine {
   Map<UUID,DerivedCharacteristics> out=new HashMap<>(base);
   for(ContinuousEffect.Layer layer:ContinuousEffect.Layer.values()){
    List<ContinuousEffect> group=(effects==null?List.<ContinuousEffect>of():effects).stream().filter(e->e.layer()==layer).toList();
-   for(ContinuousEffect e:orderGroup(group))apply(e,out,base);
+   if(layer==ContinuousEffect.Layer.POWER_TOUGHNESS){
+    for(int sub=1;sub<=4;sub++){
+     for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==sub).toList()))apply(e,out,base);
+     if(sub==3)applyPlusMinusCounters(state,out);
+    }
+   } else for(ContinuousEffect e:orderGroup(group))apply(e,out,base);
   }
   return new DerivedGameState(out);
  }
@@ -45,6 +50,13 @@ public final class ContinuousEffectEngine {
     case MODIFY_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),plus(c.power(),e.powerDelta()),plus(c.toughness(),e.toughnessDelta()),c.oracleText()));
     case SWITCH_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.toughness(),c.power(),c.oracleText()));
    }
+  }
+ }
+ private static void applyPlusMinusCounters(GameState state,Map<UUID,DerivedCharacteristics> out){
+  for(CardInstance card:state.cardInstances().values()){
+   DerivedCharacteristics c=out.get(card.instanceId());if(c==null||c.power()==null||c.toughness()==null)continue;
+   int delta=card.counters().getOrDefault("+1/+1",0)-card.counters().getOrDefault("-1/-1",0);
+   if(delta!=0)out.put(card.instanceId(),new DerivedCharacteristics(c.controllerId(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),Math.addExact(c.power(),delta),Math.addExact(c.toughness(),delta),c.oracleText()));
   }
  }
  private static Integer plus(Integer n,int d){return n==null?null:Math.addExact(n,d);}
