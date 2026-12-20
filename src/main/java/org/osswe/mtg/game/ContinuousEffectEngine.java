@@ -32,7 +32,7 @@ public final class ContinuousEffectEngine {
   String[] halves=d.typeLine().split("\\s+[—–-]\\s+",2);Set<String>s=new LinkedHashSet<>(),t=new LinkedHashSet<>(),u=new LinkedHashSet<>();
   if(halves.length>0)for(String x:halves[0].trim().split("\\s+"))if(!x.isBlank()){if(Set.of("Legendary","Basic","Snow","World").contains(x))s.add(x);else t.add(x);}
   if(halves.length>1)for(String x:halves[1].trim().split("\\s+"))if(!x.isBlank())u.add(x);
-  return new DerivedCharacteristics(c.controllerId(),d.name(),d.manaCost(),s,t,u,d.colors(),Set.of(),number(d.power()),number(d.toughness()),d.oracleText());
+  return new DerivedCharacteristics(c.controllerId(),d.name(),d.manaCost(),s,t,u,d.colors(),d.abilities(),number(d.power()),number(d.toughness()),d.oracleText());
  }
  private static Integer number(String s){return s!=null&&s.matches("-?\\d+")?Integer.valueOf(s):null;}
  private static List<ContinuousEffect> orderGroup(List<ContinuousEffect> effects){
