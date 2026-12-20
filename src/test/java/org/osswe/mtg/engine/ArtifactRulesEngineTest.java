@@ -14,7 +14,7 @@ class ArtifactRulesEngineTest {
         GameState next = engine.performUntapStep(f.state, f.one, null);
         assertFalse(next.cardInstances().get(f.orb).tapped());
         assertFalse(next.cardInstances().get(f.landA).tapped());
-        assertFalse(next.cardInstances().get(f.landB).tapped());
+        assertTrue(next.cardInstances().get(f.landB).tapped());
     }
 
     @Test void untappedWinterOrbRestrictsBothPlayersToOneLandButUntapsNonlands() {
@@ -29,8 +29,9 @@ class ArtifactRulesEngineTest {
     @Test void untappedWinterOrbRestrictsOpponentAsWell() {
         Fixture f = fixture(GameStep.UNTAP, false, true, true, false, true);
         GameState stateForTwo = new GameState(f.state.gameId(),f.state.revision(),f.state.turnNumber(),f.two,f.state.step(),f.state.status(),f.state.players(),f.state.cardDefinitions(),f.state.cardInstances(),f.state.stack(),f.state.priority(),f.state.normalDrawPerformedThisTurn());
-        GameState next = engine.performUntapStep(stateForTwo, f.two, null);
-        assertTrue(next.cardInstances().get(f.landB).tapped());
+        GameState next = engine.performUntapStep(stateForTwo, f.two, f.landB);
+        assertFalse(next.cardInstances().get(f.landB).tapped());
+        assertTrue(next.cardInstances().get(f.landC).tapped());
     }
 
     @Test void tappedHowlingMineDoesNotCreateDrawTrigger() {
@@ -70,11 +71,12 @@ class ArtifactRulesEngineTest {
         UUID barrier=add(defs,cards,one,one,"Relic Barrier","Artifact",Set.of(ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT),barrierTapped);
         UUID landA=add(defs,cards,one,one,"Island","Basic Land — Island",Set.of(),landATapped);
         UUID landB=add(defs,cards,two,two,"Island","Basic Land — Island",Set.of(),landBTapped);
+        UUID landC=add(defs,cards,two,two,"Island","Basic Land — Island",Set.of(),landBTapped);
         PlayerState p1=new PlayerState(one,"A",20,ManaPool.empty(),List.of(),List.of(),List.of(orb,mine,barrier,landA),List.of(),List.of(),0);
-        PlayerState p2=new PlayerState(two,"B",20,ManaPool.empty(),List.of(),List.of(),List.of(landB),List.of(),List.of(),0);
+        PlayerState p2=new PlayerState(two,"B",20,ManaPool.empty(),List.of(),List.of(),List.of(landB,landC),List.of(),List.of(),0);
         GameState state=new GameState(UUID.randomUUID(),0,1,step==GameStep.UNTAP?one:one,step,GameStatus.ACTIVE,
             Map.of(one,p1,two,p2),defs,cards,List.of(),PriorityState.closed());
-        return new Fixture(state,one,two,orb,mine,barrier,landA,landB);
+        return new Fixture(state,one,two,orb,mine,barrier,landA,landB,landC);
     }
 
     private UUID add(Map<UUID,CardDefinition> defs,Map<UUID,CardInstance> cards,PlayerId owner,PlayerId controller,
@@ -84,5 +86,5 @@ class ArtifactRulesEngineTest {
         cards.put(id,new CardInstance(id,def,owner,controller,Zone.BATTLEFIELD,tapped,0,Map.of(),0,null,1,false));
         return id;
     }
-    private record Fixture(GameState state,PlayerId one,PlayerId two,UUID orb,UUID mine,UUID barrier,UUID landA,UUID landB) {}
+    private record Fixture(GameState state,PlayerId one,PlayerId two,UUID orb,UUID mine,UUID barrier,UUID landA,UUID landB,UUID landC) {}
 }
