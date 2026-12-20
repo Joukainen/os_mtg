@@ -18,7 +18,7 @@ public class PlayerViewFactory {
         }
         Map<PlayerId, PlayerSummary> summaries = state.players().values().stream()
                 .collect(Collectors.toUnmodifiableMap(PlayerState::id, player -> new PlayerSummary(
-                        player.id(), player.displayName(), player.lifeTotal(),
+                        player.id(), player.displayName(), player.lifeTotal(), player.poisonCounters(),
                         player.hand().size(), player.library().size())));
         PlayerState viewer = state.players().get(viewerId);
         List<VisibleCard> ownHand = visible(viewer.hand(), state);
