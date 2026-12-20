@@ -2,7 +2,7 @@ name: Java CI
 
 on:
   push:
-    branches: [main, develop, "architecture/**"]
+    branches: [main, develop, "architecture/**", "fix/**"]
   pull_request:
     branches: [main, develop]
 
