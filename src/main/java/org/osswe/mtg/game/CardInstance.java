@@ -35,7 +35,10 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp,token);
  }
- public CardInstance moveTo(Zone destination,PlayerId newController){return moveTo(destination,newController,battlefieldTimestamp);}
+ public CardInstance moveTo(Zone destination,PlayerId newController){
+  if(zone!=Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD)throw new IllegalStateException("Entering the battlefield requires an explicit timestamp");
+  return moveTo(destination,newController,battlefieldTimestamp);
+ }
  /** timestamp must be supplied by the game transition when a new permanent enters the battlefield. */
  public CardInstance moveTo(Zone destination,PlayerId newController,long timestamp){
   Objects.requireNonNull(destination,"destination is required");if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
