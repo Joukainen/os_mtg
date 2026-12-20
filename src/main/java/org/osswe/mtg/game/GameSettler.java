@@ -1,21 +1,32 @@
 package org.osswe.mtg.game;
-import java.util.List;import java.util.function.BiFunction;import java.util.function.Function;
-/**
- * Runs the priority-boundary settlement loop: project layers, apply all current SBAs,
- * repeat; only when stable may the trigger callback put waiting triggers on the stack.
- * Trigger detection itself remains the responsibility of the event/trigger subsystem.
- */
+import java.util.*;import java.util.function.BiFunction;import java.util.function.Function;
+/** Repeats layer projection and simultaneous SBA batches before delegating waiting-trigger placement. */
 public final class GameSettler {
  private static final int MAX_ITERATIONS=256;
  private final ContinuousEffectEngine layers;private final StateBasedActionEngine sbas;
  public GameSettler(ContinuousEffectEngine layers,StateBasedActionEngine sbas){this.layers=layers;this.sbas=sbas;}
- public GameState settle(GameState initial,Function<GameState,List<ContinuousEffect>> effects,
-  StateBasedActionContext context,BiFunction<GameState,CardInstance,CardInstance> destructionReplacement,
+ public GameState settle(GameState initial,Function<GameState,List<ContinuousEffect>> effects,StateBasedActionContext context,
+  BiFunction<GameState,CardInstance,CardInstance> destructionReplacement,Function<GameState,GameState> putWaitingTriggersOnStack){
+  return settle(initial,effects,context,destructionReplacement,null,putWaitingTriggersOnStack);
+ }
+ public GameState settle(GameState initial,Function<GameState,List<ContinuousEffect>> effects,StateBasedActionContext context,
+  BiFunction<GameState,CardInstance,CardInstance> destructionReplacement,
+  Function<StateBasedAction.LegendRuleChoiceRequired,CardObjectReference> legendChoiceProvider,
   Function<GameState,GameState> putWaitingTriggersOnStack){
   GameState state=initial;StateBasedActionContext pending=context==null?StateBasedActionContext.empty():context;
   for(int i=0;i<MAX_ITERATIONS;i++){
    DerivedGameState projected=layers.project(state,effects==null?List.of():effects.apply(state));
-   List<StateBasedAction> actions=sbas.evaluate(state,projected,pending);pending=StateBasedActionContext.empty();
+   List<StateBasedAction> actions=new ArrayList<>(sbas.evaluate(state,projected,pending));pending=StateBasedActionContext.empty();
+   List<StateBasedAction.LegendRuleChoiceRequired> choices=actions.stream().filter(StateBasedAction.LegendRuleChoiceRequired.class::isInstance).map(StateBasedAction.LegendRuleChoiceRequired.class::cast).toList();
+   if(!choices.isEmpty()){
+    if(legendChoiceProvider==null)throw new IllegalStateException("Legend rule requires a player choice provider");
+    actions.removeIf(StateBasedAction.LegendRuleChoiceRequired.class::isInstance);
+    for(var choice:choices){
+     CardObjectReference keep=legendChoiceProvider.apply(choice);
+     if(keep==null||!choice.permanents().contains(keep))throw new IllegalArgumentException("Legend-rule choice must identify one of the listed permanents");
+     for(CardObjectReference ref:choice.permanents())if(!ref.equals(keep))actions.add(new StateBasedAction.PutPermanentIntoGraveyard(ref,"704.5j"));
+    }
+   }
    if(!actions.isEmpty()){state=sbas.apply(state,actions,destructionReplacement);continue;}
    GameState withTriggers=putWaitingTriggersOnStack==null?state:putWaitingTriggersOnStack.apply(state);
    if(withTriggers==null)throw new IllegalStateException("Trigger processor returned null");
