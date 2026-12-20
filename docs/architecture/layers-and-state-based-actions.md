@@ -10,7 +10,7 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 - `ContinuousEffectEngine` projects a fresh `DerivedGameState`; calculated values are never written back to card definitions or instances.
 - Continuous effects are explicit data with a layer, sublayer, timestamp, incarnation-aware affected-object references, and dependency edges.
 - Layer 1 copy effects are applied before layers 2–7. Copying reads the source's current copiable projection and preserves the target's controller.
-- Layers 2–6 are applied in layer order. Layer 7 is ordered 7a–7d, with characteristic-defining P/T effects in 7a, set effects in 7b, modifications and +1/+1/-1/-1 counters in 7c, and P/T switches in 7d.
+- Layers 2–6 are applied in layer order. Layer 7 is ordered 7a–7e, with characteristic-defining P/T effects in 7a, set effects in 7b, modifications in 7c, counters in 7d, and P/T switches in 7e.
 - `StateBasedActionEngine` evaluates all currently modeled actions against one snapshot. `apply` consumes the batch as one state transition.
 - Destruction is deliberately distinct from a put-into-graveyard action. A destruction-replacement callback can return a replacement battlefield state (for example, a regenerated creature).
 - `GameSettler` repeats projection and SBA evaluation until stable, then delegates placement of waiting triggered abilities. Trigger detection and APNAP ordering belong to the trigger subsystem, not the SBA engine.
@@ -70,4 +70,4 @@ These are model gaps, not edge cases to paper over in the SBA evaluator. Add the
 
 ## Regression tests
 
-The tests cover layer ordering, P/T sublayers and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, token ceasing, poison loss, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
+The tests cover layer ordering, P/T sublayers 7a–7e and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, token ceasing, poison loss, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
