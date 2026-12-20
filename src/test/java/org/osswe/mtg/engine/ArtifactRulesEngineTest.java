@@ -19,16 +19,17 @@ class ArtifactRulesEngineTest {
 
     @Test void untappedWinterOrbRestrictsBothPlayersToOneLandButUntapsNonlands() {
         Fixture f = fixture(GameStep.UNTAP, false, true, true, true, false);
-        GameState next = engine.performUntapStep(f.state, f.one, f.landB);
+        GameState next = engine.performUntapStep(f.state, f.one, f.landA);
         assertTrue(next.cardInstances().get(f.orb).tapped() == false);
-        assertFalse(next.cardInstances().get(f.landB).tapped());
-        assertTrue(next.cardInstances().get(f.landA).tapped());
+        assertFalse(next.cardInstances().get(f.landA).tapped());
+        assertTrue(next.cardInstances().get(f.landB).tapped());
         assertFalse(next.cardInstances().get(f.barrier).tapped());
     }
 
     @Test void untappedWinterOrbRestrictsOpponentAsWell() {
         Fixture f = fixture(GameStep.UNTAP, false, true, true, false, true);
-        GameState next = engine.performUntapStep(f.state, f.two, null);
+        GameState stateForTwo = new GameState(f.state.gameId(),f.state.revision(),f.state.turnNumber(),f.two,f.state.step(),f.state.status(),f.state.players(),f.state.cardDefinitions(),f.state.cardInstances(),f.state.stack(),f.state.priority(),f.state.normalDrawPerformedThisTurn());
+        GameState next = engine.performUntapStep(stateForTwo, f.two, null);
         assertTrue(next.cardInstances().get(f.landB).tapped());
     }
 
