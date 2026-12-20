@@ -51,6 +51,9 @@ The existing domain model does not yet represent enough information to implement
 9. Layer operations are a typed foundation, not a complete interpreter for arbitrary Oracle text. Card-specific effect generation and duration/expiration tracking remain application responsibilities.
 10. A game-ending SBA marks the game completed but the current model does not record winner/draw outcome.
 11. The battlefield timestamp must be assigned by game transitions; legacy construction paths default it to zero. The current world rule is only trustworthy after those transitions are migrated.
+12. Continuous control changes are reflected in DerivedGameState, but PlayerState battlefield indexes still reflect the stored CardInstance controller. Game rules and views must use the derived controller; a later zone/index refactor should remove this split.
+13. Copy effects currently reference a live source incarnation. Effects that must retain last-known copiable values after a source leaves need a captured copy-value snapshot.
+14. CardDefinition now supports structured ability keys, but the card-data import must populate them consistently; oracleText is not parsed into abilities.
 
 These are model gaps, not edge cases to paper over in the SBA evaluator. Add the missing domain data and rule tests before enabling the corresponding cards or interactions.
 
