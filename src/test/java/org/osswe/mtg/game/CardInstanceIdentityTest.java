@@ -56,4 +56,10 @@ class CardInstanceIdentityTest {
         assertEquals(0, graveyardCard.markedDamage());
         assertTrue(graveyardCard.counters().isEmpty());
     }
+    @Test
+    void enteringBattlefieldRequiresTimestamp() {
+        CardInstance handCard = card(Zone.HAND, false, 0, Map.of());
+        assertThrows(IllegalStateException.class, () -> handCard.moveTo(Zone.BATTLEFIELD, handCard.controllerId()));
+    }
+
 }
