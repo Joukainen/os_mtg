@@ -8,9 +8,9 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 
 - `GameState` and `CardInstance` remain the authoritative, immutable game snapshot.
 - `ContinuousEffectEngine` projects a fresh `DerivedGameState`; calculated values are never written back to card definitions or instances.
-- Continuous effects are explicit data with a layer, sublayer, timestamp, affected object ids, and dependency edges.
+- Continuous effects are explicit data with a layer, sublayer, timestamp, incarnation-aware affected-object references, and dependency edges.
 - Layer 1 copy effects are applied before layers 2–7. Copying reads the source's current copiable projection and preserves the target's controller.
-- Layers 2–6 are applied in layer order. Layer 7 is ordered 7a–7d, with set effects in 7b, modifications and +1/+1/-1/-1 counters in 7c, and P/T switches in 7d.
+- Layers 2–6 are applied in layer order. Layer 7 is ordered 7a–7d, with characteristic-defining P/T effects in 7a, set effects in 7b, modifications and +1/+1/-1/-1 counters in 7c, and P/T switches in 7d.
 - `StateBasedActionEngine` evaluates all currently modeled actions against one snapshot. `apply` consumes the batch as one state transition.
 - Destruction is deliberately distinct from a put-into-graveyard action. A destruction-replacement callback can return a replacement battlefield state (for example, a regenerated creature).
 - `GameSettler` repeats projection and SBA evaluation until stable, then delegates placement of waiting triggered abilities. Trigger detection and APNAP ordering belong to the trigger subsystem, not the SBA engine.
@@ -19,10 +19,10 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 
 ### Continuous-effect projection
 
-- Base copiable characteristics: name, mana cost, type line, colors, rules text, power and toughness.
+- Base copiable characteristics: name, mana cost, type line, colors, structured ability keys, rules text, power and toughness.
 - Copy, control, text, type, color, ability, and power/toughness effect operations.
 - Timestamp ordering and explicit dependency edges within the same layer/sublayer.
-- P/T setting, modification, switching, and +1/+1/-1/-1 counter arithmetic.
+- P/T setting, modification, switching, +1/+1/-1/-1 counter arithmetic, and a layer 7a controlled-subtype-count CDA descriptor (sufficient for Nightmare-style Swamp counting).
 - Fresh projection on every call, so an expired/removed effect is absent when the caller omits it.
 
 ### State-based actions
@@ -34,7 +34,7 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 - The legend rule requests a controller choice and puts the other same-name legendary permanents into their owners' graveyards (CR 704.5j).
 - The world rule uses battlefield timestamps and handles ties for oldest timestamp (CR 704.5k).
 - An Aura with no current battlefield attachment is put into its owner's graveyard (CR 704.5m).
-- +1/+1 and -1/-1 counters annihilate in equal quantities (CR 704.5).
+- +1/+1 and -1/-1 counters annihilate in equal quantities (CR 704.5q).
 
 ## Deliberate gaps — do not call this a complete CR implementation yet
 
@@ -46,9 +46,11 @@ The existing domain model does not yet represent enough information to implement
 4. Tokens and spell copies need zone-lifetime metadata to implement their cease-to-exist actions.
 5. Deathtouch damage needs damage-source metadata; the current model only stores a marked-damage total. Deathtouch is outside the Alpha–The Dark card pool.
 6. Planeswalker loyalty SBAs are outside the Alpha–The Dark card pool and are not modeled.
-7. Layer 1 face-down rules, characteristic-defining abilities, dynamically detected CR 613.8 dependencies, and timestamped counter ordering are not fully modeled.
-8. Static abilities must be converted into active continuous-effect descriptors by a future effect collector. The current engine accepts descriptors; it does not yet discover them from card text or abilities.
+7. The engine can apply explicit characteristic-defining descriptors, including a Nightmare-style land-subtype count, but it does not discover characteristic-defining abilities from card definitions automatically. Dynamic CR 613.8 dependency detection and timestamped counter ordering are not fully modeled.
+8. Static abilities must be converted into active, incarnation-aware continuous-effect descriptors by a future effect collector. The current engine accepts descriptors; it does not yet discover them from card text or abilities.
 9. Layer operations are a typed foundation, not a complete interpreter for arbitrary Oracle text. Card-specific effect generation and duration/expiration tracking remain application responsibilities.
+10. A game-ending SBA marks the game completed but the current model does not record winner/draw outcome.
+11. The battlefield timestamp must be assigned by game transitions; legacy construction paths default it to zero. The current world rule is only trustworthy after those transitions are migrated.
 
 These are model gaps, not edge cases to paper over in the SBA evaluator. Add the missing domain data and rule tests before enabling the corresponding cards or interactions.
 
@@ -63,4 +65,4 @@ These are model gaps, not edge cases to paper over in the SBA evaluator. Add the
 
 ## Regression tests
 
-The tests cover layer ordering, P/T sublayers, copy characteristics, dependency ordering, counter arithmetic, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, and settlement convergence/loop protection.
+The tests cover layer ordering, P/T sublayers and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
