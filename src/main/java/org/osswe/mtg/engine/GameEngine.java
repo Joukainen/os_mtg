@@ -87,7 +87,7 @@ public class GameEngine {
         Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
         players.put(actor, updatedPlayer);
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
-        cards.put(cardInstanceId, card.moveTo(Zone.BATTLEFIELD, actor));
+        cards.put(cardInstanceId, card.moveTo(Zone.BATTLEFIELD, actor, state.revision() + 1));
         GameState next = state.next(players, cards, state.stack(), state.step(), state.priority());
         EngineEvent event = EngineEvent.of(EngineEvent.EventType.LAND_PLAYED, actor.value(), cardInstanceId);
         return new EngineResult(next, List.of(event));
