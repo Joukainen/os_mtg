@@ -10,4 +10,5 @@ public record DerivedCharacteristics(PlayerId controllerId,String name,ManaCost 
   supertypes=Set.copyOf(supertypes);cardTypes=Set.copyOf(cardTypes);subtypes=Set.copyOf(subtypes);colors=Set.copyOf(colors);abilities=Set.copyOf(abilities);oracleText=oracleText==null?"":oracleText;
  }
  public boolean isCreature(){return cardTypes.contains("Creature");}
+ public boolean isLand(){return cardTypes.contains("Land");}
 }
