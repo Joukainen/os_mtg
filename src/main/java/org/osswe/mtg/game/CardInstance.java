@@ -1,59 +1,51 @@
 package org.osswe.mtg.game;
-
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
-/**
- * One physical card copy during one game.
- *
- * The physical instance id remains stable for zone indexing. The pair
- * (instanceId, zoneChangeCount) identifies the current game object. A zone
- * change increments the counter, so references to an earlier incarnation
- * cannot accidentally identify the new object.
- */
-public record CardInstance(
-        UUID instanceId, UUID cardDefinitionId, PlayerId ownerId, PlayerId controllerId,
-        Zone zone, boolean tapped, int markedDamage, Map<String, Integer> counters,
-        long zoneChangeCount) {
-
-    /** Backwards-compatible constructor for a card that has not changed zones. */
-    public CardInstance(UUID instanceId, UUID cardDefinitionId, PlayerId ownerId, PlayerId controllerId,
-                        Zone zone, boolean tapped, int markedDamage, Map<String, Integer> counters) {
-        this(instanceId, cardDefinitionId, ownerId, controllerId, zone, tapped, markedDamage, counters, 0);
-    }
-
-    public CardInstance {
-        Objects.requireNonNull(instanceId, "instanceId is required");
-        Objects.requireNonNull(cardDefinitionId, "cardDefinitionId is required");
-        Objects.requireNonNull(ownerId, "ownerId is required");
-        Objects.requireNonNull(controllerId, "controllerId is required");
-        Objects.requireNonNull(zone, "zone is required");
-        if (markedDamage < 0) throw new IllegalArgumentException("Marked damage cannot be negative");
-        if (zoneChangeCount < 0) throw new IllegalArgumentException("zoneChangeCount cannot be negative");
-        counters = counters == null ? Map.of() : Map.copyOf(counters);
-        if (counters.values().stream().anyMatch(value -> value == null || value < 0)) {
-            throw new IllegalArgumentException("Counter values cannot be negative or null");
-        }
-    }
-
-    public CardObjectReference objectReference() {
-        return new CardObjectReference(instanceId, zoneChangeCount);
-    }
-
-    public boolean matches(CardObjectReference reference) {
-        return reference != null
-                && instanceId.equals(reference.instanceId())
-                && zoneChangeCount == reference.zoneChangeCount();
-    }
-
-    public CardInstance moveTo(Zone destination, PlayerId newController) {
-        Objects.requireNonNull(destination, "destination is required");
-        PlayerId controller = newController == null ? controllerId : newController;
-        boolean changesZone = zone != destination;
-        boolean remainsOnBattlefield = zone == Zone.BATTLEFIELD && destination == Zone.BATTLEFIELD;
-        return new CardInstance(instanceId, cardDefinitionId, ownerId, controller, destination,
-                remainsOnBattlefield && tapped, remainsOnBattlefield ? markedDamage : 0,
-                remainsOnBattlefield ? counters : Map.of(), zoneChangeCount + (changesZone ? 1 : 0));
-    }
+import java.util.Map;import java.util.Objects;import java.util.UUID;
+/** Card or token game object; (instanceId, zoneChangeCount) identifies its current incarnation. */
+public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,
+ Zone zone,boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,
+ CardObjectReference attachedTo,long battlefieldTimestamp,boolean token) {
+ public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
+  boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,CardObjectReference attachedTo,long battlefieldTimestamp){
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,false);
+ }
+ public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
+  boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount){
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,null,0,false);
+ }
+ public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
+  boolean tapped,int markedDamage,Map<String,Integer> counters){
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,0,null,0,false);
+ }
+ public CardInstance {
+  Objects.requireNonNull(instanceId,"instanceId is required");Objects.requireNonNull(cardDefinitionId,"cardDefinitionId is required");
+  Objects.requireNonNull(ownerId,"ownerId is required");Objects.requireNonNull(controllerId,"controllerId is required");Objects.requireNonNull(zone,"zone is required");
+  if(markedDamage<0||zoneChangeCount<0||battlefieldTimestamp<0)throw new IllegalArgumentException("Damage and timestamps cannot be negative");
+  counters=Map.copyOf(counters==null?Map.of():counters);
+  if(counters.values().stream().anyMatch(v->v==null||v<0))throw new IllegalArgumentException("Counter values cannot be negative or null");
+  if(zone!=Zone.BATTLEFIELD&&(attachedTo!=null||battlefieldTimestamp!=0))throw new IllegalArgumentException("Only battlefield permanents have attachments or battlefield timestamps");
+ }
+ public static CardInstance token(UUID instanceId,UUID definitionId,PlayerId ownerId,PlayerId controllerId,long battlefieldTimestamp){
+  return new CardInstance(instanceId,definitionId,ownerId,controllerId,Zone.BATTLEFIELD,false,0,Map.of(),0,null,battlefieldTimestamp,true);
+ }
+ public CardObjectReference objectReference(){return new CardObjectReference(instanceId,zoneChangeCount);}
+ public boolean matches(CardObjectReference ref){return ref!=null&&instanceId.equals(ref.instanceId())&&zoneChangeCount==ref.zoneChangeCount();}
+ public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
+ public CardInstance attachTo(CardObjectReference target,long timestamp){
+  if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be attached");
+  if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp,token);
+ }
+ public CardInstance moveTo(Zone destination,PlayerId newController){
+  if(zone!=Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD)throw new IllegalStateException("Entering the battlefield requires an explicit timestamp");
+  return moveTo(destination,newController,battlefieldTimestamp);
+ }
+ /** timestamp must be supplied by the game transition when a new permanent enters the battlefield. */
+ public CardInstance moveTo(Zone destination,PlayerId newController,long timestamp){
+  Objects.requireNonNull(destination,"destination is required");if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
+  PlayerId controller=newController==null?controllerId:newController;boolean changed=zone!=destination;
+  boolean remains=zone==Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD;
+  long nextTimestamp=destination==Zone.BATTLEFIELD?(remains?battlefieldTimestamp:timestamp):0;
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
+   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token);
+ }
 }

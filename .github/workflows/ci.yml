@@ -1,10 +1,10 @@
-name: Java CI
+name: Java CI # Java 21 verification for engine feature branches
 
 on:
   push:
-    branches: [main, develop, "architecture/**", "fix/**"]
+    branches: [main, develop, "architecture/**", "fix/**", "feat/**"]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, "fix/**"]
 
 permissions:
   contents: read

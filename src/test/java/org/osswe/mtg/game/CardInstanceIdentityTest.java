@@ -19,7 +19,7 @@ class CardInstanceIdentityTest {
         CardInstance handCard = card(Zone.HAND, false, 0, Map.of());
         CardObjectReference oldReference = handCard.objectReference();
 
-        CardInstance battlefieldCard = handCard.moveTo(Zone.BATTLEFIELD, handCard.controllerId());
+        CardInstance battlefieldCard = handCard.moveTo(Zone.BATTLEFIELD, handCard.controllerId(), 1);
 
         assertEquals(handCard.instanceId(), battlefieldCard.instanceId(),
                 "Physical-card identity remains stable for zone indexing");
@@ -56,4 +56,10 @@ class CardInstanceIdentityTest {
         assertEquals(0, graveyardCard.markedDamage());
         assertTrue(graveyardCard.counters().isEmpty());
     }
+    @Test
+    void enteringBattlefieldRequiresTimestamp() {
+        CardInstance handCard = card(Zone.HAND, false, 0, Map.of());
+        assertThrows(IllegalStateException.class, () -> handCard.moveTo(Zone.BATTLEFIELD, handCard.controllerId()));
+    }
+
 }
