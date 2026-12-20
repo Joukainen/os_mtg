@@ -3,14 +3,18 @@ import java.util.Map;import java.util.Objects;import java.util.UUID;
 /** Physical card copy; (instanceId, zoneChangeCount) identifies its current game object. */
 public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,
  Zone zone,boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,
- CardObjectReference attachedTo,long battlefieldTimestamp) {
+ CardObjectReference attachedTo,long battlefieldTimestamp,boolean token) {
+ public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
+  boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,CardObjectReference attachedTo,long battlefieldTimestamp){
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,false);
+ }
  public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
   boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount){
-  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,null,0);
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,null,0,false);
  }
  public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
   boolean tapped,int markedDamage,Map<String,Integer> counters){
-  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,0,null,0);
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,0,null,0,false);
  }
  public CardInstance {
   Objects.requireNonNull(instanceId,"instanceId is required");Objects.requireNonNull(cardDefinitionId,"cardDefinitionId is required");
@@ -20,13 +24,16 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   if(counters.values().stream().anyMatch(v->v==null||v<0))throw new IllegalArgumentException("Counter values cannot be negative or null");
   if(zone!=Zone.BATTLEFIELD&&(attachedTo!=null||battlefieldTimestamp!=0))throw new IllegalArgumentException("Only battlefield permanents have attachments or battlefield timestamps");
  }
+ public static CardInstance token(UUID instanceId,UUID definitionId,PlayerId ownerId,PlayerId controllerId,long battlefieldTimestamp){
+  return new CardInstance(instanceId,definitionId,ownerId,controllerId,Zone.BATTLEFIELD,false,0,Map.of(),0,null,battlefieldTimestamp,true);
+ }
  public CardObjectReference objectReference(){return new CardObjectReference(instanceId,zoneChangeCount);}
  public boolean matches(CardObjectReference ref){return ref!=null&&instanceId.equals(ref.instanceId())&&zoneChangeCount==ref.zoneChangeCount();}
  public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
  public CardInstance attachTo(CardObjectReference target,long timestamp){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be attached");
   if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
-  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp);
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp,token);
  }
  public CardInstance moveTo(Zone destination,PlayerId newController){return moveTo(destination,newController,battlefieldTimestamp);}
  /** timestamp must be supplied by the game transition when a new permanent enters the battlefield. */
@@ -36,6 +43,6 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   boolean remains=zone==Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD;
   long nextTimestamp=destination==Zone.BATTLEFIELD?(remains?battlefieldTimestamp:timestamp):0;
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
-   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp);
+   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token);
  }
 }
