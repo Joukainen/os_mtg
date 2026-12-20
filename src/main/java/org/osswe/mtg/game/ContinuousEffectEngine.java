@@ -4,14 +4,18 @@ import java.util.*;
 /** Pure projection of characteristics through layers 1-7. */
 public final class ContinuousEffectEngine {
  public DerivedGameState project(GameState state,List<ContinuousEffect> effects) {
+  List<ContinuousEffect> activeEffects=effects==null?List.of():List.copyOf(effects);
+  Set<UUID> effectIds=new HashSet<>();
+  for(ContinuousEffect effect:activeEffects)if(!effectIds.add(effect.effectId()))throw new IllegalArgumentException("Duplicate continuous effect id");
   Map<UUID,DerivedCharacteristics> base=new HashMap<>();
   for(CardInstance card:state.cardInstances().values()){CardDefinition d=state.cardDefinitions().get(card.cardDefinitionId());if(d!=null)base.put(card.instanceId(),base(card,d));}
   Map<UUID,DerivedCharacteristics> out=new HashMap<>(base);
   for(ContinuousEffect.Layer layer:ContinuousEffect.Layer.values()){
-   List<ContinuousEffect> group=(effects==null?List.<ContinuousEffect>of():effects).stream().filter(e->e.layer()==layer).toList();
+   List<ContinuousEffect> group=activeEffects.stream().filter(e->e.layer()==layer).toList();
    if(layer==ContinuousEffect.Layer.POWER_TOUGHNESS){
     for(int sub=1;sub<=4;sub++){
-     for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==sub).toList()))apply(e,out,base);
+     final int currentSub=sub;
+     for(ContinuousEffect e:orderGroup(group.stream().filter(x->x.sublayer()==currentSub).toList()))apply(e,out,base);
      if(sub==3)applyPlusMinusCounters(state,out);
     }
    } else for(ContinuousEffect e:orderGroup(group))apply(e,out,base);
