@@ -29,6 +29,7 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 
 - A player at 0 or less life loses (CR 704.5a).
 - A player who attempted to draw from an empty library since the previous check loses (CR 704.5b); this transient fact is passed through `StateBasedActionContext`.
+- A token in any zone other than the battlefield ceases to exist (CR 704.5d).
 - A creature with toughness 0 or less is put into its owner's graveyard (CR 704.5f).
 - A creature with lethal marked damage is destroyed (CR 704.5g), with a replacement-state hook.
 - The legend rule requests a controller choice and puts the other same-name legendary permanents into their owners' graveyards (CR 704.5j).
@@ -43,7 +44,7 @@ The existing domain model does not yet represent enough information to implement
 1. The legend choice is represented by a callback, not yet by a client-facing choice protocol or APNAP choice UI.
 2. World-rule ordering requires every permanent entering the battlefield to use the timestamp-aware `moveTo(..., timestamp)` API. Existing legacy constructors default to timestamp zero; game transitions must be migrated before relying on this rule in live games.
 3. Aura legality currently checks that an Aura is attached to a current battlefield object. Enchant restrictions, player attachments, and all target-legality constraints are not modeled.
-4. Tokens and spell copies need zone-lifetime metadata to implement their cease-to-exist actions.
+4. Spell copies are represented as stack objects but the stack-resolution path that removes a copy without moving a physical card is not implemented yet.
 5. Deathtouch damage needs damage-source metadata; the current model only stores a marked-damage total. Deathtouch is outside the Alpha–The Dark card pool.
 6. Planeswalker loyalty SBAs are outside the Alpha–The Dark card pool and are not modeled.
 7. The engine can apply explicit characteristic-defining descriptors, including a Nightmare-style land-subtype count, but it does not discover characteristic-defining abilities from card definitions automatically. Dynamic CR 613.8 dependency detection and timestamped counter ordering are not fully modeled.
@@ -68,4 +69,4 @@ These are model gaps, not edge cases to paper over in the SBA evaluator. Add the
 
 ## Regression tests
 
-The tests cover layer ordering, P/T sublayers and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
+The tests cover layer ordering, P/T sublayers and a Nightmare-style CDA, copy characteristics, incarnation-aware effect targets, dependency ordering, structured base abilities, counter arithmetic, token ceasing, immutable base data, simultaneous lethal-creature actions, zero toughness, destruction replacement, player loss, failed empty-library draw, legend choices, world timestamps, Aura attachment validity, and settlement convergence/loop protection.
