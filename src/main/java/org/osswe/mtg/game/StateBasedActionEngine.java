@@ -44,7 +44,7 @@ public final class StateBasedActionEngine {
     CardInstance c=current(cards,x.object());
     if(c!=null&&!moved.contains(c.instanceId())){
      CardInstance replaced=destroyReplacement==null?null:destroyReplacement.apply(state,c);
-     if(replaced!=null){if(!replaced.instanceId().equals(c.instanceId())||replaced.zone()!=Zone.BATTLEFIELD)throw new IllegalArgumentException("A destruction replacement must preserve the battlefield object identity");cards.put(c.instanceId(),replaced);}
+     if(replaced!=null){if(!replaced.matches(c.objectReference())||replaced.zone()!=Zone.BATTLEFIELD)throw new IllegalArgumentException("A destruction replacement must preserve the current battlefield object identity");cards.put(c.instanceId(),replaced);}
      else move(x.object(),cards,players,moved);
     }
    }
