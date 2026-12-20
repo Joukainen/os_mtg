@@ -44,7 +44,7 @@ The existing domain model does not yet represent enough information to implement
 
 1. The legend choice is represented by a callback, not yet by a client-facing choice protocol or APNAP choice UI.
 2. World-rule ordering requires every permanent entering the battlefield to use the timestamp-aware `moveTo(..., timestamp)` API. Existing legacy constructors default to timestamp zero; game transitions must be migrated before relying on this rule in live games.
-3. Aura legality currently checks that an Aura is attached to a current battlefield object. Enchant restrictions, player attachments, and all target-legality constraints are not modeled.
+3. Aura legality checks current object incarnation and common Enchant type/color/control qualifiers. Player attachments, graveyard attachments such as Animate Dead during its resolution sequence, protection/hexproof and all target-legality constraints are not modeled.
 4. Spell copies are represented as stack objects but the stack-resolution path that removes a copy without moving a physical card is not implemented yet.
 5. Deathtouch damage needs damage-source metadata; the current model only stores a marked-damage total. Deathtouch is outside the Alpha–The Dark card pool.
 6. Planeswalker loyalty SBAs are outside the Alpha–The Dark card pool and are not modeled.
