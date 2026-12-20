@@ -47,8 +47,11 @@ public final class ContinuousEffectEngine {
   }return result;
  }
  private static void apply(ContinuousEffect e,Map<UUID,DerivedCharacteristics> out,Map<UUID,DerivedCharacteristics> base,GameState state){
-  DerivedCharacteristics source=e.copySourceObjectId()==null?null:out.get(e.copySourceObjectId());
-  for(UUID id:e.affectedObjectIds()){
+  DerivedCharacteristics source=copySource(e,out,state);
+  for(CardObjectReference target:e.affectedObjects()){
+   CardInstance targetCard=state.cardInstances().get(target.instanceId());
+   if(targetCard==null||!targetCard.matches(target))continue;
+   UUID id=target.instanceId();
    DerivedCharacteristics c=out.get(id);if(c==null)continue;Map<String,String>v=e.values();
    switch(e.operation()){
     case COPY_CHARACTERISTICS->{if(source!=null)out.put(id,new DerivedCharacteristics(c.controllerId(),source.name(),source.manaCost(),source.supertypes(),source.cardTypes(),source.subtypes(),source.colors(),source.abilities(),source.power(),source.toughness(),source.oracleText()));}
@@ -62,6 +65,11 @@ public final class ContinuousEffectEngine {
     case SWITCH_POWER_TOUGHNESS->out.put(id,new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),c.toughness(),c.power(),c.oracleText()));
    }
   }
+ }
+ private static DerivedCharacteristics copySource(ContinuousEffect effect,Map<UUID,DerivedCharacteristics> out,GameState state){
+  CardObjectReference ref=effect.copySourceObject();if(ref==null)return null;
+  CardInstance source=state.cardInstances().get(ref.instanceId());
+  return source!=null&&source.matches(ref)?out.get(ref.instanceId()):null;
  }
  private static void applyPlusMinusCounters(GameState state,Map<UUID,DerivedCharacteristics> out){
   for(CardInstance card:state.cardInstances().values()){
