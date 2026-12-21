@@ -1,0 +1,1161 @@
+{
+  "schemaVersion": 1,
+  "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
+  "cardCount": 89,
+  "cards": [
+    {
+      "name": "Air Elemental",
+      "oracleId": "7744bae4-a8b7-44a5-9b4c-0048ad4cc448",
+      "manaCost": "{3}{U}{U}",
+      "typeLine": "Creature — Elemental",
+      "colors": [
+        "U"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
+      "name": "Ancestral Recall",
+      "oracleId": "550c74d4-1fcb-406a-b02a-639a760a4380",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Target player draws three cards.",
+      "abilities": [
+        "spell:draw:3:player"
+      ]
+    },
+    {
+      "name": "Army of Allah",
+      "oracleId": "3483946d-8645-4c22-b0ba-a65a44456324",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Attacking creatures get +2/+0 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:+2/+0:creature attacking"
+      ]
+    },
+    {
+      "name": "Barbary Apes",
+      "oracleId": "39bfe194-1662-4c0e-a7c6-ea7764d29b65",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Ape",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Barktooth Warbeard",
+      "oracleId": "4a221518-c850-4e8a-a697-765c0a0e76e7",
+      "manaCost": "{4}{B}{R}{R}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "power": "6",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Black Lotus",
+      "oracleId": "5089ec1a-f881-4d55-af14-5d996171203b",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}, Sacrifice this artifact: Add three mana of any one color.",
+      "abilities": [
+        "mana_tap_sacrifice:WWW|UUU|BBB|RRR|GGG"
+      ]
+    },
+    {
+      "name": "Bog Imp",
+      "oracleId": "45b94e3c-a905-435b-aee5-bec9239fd24c",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Imp",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
+      "name": "Boomerang",
+      "oracleId": "dc4a4996-108a-4aac-850f-2d9f76403446",
+      "manaCost": "{U}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Return target permanent to its owner's hand.",
+      "abilities": [
+        "spell:return_to_hand::permanent"
+      ]
+    },
+    {
+      "name": "Braingeyser",
+      "oracleId": "9908e597-9470-4c13-8387-39431b380138",
+      "manaCost": "{X}{U}{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Target player draws X cards.",
+      "abilities": [
+        "spell:draw:X:player"
+      ]
+    },
+    {
+      "name": "Counterspell",
+      "oracleId": "cc187110-1148-4090-bbb8-e205694a39f5",
+      "manaCost": "{U}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target spell.",
+      "abilities": [
+        "spell:counter::spell"
+      ]
+    },
+    {
+      "name": "Craw Wurm",
+      "oracleId": "6a462a69-3e42-41de-a3aa-a488d9f38d69",
+      "manaCost": "{4}{G}{G}",
+      "typeLine": "Creature — Wurm",
+      "colors": [
+        "G"
+      ],
+      "power": "6",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Dark Ritual",
+      "oracleId": "53f7c868-b03e-4fc2-8dcf-a75bbfa3272b",
+      "manaCost": "{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Add {B}{B}{B}.",
+      "abilities": [
+        "spell:add_mana:BBB:"
+      ]
+    },
+    {
+      "name": "Desert Twister",
+      "oracleId": "6f880348-6dc8-4cf8-9313-9893c41a70a3",
+      "manaCost": "{4}{G}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Destroy target permanent.",
+      "abilities": [
+        "spell:destroy::permanent"
+      ]
+    },
+    {
+      "name": "Disenchant",
+      "oracleId": "a7e97fa9-4b72-4548-b854-5be5f18a6f1a",
+      "manaCost": "{1}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy target artifact or enchantment.",
+      "abilities": [
+        "spell:destroy::artifact|enchantment"
+      ]
+    },
+    {
+      "name": "Divine Transformation",
+      "oracleId": "292e7135-8804-43f2-a486-51ef97b83f77",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +3/+3.",
+      "abilities": [
+        "enchanted_pt:+3/+3"
+      ]
+    },
+    {
+      "name": "Durkwood Boars",
+      "oracleId": "8bb2ac6c-20aa-46dd-883f-b629855cabb0",
+      "manaCost": "{4}{G}",
+      "typeLine": "Creature — Boar",
+      "colors": [
+        "G"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Earth Elemental",
+      "oracleId": "3c97c311-7ad5-47ec-b421-f6c3bfbda9fb",
+      "manaCost": "{3}{R}{R}",
+      "typeLine": "Creature — Elemental",
+      "colors": [
+        "R"
+      ],
+      "power": "4",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Fire Elemental",
+      "oracleId": "3912d21e-1ebc-4a81-9dc9-f404248d564a",
+      "manaCost": "{3}{R}{R}",
+      "typeLine": "Creature — Elemental",
+      "colors": [
+        "R"
+      ],
+      "power": "5",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Forest",
+      "oracleId": "b34bb2dc-c1af-4d77-b0b3-a0fb342a5fc6",
+      "manaCost": "",
+      "typeLine": "Basic Land — Forest",
+      "colors": [],
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Giant Growth",
+      "oracleId": "5748ebf1-24e3-499d-ab7c-c2cebd462a24",
+      "manaCost": "{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Target creature gets +3/+3 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn:+3/+3:creature"
+      ]
+    },
+    {
+      "name": "Giant Spider",
+      "oracleId": "e740ce2f-2134-473c-afa1-1b6d2d1e38ef",
+      "manaCost": "{3}{G}",
+      "typeLine": "Creature — Spider",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Reach (This creature can block creatures with flying.)",
+      "abilities": [
+        "reach"
+      ]
+    },
+    {
+      "name": "Goblin Hero",
+      "oracleId": "ee969637-a20e-4163-97c0-9fd5cb17b741",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Gray Ogre",
+      "oracleId": "83c8a3a6-2e1a-4e26-8847-6d066f42d906",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Ogre",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Grizzly Bears",
+      "oracleId": "14c8f55d-d177-4c25-a931-ebeb9e6062a0",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Bear",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Hell Swarm",
+      "oracleId": "f8df23ed-e239-435a-a4a9-cf10da6df28f",
+      "manaCost": "{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "All creatures get -1/-0 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:-1/-0:creature"
+      ]
+    },
+    {
+      "name": "Hill Giant",
+      "oracleId": "342199e0-15b6-4824-83da-25caef2592b3",
+      "manaCost": "{3}{R}",
+      "typeLine": "Creature — Giant",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Holy Light",
+      "oracleId": "8f7dd328-b367-4546-ba79-1efc1e97f2ab",
+      "manaCost": "{2}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Nonwhite creatures get -1/-1 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:-1/-1:creature nonwhite"
+      ]
+    },
+    {
+      "name": "Holy Strength",
+      "oracleId": "9357de36-f8be-4f49-b2c8-9fe9eaf82b07",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +1/+2.",
+      "abilities": [
+        "enchanted_pt:+1/+2"
+      ]
+    },
+    {
+      "name": "Howl from Beyond",
+      "oracleId": "403cf6ae-48a9-4ea9-894e-7135cfca4e1b",
+      "manaCost": "{X}{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Target creature gets +X/+0 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn:+X/+0:creature"
+      ]
+    },
+    {
+      "name": "Howling Mine",
+      "oracleId": "d26b27db-a567-4631-b4b6-7294222fbdd1",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "At the beginning of each player's draw step, if this artifact is untapped, that player draws an additional card.",
+      "abilities": [
+        "howling_mine"
+      ]
+    },
+    {
+      "name": "Ice Storm",
+      "oracleId": "a0b97e33-2d0c-4800-a9f5-9cd9be651ea8",
+      "manaCost": "{2}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Destroy target land.",
+      "abilities": [
+        "spell:destroy::land"
+      ]
+    },
+    {
+      "name": "Immolation",
+      "oracleId": "9f40ad89-3767-4837-a078-f2dcfaf368df",
+      "manaCost": "{R}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +2/-2.",
+      "abilities": [
+        "enchanted_pt:+2/-2"
+      ]
+    },
+    {
+      "name": "Island",
+      "oracleId": "b2c6aa39-2d2a-459c-a555-fb48ba993373",
+      "manaCost": "",
+      "typeLine": "Basic Land — Island",
+      "colors": [],
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Jasmine Boreal",
+      "oracleId": "942407bf-862a-4a0b-b19d-b9f8ee833026",
+      "manaCost": "{3}{G}{W}",
+      "typeLine": "Legendary Creature — Human",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "4",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Jerrard of the Closed Fist",
+      "oracleId": "fd20576d-4abe-4af8-ac53-ab9356593fe7",
+      "manaCost": "{3}{R}{G}{G}",
+      "typeLine": "Legendary Creature — Human Knight",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "6",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Jump",
+      "oracleId": "f7518456-45ed-41d4-bd3c-5aacea28eb35",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Target creature gains flying until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn:flying:creature"
+      ]
+    },
+    {
+      "name": "Keepers of the Faith",
+      "oracleId": "6ddc1256-a166-464f-8136-bd111cba6327",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "3",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Lady Orca",
+      "oracleId": "fcae9e87-50af-46b4-ab48-42ed92985e10",
+      "manaCost": "{5}{B}{R}",
+      "typeLine": "Legendary Creature — Demon",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "power": "7",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Lightning Bolt",
+      "oracleId": "4457ed35-7c10-48c8-9776-456485fdf070",
+      "manaCost": "{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Lightning Bolt deals 3 damage to any target.",
+      "abilities": [
+        "spell:damage:3:any"
+      ]
+    },
+    {
+      "name": "Llanowar Elves",
+      "oracleId": "68954295-54e3-4303-a6bc-fc4547a4e3a3",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Elf Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Add {G}.",
+      "abilities": [
+        "mana_tap:G"
+      ]
+    },
+    {
+      "name": "Marsh Gas",
+      "oracleId": "08ae9f91-48c8-4721-a82d-063defc1b727",
+      "manaCost": "{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "All creatures get -2/-0 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:-2/-0:creature"
+      ]
+    },
+    {
+      "name": "Mons's Goblin Raiders",
+      "oracleId": "a37159df-f6d7-4db6-85de-0ea77f425993",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Moorish Cavalry",
+      "oracleId": "bccdc42f-9e55-4f8e-a29e-ef39f38add6a",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Creature — Human Knight",
+      "colors": [
+        "W"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Trample",
+      "abilities": [
+        "trample"
+      ]
+    },
+    {
+      "name": "Morale",
+      "oracleId": "8af9d623-efa3-4cbc-a903-aaec32d78b0a",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Attacking creatures get +1/+1 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:+1/+1:creature attacking"
+      ]
+    },
+    {
+      "name": "Moss Monster",
+      "oracleId": "60efa8a2-6903-4756-92fd-29f6ba6ef67a",
+      "manaCost": "{3}{G}{G}",
+      "typeLine": "Creature — Elemental",
+      "colors": [
+        "G"
+      ],
+      "power": "3",
+      "toughness": "6",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Mountain",
+      "oracleId": "a3fb7228-e76b-4e96-a40e-20b5fed75685",
+      "manaCost": "",
+      "typeLine": "Basic Land — Mountain",
+      "colors": [],
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Mox Emerald",
+      "oracleId": "376ee366-e082-402f-b4db-6592fcfcacd2",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add {G}.",
+      "abilities": [
+        "mana_tap:G"
+      ]
+    },
+    {
+      "name": "Mox Jet",
+      "oracleId": "0677f49e-f8bf-4349-af52-2ccde9287c2e",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add {B}.",
+      "abilities": [
+        "mana_tap:B"
+      ]
+    },
+    {
+      "name": "Mox Pearl",
+      "oracleId": "824597b8-c89a-47ec-8526-7efc6e24ef0e",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add {W}.",
+      "abilities": [
+        "mana_tap:W"
+      ]
+    },
+    {
+      "name": "Mox Ruby",
+      "oracleId": "ed85fa82-e4fa-434b-92a8-36b6075708d1",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add {R}.",
+      "abilities": [
+        "mana_tap:R"
+      ]
+    },
+    {
+      "name": "Mox Sapphire",
+      "oracleId": "d5ed1233-df87-4b90-8918-13922ec95249",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add {U}.",
+      "abilities": [
+        "mana_tap:U"
+      ]
+    },
+    {
+      "name": "Ornithopter",
+      "oracleId": "a3a98bc9-caa0-49b7-951c-fe4e4f54e4ba",
+      "manaCost": "{0}",
+      "typeLine": "Artifact Creature — Thopter",
+      "colors": [],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
+      "name": "Pearled Unicorn",
+      "oracleId": "c071be90-0531-40cc-af46-0cbe80c4ddd4",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Unicorn",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Piety",
+      "oracleId": "0c017406-7fc3-4701-93ec-ddb02044c12a",
+      "manaCost": "{2}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Blocking creatures get +0/+3 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:+0/+3:creature blocking"
+      ]
+    },
+    {
+      "name": "Plains",
+      "oracleId": "bc71ebf6-2056-41f7-be35-b2e5c34afa99",
+      "manaCost": "",
+      "typeLine": "Basic Land — Plains",
+      "colors": [],
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Raging Bull",
+      "oracleId": "341680e2-12a8-484f-be09-24dae9dbfaea",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Ox",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Relic Barrier",
+      "oracleId": "90cd8274-3f21-4b78-8910-dcaa5f8fe25d",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Tap target artifact.",
+      "abilities": [
+        "relic_barrier_tap_artifact"
+      ]
+    },
+    {
+      "name": "Righteousness",
+      "oracleId": "3f6b2f76-0364-415e-a6a2-e9e5bf31b745",
+      "manaCost": "{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Target blocking creature gets +7/+7 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn:+7/+7:creature blocking"
+      ]
+    },
+    {
+      "name": "Savannah Lions",
+      "oracleId": "60ba93eb-39e6-4af2-9c66-cd38f72daff2",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Cat",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Scathe Zombies",
+      "oracleId": "e0fefaf0-da20-4d58-8db7-019dba16c780",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Zombie",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Scryb Sprites",
+      "oracleId": "a1f20695-6f08-4d5c-9fba-b0018bee298e",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Faerie",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
+      "name": "Shatter",
+      "oracleId": "84d32e68-72b9-432d-a023-7bc6a26b8ad0",
+      "manaCost": "{1}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy target artifact.",
+      "abilities": [
+        "spell:destroy::artifact"
+      ]
+    },
+    {
+      "name": "Shield Wall",
+      "oracleId": "8148eaa4-6fde-41f2-9b87-ccfc4d8e822f",
+      "manaCost": "{1}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Creatures you control get +0/+2 until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn_all:+0/+2:creature you_control"
+      ]
+    },
+    {
+      "name": "Sinkhole",
+      "oracleId": "5a46ad2a-35b1-4dd5-b7c3-fec36b7c67ab",
+      "manaCost": "{B}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Destroy target land.",
+      "abilities": [
+        "spell:destroy::land"
+      ]
+    },
+    {
+      "name": "Sisters of the Flame",
+      "oracleId": "389a9d46-d3fb-47f0-91cd-f6d487636916",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Human Shaman",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{T}: Add {R}.",
+      "abilities": [
+        "mana_tap:R"
+      ]
+    },
+    {
+      "name": "Sivitri Scarzam",
+      "oracleId": "333cc91b-01ab-4491-a993-d8304fc382c6",
+      "manaCost": "{5}{U}{B}",
+      "typeLine": "Legendary Creature — Human",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "6",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Sol Ring",
+      "oracleId": "6ad8011d-3471-4369-9d68-b264cc027487",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add {C}{C}.",
+      "abilities": [
+        "mana_tap:CC"
+      ]
+    },
+    {
+      "name": "Squire",
+      "oracleId": "aa6cdcc7-f5ea-47bf-9448-1c63e36b18d1",
+      "manaCost": "{1}{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Stone Rain",
+      "oracleId": "6e880df6-fc00-43d2-a9c8-f575f40b78c6",
+      "manaCost": "{2}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy target land.",
+      "abilities": [
+        "spell:destroy::land"
+      ]
+    },
+    {
+      "name": "Stone-Throwing Devils",
+      "oracleId": "124c8663-21f3-4cd8-a060-9d04be35c43f",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Devil",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "First strike",
+      "abilities": [
+        "first_strike"
+      ]
+    },
+    {
+      "name": "Stream of Life",
+      "oracleId": "9eb2912d-2130-49f2-9529-b58fa5a97a15",
+      "manaCost": "{X}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Target player gains X life.",
+      "abilities": [
+        "spell:gain_life:X:player"
+      ]
+    },
+    {
+      "name": "Swamp",
+      "oracleId": "56719f6a-1a6c-4c0a-8d21-18f7d7350b68",
+      "manaCost": "",
+      "typeLine": "Basic Land — Swamp",
+      "colors": [],
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Swords to Plowshares",
+      "oracleId": "b1544f21-7e98-461b-aed5-e748b0168c52",
+      "manaCost": "{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Exile target creature. Its controller gains life equal to its power.",
+      "abilities": [
+        "spell:exile_controller_gains_power::creature"
+      ]
+    },
+    {
+      "name": "Terror",
+      "oracleId": "b81f041d-98db-4408-9472-c483e4a502bc",
+      "manaCost": "{1}{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
+      "abilities": [
+        "spell:destroy::creature nonartifact nonblack"
+      ]
+    },
+    {
+      "name": "The Lady of the Mountain",
+      "oracleId": "3ef03975-0f46-43aa-b461-bd3b6f5d4613",
+      "manaCost": "{4}{R}{G}",
+      "typeLine": "Legendary Creature — Giant",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Transmutation",
+      "oracleId": "72a75113-4ddf-460d-8d9b-03931c2788da",
+      "manaCost": "{1}{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Switch target creature's power and toughness until end of turn.",
+      "abilities": [
+        "spell:until_end_of_turn:switch:creature"
+      ]
+    },
+    {
+      "name": "Unholy Strength",
+      "oracleId": "090d88a9-7f2d-4bd1-a30a-7c48d05068be",
+      "manaCost": "{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +2/+1.",
+      "abilities": [
+        "enchanted_pt:+2/+1"
+      ]
+    },
+    {
+      "name": "Unsummon",
+      "oracleId": "837182db-1bf3-4a2c-bd01-1af9d9873561",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Return target creature to its owner's hand.",
+      "abilities": [
+        "spell:return_to_hand::creature"
+      ]
+    },
+    {
+      "name": "Wall of Air",
+      "oracleId": "b2d3da40-e2f7-4480-9da9-33019d6f4071",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "5",
+      "oracleText": "Defender, flying (This creature can't attack, and it can block creatures with flying.)",
+      "abilities": [
+        "defender",
+        "flying"
+      ]
+    },
+    {
+      "name": "Wall of Ice",
+      "oracleId": "1945e165-7636-4727-89ba-3811251ef175",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "7",
+      "oracleText": "Defender (This creature can't attack.)",
+      "abilities": [
+        "defender"
+      ]
+    },
+    {
+      "name": "Wall of Spears",
+      "oracleId": "ed836d84-ff1e-4af8-b4b8-314569b3faec",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Wall",
+      "colors": [],
+      "power": "2",
+      "toughness": "3",
+      "oracleText": "Defender (This creature can't attack.)\nFirst strike",
+      "abilities": [
+        "defender",
+        "first_strike"
+      ]
+    },
+    {
+      "name": "Wall of Stone",
+      "oracleId": "cd4cadb4-3156-49bd-b36e-12ba5c85938b",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "8",
+      "oracleText": "Defender (This creature can't attack.)",
+      "abilities": [
+        "defender"
+      ]
+    },
+    {
+      "name": "Wall of Swords",
+      "oracleId": "eb098958-50d3-4476-ba74-382033703ff9",
+      "manaCost": "{3}{W}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "W"
+      ],
+      "power": "3",
+      "toughness": "5",
+      "oracleText": "Defender (This creature can't attack.)\nFlying",
+      "abilities": [
+        "defender",
+        "flying"
+      ]
+    },
+    {
+      "name": "Wall of Wood",
+      "oracleId": "aa5e6894-8c97-46f8-a0fd-07c6db51e9a7",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "3",
+      "oracleText": "Defender (This creature can't attack.)",
+      "abilities": [
+        "defender"
+      ]
+    },
+    {
+      "name": "War Mammoth",
+      "oracleId": "b2a8fcf9-2ec2-40a9-9955-90f8605b11a3",
+      "manaCost": "{3}{G}",
+      "typeLine": "Creature — Elephant",
+      "colors": [
+        "G"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Trample",
+      "abilities": [
+        "trample"
+      ]
+    },
+    {
+      "name": "Water Elemental",
+      "oracleId": "c470fbe1-0538-46ec-8741-3143f5e78af8",
+      "manaCost": "{3}{U}{U}",
+      "typeLine": "Creature — Elemental",
+      "colors": [
+        "U"
+      ],
+      "power": "5",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Weakness",
+      "oracleId": "f07a24c0-bf3c-4733-9473-c6be3b16950e",
+      "manaCost": "{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets -2/-1.",
+      "abilities": [
+        "enchanted_pt:-2/-1"
+      ]
+    },
+    {
+      "name": "Winter Orb",
+      "oracleId": "1dcbd583-3388-4b34-a7cd-131648aa6abd",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+      "abilities": [
+        "winter_orb"
+      ]
+    },
+    {
+      "name": "Yotian Soldier",
+      "oracleId": "645571f1-a775-4834-8b79-8852d38c9587",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Soldier",
+      "colors": [],
+      "power": "1",
+      "toughness": "4",
+      "oracleText": "Vigilance",
+      "abilities": [
+        "vigilance"
+      ]
+    }
+  ]
+}
