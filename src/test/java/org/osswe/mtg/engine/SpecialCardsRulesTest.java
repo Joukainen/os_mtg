@@ -606,12 +606,14 @@ class SpecialCardsRulesTest extends CardRulesTest {
         PlayerId first = sequencer.pendingChoice(state).orElseThrow().playerId();
         state = choose(state, option(state, "Mulligan"));
         state = choose(state, option(state, "Keep"));
+        assertEquals(first, sequencer.pendingChoice(state).orElseThrow().playerId());
+        state = choose(state, option(state, "Keep"));
         PendingChoice bottom = sequencer.pendingChoice(state).orElseThrow();
         assertEquals(ChoiceKind.PUT_ON_BOTTOM, bottom.kind());
         assertEquals(first, bottom.playerId());
         assertEquals(7, bottom.options().size());
         UUID card = bottom.options().getFirst();
-        state = keepBoth(choose(state, card));
+        state = choose(state, card);
         assertEquals(6, state.players().get(first).hand().size());
         assertEquals(card, state.players().get(first).library().getLast());
     }

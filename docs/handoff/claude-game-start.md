@@ -15,8 +15,9 @@ A game can be started from two real decks:
 4. `pendingDecision` tells who must decide, and what: `KEEP_OR_MULLIGAN` or `PUT_ON_BOTTOM`. The answers are `keep`, `mulligan` and `putOnBottom`.
 5. `finish` returns the state for `RulesSequencer.start`. It refuses while a decision remains.
 
-Mulligans follow CR 103.5: the starting player declares first, nobody gets a new hand before both have declared,
-and each mulligan draws seven cards and puts one more card on the bottom than the last.
+Mulligans follow CR 103.5 with one house rule. The starting player declares first, nobody gets a new hand before both have
+declared, and each mulligan draws seven cards. The house rule, decided by the project owner on 2026-12-21: the player sees
+the seven cards and chooses to keep or mulligan first, and puts one card for each mulligan on the bottom only after keeping.
 The starting player's first draw step was already skipped by the sequencer.
 
 `GameOpening.table()` is an ordinary `GameState`, so `PlayerViewFactory` can show the opening hands without revealing the opponent's cards.
@@ -34,6 +35,6 @@ The development login itself is unchanged, so do not expose this build publicly.
 
 ## Known limitations
 
-- **Not verified:** which mulligan rule Swedish Old School events use. The current official rule is implemented. The project owner should confirm it.
+- **Not verified:** which mulligan rule Swedish Old School events use. The game uses the project owner's rule above.
 - Banned and restricted lists, sideboards and best-of-three matches are not implemented.
 - The server does not start games yet. That is the next step.

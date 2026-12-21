@@ -27,7 +27,8 @@ Names, costs, types and Oracle texts come from the same Scryfall bulk data as be
 - `js/app.js` can answer all of them. `renderChoice` handles every choice that is a list, so a new kind does not stop a game.
 - `blackjack` has the name of the flipped card in `card`. In gentleman blackjack the other player's cards are `?`, without a
   total, until that player stands or goes over 21. The server never sends them earlier, so the client has nothing to hide.
-- `index.html` got one panel for revealed and exiled cards. The design is otherwise unchanged and belongs to the GUI work.
+- `index.html` got one panel for revealed and exiled cards. `app.css` got one rule that keeps the choices on the screen, and the
+  turn field says whose turn it is. The design is otherwise unchanged and belongs to the GUI work.
 
 ## Security
 

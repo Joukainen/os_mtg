@@ -140,3 +140,6 @@ body { min-height: 100%; }
 
 /* A long rules text must not squeeze the name away. */
 .card-name,.card-type{flex-shrink:0}
+
+/* What you must decide is always on the screen, also when the table is higher than the window. */
+.decision-dock{position:sticky;bottom:0;z-index:5;max-height:45dvh;overflow-y:auto;box-shadow:0 -8px 20px #0008}

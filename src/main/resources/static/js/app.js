@@ -290,7 +290,7 @@ function renderGame(view, events = [], previous = null) {
   $("lobby").hidden = true;
   $("game").hidden = false;
   $("match-meta").textContent = `GAME ${view.gameId.slice(0, 8)} · REV ${view.revision}${view.subgame ? ` · SHAHRAZAD SUBGAME ${view.subgame}` : ""}`;
-  $("turn-value").textContent = view.turn;
+  $("turn-value").textContent = `${view.turn} · ${view.activePlayer === view.you ? "YOURS" : "OPPONENT"}`;
   $("step-value").textContent = view.step || "—";
   $("phase-value").textContent = view.phase;
   $("priority-value").textContent = !view.waitingFor ? "—" : view.waitingFor === view.you ? "YOU" : "OPPONENT";
@@ -420,7 +420,7 @@ function renderDecision(decision, view) {
   state.pendingAction = null;
   state.selected.clear();
   if (!decision) {
-    root.textContent = view.phase === "FINISHED" ? "The game is over." : "Waiting for the opponent…";
+    root.textContent = view.phase === "FINISHED" ? "The game is over." : `${whoStarts(view)}Waiting for the opponent…`;
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
     $("pass-turn-button").disabled = true;
@@ -433,8 +433,13 @@ function renderDecision(decision, view) {
   heading.textContent = choiceTitles[decision.kind] || decision.kind.replaceAll("_", " ");
   root.append(heading);
   if (decision.kind === "KEEP_OR_MULLIGAN") {
+    const taken = view.players[0].mulligans, cards = count => `${count} card${count === 1 ? "" : "s"}`;
+    addHint(root, `${whoStarts(view)}${taken ? `If you keep, you choose ${cards(taken)} to put on the bottom of your library. ` : ""}`
+      + `A mulligan gives you seven new cards, and ${cards(taken + 1)} to put on the bottom when you keep.`);
     addActionButton(root, "Keep hand", () => decide({ action: "KEEP" }));
     addActionButton(root, "Mulligan", () => decide({ action: "MULLIGAN" }));
+    // In a low window the hand is below the table, and it is what the choice is about.
+    document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
     addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
     for (const action of decision.actions || []) renderLegalAction(root, action);
@@ -447,6 +452,11 @@ function renderDecision(decision, view) {
   } else {
     renderChoice(root, decision, view);
   }
+}
+
+/** Said while the opening hands are chosen, when nothing else on the table shows it. */
+function whoStarts(view) {
+  return view.phase !== "OPENING_HANDS" ? "" : view.activePlayer === view.you ? "You start. " : "Your opponent starts. ";
 }
 
 function addHint(root, text) {

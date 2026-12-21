@@ -54,8 +54,8 @@ The exact fields are in `GameView.java`. The most important ones:
 
 | `kind` | Use | Answer |
 |---|---|---|
-| `KEEP_OR_MULLIGAN` | | `{"action": "KEEP"}` or `{"action": "MULLIGAN"}` |
-| `PUT_ON_BOTTOM` | choose `minimum` of `options` | `{"action": "PUT_ON_BOTTOM", "cards": [...]}`; the last card ends up lowest |
+| `KEEP_OR_MULLIGAN` | asked again for each new hand of seven cards; `mulligans` of the player says how many cards must be put back after `KEEP` | `{"action": "KEEP"}` or `{"action": "MULLIGAN"}` |
+| `PUT_ON_BOTTOM` | after `KEEP`, one card for each mulligan: choose `minimum` of `options` | `{"action": "PUT_ON_BOTTOM", "cards": [...]}`; the last card ends up lowest |
 | `PRIORITY` | `actions` | `{"action": "PASS"}` or one of the actions below |
 | `DECLARE_ATTACKERS`, `DISCARD_TO_HAND_SIZE`, `LEGEND_RULE`, `UNTAP_ONE_LAND` | choose `minimum` to `maximum` of `options` | `{"action": "CHOOSE", "cards": [...]}` |
 | `SEARCH_LIBRARY` | choose one of `options`; `cards` shows them, sorted by name | `{"action": "CHOOSE", "cards": [...]}` |
