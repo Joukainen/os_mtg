@@ -32,6 +32,24 @@ class SuggestedActionsTests(unittest.TestCase):
         rows = [{"number": 3, "head": "feature", "base": "main", "ci_state": "success"}]
         self.assertEqual(agent.suggested_actions(rows), [])
 
+
+    def test_branch_tree_inventory_counts_source_categories(self):
+        pr = {"number": 42, "head": "feature-x", "head_sha": "abc123"}
+        tree = {"tree": [
+            {"path": "docs/PROTOCOL.md", "type": "blob"},
+            {"path": "pom.xml", "type": "blob"},
+            {"path": "src/main/java/A.java", "type": "blob"},
+            {"path": "src/test/java/ATest.java", "type": "blob"},
+            {"path": "src/main/resources/static/app.js", "type": "blob"},
+            {"path": "src/main/java", "type": "tree"},
+        ]}
+        result = agent.summarize_branch_tree(pr, tree)
+        self.assertEqual(result["path_count"], 5)
+        self.assertEqual(result["java_count"], 1)
+        self.assertEqual(result["test_count"], 1)
+        self.assertEqual(result["static_count"], 1)
+        self.assertIn("docs/PROTOCOL.md", result["markers"])
+
     def test_project_map_labels_missing_prs(self):
         lines = agent.render_project_map([{"number": 15, "head": "network"}])
         rendered = "\n".join(lines)
