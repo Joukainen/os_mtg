@@ -1,99 +1,61 @@
-# GUI architecture and first client milestone
+# Browser GUI architecture
 
-## Ownership and scope
+## Ownership and boundary
 
-ChatGPT owns the browser client, its visual system, client-side rendering/state, and frontend documentation/tests. Claude retains ownership of the existing Java `engine`, `game`, and `network` production packages. The GUI work must not edit those packages.
+ChatGPT owns the browser GUI, visual system, client-side rendering/state and frontend documentation/tests. Claude owns Java production code in `engine`, `game` and `network`, including authentication/security and the authoritative game model.
 
-The backend is authoritative. The browser may render state and collect player intent, but it must never independently decide whether a play, target, mana payment, attack, block, damage assignment, or priority action is legal.
+The backend remains authoritative. The browser renders only the authenticated player's authorized view and must not infer hidden opponent information or implement rules legality.
 
-## Current repository facts (2026-12-21)
+## Current client
 
-Inspected on `feat/claude-card-catalog`:
-- Java 21 / Spring Boot application.
-- WebSocket endpoint is configured at `/ws/games`.
-- Client envelope: `ClientCommand(type, commandId, gameId, expectedRevision, payload)`.
-- Server envelope: `ServerMessage(type, commandId, gameId, revision, code, message, payload)`.
-- `PlayerView` provides gameId, revision, viewerId, activePlayerId, step, player summaries, own hand, battlefield by controller, graveyard by owner, and public stack.
-- `VisibleCard` currently exposes instanceId, oracleId, name, typeLine, tapped, and markedDamage.
-- `GameCommandDispatcher` currently supports PING only. All game-changing commands return COMMAND_NOT_IMPLEMENTED.
-- `GameWebSocketHandler` returns one response to each incoming command. There is not yet a server-pushed game snapshot/event stream.
-- No committed browser frontend exists in this branch.
+The first client is a dependency-free HTML/CSS/vanilla JavaScript preview served as static resources. It is explicitly labelled PREVIEW / NOT CONNECTED. The current dispatcher supports PING only; this is not a playable client.
 
-Therefore the first milestone is a presentation shell and a transport boundary, not a playable client. The preview fixture is deterministic sample data and is explicitly labelled as disconnected preview. It is not a game simulator.
+## Card data and identity
 
-## Product goals
+- `CardDefinition` is Oracle-level logical card data; `CardPrinting` is the printing-specific record.
+- The card resource files under `src/main/resources/cards/` are the source for the preview catalog's names, type lines, power/toughness and available Oracle text.
+- The preview must not invent, paraphrase or reconstruct missing rules text. If a card has no Oracle-text entry in the current resource files, show no rules text and state that the source text is unavailable in the inspector.
+- Every rendered card object has a stable `instanceId`, unique per card instance in the fixture. DOM identity is `card-{instanceId}` and `data-card-instance-id` mirrors it. This identity is deliberately separate from card name/oracle identity and is the future animation key across zones.
+- When live snapshots are introduced, the server-provided card-instance identity must be used. The client must not generate replacement IDs on each render.
 
-1. Desktop-first 1v1 Old School battlefield with responsive fallback.
-2. Clear card identity and state at a glance: tapped, damage, attacking/blocking, selected/targeted, summoning sickness when the server supplies it.
-3. Hand, stack, phase/step, priority, life totals, graveyard and public zones are first-class UI areas.
-4. Every meaningful action must originate from a server-provided legal-action/decision model; UI only submits a choice.
-5. Player-specific information boundary: opponent hand/library identities must never be delivered or rendered.
-6. Rules/developer inspector is available without cluttering normal play.
+## Printing images
 
-## Visual layout
+The long-term card face should use the exact Old School printing selected by the server/deck data, not a current printing selected by name. `CardPrinting` is the printing-level source of set code, collector number, Scryfall identity and image URI. The Oracle-level `CardDefinition` must not be used to select a printing image.
 
-- Top opponent strip: name, life, poison, hand/library counts.
-- Upper battlefield: opponent permanents.
-- Center rail: phase/step, priority, pending decision, stack.
-- Lower battlefield: local permanents.
-- Bottom hand rail: local hand, card hover/selection inspector.
-- Side drawer: event history, graveyard, card detail, and optional developer inspector.
+For a later image milestone:
+1. Resolve eligible printings using Scryfall data and match the exact set and collector number.
+2. Use only image URIs returned by the printing record/API; do not construct image URLs from card names or guessed identifiers.
+3. Keep any development image cache outside version control (for example `data/images/cache/<set>/<scryfallId>.<ext>`). A local cache does not itself grant redistribution rights.
+4. Preserve the complete card frame, artist and copyright line. Do not crop, stretch, recolor, filter, obscure credits or overlay UI on the scan.
+5. A missing image must use a clearly labelled fallback; do not present generated artwork as a genuine card scan.
+6. Confirm applicable source terms and image redistribution rights before public distribution. The repository's AGPL code license does not grant rights to Wizards card art or card scans.
 
-Cards should be represented as semantic DOM elements, not canvas-only drawings, so keyboard navigation, text selection, scaling and responsive layout remain possible. Tapped cards rotate visually, but their layout box must remain stable. Card click/keyboard activation must be equivalent; drag-and-drop is optional convenience, never the only input path.
+The current preview has no verified printing IDs or image URIs, so it intentionally does not fabricate image links.
 
-## Client architecture
+## Responsive layout
 
-```text
-Browser UI
-  ├── View components (battlefield, card, hand, stack, status, inspector)
-  ├── Client store (latest authorized snapshot + transient selections)
-  ├── Decision UI (renders server-provided legal choices)
-  └── Transport adapter
-        └── WebSocket / JSON
-              └── Spring server (authoritative)
-```
-
-Suggested modules when the client grows:
-- `protocol.js`: runtime validation and protocol types.
-- `transport.js`: connect/reconnect, command IDs, correlation, revision checks.
-- `store.js`: immutable authorized snapshot and transient UI state.
-- `render.js`: pure DOM rendering from state.
-- `interactions.js`: selection and decision submission only.
-- `inspector.js`: optional diagnostic projection.
-
-Keep the first implementation dependency-free (HTML, CSS, vanilla JavaScript). Avoid a framework until the UI complexity or team decision justifies one.
+The hand is a persistent bottom zone within the viewport layout. Battlefield rows scroll horizontally rather than shrinking cards below their readable minimum width. Card names, type lines and rules text use larger minimum font sizes at desktop and mobile breakpoints.
 
 ## Proposed protocol evolution (coordinate with Claude; not implemented here)
 
-The current DTOs are a useful start but need an explicit client contract:
 - Server pushes `GAME_SNAPSHOT` after join/reconnect and `GAME_UPDATE` after accepted commands.
 - Snapshot payload contains the existing player-safe `PlayerView`, plus explicit phase/step display metadata if needed.
 - Server exposes `availableDecisions` / `legalActions` scoped to the authenticated viewer. These are authoritative options, not client-computed legality.
 - Each command includes `commandId`, `gameId`, `expectedRevision`, and a typed payload. Server rejects stale revisions and unauthorized/illegal choices.
 - Responses distinguish `COMMAND_ACCEPTED`, `COMMAND_REJECTED`, `GAME_SNAPSHOT`, and `GAME_UPDATE`; errors are correlated by commandId.
 - Reconnect obtains a fresh authorized snapshot; client does not replay stale commands automatically.
+- Each `GAME_UPDATE` should include an ordered, viewer-authorized event list together with the new snapshot. Snapshot diffs alone are insufficient for reliable animation.
 - Never include hidden opponent hand/library card identities in a player view, debug event, or error payload.
 
-Candidate command families (names are provisional, not existing API):
-- `PLAY_LAND`
-- `CAST_SPELL`
-- `ACTIVATE_MANA_ABILITY`
-- `PASS_PRIORITY`
-- `DECLARE_ATTACKERS`
-- `DECLARE_BLOCKERS`
-- `ASSIGN_COMBAT_DAMAGE`
-- `MAKE_CHOICE`
-
-Do not implement these names in the client until server-side handlers and payload schemas are agreed. A decision-driven generic command may ultimately be safer than a growing collection of UI-specific command types.
+Claude has identified that event payloads need sufficient information for animation (for example source, target and amount where authorized), and that `PlayerView` / `VisibleCard` will need richer combat and pending-choice data. These are backend-owned changes.
 
 ## Delivery milestones
 
-### G0 — Shell (this PR)
-- Responsive battlefield composition.
-- Card component and card inspector.
-- Player status, phase rail, stack, hand, event panel.
-- Clearly labelled deterministic preview fixture.
-- No gameplay actions, no fake engine, no backend changes.
+### G0 — Shell
+- Responsive battlefield composition, inspector and persistent hand.
+- Stable per-instance DOM identity.
+- Preview data uses card resource data and only source-backed rules text.
+- No gameplay actions or backend changes.
 
 ### G1 — Protocol handshake
 - Agree snapshot, update, legal-decision and error payloads with Claude.
@@ -113,21 +75,13 @@ Do not implement these names in the client until server-side handlers and payloa
 - Reconnect, error states and accessibility.
 
 ### G4 — Polish
-- Animations, sound, deck selection, lobby, reconnect UX, optional developer inspector.
+- Animations, sound, deck selection, lobby and reconnect UX.
 
-## Acceptance criteria for G0
+## Verification record for this PR update
 
-- Static page is served by Spring Boot from `/index.html` when run from this branch.
-- No external runtime dependencies or network calls.
-- Preview mode is clearly visible at all times.
-- No button claims to execute a real game action.
-- Cards are keyboard-focusable and expose readable names/text.
-- Layout remains usable at 1280px desktop and narrow mobile widths.
-- No Java source, engine, game or network package is modified.
-
-## Known limitations
-
-- G0 does not connect to a live game; server dispatch currently supports PING only.
-- The current `VisibleCard` does not expose full Oracle text, power/toughness, counters, combat assignment or derived keywords. The client must not guess these.
-- `PlayerView` currently has no exile, library top card, pending choice, legal action or event-history fields.
-- No browser automation framework is configured. Manual smoke checks are documented in the PR.
+- Reviewed Claude's PR #13 comment and implemented findings 2–5.
+- Source inspection: `card-data.json`, `ability-keys.json`, `creature-ability-keys.json` and `until-end-of-turn-ability-keys.json` on `feat/claude-card-catalog`.
+- Static source checks: fixture names are present in the catalog; displayed rules text is copied from the card resource Oracle-text entries; each fixture instance has a unique stable ID.
+- Responsive CSS was updated for the 1280px desktop and 375px mobile targets.
+- **Not tested in a running browser at 1280x900 or 375x812 in this environment.** No browser automation/runtime is available through the current GitHub editing connection. No claim of visual verification is made.
+- `mvn verify` was not run. Claude owns the login/security fix (finding 1), which is intentionally untouched.
