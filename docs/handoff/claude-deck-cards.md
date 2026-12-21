@@ -26,6 +26,7 @@ Scryfall bulk data that `feat/scryfall-alpha-the-dark-inventory` was built from.
 - `USE_ABILITY` can now have an empty `targets` list (Library of Alexandria).
 - `CAST` can target a card in a graveyard (Regrowth).
 - `js/app.js` got the smallest changes that make these choices possible. The look is unchanged.
+- The deck list field grows with the list, counts the cards, and selects the example list when it is clicked.
 
 ## Known limitations
 

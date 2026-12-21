@@ -115,6 +115,19 @@ function handleMessage(message) {
   }
 }
 
+/** Makes the field as tall as the list, and says how many cards were read. */
+function updateDeckField() {
+  const field = $("deck-list");
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  let status;
+  try {
+    const total = Object.values(parseDeckList(field.value, state.catalog.keys())).reduce((sum, count) => sum + count, 0);
+    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards. Ready to play.`;
+  } catch (error) { status = error.message; }
+  $("deck-status").textContent = status;
+}
+
 function deckPayload() {
   const deck = parseDeckList($("deck-list").value, state.catalog.keys());
   if (!deck || Array.isArray(deck) || typeof deck !== "object") throw new Error("Deck must be a JSON object of card names and copy counts.");
@@ -595,6 +608,11 @@ async function initialize() {
   }
   state.catalog = new Map(payload.cards.map(card => [card.name, card]));
   if (state.catalog.size !== payload.cards.length) throw new Error("Card catalog contains duplicate names.");
+  const deckField = $("deck-list");
+  deckField.addEventListener("input", updateDeckField);
+  // The example is selected, so that a pasted list replaces it instead of being added to it.
+  deckField.addEventListener("click", () => { if (deckField.value === defaultDeck) deckField.select(); });
+  updateDeckField();
   $("create-game").addEventListener("click", createGame);
   $("join-game").addEventListener("click", joinGame);
   $("inspector-toggle").addEventListener("click", () => {
