@@ -418,9 +418,9 @@ function renderCards(root, cards, zone, previousElements) {
 
 function renderBattlefieldCards(root, cards, side) {
   const groups = [
-    { key: "creatures", label: "Creatures", match: card => /\\bCreature\\b/i.test(card.typeLine || "") },
-    { key: "noncreatures", label: "Artifacts & enchantments", match: card => /\\bArtifact\\b|\\bEnchantment\\b/i.test(card.typeLine || "") },
-    { key: "lands", label: "Lands", match: card => /\\bLand\\b/i.test(card.typeLine || "") },
+    { key: "creatures", label: "Creatures", match: card => /\bCreature\b/i.test(card.typeLine || "") },
+    { key: "noncreatures", label: "Artifacts & enchantments", match: card => /\bArtifact\b|\bEnchantment\b/i.test(card.typeLine || "") },
+    { key: "lands", label: "Lands", match: card => /\bLand\b/i.test(card.typeLine || "") },
     { key: "other", label: "Other permanents", match: () => true }
   ];
   const assigned = new Set();
