@@ -2,161 +2,225 @@
   {
     "name": "Mox Pearl",
     "oracleText": "{T}: Add {W}.",
-    "abilities": ["mana_tap:W"]
+    "abilities": [
+      "mana_tap:W"
+    ]
   },
   {
     "name": "Mox Sapphire",
     "oracleText": "{T}: Add {U}.",
-    "abilities": ["mana_tap:U"]
+    "abilities": [
+      "mana_tap:U"
+    ]
   },
   {
     "name": "Mox Jet",
     "oracleText": "{T}: Add {B}.",
-    "abilities": ["mana_tap:B"]
+    "abilities": [
+      "mana_tap:B"
+    ]
   },
   {
     "name": "Mox Ruby",
     "oracleText": "{T}: Add {R}.",
-    "abilities": ["mana_tap:R"]
+    "abilities": [
+      "mana_tap:R"
+    ]
   },
   {
     "name": "Mox Emerald",
     "oracleText": "{T}: Add {G}.",
-    "abilities": ["mana_tap:G"]
+    "abilities": [
+      "mana_tap:G"
+    ]
   },
   {
     "name": "Black Lotus",
     "oracleText": "{T}, Sacrifice this artifact: Add three mana of any one color.",
-    "abilities": ["mana_tap_sacrifice:WWW|UUU|BBB|RRR|GGG"]
+    "abilities": [
+      "mana_tap_sacrifice:WWW|UUU|BBB|RRR|GGG"
+    ]
   },
   {
     "name": "Sol Ring",
     "oracleText": "{T}: Add {C}{C}.",
-    "abilities": ["mana_tap:CC"]
+    "abilities": [
+      "mana_tap:CC"
+    ]
   },
   {
     "name": "Llanowar Elves",
     "oracleText": "{T}: Add {G}.",
-    "abilities": ["mana_tap:G"]
+    "abilities": [
+      "mana_tap:G"
+    ]
   },
   {
     "name": "Lightning Bolt",
     "oracleText": "Lightning Bolt deals 3 damage to any target.",
-    "abilities": ["spell:damage:3:any"]
+    "abilities": [
+      "spell:damage:3:any"
+    ]
   },
   {
     "name": "Ancestral Recall",
     "oracleText": "Target player draws three cards.",
-    "abilities": ["spell:draw:3:player"]
+    "abilities": [
+      "spell:draw:3:player"
+    ]
   },
   {
     "name": "Counterspell",
     "oracleText": "Counter target spell.",
-    "abilities": ["spell:counter::spell"]
+    "abilities": [
+      "spell:counter::spell"
+    ]
   },
   {
     "name": "Dark Ritual",
     "oracleText": "Add {B}{B}{B}.",
-    "abilities": ["spell:add_mana:BBB:"]
+    "abilities": [
+      "spell:add_mana:BBB:"
+    ]
   },
   {
     "name": "Disenchant",
     "oracleText": "Destroy target artifact or enchantment.",
-    "abilities": ["spell:destroy::artifact|enchantment"]
+    "abilities": [
+      "spell:destroy::artifact|enchantment"
+    ]
   },
   {
     "name": "Terror",
     "oracleText": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
-    "abilities": ["spell:destroy::creature nonartifact nonblack"]
+    "abilities": [
+      "spell:destroy::creature nonartifact nonblack"
+    ]
   },
   {
     "name": "Swords to Plowshares",
     "oracleText": "Exile target creature. Its controller gains life equal to its power.",
-    "abilities": ["spell:exile_controller_gains_power::creature"]
+    "abilities": [
+      "spell:exile_controller_gains_power::creature"
+    ]
   },
   {
     "name": "Unsummon",
     "oracleText": "Return target creature to its owner's hand.",
-    "abilities": ["spell:return_to_hand::creature"]
+    "abilities": [
+      "spell:return_to_hand::creature"
+    ]
   },
   {
     "name": "Stone Rain",
     "oracleText": "Destroy target land.",
-    "abilities": ["spell:destroy::land"]
+    "abilities": [
+      "spell:destroy::land"
+    ]
   },
   {
     "name": "Sinkhole",
     "oracleText": "Destroy target land.",
-    "abilities": ["spell:destroy::land"]
+    "abilities": [
+      "spell:destroy::land"
+    ]
   },
   {
     "name": "Ice Storm",
     "oracleText": "Destroy target land.",
-    "abilities": ["spell:destroy::land"]
+    "abilities": [
+      "spell:destroy::land"
+    ]
   },
   {
     "name": "Shatter",
     "oracleText": "Destroy target artifact.",
-    "abilities": ["spell:destroy::artifact"]
+    "abilities": [
+      "spell:destroy::artifact"
+    ]
   },
   {
     "name": "Boomerang",
     "oracleText": "Return target permanent to its owner's hand.",
-    "abilities": ["spell:return_to_hand::permanent"]
+    "abilities": [
+      "spell:return_to_hand::permanent"
+    ]
   },
   {
     "name": "Desert Twister",
     "oracleText": "Destroy target permanent.",
-    "abilities": ["spell:destroy::permanent"]
+    "abilities": [
+      "spell:destroy::permanent"
+    ]
   },
   {
     "name": "Stream of Life",
     "oracleText": "Target player gains X life.",
-    "abilities": ["spell:gain_life:X:player"]
+    "abilities": [
+      "spell:gain_life:X:player"
+    ]
   },
   {
     "name": "Braingeyser",
     "oracleText": "Target player draws X cards.",
-    "abilities": ["spell:draw:X:player"]
+    "abilities": [
+      "spell:draw:X:player"
+    ]
   },
   {
     "name": "Holy Strength",
-    "oracleText": "Enchanted creature gets +1/+2.",
-    "abilities": ["enchanted_pt:+1/+2"]
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+2.",
+    "abilities": [
+      "enchanted_pt:+1/+2"
+    ]
   },
   {
     "name": "Unholy Strength",
-    "oracleText": "Enchanted creature gets +2/+1.",
-    "abilities": ["enchanted_pt:+2/+1"]
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+1.",
+    "abilities": [
+      "enchanted_pt:+2/+1"
+    ]
   },
   {
     "name": "Weakness",
-    "oracleText": "Enchanted creature gets -2/-1.",
-    "abilities": ["enchanted_pt:-2/-1"]
+    "oracleText": "Enchant creature\nEnchanted creature gets -2/-1.",
+    "abilities": [
+      "enchanted_pt:-2/-1"
+    ]
   },
   {
     "name": "Divine Transformation",
-    "oracleText": "Enchanted creature gets +3/+3.",
-    "abilities": ["enchanted_pt:+3/+3"]
+    "oracleText": "Enchant creature\nEnchanted creature gets +3/+3.",
+    "abilities": [
+      "enchanted_pt:+3/+3"
+    ]
   },
   {
     "name": "Immolation",
     "oracleText": "Enchant creature\nEnchanted creature gets +2/-2.",
-    "abilities": ["enchanted_pt:+2/-2"]
+    "abilities": [
+      "enchanted_pt:+2/-2"
+    ]
   },
   {
     "name": "Winter Orb",
-    "oracleText": "As long as Winter Orb is untapped, players can't untap more than one land during their untap steps.",
-    "abilities": ["winter_orb"]
+    "oracleText": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+    "abilities": [
+      "winter_orb"
+    ]
   },
   {
     "name": "Howling Mine",
-    "oracleText": "At the beginning of each player's draw step, if Howling Mine is untapped, that player draws an additional card.",
-    "abilities": ["howling_mine"]
+    "oracleText": "At the beginning of each player's draw step, if this artifact is untapped, that player draws an additional card.",
+    "abilities": [
+      "howling_mine"
+    ]
   },
   {
     "name": "Relic Barrier",
     "oracleText": "{T}: Tap target artifact.",
-    "abilities": ["relic_barrier_tap_artifact"]
+    "abilities": [
+      "relic_barrier_tap_artifact"
+    ]
   }
 ]
