@@ -1,29 +1,61 @@
 package org.osswe.mtg.network;
 
 import jakarta.servlet.DispatcherType;
+import org.osswe.mtg.account.AttemptFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+
+import java.time.Clock;
+import java.util.Set;
 
 /**
- * Lets anyone load the browser client's own files. Everything else, including the game connection, still
- * requires a login. The development login is unchanged; this is not production security.
+ * Lets anyone load the browser client's own files, log in and create an account. Everything else, including
+ * the game connection, requires a login.
  */
 @Configuration
 public class SecurityConfiguration {
     @Bean
+    PasswordEncoder passwordEncoder() { return PasswordEncoderFactories.createDelegatingPasswordEncoder(); }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        AttemptFilter attempts = new AttemptFilter(Clock.systemUTC());
+        MediaTypeRequestMatcher page = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+        page.setIgnoredMediaTypes(Set.of(MediaType.ALL));
         return http
                 .authorizeHttpRequests(requests -> requests
                         // A missing file should answer 404 instead of redirecting to the login page.
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/css/**", "/js/**", "/actuator/health").permitAll()
+                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/css/**", "/js/**", "/actuator/health",
+                                "/login", "/login.html", "/api/account").permitAll()
+                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER).permitAll()
                         .anyRequest().authenticated())
-                .formLogin(Customizer.withDefaults())
-                .httpBasic(Customizer.withDefaults())
+                // The page sends the XSRF-TOKEN cookie back in the X-XSRF-TOKEN header.
+                .csrf(CsrfConfigurer::spa)
+                .formLogin(login -> login.loginPage("/login").loginProcessingUrl(AttemptFilter.LOGIN)
+                        .successHandler((request, response, player) -> {
+                            attempts.loggedIn(request);
+                            response.setStatus(HttpStatus.NO_CONTENT.value());
+                        })
+                        .failureHandler((request, response, failure) -> response.setStatus(HttpStatus.UNAUTHORIZED.value())))
+                .logout(logout -> logout.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
+                .exceptionHandling(errors -> errors
+                        .defaultAuthenticationEntryPointFor(new LoginUrlAuthenticationEntryPoint("/login"), page)
+                        .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), request -> true))
+                .addFilterBefore(attempts, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 }
