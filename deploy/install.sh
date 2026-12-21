@@ -49,6 +49,8 @@ ufw --force enable
 echo "== Installing the game server"
 id osswe >/dev/null 2>&1 || useradd --system --home-dir /var/lib/osswe --shell /usr/sbin/nologin osswe
 install -d -m 0755 /opt/osswe
+# The computer may have another version of Java as its default.
+ln -sfn "/usr/lib/jvm/java-21-openjdk-$(dpkg --print-architecture)" /opt/osswe/java
 install -d -m 0700 -o osswe -g osswe /var/lib/osswe /var/backups/osswe
 install -m 0755 "$here/backup.sh" /opt/osswe/backup.sh
 install -m 0644 "$here/osswe.service" "$here/osswe-backup.service" "$here/osswe-backup.timer" /etc/systemd/system/
