@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Plains",
+    "oracleText": "({T}: Add {W}.)",
+    "abilities": []
+  },
+  {
+    "name": "Island",
+    "oracleText": "({T}: Add {U}.)",
+    "abilities": []
+  },
+  {
+    "name": "Swamp",
+    "oracleText": "({T}: Add {B}.)",
+    "abilities": []
+  },
+  {
+    "name": "Mountain",
+    "oracleText": "({T}: Add {R}.)",
+    "abilities": []
+  },
+  {
+    "name": "Forest",
+    "oracleText": "({T}: Add {G}.)",
+    "abilities": []
+  }
+]

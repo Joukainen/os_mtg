@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Giant Growth",
+    "oracleText": "Target creature gets +3/+3 until end of turn.",
+    "abilities": ["spell:until_end_of_turn:+3/+3:creature"]
+  },
+  {
+    "name": "Howl from Beyond",
+    "oracleText": "Target creature gets +X/+0 until end of turn.",
+    "abilities": ["spell:until_end_of_turn:+X/+0:creature"]
+  },
+  {
+    "name": "Jump",
+    "oracleText": "Target creature gains flying until end of turn.",
+    "abilities": ["spell:until_end_of_turn:flying:creature"]
+  },
+  {
+    "name": "Righteousness",
+    "oracleText": "Target blocking creature gets +7/+7 until end of turn.",
+    "abilities": ["spell:until_end_of_turn:+7/+7:creature blocking"]
+  },
+  {
+    "name": "Transmutation",
+    "oracleText": "Switch target creature's power and toughness until end of turn.",
+    "abilities": ["spell:until_end_of_turn:switch:creature"]
+  },
+  {
+    "name": "Army of Allah",
+    "oracleText": "Attacking creatures get +2/+0 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:+2/+0:creature attacking"]
+  },
+  {
+    "name": "Morale",
+    "oracleText": "Attacking creatures get +1/+1 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:+1/+1:creature attacking"]
+  },
+  {
+    "name": "Piety",
+    "oracleText": "Blocking creatures get +0/+3 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:+0/+3:creature blocking"]
+  },
+  {
+    "name": "Shield Wall",
+    "oracleText": "Creatures you control get +0/+2 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:+0/+2:creature you_control"]
+  },
+  {
+    "name": "Holy Light",
+    "oracleText": "Nonwhite creatures get -1/-1 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:-1/-1:creature nonwhite"]
+  },
+  {
+    "name": "Hell Swarm",
+    "oracleText": "All creatures get -1/-0 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:-1/-0:creature"]
+  },
+  {
+    "name": "Marsh Gas",
+    "oracleText": "All creatures get -2/-0 until end of turn.",
+    "abilities": ["spell:until_end_of_turn_all:-2/-0:creature"]
+  }
+]

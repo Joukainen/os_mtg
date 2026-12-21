@@ -35,6 +35,13 @@ final class TestTable {
         put(p, zone, definition, id, false, 0);
         return id;
     }
+    /** Adds a card from the card files. */
+    UUID card(PlayerId p, Zone zone, CardDefinition definition) {
+        UUID id = UUID.randomUUID();
+        definitions.put(definition.oracleId(), definition);
+        put(p, zone, definition.oracleId(), id, false, 0);
+        return id;
+    }
     void mana(PlayerId p, ManaPool pool) { mana.put(p, pool); }
 
     private UUID add(PlayerId p, Zone zone, String name, String type, String ability, boolean tapped,

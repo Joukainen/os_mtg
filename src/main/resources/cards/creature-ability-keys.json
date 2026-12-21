@@ -23,7 +23,7 @@
   },
   {
     "name": "Giant Spider",
-    "oracleText": "Reach",
+    "oracleText": "Reach (This creature can block creatures with flying.)",
     "abilities": [
       "reach"
     ]
@@ -72,7 +72,7 @@
   },
   {
     "name": "Wall of Air",
-    "oracleText": "Defender\nFlying",
+    "oracleText": "Defender, flying (This creature can't attack, and it can block creatures with flying.)",
     "abilities": [
       "defender",
       "flying"
@@ -80,21 +80,21 @@
   },
   {
     "name": "Wall of Ice",
-    "oracleText": "Defender",
+    "oracleText": "Defender (This creature can't attack.)",
     "abilities": [
       "defender"
     ]
   },
   {
     "name": "Wall of Stone",
-    "oracleText": "Defender",
+    "oracleText": "Defender (This creature can't attack.)",
     "abilities": [
       "defender"
     ]
   },
   {
     "name": "Wall of Swords",
-    "oracleText": "Defender\nFlying",
+    "oracleText": "Defender (This creature can't attack.)\nFlying",
     "abilities": [
       "defender",
       "flying"
@@ -102,7 +102,7 @@
   },
   {
     "name": "Wall of Wood",
-    "oracleText": "Defender",
+    "oracleText": "Defender (This creature can't attack.)",
     "abilities": [
       "defender"
     ]
@@ -142,7 +142,7 @@
   },
   {
     "name": "Wall of Spears",
-    "oracleText": "Defender\nFirst strike",
+    "oracleText": "Defender (This creature can't attack.)\nFirst strike",
     "abilities": [
       "defender",
       "first_strike"
@@ -212,7 +212,7 @@
   },
   {
     "name": "Bog Imp",
-    "oracleText": "Flying",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
     "abilities": [
       "flying"
     ]
