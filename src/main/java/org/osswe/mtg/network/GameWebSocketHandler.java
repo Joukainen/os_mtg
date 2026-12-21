@@ -68,6 +68,10 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /** Challenges run out by themselves. */
+    @Scheduled(fixedDelay = 5_000)
+    void tellNews() { dispatcher.tellNews(connections::sendToPlayer); }
+
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         if (session.getPrincipal() == null) {

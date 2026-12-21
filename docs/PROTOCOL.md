@@ -14,7 +14,11 @@ everything: it tells the client which choices exist, and the client answers with
 | `PING` | | `PONG` |
 | `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}}` | `GAME_CREATED` with the `gameId` to give to the opponent |
 | `JOIN_GAME` | `gameId` and a deck payload | `GAME_UPDATE` to both players |
-| `SYNC` | | `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
+| `SYNC` | | `LOBBY`, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
+| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`, see "Players online" | `LOBBY` to everybody who sees a difference |
+| `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
+| `CHOOSE_DECK` | a deck payload | the same, and `GAME_UPDATE` to both players when both have chosen |
+| `SET_PROFILE` | `payload: {"affiliation": "WAK", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
@@ -29,12 +33,38 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `GAME_UPDATE` | `{"view": ..., "events": [...]}` |
 | `GAME_SNAPSHOT` | `{"view": ...}` |
 | `CLOCK` | the same as `view.clock`; the opponent has lost the connection or come back. Nothing else has changed, and `revision` is null |
+| `LOBBY` | who is online, challenges and your profile, see "Players online" |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
 
 - A `GAME_UPDATE` with your own `commandId` means that your command was accepted. One command can give several updates with the same `commandId`. For the opponent's commands `commandId` is null.
 - An `ERROR` with your `commandId` means that nothing changed. Codes: `ILLEGAL_ACTION`, `STALE_REVISION`, `INVALID_PAYLOAD`, `INVALID_COMMAND`, `INVALID_JSON`, `UNKNOWN_COMMAND`, `UNAUTHENTICATED`, `INTERNAL_ERROR`.
 - Send `SYNC` after connecting, after reconnecting, and after `STALE_REVISION`. Ignore a view with a lower `revision` than the one you have in the same `gameId`.
+
+## Players online
+
+`LOBBY` has everything a player sees outside the games. It never says anything about the decks or games of others.
+
+```json
+{"you": {"name": "anna", "affiliation": "WAK"}, "hidden": false,
+ "players": [{"name": "Bo", "affiliation": null, "status": "FREE"}],
+ "incoming": [{"name": "Bo", "affiliation": null}], "outgoing": null, "match": null}
+```
+
+- It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
+  that is lower than the last, but start again after connecting.
+- `players` are the others who are online and not hidden, `FREE` or `PLAYING`.
+- `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
+  it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
+  withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
+- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "opponentConnected": true, "ready": false,
+  "opponentReady": false}` for both. Each sends `CHOOSE_DECK`, and may change it until the other is ready too. The game then starts. The
+  opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
+- Two players who challenge each other have agreed.
+- `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
+  Always send `name` alone. In a game it is in `players` of the view.
+- A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
+- `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
 
 ## Saved decks
 
@@ -48,7 +78,7 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 
 - A deck is `{"id": ..., "name": ..., "main": {...}, "sideboard": {...}, "problem": null}`. `problem` says why it cannot be played yet, such as too few cards.
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
-- Games do not use the sideboard yet. `CREATE_GAME` and `JOIN_GAME` still take the main deck only.
+- Games do not use the sideboard yet. `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` take the main deck only.
 
 ## The view
 
@@ -119,17 +149,19 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 
 ## Time and lost connections
 
-The server measures how long the game waits for each player, but never ends a game by itself. When a player has used too much
-time, the opponent may send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahrazad subgames.
+Every decision has some free time. After that, it uses the time the player has saved. A player who finishes a turn without having used
+saved time since their previous turn saves more. The server never ends a game by itself: when a player has no time left, the opponent may
+send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahrazad subgames.
 
-`{"yourTime": 3480, "opponentsTime": 3600, "opponentConnected": false, "claimIn": 175}`
+`{"yourTime": 280, "opponentsTime": 330, "freeTime": 0, "opponentConnected": false, "claimIn": 175}`
 
-- All numbers are seconds when the message was sent. Count down in the client: only the time of the player in `waitingFor` runs.
+- All numbers are seconds when the message was sent. Count down in the client: `freeTime` first, and then the saved time of the player in
+  `waitingFor`. `yourTime` and `opponentsTime` are what each player has saved. `freeTime` is null while the server moves on by itself.
 - `claimIn` says when the opponent of the player in `waitingFor` may claim. It is 0 when they may do it now, and null while the server
   moves on by itself. If it is yours to decide, it is therefore the time you have before you can lose.
-- The limits are 3 minutes without a connection, 10 minutes for one decision, and 60 minutes for all decisions in a game. They are house
-  rules in `application.yml`. A refused command does not give more time.
-- When both players were gone, the one who returns first must give the other the full 3 minutes.
+- The limits are 30 seconds free for each decision but at most 3 minutes in one turn, 5 minutes saved at the start, 30 seconds more for each quick turn, at most 10 minutes
+  saved, and 3 minutes without a connection. They are house rules in `application.yml`. A refused command does not give more time.
+- The clock stands still while both players are gone. The one who returns first must give the other the full 3 minutes.
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
 

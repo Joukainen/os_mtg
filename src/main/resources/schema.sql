@@ -23,3 +23,10 @@ CREATE TABLE IF NOT EXISTS deck (
     saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (owner_key, name_key)
 );
+
+-- What a player has chosen to show. A player who has never changed anything is missing.
+CREATE TABLE IF NOT EXISTS profile (
+    owner_key   VARCHAR(40) PRIMARY KEY,
+    affiliation VARCHAR(16),
+    hidden      BOOLEAN     NOT NULL
+);

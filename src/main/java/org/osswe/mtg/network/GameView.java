@@ -37,13 +37,14 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     /**
      * Also the payload of {@code CLOCK}. All numbers are seconds when the message was sent.
      *
-     * @param yourTime          how long you may still think in this game
-     * @param opponentsTime     how long the opponent may still think
+     * @param yourTime          the time you have saved
+     * @param opponentsTime     the time the opponent has saved
+     * @param freeTime          what is left of the free time for this decision, before the player in {@code waitingFor} uses saved time;
+     *                          null while the server moves on by itself
      * @param opponentConnected whether the opponent has a connection to the server
-     * @param claimIn           when the player in {@code waitingFor} has used too much time for this decision, so that the other one
-     *                          may send {@code CLAIM_WIN}; null while the server moves on by itself
+     * @param claimIn           when the player in {@code waitingFor} has no time left, so that the other one may send {@code CLAIM_WIN}; null while the server moves on by itself
      */
-    public record ClockView(long yourTime, long opponentsTime, boolean opponentConnected, Long claimIn) {}
+    public record ClockView(long yourTime, long opponentsTime, Long freeTime, boolean opponentConnected, Long claimIn) {}
 
     /** @param fullControl true to be asked every time you have priority */
     public record Automation(PlayerStopPreferences stops, boolean fullControl) {
@@ -55,11 +56,12 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     public enum Phase { OPENING_HANDS, PLAYING, FINISHED }
 
     /**
+     * @param affiliation the clan or team the player has written; null if there is none
      * @param mulligans the number of mulligans taken so far; only counted during the opening hands
      * @param revealed  cards in hand that a card says must be revealed
      * @param topCard   the top card of the library while it must be revealed; otherwise null
      */
-    public record PlayerInfo(UUID id, String name, int life, int poison, ManaPool mana, int handSize, int librarySize,
+    public record PlayerInfo(UUID id, String name, String affiliation, int life, int poison, ManaPool mana, int handSize, int librarySize,
                              int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile,
                              List<CardView> revealed, CardView topCard) {}
 

@@ -153,3 +153,27 @@ body { min-height: 100%; }
 .clock { align-self: center; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .saved-decks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .saved-decks select, .saved-decks input { flex: 1 1 150px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); color: var(--text); }
+
+/* Players who are online, challenges, and what is new. */
+.players-online, .match-panel, .whats-new, .challenges { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.players-online { margin: 16px 0; }
+.players-online ul { margin: 8px 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.players-online li, .challenge, .match-panel, .own-profile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.players-online li { min-height: 40px; border-bottom: 1px solid var(--line); }
+.players-online li strong { flex: 1 1 140px; overflow-wrap: anywhere; }
+.players-online small, .match-panel small { color: var(--muted); font-size: 12px; }
+.players-online small[data-status="FREE"] { color: #a8d5a8; }
+.own-profile { margin-top: 10px; font-size: 12px; }
+.own-profile input:not([type="checkbox"]) { width: 150px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #0e1712); color: var(--text); }
+.match-panel strong, .match-panel small { flex: 1 1 100%; }
+.lobby-panel { width: 100%; box-sizing: border-box; }
+@media (max-width: 900px) { .lobby-panel { margin-inline: 0; } }
+.challenges, .whats-new { border-color: #9d8654; }
+.challenges { max-width: 850px; margin: 10px auto; }
+.whats-new { margin-bottom: 20px; }
+.challenge + .challenge { margin-top: 8px; }
+.challenge strong { flex: 1 1 160px; }
+.whats-new h2 { margin: 0; font: 500 20px Georgia, serif; }
+.whats-new h2 small { color: var(--muted); font-size: 11px; }
+.whats-new ul { margin: 10px 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
+.players-online[hidden], .match-panel[hidden], .lobby-actions[hidden], .challenges[hidden], .whats-new[hidden] { display: none; }

@@ -7,8 +7,10 @@
   <title>OS SWE Arena</title>
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/deck-list.js" defer></script>
+  <script src="/js/lobby.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
+  <script src="/js/whats-new.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
@@ -19,13 +21,28 @@
     </header>
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>
+    <div class="challenges" id="challenges" role="status" hidden></div>
 
     <section class="lobby-panel" id="lobby">
+      <section class="whats-new" id="whats-new" aria-labelledby="whats-new-title" hidden>
+        <h2 id="whats-new-title">New in this version <small id="whats-new-version"></small></h2>
+        <ul id="whats-new-list"></ul>
+        <button class="decision-button" id="whats-new-close">Got it</button>
+      </section>
       <div class="lobby-intro">
-        <span class="eyebrow">TWO-PLAYER LOCAL PLAY</span>
+        <span class="eyebrow">TWO-PLAYER GAMES</span>
         <h1>Start a game</h1>
-        <p>Paste a deck list, then create a game or join using the other player's code.</p>
+        <p>Challenge a player who is online, or paste a deck list and create a game or join using the other player's code.</p>
       </div>
+      <section class="players-online" id="players-online" aria-label="Players online">
+        <div class="panel-heading">PLAYERS ONLINE</div>
+        <ul id="player-list"></ul>
+        <small id="nobody-online">Nobody else is online right now.</small>
+        <div class="own-profile">
+          <label>Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
+          <label><input type="checkbox" id="hide-me"> Hide me from this list</label>
+        </div>
+      </section>
       <div class="deck-editor">
         <div class="saved-decks">
           <select id="saved-decks" aria-label="Saved decks"><option value="">Loading saved decks…</option></select>
@@ -40,7 +57,13 @@
         <small id="deck-status" role="status"></small>
         <small>At least 60 cards. Write the sideboard after a line with "Sideboard". It is saved, but not used in games yet.</small>
       </div>
-      <div class="lobby-actions">
+      <div class="match-panel" id="match-panel" hidden>
+        <strong id="match-title"></strong>
+        <button class="decision-button" id="match-ready">Play with this deck</button>
+        <button class="decision-button secondary" id="match-leave">Cancel</button>
+        <small id="match-status" role="status"></small>
+      </div>
+      <div class="lobby-actions" id="lobby-actions">
         <button class="decision-button" id="create-game" disabled>Create game</button>
         <div class="join-box"><label for="join-code">Join with game code</label><input id="join-code" autocomplete="off" placeholder="Paste game UUID"><button class="decision-button" id="join-game" disabled>Join game</button></div>
       </div>

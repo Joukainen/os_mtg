@@ -9,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -17,11 +18,26 @@ import java.util.function.BooleanSupplier;
 @Component
 public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
+    private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN");
 
     /** The payload of {@code CREATE_GAME} and {@code JOIN_GAME}: the number of copies by card name. */
     record DeckPayload(Map<String, Integer> deck) {
         DeckPayload {
             if (deck == null || deck.containsValue(null)) throw new IllegalArgumentException("A deck is required");
+        }
+    }
+
+    /** The payload of commands about another player. */
+    record PlayerPayload(String player) {
+        PlayerPayload {
+            if (player == null) throw new IllegalArgumentException("A player is required");
+        }
+    }
+
+    /** The payload of {@code SET_PROFILE}. */
+    record ProfilePayload(String affiliation, Boolean hidden) {
+        ProfilePayload {
+            if (hidden == null) throw new IllegalArgumentException("hidden is required");
         }
     }
 
@@ -38,6 +54,14 @@ public class GameCommandDispatcher {
      * @return the direct answer to the sender, if there is one; accepted game commands are answered by a push
      */
     public Optional<ServerMessage> dispatch(String authenticatedPlayer, ClientCommand command, BiConsumer<String, ServerMessage> push) {
+        Optional<ServerMessage> answer = carryOut(authenticatedPlayer, command, push);
+        // The others see it when a player becomes free or busy. During a game nothing can change in the lobby.
+        if (authenticatedPlayer != null && command != null && command.type() != null
+                && (!GAME_COMMANDS.contains(command.type()) || lobby.roomOf(authenticatedPlayer).map(GameRoom::isFinished).orElse(true))) tellNews(push);
+        return answer;
+    }
+
+    private Optional<ServerMessage> carryOut(String authenticatedPlayer, ClientCommand command, BiConsumer<String, ServerMessage> push) {
         if (command == null || command.commandId() == null || command.type() == null || command.type().isBlank()) {
             return error(command, "INVALID_COMMAND", "Command type and commandId are required");
         }
@@ -55,7 +79,40 @@ public class GameCommandDispatcher {
                             .begin(publisher(authenticatedPlayer, command, push));
                     yield Optional.empty();
                 }
-                case "SYNC" -> Optional.of(sync(authenticatedPlayer, command));
+                case "SYNC" -> {
+                    send(lobby.newsFor(authenticatedPlayer), push);
+                    yield Optional.of(sync(authenticatedPlayer, command));
+                }
+                case "CHALLENGE" -> {
+                    lobby.challenge(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "WITHDRAW_CHALLENGE" -> {
+                    lobby.withdrawChallenge(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "ACCEPT_CHALLENGE" -> {
+                    lobby.accept(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "DECLINE_CHALLENGE" -> {
+                    lobby.decline(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "CHOOSE_DECK" -> {
+                    lobby.chooseDeck(authenticatedPlayer, payload(command, DeckPayload.class).deck())
+                            .ifPresent(room -> room.begin(publisher(authenticatedPlayer, command, push)));
+                    yield Optional.empty();
+                }
+                case "LEAVE_MATCH" -> {
+                    lobby.leaveMatch(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "SET_PROFILE" -> {
+                    ProfilePayload profile = payload(command, ProfilePayload.class);
+                    lobby.changeProfile(authenticatedPlayer, new Profiles.Profile(profile.affiliation(), profile.hidden()));
+                    yield Optional.empty();
+                }
                 case "DECIDE" -> {
                     if (command.expectedRevision() == null) throw new IllegalArgumentException("expectedRevision is required");
                     room(authenticatedPlayer, command).decide(authenticatedPlayer, command.expectedRevision(),
@@ -97,9 +154,19 @@ public class GameCommandDispatcher {
     void connectionChanged(String player, BooleanSupplier connected, BiConsumer<String, ServerMessage> push) {
         lobby.connectionChanged(player, connected).ifPresent(room -> room.connected(player, connected,
                 (opponent, clock) -> push.accept(opponent, ServerMessage.game("CLOCK", null, room.gameId(), null, jsonMapper.valueToTree(clock)))));
+        tellNews(push);
+    }
+
+    /** Tells the players what has changed outside the games. Call it now and then, since challenges run out by themselves. */
+    void tellNews(BiConsumer<String, ServerMessage> push) { send(lobby.news(), push); }
+
+    private void send(GameLobby.News news, BiConsumer<String, ServerMessage> push) {
+        news.views().forEach((player, view) -> push.accept(player, ServerMessage.game("LOBBY", null, null, news.number(), jsonMapper.valueToTree(view))));
     }
 
     private ServerMessage sync(String player, ClientCommand command) {
+        // The game that has been agreed matters more than the last one.
+        if (lobby.isChoosingDeck(player)) return ServerMessage.game("NO_GAME", command.commandId(), null, null, null);
         Optional<UUID> invitation = lobby.invitationOf(player);
         if (invitation.isPresent()) return ServerMessage.game("GAME_CREATED", command.commandId(), invitation.get(), null, null);
         return lobby.roomOf(player).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));

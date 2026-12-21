@@ -9,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,14 +61,17 @@ class NetworkGameTest {
     private String gameId;
 
     private GameCommandDispatcher startServer() {
-        GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofMinutes(10), Duration.ofMinutes(60));
-        GameCommandDispatcher server = new GameCommandDispatcher(new GameLobby(CATALOG, store, () -> now, limits), json);
+        GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5),
+                Duration.ofSeconds(30), Duration.ofMinutes(10));
+        GameCommandDispatcher server = new GameCommandDispatcher(new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits), json);
         for (String player : List.of("anna", "bo")) server.connectionChanged(player, () -> true, (to, message) -> { });
         return server;
     }
 
     private void connect(String player, boolean connected) {
-        dispatcher.connectionChanged(player, () -> connected, (to, message) -> latest.put(to + " clock", tree(message)));
+        dispatcher.connectionChanged(player, () -> connected, (to, message) -> {
+            if (message.type().equals("CLOCK")) latest.put(to + " clock", tree(message));
+        });
     }
 
     /** Sends a command as JSON text, and returns the direct answer or null. */
@@ -80,6 +84,7 @@ class NetworkGameTest {
         command.put("payload", payload);
         ClientCommand parsed = json.readValue(json.writeValueAsString(command), ClientCommand.class);
         return dispatcher.dispatch(player, parsed, (to, message) -> {
+            if (message.type().equals("LOBBY")) return;
             latest.put(to, tree(message));
             received.get(to).add(latest.get(to));
         }).map(this::tree).orElse(null);
@@ -773,12 +778,16 @@ class NetworkGameTest {
         assertEquals(view(player), send(player, "SYNC", null, null).get("payload").get("view"));
     }
 
-    /** The set of names in a view can come in another order after a restart. */
+    /**
+     * The cards of a saved game can come in another order after a restart. Then the set of names in a view and the possible targets of an
+     * action do too, and the server may suggest to tap another permanent that is just as good.
+     */
     private static Object unordered(JsonNode value) {
         if (value.isObject()) {
             Map<String, Object> fields = new HashMap<>();
-            value.properties().forEach(field -> fields.put(field.getKey(), Set.of("colors", "abilities").contains(field.getKey())
-                    ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
+            boolean action = value.has("minimumTargets");
+            value.properties().forEach(field -> fields.put(field.getKey(), action && field.getKey().equals("taps") ? field.getValue().size()
+                    : Set.of("colors", "abilities").contains(field.getKey()) || action && field.getKey().equals("targets") ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
             return fields;
         }
         return value.isArray() ? StreamSupport.stream(value.spliterator(), false).map(NetworkGameTest::unordered).toList() : value;
@@ -842,7 +851,7 @@ class NetworkGameTest {
         assertEquals("CLOCK", clock.get("type").asString());
         assertFalse(clock.get("payload").get("opponentConnected").asBoolean());
         assertEquals(180, clock.get("payload").get("claimIn").asInt());
-        now = now.plusSeconds(179);
+        now = now.plusSeconds(100);
         assertCannotClaim(waiting);
         connect(slow, true);
         assertTrue(latest.get(waiting + " clock").get("payload").get("opponentConnected").asBoolean());
@@ -864,51 +873,133 @@ class NetworkGameTest {
     void whoeverReturnsFirstMustGiveTheOtherTimeToReturn() {
         start(DECK, DECK);
         String slow = decider(), waiting = other(slow);
+        now = now.plusSeconds(90);
         connect(slow, false);
         connect(waiting, false);
         now = now.plus(Duration.ofMinutes(9));
         connect(waiting, true);
         assertCannotClaim(waiting);
-        assertEquals(60, send(waiting, "SYNC", null, null).get("payload").get("view").get("clock").get("claimIn").asInt());
+        JsonNode clock = clock(waiting);
+        assertEquals(180, clock.get("claimIn").asInt());
+        assertEquals(4 * 60, clock.get("opponentsTime").asInt(), "The clock stands still while both are gone");
+        now = now.plusSeconds(180);
+        assertNull(send(waiting, "CLAIM_WIN", null, null));
+    }
+
+    private JsonNode clock(String player) { return send(player, "SYNC", null, null).get("payload").get("view").get("clock"); }
+
+    /** Seconds left: free for this decision, saved by the player who decides, saved by the other. */
+    private void assertTime(int free, int saved, int others) {
+        JsonNode clock = clock(decider());
+        assertEquals(List.of(free, saved, others, free + saved),
+                Stream.of("freeTime", "yourTime", "opponentsTime", "claimIn").map(name -> clock.get(name).asInt()).toList());
+    }
+
+    /** Both players keep and pass until the turn begins, always within the free time. */
+    private void quicklyUntilTurn(int turn) {
+        for (int commands = 0; view("anna").get("turn").asInt() < turn || view("anna").get("phase").asString().equals("OPENING_HANDS"); commands++) {
+            assertTrue(commands < 5000);
+            now = now.plusSeconds(1);
+            accept(decider(), simpleOrPass(view(decider()).get("decision")));
+        }
+    }
+
+    @Test
+    void quickTurnsSaveTimeUpToALimit() {
+        start(Map.of("Mountain", 60), Map.of("Mountain", 60));
+        String first = decider();
+        quicklyUntilTurn(2);
+        assertNotEquals(first, decider());
+        assertTime(30, 300, 330);
+        quicklyUntilTurn(3);
+        assertTime(30, 330, 330);
+
+        now = now.plusSeconds(29);
+        assertTime(1, 330, 330);
+        now = now.plusSeconds(51);
+        assertTime(0, 280, 330);
+        accept(first, simpleOrPass(view(first).get("decision")));
+        quicklyUntilTurn(4);
+        assertTime(30, 330, 280);
+        quicklyUntilTurn(6);
+        assertTime(30, 360, 310);
+
+        quicklyUntilTurn(60);
+        assertEquals(600, clock(first).get("yourTime").asInt());
+        assertEquals(600, clock(other(first)).get("yourTime").asInt());
+    }
+
+    @Test
+    void manySmallActionsInOneTurnDoNotGiveMoreAndMoreFreeTime() {
+        start(Map.of("Mountain", 60), Map.of("Mountain", 60));
+        quicklyUntilTurn(2);
+        String player = decider();
+        int free = 180;
+        for (int commands = 0; view("anna").get("turn").asInt() == 2; commands++) {
+            assertTrue(commands < 100);
+            if (decider().equals(player)) {
+                assertEquals(Math.min(30, free), clock(player).get("freeTime").asInt());
+                now = now.plusSeconds(29);
+                free = Math.max(0, free - 29);
+            }
+            accept(decider(), simpleOrPass(view(decider()).get("decision")));
+        }
+        assertEquals(0, free, "The turn has enough decisions");
+        assertTrue(clock(player).get("yourTime").asInt() < 300);
+        assertEquals(30, clock(decider()).get("freeTime").asInt());
+    }
+
+    @Test
+    void aGameSavedByTheFormerVersionGoesOn() {
+        start(DECK, DECK);
+        String seats = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
+        String id = view("anna").get("you").asString();
+        String former = seats.replace("\"format\":2", "\"format\":1").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
+        assertTrue(former.contains("\"format\":1") && former.contains("usedMillis"));
+        saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        dispatcher = startServer();
+        assertTime(30, 300, 300);
     }
 
     @Test
     void aRestartDoesNotCostAnyoneTimeForTheDecision() {
         start(DECK, DECK);
         String slow = decider(), waiting = other(slow);
-        now = now.plus(Duration.ofMinutes(9));
+        now = now.plus(Duration.ofMinutes(2));
         accept(slow, Map.of("action", "MULLIGAN"));
         now = now.plus(Duration.ofHours(5));
         dispatcher = startServer();
-        JsonNode clock = send(slow, "SYNC", null, null).get("payload").get("view").get("clock");
-        assertEquals(51 * 60, clock.get("yourTime").asInt());
-        assertEquals(60 * 60, clock.get("opponentsTime").asInt());
-        assertEquals(600, clock.get("claimIn").asInt());
+        assertEquals(210, clock(slow).get("yourTime").asInt());
+        assertEquals(300, clock(waiting).get("yourTime").asInt());
+        assertEquals(30, clock(slow).get("freeTime").asInt());
     }
 
     @Test
-    void refusedCommandsDoNotGiveMoreTimeAndTheTotalRunsOut() {
+    void refusedCommandsDoNotGiveMoreTimeAndSavedTimeRunsOut() {
         start(DECK, DECK);
         String player = decider(), waiting = other(player);
-        now = now.plus(Duration.ofMinutes(9));
+        now = now.plus(Duration.ofMinutes(5));
         assertError("ILLEGAL_ACTION", decide(player, Map.of("action", "PASS")));
         automate(player, List.of(), List.of(), false, true);
-        now = now.plus(Duration.ofMinutes(1));
-        assertEquals(0, send(waiting, "SYNC", null, null).get("payload").get("view").get("clock").get("claimIn").asInt());
+        assertCannotClaim(waiting);
+        now = now.plusSeconds(30);
+        assertEquals(0, clock(waiting).get("claimIn").asInt());
 
         assertNull(send(waiting, "CLAIM_WIN", null, null));
         latest.clear();
         gameId = null;
         start(Map.of("Mountain", 60), Map.of("Mountain", 60));
-        for (int commands = 0; view("anna").get("clock").get("claimIn").asInt() > 0; commands++) {
-            assertTrue(commands < 100, "Quick decisions still use up the total");
+        for (int commands = 0; view(decider()).get("clock").get("yourTime").asInt() > 0; commands++) {
+            assertTrue(commands < 100, "Slow decisions use up the saved time");
             String slow = decider();
-            now = now.plus(Duration.ofMinutes(4));
+            now = now.plus(Duration.ofMinutes(2));
             accept(slow, simpleOrPass(view(slow).get("decision")));
             for (String each : List.of("anna", "bo")) latest.put(each, json.valueToTree(Map.of("payload", Map.of("view", send(each, "SYNC", null, null).get("payload").get("view")))));
         }
         String slow = decider();
-        assertEquals(0, view(slow).get("clock").get("yourTime").asInt());
+        now = now.plusSeconds(29);
+        assertCannotClaim(other(slow));
+        now = now.plusSeconds(1);
         assertNull(send(other(slow), "CLAIM_WIN", null, null));
         assertEquals(view(other(slow)).get("you"), view(slow).get("winner"));
     }
@@ -1024,6 +1115,8 @@ class NetworkGameTest {
     private static Map<String, ?> act(JsonNode decision, Random random) {
         List<JsonNode> actions = new ArrayList<>();
         decision.get("actions").forEach(actions::add);
+        // An ability that costs nothing could be used forever.
+        actions.removeIf(action -> action.path("text").asString("").startsWith("{0}") && random.nextInt(10) > 0);
         if (actions.isEmpty() || random.nextInt(6) == 0) return Map.of("action", "PASS");
         // Prefer using cards to filling the mana pool, so that games make progress.
         List<JsonNode> cards = actions.stream().filter(a -> !a.get("kind").asString().equals("ADD_MANA")).toList();

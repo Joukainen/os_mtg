@@ -1,0 +1,89 @@
+// The players who are online, challenges, and choosing decks for a game that is agreed. Uses $, state, send, showError,
+// clearError, deckPayload and resetForNewGame from app.js, which calls initializeLobby.
+
+let lobbyNumber = -1;
+
+const shownName = player => player.affiliation ? `[${player.affiliation}]${player.name}` : player.name;
+
+function lobbyCommand(type, payload) {
+  clearError();
+  send(type, payload ? { payload } : {});
+}
+
+function lobbyButton(text, action, secondary = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `decision-button${secondary ? " secondary" : ""}`;
+  button.textContent = text;
+  button.addEventListener("click", action);
+  return button;
+}
+
+/** Older news can arrive last. After a reconnection the server may have started counting again. */
+function handleLobby(message) {
+  if (message.revision < lobbyNumber) return;
+  lobbyNumber = message.revision;
+  const lobby = message.payload;
+  // The game that is agreed takes the place of a finished game or an open game code.
+  if (lobby.match && state.gameId) resetForNewGame();
+  renderChallenges(lobby);
+  renderPlayers(lobby);
+  renderMatch(lobby.match);
+  if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
+  $("hide-me").checked = lobby.hidden;
+  state.lobby = lobby;
+}
+
+function renderChallenges({ incoming }) {
+  $("challenges").hidden = !incoming.length;
+  $("challenges").replaceChildren(...incoming.map(player => {
+    const row = document.createElement("div"), text = document.createElement("strong");
+    row.className = "challenge";
+    text.textContent = `${shownName(player)} challenges you`;
+    row.append(text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
+      lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true));
+    return row;
+  }));
+  document.title = incoming.length ? `${shownName(incoming[0])} challenges you` : "OS SWE Arena";
+}
+
+function renderPlayers({ players, outgoing }) {
+  $("player-list").replaceChildren(...players.map(player => {
+    const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
+    name.textContent = shownName(player);
+    const asked = outgoing?.name === player.name;
+    status.textContent = asked ? "Waiting for an answer…" : player.status === "PLAYING" ? "Playing" : "Free";
+    status.dataset.status = player.status;
+    row.append(name, status);
+    if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
+    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name })));
+    return row;
+  }));
+  $("nobody-online").hidden = players.length > 0;
+}
+
+function renderMatch(match) {
+  $("match-panel").hidden = !match;
+  $("players-online").hidden = $("lobby-actions").hidden = Boolean(match);
+  if (!match) return;
+  const name = shownName(match.opponent);
+  $("match-title").textContent = `You play against ${name}. Choose your deck above.`;
+  $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
+    : match.ready ? `Your deck is ready. Waiting for ${name}…`
+    : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";
+  $("match-ready").textContent = match.ready ? "Change to this deck" : "Play with this deck";
+}
+
+function saveProfile() {
+  lobbyCommand("SET_PROFILE", { affiliation: $("affiliation").value, hidden: $("hide-me").checked });
+}
+
+function initializeLobby() {
+  $("affiliation").addEventListener("change", saveProfile);
+  $("hide-me").addEventListener("change", saveProfile);
+  $("match-ready").addEventListener("click", () => {
+    try { lobbyCommand("CHOOSE_DECK", deckPayload()); }
+    catch (error) { showError(error.message); }
+  });
+  $("match-leave").addEventListener("click", () => lobbyCommand("LEAVE_MATCH"));
+}
