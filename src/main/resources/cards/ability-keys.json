@@ -141,9 +141,8 @@
   },
   {
     "name": "Immolation",
-    "oracleText": "Enchant creature\nEnchanted creature gets +2/+2.\nWhen Immolation enters the battlefield, it deals 1 damage to enchanted creature.",
-    "abilities": [],
-    "missing": "The enters-the-battlefield triggered ability that deals 1 damage to the enchanted creature is not supported by the available keys."
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/-2.",
+    "abilities": ["enchanted_pt:+2/-2"]
   },
   {
     "name": "Winter Orb",
