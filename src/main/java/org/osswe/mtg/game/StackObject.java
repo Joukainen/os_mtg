@@ -7,7 +7,15 @@ import java.util.UUID;
 public record StackObject(
         UUID objectId, StackObjectKind kind, PlayerId controllerId,
         UUID cardInstanceId, UUID sourceCardInstanceId, String abilityKey,
-        List<TargetReference> targets, UUID copiedFromObjectId) {
+        List<TargetReference> targets, UUID copiedFromObjectId, SourceSnapshot source) {
+
+    /** Constructor for objects whose resolution does not depend on their source's state. */
+    public StackObject(UUID objectId, StackObjectKind kind, PlayerId controllerId,
+                       UUID cardInstanceId, UUID sourceCardInstanceId, String abilityKey,
+                       List<TargetReference> targets, UUID copiedFromObjectId) {
+        this(objectId, kind, controllerId, cardInstanceId, sourceCardInstanceId,
+                abilityKey, targets, copiedFromObjectId, null);
+    }
 
     /** Backwards-compatible constructor for existing spell and ability creation. */
     public StackObject(UUID objectId, StackObjectKind kind, PlayerId controllerId,
@@ -38,7 +46,29 @@ public record StackObject(
                 && (abilityKey == null || abilityKey.isBlank())) {
             throw new IllegalArgumentException("An ability stack object must have an ability key");
         }
+        if (source != null && !source.object().instanceId().equals(sourceCardInstanceId)) {
+            throw new IllegalArgumentException("Source snapshot must describe the source card instance");
+        }
         targets = List.copyOf(targets == null ? List.of() : targets);
+    }
+
+    /** An ability on the stack that remembers which incarnation of its source created it. */
+    public static StackObject ability(StackObjectKind kind, PlayerId controllerId, CardInstance source,
+                                      String abilityKey, List<TargetReference> targets) {
+        return new StackObject(UUID.randomUUID(), kind, controllerId, null, source.instanceId(), abilityKey,
+                targets, null, new SourceSnapshot(source.objectReference(), source.tapped()));
+    }
+
+    public StackObject withSource(SourceSnapshot newSource) {
+        return new StackObject(objectId, kind, controllerId, cardInstanceId, sourceCardInstanceId, abilityKey,
+                targets, copiedFromObjectId, newSource);
+    }
+
+    /** Last known information about an ability's source (CR 113.7a, 608.2h). */
+    public record SourceSnapshot(CardObjectReference object, boolean tapped) {
+        public SourceSnapshot {
+            if (object == null) throw new IllegalArgumentException("Source object is required");
+        }
     }
 
     public record TargetReference(String targetType, UUID targetId, Long expectedZoneChangeCount) {

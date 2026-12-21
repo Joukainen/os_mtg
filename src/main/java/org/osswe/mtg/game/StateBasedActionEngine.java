@@ -58,17 +58,19 @@ public final class StateBasedActionEngine {
   if(q.contains("nonwhite")&&targetCharacteristics.colors().contains("W"))return false;
   if(q.contains("white")&&!q.contains("nonwhite")&&!targetCharacteristics.colors().contains("W"))return false;
   if(q.contains("black")&&!q.contains("nonblack")&&!targetCharacteristics.colors().contains("B"))return false;
-  if(q.contains("you control")&&!targetCharacteristics.controllerId().equals(aura.controllerId()))return false;
-  if(q.contains("opponent controls")&&targetCharacteristics.controllerId().equals(aura.controllerId()))return false;
+  if(q.contains("you control")&&!targetCharacteristics.controllerId().equals(auraCharacteristics.controllerId()))return false;
+  if(q.contains("opponent controls")&&targetCharacteristics.controllerId().equals(auraCharacteristics.controllerId()))return false;
   if(q.contains("nonbasic")&&targetCharacteristics.supertypes().contains("Basic"))return false;
   if(q.contains("basic")&&!q.contains("nonbasic")&&!targetCharacteristics.supertypes().contains("Basic"))return false;
-  return q.contains("creature")||q.contains("artifact")||q.contains("land")||q.contains("enchantment")||q.contains("permanent");
+  return q.contains("creature")||q.contains("artifact")||q.contains("land")||q.contains("enchantment")||q.contains("permanent")
+   ||targetCharacteristics.subtypes().stream().anyMatch(q::equalsIgnoreCase); // e.g. Animate Wall: "Enchant Wall"
  }
  private static void addWorldRuleActions(List<CardInstance> worlds,List<StateBasedAction> actions){
   if(worlds.size()<2)return;
-  long oldest=worlds.stream().mapToLong(CardInstance::battlefieldTimestamp).min().orElseThrow();
-  long oldestCount=worlds.stream().filter(c->c.battlefieldTimestamp()==oldest).count();
-  for(CardInstance world:worlds)if(oldestCount!=1||world.battlefieldTimestamp()!=oldest)
+  // CR 704.5k: only the permanent that has been a world permanent for the shortest time survives.
+  long newest=worlds.stream().mapToLong(CardInstance::battlefieldTimestamp).max().orElseThrow();
+  long newestCount=worlds.stream().filter(c->c.battlefieldTimestamp()==newest).count();
+  for(CardInstance world:worlds)if(newestCount!=1||world.battlefieldTimestamp()!=newest)
    actions.add(new StateBasedAction.PutPermanentIntoGraveyard(world.objectReference(),"704.5k"));
  }
  /**

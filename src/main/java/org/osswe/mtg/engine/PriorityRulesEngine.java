@@ -1,6 +1,8 @@
 package org.osswe.mtg.engine;
 
 import org.osswe.mtg.game.GameState;
+import org.osswe.mtg.game.GameStatus;
+import org.osswe.mtg.game.GameStep;
 import org.osswe.mtg.game.PlayerId;
 import org.osswe.mtg.game.PriorityState;
 
@@ -33,6 +35,12 @@ public final class PriorityRulesEngine {
     /** Opens a priority checkpoint for the active player after turn-based actions, SBAs and triggers. */
     public GameState openCheckpoint(GameState state) {
         Objects.requireNonNull(state, "state is required");
+        if (state.status() != GameStatus.ACTIVE) {
+            throw new GameRuleViolation("The game is not active");
+        }
+        if (state.step() == GameStep.UNTAP) {
+            throw new GameRuleViolation("No player receives priority during the untap step");
+        }
         if (state.priority().isOpen()) {
             throw new GameRuleViolation("Priority is already open");
         }
@@ -48,6 +56,9 @@ public final class PriorityRulesEngine {
     public PassResult pass(GameState state, PlayerId actor) {
         Objects.requireNonNull(state, "state is required");
         Objects.requireNonNull(actor, "actor is required");
+        if (state.status() != GameStatus.ACTIVE) {
+            throw new GameRuleViolation("The game is not active");
+        }
         PlayerId holder = state.priority().playerWithPriority()
                 .orElseThrow(() -> new GameRuleViolation("There is no open priority window"));
         if (!holder.equals(actor)) {

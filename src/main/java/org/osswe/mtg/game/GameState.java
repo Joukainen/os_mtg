@@ -78,6 +78,12 @@ public record GameState(
                 newPlayers, cardDefinitions, newCardInstances, stack, priority, true);
     }
 
+    /** Begins the given player's turn in the untap step and resets per-turn bookkeeping. */
+    public GameState startNextTurn(PlayerId nextActivePlayer, Map<PlayerId, PlayerState> newPlayers) {
+        return new GameState(gameId, revision + 1, turnNumber + 1, nextActivePlayer, GameStep.UNTAP, status,
+                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false);
+    }
+
     private static void validateZoneIndexes(Map<PlayerId, PlayerState> players,
                                             Map<UUID, CardInstance> cards,
                                             List<StackObject> stack) {

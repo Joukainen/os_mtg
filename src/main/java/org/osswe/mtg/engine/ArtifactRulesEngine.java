@@ -14,8 +14,14 @@ public final class ArtifactRulesEngine {
     public static final String HOWLING_MINE = "howling_mine";
     public static final String RELIC_BARRIER_TAP_ARTIFACT = "relic_barrier_tap_artifact";
 
-    /** Tap an untapped artifact controlled by actor using a Relic Barrier-style ability. */
+    /**
+     * Activates "{T}: Tap target artifact". Tapping the source is the cost and happens now; the
+     * target is only tapped when the ability resolves (CR 602.2). A tapped artifact is a legal target.
+     */
     public EngineResult activateRelicBarrier(GameState state, PlayerId actor, UUID barrierId, UUID targetId) {
+        if (state.status() != GameStatus.ACTIVE) throw new GameRuleViolation("The game is not active");
+        if (state.priority().playerWithPriority().filter(actor::equals).isEmpty())
+            throw new GameRuleViolation("The player must have priority to activate an ability");
         CardInstance barrier = requireBattlefield(state, barrierId);
         CardInstance target = requireBattlefield(state, targetId);
         if (!barrier.controllerId().equals(actor)) throw new GameRuleViolation("Only the artifact's controller may activate its ability");
@@ -27,9 +33,49 @@ public final class ArtifactRulesEngine {
         if (!isArtifact(source) || !isArtifact(targetDefinition))
             throw new GameRuleViolation("The ability requires an artifact target");
         Map<UUID,CardInstance> cards = new HashMap<>(state.cardInstances());
-        cards.put(barrierId, barrier.withTapped(true));
-        cards.put(targetId, target.withTapped(true));
-        return new EngineResult(state.next(state.players(), cards, state.stack(), state.step(), state.priority()), List.of());
+        CardInstance tappedBarrier = barrier.withTapped(true);
+        cards.put(barrierId, tappedBarrier);
+        List<StackObject> stack = new ArrayList<>(state.stack());
+        stack.add(StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, actor, tappedBarrier,
+            RELIC_BARRIER_TAP_ARTIFACT, List.of(StackObject.TargetReference.card("artifact", target))));
+        // CR 117.3c: the activating player receives priority again and earlier passes no longer count.
+        GameState next = state.next(state.players(), cards, stack, state.step(), PriorityState.forPlayer(actor));
+        return new EngineResult(next, List.of(EngineEvent.of(EngineEvent.EventType.ABILITY_ACTIVATED, actor.value(), barrierId)));
+    }
+
+    /** Resolves a Relic Barrier-style ability; it does nothing if its target became illegal (CR 608.2b). */
+    GameState resolveTapArtifact(GameState state, StackObject ability) {
+        StackObject.TargetReference reference = ability.targets().getFirst();
+        CardInstance target = state.cardInstances().get(reference.targetId());
+        if (!reference.stillIdentifies(target) || target.zone() != Zone.BATTLEFIELD
+                || !isArtifact(definition(state, target)) || target.tapped()) return state;
+        Map<UUID,CardInstance> cards = new HashMap<>(state.cardInstances());
+        cards.put(target.instanceId(), target.withTapped(true));
+        return state.next(state.players(), cards, state.stack(), state.step(), state.priority());
+    }
+
+    /**
+     * Second check of Howling Mine's intervening "if" (CR 603.4). If the Mine that triggered is gone,
+     * its last known tapped state is used.
+     */
+    boolean howlingMineStillDraws(GameState state, StackObject trigger) {
+        StackObject.SourceSnapshot source = trigger.source();
+        CardInstance current = state.cardInstances().get(source.object().instanceId());
+        boolean present = current != null && current.matches(source.object()) && current.zone() == Zone.BATTLEFIELD;
+        return present ? !current.tapped() : !source.tapped();
+    }
+
+    /** True when an untapped Winter Orb limits land untapping, measured before anything untaps. */
+    boolean winterOrbRestricts(GameState state) {
+        return state.cardInstances().values().stream()
+            .filter(c -> c.zone() == Zone.BATTLEFIELD && !c.tapped())
+            .anyMatch(c -> definition(state,c).abilities().contains(WINTER_ORB));
+    }
+
+    List<UUID> tappedLands(GameState state, PlayerId player) {
+        return state.players().get(player).battlefield().stream()
+            .filter(id -> state.cardInstances().get(id).tapped() && isLand(definition(state, state.cardInstances().get(id))))
+            .toList();
     }
 
     /**
@@ -43,9 +89,7 @@ public final class ArtifactRulesEngine {
         if (!state.activePlayerId().equals(activePlayer)) throw new GameRuleViolation("Only the active player performs the untap step");
         if (state.step() != GameStep.UNTAP) throw new GameRuleViolation("The game is not in the untap step");
 
-        boolean orbRestricts = state.cardInstances().values().stream()
-            .filter(c -> c.zone() == Zone.BATTLEFIELD && !c.tapped())
-            .anyMatch(c -> definition(state,c).abilities().contains(WINTER_ORB));
+        boolean orbRestricts = winterOrbRestricts(state);
 
         CardInstance chosen = chosenLandId == null ? null : requireBattlefield(state, chosenLandId);
         if (chosen != null) {
@@ -67,12 +111,23 @@ public final class ArtifactRulesEngine {
 
     /** Number of Howling Mine draw triggers created at the beginning of this player's draw step. */
     public int howlingMineTriggersAtDrawStep(GameState state, PlayerId drawingPlayer) {
+        return howlingMineTriggers(state, drawingPlayer).size();
+    }
+
+    /**
+     * Triggers in the order they go on the stack: the active player's first (CR 603.3b).
+     * Triggers with the same controller are interchangeable, so no ordering choice is needed.
+     */
+    List<StackObject> howlingMineTriggers(GameState state, PlayerId drawingPlayer) {
         if (state.step() != GameStep.DRAW || !state.activePlayerId().equals(drawingPlayer))
             throw new GameRuleViolation("Howling Mine triggers are checked at the active player's draw step");
-        return Math.toIntExact(state.cardInstances().values().stream()
+        return state.cardInstances().values().stream()
             .filter(c -> c.zone() == Zone.BATTLEFIELD && !c.tapped())
             .filter(c -> definition(state,c).abilities().contains(HOWLING_MINE))
-            .count());
+            .sorted(Comparator.comparing((CardInstance c) -> !c.controllerId().equals(drawingPlayer))
+                .thenComparing(CardInstance::instanceId))
+            .map(c -> StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, c.controllerId(), c, HOWLING_MINE, List.of()))
+            .toList();
     }
 
     private static CardInstance requireBattlefield(GameState state, UUID id) {
