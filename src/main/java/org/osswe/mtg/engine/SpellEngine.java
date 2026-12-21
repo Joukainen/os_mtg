@@ -1,6 +1,7 @@
 package org.osswe.mtg.engine;
 
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.game.*;
@@ -18,7 +19,7 @@ import java.util.stream.Collectors;
  * of silently playing as a blank card. Ability keys of a spell, besides {@link SpellAbility}: {@code cast_only=<conditions>}
  * as in {@link ActivatedAbility}, {@code cast_cost:<cost>} for an additional cost, and {@code x_only:<color>} for mana that X
  * must be paid with. On permanents: {@code spell_cost:<change>:<filter>}, {@code ability_cost:<change>:<filter>} and
- * {@code white_as_red}.
+ * {@code mana_as:<color>><color>} to spend mana of the first color as though it were the second.
  */
 public final class SpellEngine {
     /**
@@ -59,7 +60,7 @@ public final class SpellEngine {
 
     /** Whether the engine implements everything this card does as a spell and as a permanent. */
     public static boolean isSupported(CardDefinition card) {
-        if (card.isLand()) return false;
+        if (card.isLand() || card.abilities().contains(Deck.ONLY_FOR_ANTE)) return false;
         if (isInstantOrSorcery(card)) return !SpellAbility.keys(card.abilities()).isEmpty();
         String enchant = card.oracleText().lines().filter(line -> line.startsWith("Enchant ")).findFirst().orElse("");
         String remaining = card.oracleText().replaceAll("\\([^)]*\\)", "").replace(enchant, "");
@@ -75,8 +76,18 @@ public final class SpellEngine {
         if (!xColor.isEmpty()) c["WUBRG".indexOf(xColor)] += cost.xSymbols() * x;
         List<ManaCost> ways = new ArrayList<>();
         ways.add(new ManaCost(generic, c[0], c[1], c[2], c[3], c[4], cost.colorless(), 0));
-        if (Damage.has(derived, state.players().get(actor), "white_as_red")) {
-            for (int white = 1; white <= c[3]; white++) ways.add(new ManaCost(generic, c[0] + white, c[1], c[2], c[3] - white, c[4], cost.colorless(), 0));
+        for (UUID id : state.players().get(actor).battlefield()) {
+            for (String key : derived.characteristics(id).abilities()) {
+                if (!key.startsWith("mana_as:")) continue;
+                String[] colors = key.substring("mana_as:".length()).split(">");
+                int spent = TextChange.COLORS.indexOf(colors[0]), asked = TextChange.COLORS.indexOf(colors[1]);
+                for (int count = 1; spent != asked && count <= c[asked]; count++) {
+                    int[] other = c.clone();
+                    other[spent] += count;
+                    other[asked] -= count;
+                    ways.add(new ManaCost(generic, other[0], other[1], other[2], other[3], other[4], cost.colorless(), 0));
+                }
+            }
         }
         if (spell && state.scheduled().facts("any_type_mana").stream().anyMatch(fact -> fact.player().equals(actor))) {
             ways.add(new ManaCost(ways.getFirst().manaValue(), 0, 0, 0, 0, 0, 0, 0));

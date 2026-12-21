@@ -190,7 +190,9 @@ final class Effects {
         boolean drawStep = state.step() == GameStep.DRAW && state.activePlayerId().equals(player);
         UUID sanctuary = drawStep ? withAbility(state, player, "may_skip_draw") : null;
         if (sanctuary != null && !applied.contains("sanctuary")) {
-            return new Replacement(sanctuary, "sanctuary", "may::&[yes]fact:" + CombatEngine.SANCTUARY + ":@you&[no]unique:draw_on:", 0, null);
+            // "sanctuary:island" says which landwalk gets past it.
+            String land = definition(state, sanctuary).abilities().stream().filter(key -> key.startsWith("sanctuary:")).findFirst().orElseThrow().substring("sanctuary:".length());
+            return new Replacement(sanctuary, "sanctuary", "may::&[yes]fact:" + CombatEngine.SANCTUARY + land + ":@you&[no]unique:draw_on:", 0, null);
         }
         for (Scheduled.Fact lamp : state.scheduled().facts("next_draw")) {
             if (lamp.player().equals(player)) {
@@ -399,12 +401,9 @@ final class Effects {
                     : shown.library().subList(0, Math.min(shown.library().size(), amount(step.amount(), state, derived, object, player))), 0, 0, Map.of());
         }
         if (step.operation() == SpellAbility.Operation.CHOOSE_OPTION) {
-            // "mana" is for the mana abilities of the land that is remembered.
             Map<UUID, String> labels = new LinkedHashMap<>();
-            for (String label : step.amount().equals("mana") ? List.copyOf(manaOptions(state, derived, player, noted(object)).keySet()) : List.of(step.amount().split("\\|"))) {
-                labels.put(optionId(label), label);
-            }
-            return new Question(player, List.copyOf(labels.keySet()), 1, 1, labels);
+            for (String label : optionLabels(state, derived, object, step, player)) labels.put(optionId(label), label);
+            return new Question(player, List.copyOf(labels.keySet()), labels.isEmpty() ? 0 : 1, labels.isEmpty() ? 0 : 1, labels);
         }
         if (step.operation() == SpellAbility.Operation.CHOOSE_NUMBER) {
             String[] parts = step.amount().split(" ", 2);
@@ -465,6 +464,18 @@ final class Effects {
         String[] range = step.amount().isEmpty() ? new String[] {"1"} : step.amount().split("(?<=\\w)-(?=[\\w*])", 2);
         int most = range[range.length - 1].equals("*") ? options.size() : Math.min(options.size(), amount(range[range.length - 1], state, derived, object, player));
         return new Question(player, options, Math.max(0, Math.min(most, amount(range[0], state, derived, object, player))), Math.max(0, most), Map.of());
+    }
+
+    /**
+     * What can be chosen in a {@code choose_option} step. {@code mana} is for the mana abilities of the land that is
+     * remembered, and {@code hack} and {@code sleight} for the words of the target that can be changed.
+     */
+    private static List<String> optionLabels(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, PlayerId player) {
+        return switch (step.amount()) {
+            case "mana" -> List.copyOf(manaOptions(state, derived, player, noted(object)).keySet());
+            case "hack", "sleight" -> TextChange.options(state, firstTarget(object), step.amount());
+            default -> List.of(step.amount().split("\\|"));
+        };
     }
 
     /** What a player can do for mana with a permanent, with a word for each. */
@@ -1078,7 +1089,8 @@ final class Effects {
     }
 
     static GameState createToken(GameState state, String name, PlayerId controller, StackObject by) {
-        CardDefinition definition = CardCatalog.token(name);
+        List<String> parts = List.of(name.split("~"));
+        CardDefinition definition = TextChange.token(CardCatalog.token(parts.getFirst()), parts.subList(1, parts.size()));
         CardInstance token = CardInstance.token(UUID.randomUUID(), definition.oracleId(), controller, controller, state.revision() + 1);
         if (by != null && Amounts.source(by) != null) token = token.withCounters("note:created_by=" + Amounts.source(by), 1);
         return state.withToken(definition, token);

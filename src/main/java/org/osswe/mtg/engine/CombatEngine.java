@@ -35,8 +35,8 @@ final class CombatEngine {
     static final String DEFENDER = "defender";
     static final String HASTE = "haste";
 
-    /** The player skipped a draw because of Island Sanctuary; it lasts until their next turn. */
-    static final String SANCTUARY = "kept:until_turn:sanctuary";
+    /** The player skipped a draw because of Island Sanctuary; it lasts until their next turn. A land type follows: creatures with that landwalk can attack. */
+    static final String SANCTUARY = "kept:until_turn:sanctuary_";
     /** The player cast a spell or put a nontoken permanent onto the battlefield during their last turn. */
     static final String BUSY = "kept:busy";
     /** Camouflage was cast this turn. */
@@ -61,8 +61,8 @@ final class CombatEngine {
         DerivedCharacteristics c = derived.characteristics(creature.instanceId());
         if (c.abilities().contains("cannot_attack") || creature.counters("note:held") > 0 || state.scheduled().facts("no_attacks").size() > 0) return false;
         PlayerId defender = defender(state);
-        if (state.scheduled().facts(SANCTUARY).stream().anyMatch(fact -> fact.player().equals(defender))
-                && !c.abilities().contains(FLYING) && !c.abilities().contains("landwalk_island")) return false;
+        if (!c.abilities().contains(FLYING) && state.scheduled().facts().stream().anyMatch(fact -> fact.key().startsWith(SANCTUARY) && fact.player().equals(defender)
+                && !c.abilities().contains("landwalk_" + fact.key().substring(SANCTUARY.length())))) return false;
         if (onBattlefield(state).anyMatch(card -> has(derived, card, "attack_needs_activity"))
                 && state.scheduled().facts(BUSY).stream().noneMatch(fact -> fact.player().equals(defender))) return false;
         return arguments(c, "attack_needs=").allMatch(land -> controls(state, derived, defender(state), land))

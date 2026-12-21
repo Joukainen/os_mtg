@@ -75,7 +75,11 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   boolean keepsText=remains||zone==Zone.STACK&&destination==Zone.BATTLEFIELD;
   UUID definition=keepsText||ownDefinitionId==null?cardDefinitionId:ownDefinitionId;
   return new CardInstance(instanceId,definition,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
-   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,keepsText?ownDefinitionId:null);
+   remains?counters:keepsText?textNotes():Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,keepsText?ownDefinitionId:null);
+ }
+ /** What a spell with changed text remembers about it, also as the permanent it becomes. */
+ private Map<String,Integer> textNotes(){
+  Map<String,Integer> notes=new java.util.HashMap<>(counters);notes.keySet().removeIf(kind->!kind.startsWith("note:text"));return notes;
  }
  /** Makes this permanent a copy, until it leaves the battlefield. A spell can have its text changed, also for the permanent it becomes. */
  public CardInstance asCopy(UUID definitionId){

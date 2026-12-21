@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.engine.SpellEngine.CastRequest;
@@ -32,12 +33,12 @@ class CardCatalogTest {
     private final RulesSequencer sequencer = new RulesSequencer();
 
     static Stream<String> spells() {
-        return CATALOG.all().stream().filter(card -> !card.isLand()).map(CardDefinition::name);
+        return CATALOG.all().stream().filter(card -> !card.isLand() && !card.abilities().contains(Deck.ONLY_FOR_ANTE)).map(CardDefinition::name);
     }
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(870, CATALOG.all().size());
+        assertEquals(879, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -80,12 +81,12 @@ class CardCatalogTest {
             "cannot_attack", "cannot_block", "must_attack", "no_attack_tap", "attacks_with_haste", "no_wall_targets", "cannot_be_stolen", "control_enchanted",
             "indestructible", "always_regenerates", "shroud", "no_spell_targets", "no_aura_targets", "no_other_auras", "cannot_be_enchanted",
             "no_combat_damage_to", "no_combat_damage_by", "damage_removes_counters", "damage_leaves_one_life", "draws_instead_of_life", "no_loss_without_life",
-            "any_number_of_lands", "white_as_red", "lingers", "enters_as_copy_of_creature", "banding", "blocks_all", "attack_needs_activity", "land_equilibrium",
+            "any_number_of_lands", Deck.ONLY_FOR_ANTE, "lingers", "enters_as_copy_of_creature", "banding", "blocks_all", "attack_needs_activity", "land_equilibrium",
             "no_lands", "draws_are_discards", "may_skip_draw", "discards_to_library", "hands_revealed", "tops_revealed", "ignores_targeting_spells",
             "band_ignores_deserts", "locked_in_hand", "returns_to_hand_if_dies", "originally_antiquities");
     private static final String FILTER = "[a-zA-Z_=<>0-9 |'+-]+", MANA = "[WUBRGC]+";
 
-    private static boolean isKnown(String key) {
+    static boolean isKnown(String key) {
         String size = "[+-]\\d+/[+-]\\d+";
         String word = key.split("[:=]")[0], rest = key.substring(Math.min(key.length(), word.length() + 1));
         int last = rest.lastIndexOf(':');
@@ -113,6 +114,8 @@ class CardCatalogTest {
             case "mana_instead" -> rest.matches(".+:" + MANA);
             case "mana_bonus" -> rest.matches(FILTER + ":(same|" + MANA + ")");
             case "mana_type" -> rest.matches("[WUBRGC]>[WUBRGC]");
+            case "mana_as" -> rest.matches("[a-z]+>[a-z]+");
+            case "sanctuary" -> rest.matches("plains|island|swamp|mountain|forest");
             case "bands_with" -> rest.matches(FILTER);
             case "blocks_more" -> rest.matches("\\d+");
             case "as_enters", "attack_cost", "before_turn", "before_draw_step" -> !SpellAbility.steps(rest).isEmpty();
@@ -320,7 +323,7 @@ class CardCatalogTest {
         Set<String> colors = new HashSet<>();
         for (CardDefinition land : lands) colors.add(List.of("W", "U", "B", "R", "G").get(BASIC_LANDS.indexOf(land.name())));
         List<CardDefinition> pool = CATALOG.all().stream()
-                .filter(card -> !card.isLand() && colors.containsAll(card.colors())).toList();
+                .filter(card -> SpellEngine.isSupported(card) && colors.containsAll(card.colors())).toList();
         List<CardDefinition> deck = new ArrayList<>();
         for (int i = 0; i < 40; i++) {
             deck.add(i < 12 ? lands.get(i % 2) : i < 17 ? CATALOG.find(List.of("Strip Mine", "Library of Alexandria", "City of Brass",

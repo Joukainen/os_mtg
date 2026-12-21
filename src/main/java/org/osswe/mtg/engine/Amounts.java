@@ -29,7 +29,7 @@ import java.util.UUID;
  * <li>any other word is a number that the object remembers
  * </ul>
  * <li>{@code above}, how many creature cards lie above the source in its owner's graveyard, {@code fours}, a quarter of the
- *     player's life, and {@code white_against_you} for Nameless Race
+ *     player's life, and {@code against_you=<color>} for Nameless Race
  * They can be combined as {@code 3+<amount>}, {@code 2*<amount>}, {@code 4-<amount>}, {@code <amount>-1}, {@code <amount>%2} for
  * half of it rounded down, and {@code <amount>%2up}.
  */
@@ -85,8 +85,8 @@ final class Amounts {
             }
             case "fours" -> Math.max(0, state.players().get(player).lifeTotal()) / 4;
             // "You may pay any amount of life", so no more than there is.
-            case "white_against_you" -> Math.min(Math.max(0, state.players().get(player).lifeTotal()), Targets.all("white nontoken opponent_controls", player, source, state, derived).size() + (int) state.players()
-                    .get(Effects.opponentOf(state, player)).graveyard().stream().filter(id -> derived.characteristics(id).colors().contains("W")).count());
+            case "against_you" -> Math.min(Math.max(0, state.players().get(player).lifeTotal()), Targets.all(rest + " nontoken opponent_controls", player, source, state, derived).size() + (int) state.players()
+                    .get(Effects.opponentOf(state, player)).graveyard().stream().filter(id -> derived.characteristics(id).colors().contains(TextChange.letter(rest))).count());
             case "died" -> state.scheduled().facts("died").size();
             case "uses" -> (int) state.scheduled().facts("activated " + object.abilityKey()).stream().filter(fact -> object.source().object().equals(fact.card())).count();
             case "damage_from" -> state.scheduled().facts("damage").stream().filter(fact -> source.equals(fact.target())

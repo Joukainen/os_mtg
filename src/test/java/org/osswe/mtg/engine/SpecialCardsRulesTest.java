@@ -1,0 +1,263 @@
+package org.osswe.mtg.engine;
+
+import org.junit.jupiter.api.Test;
+import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.engine.SpellEngine.CastRequest;
+import org.osswe.mtg.game.*;
+
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The last cards, which each needed a part of the engine for themselves. */
+class SpecialCardsRulesTest extends CardRulesTest {
+    // Copy Artifact on a land that is an artifact for a while
+
+    /** The copy is still an enchantment when the turn is over, and an original Mishra's Factory is then only a land. */
+    @Test
+    void aCopiedFactoryDiesToADiskThatTheFactoryItselfSurvives() {
+        UUID factory = mine("Mishra's Factory"), copy = hand(t.one, "Copy Artifact"), disk = mine("Nevinyrral's Disk");
+        GameState state = resolve(useKey(main(), t.one, factory, "become_creature", null));
+        assertTrue(sequencer.project(state).characteristics(factory).cardTypes().contains("Artifact"));
+        state = choose(resolve(cast(state, t.one, copy, null)), factory);
+        assertEquals("Mishra's Factory", sequencer.project(state).characteristics(copy).name());
+        assertEquals(Set.of("Enchantment", "Land"), sequencer.project(state).characteristics(copy).cardTypes());
+        // The opponent is the active player and gets priority first.
+        state = pass(passUntil(nextTurn(state), GameStep.PRECOMBAT_MAIN));
+        state = resolve(use(state, t.one, disk, null));
+        assertEquals(Zone.GRAVEYARD, zone(state, copy));
+        assertEquals(Zone.GRAVEYARD, zone(state, disk));
+        assertEquals(Zone.BATTLEFIELD, zone(state, factory));
+        assertEquals("Copy Artifact", Effects.definition(state, copy).name());
+    }
+
+    /** With the Factory activated in response, the Disk destroys both. */
+    @Test
+    void anActivatedFactoryDiesToADiskToo() {
+        UUID factory = mine("Mishra's Factory"), disk = mine("Nevinyrral's Disk");
+        GameState state = use(main(), t.one, disk, null);
+        state = resolve(useKey(state, t.one, factory, "become_creature", null));
+        assertEquals(Zone.GRAVEYARD, zone(state, factory));
+    }
+
+    // Magical Hack and Sleight of Mind
+
+    private GameState change(GameState state, String spell, UUID target, String option) {
+        GameState asked = resolveTop(cast(state, t.one, add(t.one, spell), target));
+        return choose(asked, option(asked, option));
+    }
+
+    /** The spells are put in the hand before the game is set up, because a state cannot get new cards afterwards. */
+    private final Map<String, Deque<UUID>> ready = new HashMap<>();
+
+    private void prepare(String... spells) { for (String spell : spells) ready.computeIfAbsent(spell, key -> new ArrayDeque<>()).add(hand(t.one, spell)); }
+
+    private UUID add(PlayerId player, String spell) { return ready.get(spell).remove(); }
+
+    @Test
+    void magicalHackChangesLandwalkAndItLasts() {
+        prepare("Magical Hack");
+        UUID wraith = mine("Bog Wraith");
+        GameState state = change(main(), "Magical Hack", wraith, "Swamp → Island");
+        assertTrue(has(state, wraith, "landwalk_island"));
+        assertFalse(has(state, wraith, "landwalk_swamp"));
+        assertTrue(Effects.definition(state, wraith).oracleText().startsWith("Islandwalk"));
+        assertTrue(has(nextTurn(nextTurn(state)), wraith, "landwalk_island"));
+    }
+
+    @Test
+    void onlyWordsInTheTextCanBeChosen() {
+        prepare("Magical Hack", "Sleight of Mind");
+        UUID wraith = mine("Bog Wraith");
+        GameState asked = resolveTop(cast(main(), t.one, add(t.one, "Magical Hack"), wraith));
+        assertEquals(Set.of("Swamp → Plains", "Swamp → Island", "Swamp → Mountain", "Swamp → Forest"), Set.copyOf(sequencer.pendingChoice(asked).orElseThrow().labels().values()));
+        // Without a color word there is nothing to ask.
+        GameState state = resolveTop(cast(choose(asked, option(asked, "Swamp → Plains")), t.one, add(t.one, "Sleight of Mind"), wraith));
+        assertTrue(sequencer.pendingChoice(state).isEmpty());
+        assertTrue(state.stack().isEmpty());
+        assertTrue(has(state, wraith, "landwalk_plains"));
+    }
+
+    @Test
+    void aHackedBasicLandMakesOtherManaButKeepsItsName() {
+        prepare("Magical Hack");
+        UUID mountain = mine("Mountain");
+        GameState state = change(main(), "Magical Hack", mountain, "Mountain → Swamp");
+        assertEquals(List.of("B"), sequencer.manaAbilities(state, mountain).stream().map(ManaAbility::mana).toList());
+        assertEquals("Mountain", sequencer.project(state).characteristics(mountain).name());
+        assertEquals("({T}: Add {B}.)", Effects.definition(state, mountain).oracleText());
+    }
+
+    @Test
+    void sleightOfMindChangesProtection() {
+        prepare("Sleight of Mind");
+        UUID knight = theirs("White Knight"), bolt = hand(t.one, "Lightning Bolt"), terror = hand(t.one, "Terror");
+        GameState state = change(main(), "Sleight of Mind", knight, "black → red");
+        assertThrows(GameRuleViolation.class, () -> cast(state, t.one, bolt, knight));
+        assertEquals(Zone.GRAVEYARD, zone(resolve(cast(state, t.one, terror, knight)), knight));
+    }
+
+    @Test
+    void aSpellWhoseTargetNoLongerFitsDoesNotResolve() {
+        prepare("Sleight of Mind");
+        UUID elemental = mine("Air Elemental"), terror = hand(t.two, "Terror");
+        GameState state = pass(main());
+        state = cast(state, t.two, terror, elemental);
+        state = pass(state);
+        state = change(state, "Sleight of Mind", state.stack().getFirst().objectId(), "black → blue");
+        state = resolve(state);
+        assertEquals(Zone.BATTLEFIELD, zone(state, elemental));
+        assertEquals(Zone.GRAVEYARD, zone(state, terror));
+        // In the graveyard it is the printed card again.
+        assertEquals(CATALOG.find("Terror").orElseThrow(), Effects.definition(state, terror));
+    }
+
+    @Test
+    void theChosenEffectOfASpellIsChangedToo() {
+        prepare("Sleight of Mind");
+        UUID blast = hand(t.two, "Red Elemental Blast"), elemental = mine("Air Elemental");
+        GameState state = rich(pass(main()));
+        String destroy = SpellAbility.keys(CATALOG.find("Red Elemental Blast").orElseThrow().abilities()).stream().filter(key -> key.contains("destroy")).findFirst().orElseThrow();
+        state = sequencer.castSpell(state, t.two, new CastRequest(blast, elemental, 0, ManaPool.of("R"), List.of(), destroy)).state();
+        state = change(pass(state), "Sleight of Mind", state.stack().getFirst().objectId(), "blue → green");
+        assertEquals("spell:counter_or_destroy::spell green|permanent green", state.stack().getFirst().abilityKey());
+        assertEquals(Zone.BATTLEFIELD, zone(resolve(state), elemental));
+    }
+
+    @Test
+    void aChangedSpellBecomesAPermanentWithTheChangedText() {
+        prepare("Sleight of Mind");
+        UUID knight = hand(t.one, "Black Knight");
+        GameState state = cast(main(), t.one, knight, null);
+        state = resolve(change(state, "Sleight of Mind", state.stack().getFirst().objectId(), "white → green"));
+        assertEquals(Zone.BATTLEFIELD, zone(state, knight));
+        assertTrue(has(state, knight, "protection_G"));
+        assertFalse(has(state, knight, "protection_W"));
+    }
+
+    @Test
+    void aCopyDoesNotGetTheChangedText() {
+        prepare("Sleight of Mind");
+        UUID knight = mine("White Knight"), clone = hand(t.one, "Clone");
+        GameState state = change(main(), "Sleight of Mind", knight, "black → red");
+        state = choose(resolve(cast(state, t.one, clone, null)), knight);
+        assertTrue(has(state, clone, "protection_B"));
+        assertFalse(has(state, clone, "protection_R"));
+    }
+
+    @Test
+    void aChangedPermanentThatBecomesACopyHasTheWordsChangedThere() {
+        prepare("Sleight of Mind");
+        UUID white = mine("White Knight"), beasts = mine("Whirling Dervish"), doppelganger = hand(t.one, "Vesuvan Doppelganger");
+        GameState state = choose(resolve(cast(main(), t.one, doppelganger, null)), white);
+        state = change(state, "Sleight of Mind", doppelganger, "black → red");
+        assertTrue(has(state, doppelganger, "protection_R"));
+        state = PausedEffects.copy(state, doppelganger, beasts, false);
+        assertEquals("Whirling Dervish", sequencer.project(state).characteristics(doppelganger).name());
+        assertTrue(has(state, doppelganger, "protection_R"));
+        assertFalse(has(state, doppelganger, "protection_B"));
+    }
+
+    @Test
+    void theTextIsAsPrintedAfterLeavingTheBattlefield() {
+        prepare("Magical Hack", "Unsummon");
+        UUID wraith = mine("Bog Wraith");
+        GameState state = change(main(), "Magical Hack", wraith, "Swamp → Island");
+        state = resolve(cast(state, t.one, add(t.one, "Unsummon"), wraith));
+        assertEquals(CATALOG.find("Bog Wraith").orElseThrow(), Effects.definition(state, wraith));
+        assertTrue(state.cardInstances().get(wraith).counters().isEmpty());
+    }
+
+    @Test
+    void severalChangesApplyInOrder() {
+        prepare("Magical Hack", "Magical Hack");
+        UUID wraith = mine("Bog Wraith");
+        GameState state = change(change(main(), "Magical Hack", wraith, "Swamp → Island"), "Magical Hack", wraith, "Island → Forest");
+        assertTrue(has(state, wraith, "landwalk_forest"));
+        assertFalse(has(state, wraith, "landwalk_island"));
+    }
+
+    @Test
+    void theColorOfATokenIsInTheTextOfItsMaker() {
+        prepare("Sleight of Mind");
+        UUID boris = mine("Boris Devilboon");
+        GameState state = change(main(), "Sleight of Mind", boris, "black → green");
+        state = resolve(use(state, t.one, boris, null));
+        DerivedCharacteristics demon = sequencer.project(state).characteristics(tokens(state).getFirst());
+        assertEquals("Minor Demon", demon.name());
+        assertEquals(Set.of("G", "R"), demon.colors());
+    }
+
+    @Test
+    void aForkMakesABlueCopyWhenItsTextSaysSo() {
+        prepare("Sleight of Mind");
+        UUID bolt = hand(t.one, "Lightning Bolt"), fork = hand(t.one, "Fork");
+        GameState state = cast(main(), t.one, bolt, t.two.value());
+        state = cast(state, t.one, fork, state.stack().getFirst().objectId());
+        state = change(state, "Sleight of Mind", state.stack().getLast().objectId(), "red → blue");
+        while (state.stack().size() < 3 && state.stack().stream().noneMatch(object -> object.kind() == StackObjectKind.SPELL_COPY)) state = pass(state);
+        StackObject copy = state.stack().stream().filter(object -> object.kind() == StackObjectKind.SPELL_COPY).findFirst().orElseThrow();
+        assertEquals(Set.of("U"), Effects.definition(state, copy.sourceCardInstanceId()).colors());
+    }
+
+    @Test
+    void sunglassesOfUrzaCanMakeOtherManaCount() {
+        prepare("Sleight of Mind");
+        UUID glasses = mine("Sunglasses of Urza"), terror = hand(t.one, "Terror"), bears = theirs("Grizzly Bears");
+        GameState state = change(main(), "Sleight of Mind", glasses, "red → black");
+        state = pools(state, ManaPool.of("WW"), t.one);
+        assertEquals(ManaPool.of("WW"), sequencer.suggestPayment(state, t.one, terror, null, 1, 0).orElseThrow());
+        state = sequencer.castSpell(state, t.one, new CastRequest(terror, bears, 0, ManaPool.of("WW"))).state();
+        assertEquals(Zone.GRAVEYARD, zone(resolve(state), bears));
+    }
+
+    @Test
+    void martyrsCryCanBeAboutAnotherColor() {
+        prepare("Sleight of Mind");
+        UUID cry = hand(t.one, "Martyr's Cry"), lions = mine("Savannah Lions"), bears = theirs("Grizzly Bears");
+        GameState state = cast(main(), t.one, cry, null);
+        state = resolve(change(state, "Sleight of Mind", state.stack().getFirst().objectId(), "white → green"));
+        assertEquals(Zone.EXILE, zone(state, bears));
+        assertEquals(Zone.BATTLEFIELD, zone(state, lions));
+    }
+
+    /** The engine must read every color and basic land type from the ability keys, or a changed text would not change what happens. */
+    @Test
+    void everyWordThatCanBeChangedChangesWhatTheCardDoes() {
+        int checked = 0;
+        for (CardDefinition card : CATALOG.all()) {
+            if (card.abilities().contains("only_for_ante")) continue;
+            for (List<String> words : List.of(TextChange.COLORS, TextChange.LANDS)) {
+                for (String from : words) {
+                    if (!TextChange.contains(card, from)) continue;
+                    for (String to : words) {
+                        if (to.equals(from)) continue;
+                        CardDefinition changed = TextChange.changed(card, from, to);
+                        String what = card.name() + ", " + from + " to " + to + ": " + changed.oracleText() + " " + changed.abilities();
+                        assertFalse(TextChange.contains(changed, from), what);
+                        assertTrue(TextChange.contains(changed, to), what);
+                        assertTrue(!changed.abilities().equals(card.abilities()) || !changed.typeLine().equals(card.typeLine()), what);
+                        for (String key : changed.abilities()) assertTrue(CardCatalogTest.isKnown(key), what);
+                        assertEquals(card.name(), changed.name());
+                        checked++;
+                    }
+                }
+            }
+        }
+        assertTrue(checked > 400, "Only " + checked);
+    }
+
+    // Helpers
+
+    GameState useKey(GameState state, PlayerId player, UUID permanent, String part, UUID target) {
+        String key = sequencer.project(state).characteristics(permanent).abilities().stream().filter(one -> one.startsWith("activated:") && one.contains(part)).findFirst().orElseThrow();
+        return sequencer.activateAbility(rich(state), player, permanent, key, target).state();
+    }
+
+    UUID option(GameState state, String label) {
+        return sequencer.pendingChoice(state).orElseThrow().labels().entrySet().stream().filter(entry -> entry.getValue().equals(label)).findFirst()
+                .orElseThrow(() -> new AssertionError("No option " + label + " in " + sequencer.pendingChoice(state).orElseThrow().labels().values())).getKey();
+    }
+
+    boolean has(GameState state, UUID permanent, String ability) { return sequencer.project(state).characteristics(permanent).abilities().contains(ability); }
+}

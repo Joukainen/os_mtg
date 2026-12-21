@@ -1711,7 +1711,7 @@
     "oracleText": "Trample\nAs this creature enters, pay any amount of life. The amount you pay can't be more than the total number of white nontoken permanents your opponents control plus the total number of white cards in their graveyards.\nNameless Race's power and toughness are each equal to the life paid as it entered.",
     "abilities": [
       "trample",
-      "as_enters:choose_number:white_against_you life:&lose_life:number:&lasting:source size=number/number:@this"
+      "as_enters:choose_number:against_you=white life:&lose_life:number:&lasting:source size=number/number:@this"
     ]
   },
   {
@@ -2361,6 +2361,13 @@
     "oracleText": "{T}: Add {C}{C}.",
     "abilities": [
       "mana_tap:CC"
+    ]
+  },
+  {
+    "name": "Tempest Efreet",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\n{T}, Sacrifice this creature: Target opponent may pay 10 life. If that player doesn't, they reveal a card at random from their hand. Exchange ownership of the revealed card and Tempest Efreet. Put the revealed card into your hand and Tempest Efreet from anywhere into that player's graveyard. This change in ownership is permanent.",
+    "abilities": [
+      "only_for_ante"
     ]
   },
   {

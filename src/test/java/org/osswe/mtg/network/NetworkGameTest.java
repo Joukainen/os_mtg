@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.engine.SpellEngine;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -706,7 +707,7 @@ class NetworkGameTest {
     /** One each of 36 random playable cards in the colors. Cards that return permanents to a hand would make a hand card public. */
     private static Map<String, Integer> deck(Set<String> colors, String land, String otherLand) {
         List<String> names = CardCatalog.load().all().stream()
-                .filter(card -> !card.isLand() && colors.containsAll(card.colors()))
+                .filter(card -> SpellEngine.isSupported(card) && colors.containsAll(card.colors()))
                 .filter(card -> card.abilities().stream().noneMatch(key -> key.contains("return_to_hand")))
                 .map(card -> card.name()).collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(names);

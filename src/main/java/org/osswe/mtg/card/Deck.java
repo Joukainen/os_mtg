@@ -13,6 +13,8 @@ import java.util.TreeMap;
 public record Deck(List<CardDefinition> cards) {
     public static final int MINIMUM_SIZE = 60;
     public static final int MAXIMUM_COPIES = 4;
+    /** Ability key of a card that says "Remove this card from your deck before playing if you're not playing for ante." */
+    public static final String ONLY_FOR_ANTE = "only_for_ante";
 
     public Deck {
         cards = List.copyOf(cards);
@@ -20,6 +22,9 @@ public record Deck(List<CardDefinition> cards) {
         if (cards.size() < MINIMUM_SIZE) {
             problems.add("The deck has " + cards.size() + " cards; at least " + MINIMUM_SIZE + " are needed");
         }
+        // No game is played for ante.
+        cards.stream().filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).map(CardDefinition::name).distinct().sorted()
+                .forEach(name -> problems.add(name + " can only be played for ante"));
         Map<String, Integer> copies = new TreeMap<>();
         for (CardDefinition card : cards) {
             if (!isBasicLand(card)) copies.merge(card.name(), 1, Integer::sum);

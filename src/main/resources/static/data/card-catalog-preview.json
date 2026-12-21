@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
-  "cardCount": 870,
+  "cardCount": 879,
   "cards": [
     {
       "name": "Abomination",
@@ -1438,6 +1438,18 @@
       ]
     },
     {
+      "name": "Bronze Tablet",
+      "oracleId": "a1ab033f-9605-4ca2-a98b-c0b2e1599609",
+      "manaCost": "{6}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nThis artifact enters tapped.\n{4}, {T}: Exile this artifact and target nontoken permanent an opponent owns. That player may pay 10 life. If they do, put this card into its owner's graveyard. Otherwise, that player owns this card and you own the other exiled card.",
+      "abilities": [
+        "only_for_ante",
+        "originally_antiquities"
+      ]
+    },
+    {
       "name": "Brothers of Fire",
       "oracleId": "ee9208e7-2075-45b9-9ed7-b18e1a280d79",
       "manaCost": "{1}{R}{R}",
@@ -2034,6 +2046,19 @@
       ]
     },
     {
+      "name": "Contract from Below",
+      "oracleId": "9e0ed4b0-28b5-44be-ab83-f1e8eb07138d",
+      "manaCost": "{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nDiscard your hand, ante the top card of your library, then draw seven cards.",
+      "abilities": [
+        "only_for_ante"
+      ]
+    },
+    {
       "name": "Control Magic",
       "oracleId": "cd0d7141-46d2-4aa3-bc77-6b3b4513803e",
       "manaCost": "{2}{U}{U}",
@@ -2351,7 +2376,7 @@
       "colors": [],
       "oracleText": "{2}, {T}: Put a mire counter on target non-Swamp land. That land is a Swamp for as long as it has a mire counter on it. Activate only during your upkeep.\nWhen this artifact is put into a graveyard from the battlefield, at the beginning of each of your upkeeps for the rest of the game, remove all mire counters from a land that a mire counter was put onto with this artifact but that a mire counter has not been removed from with this artifact.",
       "abilities": [
-        "activated:2_tap:your_upkeep:unique:mire:land nonswamp",
+        "activated:2_tap:your_upkeep:unique:mire_Swamp:land nonswamp",
         "when:to_graveyard this::fact:kept:tomb:@you"
       ]
     },
@@ -2500,6 +2525,19 @@
       ]
     },
     {
+      "name": "Darkpact",
+      "oracleId": "74f10b9a-a286-49b2-bfa1-a427ff041bd4",
+      "manaCost": "{B}{B}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nYou own target card in the ante. Exchange that card with the top card of your library.",
+      "abilities": [
+        "only_for_ante"
+      ]
+    },
+    {
       "name": "Deadfall",
       "oracleId": "6a7d6bb7-d6ad-48a4-8923-4083e0c90786",
       "manaCost": "{2}{G}",
@@ -2562,6 +2600,19 @@
       "oracleText": "{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.",
       "abilities": [
         "activated:{U}::fact:lands_make_blue:"
+      ]
+    },
+    {
+      "name": "Demonic Attorney",
+      "oracleId": "65a9f643-063f-406a-8d5a-5ebbe0f04c3d",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nEach player antes the top card of their library.",
+      "abilities": [
+        "only_for_ante"
       ]
     },
     {
@@ -3919,7 +3970,7 @@
       ],
       "oracleText": "Copy target instant or sorcery spell, except that the copy is red. You may choose new targets for the copy.",
       "abilities": [
-        "spell:unique:fork:spell instant|spell sorcery&new_targets::"
+        "spell:unique:fork_red:spell instant|spell sorcery&new_targets::"
       ]
     },
     {
@@ -5447,7 +5498,8 @@
       ],
       "oracleText": "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next turn, you can't be attacked except by creatures with flying and/or islandwalk.",
       "abilities": [
-        "may_skip_draw"
+        "may_skip_draw",
+        "sanctuary:island"
       ]
     },
     {
@@ -5628,6 +5680,18 @@
       "toughness": "5",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Jeweled Bird",
+      "oracleId": "89f5b21c-18da-4071-bc42-9cdc433734bf",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\n{T}: Ante this artifact. If you do, put all other cards you own from the ante into your graveyard, then draw a card.",
+      "abilities": [
+        "only_for_ante",
+        "originally_arabian_nights"
+      ]
     },
     {
       "name": "Jihad",
@@ -6517,6 +6581,19 @@
       ]
     },
     {
+      "name": "Magical Hack",
+      "oracleId": "cba229fa-9035-405b-b091-3798898a37ee",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Change the text of target spell or permanent by replacing all instances of one basic land type with another. (For example, you may change \"swampwalk\" to \"plainswalk.\" This effect lasts indefinitely.)",
+      "abilities": [
+        "spell:target::spell|permanent&choose_option:hack:&unique:hack:@target"
+      ]
+    },
+    {
       "name": "Magnetic Mountain",
       "oracleId": "5c28fc22-7da6-4f15-b02b-6ff10981466c",
       "manaCost": "{1}{R}{R}",
@@ -6735,7 +6812,7 @@
       ],
       "oracleText": "Exile all white creatures. For each creature exiled this way, its controller draws a card.",
       "abilities": [
-        "spell:unique:exile_white_creatures:"
+        "spell:unique:exile_creatures_white:"
       ]
     },
     {
@@ -7218,7 +7295,7 @@
       "oracleText": "Trample\nAs this creature enters, pay any amount of life. The amount you pay can't be more than the total number of white nontoken permanents your opponents control plus the total number of white cards in their graveyards.\nNameless Race's power and toughness are each equal to the life paid as it entered.",
       "abilities": [
         "trample",
-        "as_enters:choose_number:white_against_you life:&lose_life:number:&lasting:source size=number/number:@this"
+        "as_enters:choose_number:against_you=white life:&lose_life:number:&lasting:source size=number/number:@this"
       ]
     },
     {
@@ -8428,6 +8505,19 @@
       ]
     },
     {
+      "name": "Rebirth",
+      "oracleId": "d17576b2-4a47-4848-8908-3152c8b4afe2",
+      "manaCost": "{3}{G}{G}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nEach player may ante the top card of their library. If a player does, that player's life total becomes 20.",
+      "abilities": [
+        "only_for_ante"
+      ]
+    },
+    {
       "name": "Recall",
       "oracleId": "4158f397-4ee4-4f53-90f2-3b64bfe4f9b8",
       "manaCost": "{X}{X}{U}",
@@ -9607,6 +9697,19 @@
       ]
     },
     {
+      "name": "Sleight of Mind",
+      "oracleId": "99dba614-40d3-41c1-a3b2-edc8777b010f",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Change the text of target spell or permanent by replacing all instances of one color word with another. (For example, you may change \"target black spell\" to \"target blue spell.\" This effect lasts indefinitely.)",
+      "abilities": [
+        "spell:target::spell|permanent&choose_option:sleight:&unique:sleight:@target"
+      ]
+    },
+    {
       "name": "Smoke",
       "oracleId": "8aa97d25-cd51-4ceb-b7eb-af64f0914a8c",
       "manaCost": "{R}{R}",
@@ -10021,7 +10124,7 @@
       "colors": [],
       "oracleText": "You may spend white mana as though it were red mana.",
       "abilities": [
-        "white_as_red"
+        "mana_as:white>red"
       ]
     },
     {
@@ -10225,6 +10328,21 @@
       "abilities": [
         "cast_only=attackers_declared",
         "spell:until_end_of_turn:unblockable:creature"
+      ]
+    },
+    {
+      "name": "Tempest Efreet",
+      "oracleId": "272016e1-df1e-4376-9851-af8b1ecba2f4",
+      "manaCost": "{1}{R}{R}{R}",
+      "typeLine": "Creature — Efreet",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\n{T}, Sacrifice this creature: Target opponent may pay 10 life. If that player doesn't, they reveal a card at random from their hand. Exchange ownership of the revealed card and Tempest Efreet. Put the revealed card into your hand and Tempest Efreet from anywhere into that player's graveyard. This change in ownership is permanent.",
+      "abilities": [
+        "only_for_ante"
       ]
     },
     {

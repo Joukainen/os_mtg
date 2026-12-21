@@ -785,6 +785,14 @@
     ]
   },
   {
+    "name": "Bronze Tablet",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nThis artifact enters tapped.\n{4}, {T}: Exile this artifact and target nontoken permanent an opponent owns. That player may pay 10 life. If they do, put this card into its owner's graveyard. Otherwise, that player owns this card and you own the other exiled card.",
+    "abilities": [
+      "only_for_ante",
+      "originally_antiquities"
+    ]
+  },
+  {
     "name": "Burrowing",
     "oracleText": "Enchant creature\nEnchanted creature has mountainwalk. (It can't be blocked as long as defending player controls a Mountain.)",
     "abilities": [
@@ -961,6 +969,13 @@
     ]
   },
   {
+    "name": "Contract from Below",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nDiscard your hand, ante the top card of your library, then draw seven cards.",
+    "abilities": [
+      "only_for_ante"
+    ]
+  },
+  {
     "name": "Control Magic",
     "oracleText": "Enchant creature\nYou control enchanted creature.",
     "abilities": [
@@ -1060,7 +1075,7 @@
     "name": "Cyclopean Tomb",
     "oracleText": "{2}, {T}: Put a mire counter on target non-Swamp land. That land is a Swamp for as long as it has a mire counter on it. Activate only during your upkeep.\nWhen this artifact is put into a graveyard from the battlefield, at the beginning of each of your upkeeps for the rest of the game, remove all mire counters from a land that a mire counter was put onto with this artifact but that a mire counter has not been removed from with this artifact.",
     "abilities": [
-      "activated:2_tap:your_upkeep:unique:mire:land nonswamp",
+      "activated:2_tap:your_upkeep:unique:mire_Swamp:land nonswamp",
       "when:to_graveyard this::fact:kept:tomb:@you"
     ]
   },
@@ -1104,6 +1119,13 @@
     ]
   },
   {
+    "name": "Darkpact",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nYou own target card in the ante. Exchange that card with the top card of your library.",
+    "abilities": [
+      "only_for_ante"
+    ]
+  },
+  {
     "name": "Deadfall",
     "oracleText": "Creatures with forestwalk can be blocked as though they didn't have forestwalk.",
     "abilities": [
@@ -1136,6 +1158,13 @@
     "oracleText": "{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.",
     "abilities": [
       "activated:{U}::fact:lands_make_blue:"
+    ]
+  },
+  {
+    "name": "Demonic Attorney",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nEach player antes the top card of their library.",
+    "abilities": [
+      "only_for_ante"
     ]
   },
   {
@@ -1547,7 +1576,7 @@
     "name": "Fork",
     "oracleText": "Copy target instant or sorcery spell, except that the copy is red. You may choose new targets for the copy.",
     "abilities": [
-      "spell:unique:fork:spell instant|spell sorcery&new_targets::"
+      "spell:unique:fork_red:spell instant|spell sorcery&new_targets::"
     ]
   },
   {
@@ -1909,7 +1938,8 @@
     "name": "Island Sanctuary",
     "oracleText": "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next turn, you can't be attacked except by creatures with flying and/or islandwalk.",
     "abilities": [
-      "may_skip_draw"
+      "may_skip_draw",
+      "sanctuary:island"
     ]
   },
   {
@@ -1970,6 +2000,14 @@
     "oracleText": "{3}, {T}: Untap target creature.",
     "abilities": [
       "activated:3_tap::untap::creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Jeweled Bird",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\n{T}: Ante this artifact. If you do, put all other cards you own from the ante into your graveyard, then draw a card.",
+    "abilities": [
+      "only_for_ante",
       "originally_arabian_nights"
     ]
   },
@@ -2175,6 +2213,13 @@
     ]
   },
   {
+    "name": "Magical Hack",
+    "oracleText": "Change the text of target spell or permanent by replacing all instances of one basic land type with another. (For example, you may change \"swampwalk\" to \"plainswalk.\" This effect lasts indefinitely.)",
+    "abilities": [
+      "spell:target::spell|permanent&choose_option:hack:&unique:hack:@target"
+    ]
+  },
+  {
     "name": "Magnetic Mountain",
     "oracleText": "Blue creatures don't untap during their controllers' untap steps.\nAt the beginning of each player's upkeep, that player may choose any number of tapped blue creatures they control and pay {4} for each creature chosen this way. If the player does, untap those creatures.",
     "abilities": [
@@ -2241,7 +2286,7 @@
     "name": "Martyr's Cry",
     "oracleText": "Exile all white creatures. For each creature exiled this way, its controller draws a card.",
     "abilities": [
-      "spell:unique:exile_white_creatures:"
+      "spell:unique:exile_creatures_white:"
     ]
   },
   {
@@ -2554,6 +2599,13 @@
     ]
   },
   {
+    "name": "Rebirth",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\nEach player may ante the top card of their library. If a player does, that player's life total becomes 20.",
+    "abilities": [
+      "only_for_ante"
+    ]
+  },
+  {
     "name": "Reconstruction",
     "oracleText": "Return target artifact card from your graveyard to your hand.",
     "abilities": [
@@ -2811,6 +2863,13 @@
     ]
   },
   {
+    "name": "Sleight of Mind",
+    "oracleText": "Change the text of target spell or permanent by replacing all instances of one color word with another. (For example, you may change \"target black spell\" to \"target blue spell.\" This effect lasts indefinitely.)",
+    "abilities": [
+      "spell:target::spell|permanent&choose_option:sleight:&unique:sleight:@target"
+    ]
+  },
+  {
     "name": "Smoke",
     "oracleText": "Players can't untap more than one creature during their untap steps.",
     "abilities": [
@@ -2921,7 +2980,7 @@
     "name": "Sunglasses of Urza",
     "oracleText": "You may spend white mana as though it were red mana.",
     "abilities": [
-      "white_as_red"
+      "mana_as:white>red"
     ]
   },
   {

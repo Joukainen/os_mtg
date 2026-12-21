@@ -107,6 +107,12 @@ public record StackObject(
                 targets, null, null, chosenX);
     }
 
+    /** For a spell whose text is changed after one of its effects was chosen. */
+    public StackObject withAbilityKey(String newKey) {
+        return new StackObject(objectId, kind, controllerId, cardInstanceId, sourceCardInstanceId, newKey,
+                targets, copiedFromObjectId, source, chosenX, memory);
+    }
+
     public StackObject withMemory(Memory newMemory) {
         return new StackObject(objectId, kind, controllerId, cardInstanceId, sourceCardInstanceId, abilityKey,
                 targets, copiedFromObjectId, source, chosenX, newMemory);

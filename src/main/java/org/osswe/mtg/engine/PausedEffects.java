@@ -386,7 +386,7 @@ final class PausedEffects {
     static GameState copy(GameState state, UUID copyId, UUID originalId, boolean entering) {
         CardInstance permanent = state.cardInstances().get(copyId);
         CardDefinition own = state.cardDefinitions().get(permanent.ownDefinitionId() == null ? permanent.cardDefinitionId() : permanent.ownDefinitionId());
-        CardDefinition original = Effects.definition(state, originalId);
+        CardDefinition original = TextChange.original(state, originalId);
         boolean artifact = own.abilities().contains(SpellEngine.ENTERS_AS_COPY_OF_ARTIFACT);
         Optional<String> again = own.abilities().stream().filter(key -> key.endsWith("unique:copy_again:creature another")).findFirst();
         // The same card always gives the same definition, so that a game cannot fill up with them.
@@ -397,7 +397,7 @@ final class PausedEffects {
         again.ifPresent(abilities::add);
         CardDefinition copied = new CardDefinition(id, original.name(), original.manaCost(), type, original.oracleText(),
                 again.isPresent() ? own.colors() : original.colors(), original.power(), original.toughness(), abilities);
-        GameState next = state.withCopy(copyId, copied);
+        GameState next = TextChange.again(state.withCopy(copyId, copied), copyId);
         return entering ? Zones.withCard(next, Zones.entering(next, next.cardInstances().get(copyId))) : next;
     }
 

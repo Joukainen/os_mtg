@@ -30,7 +30,7 @@ final class UniqueEffects {
     GameState apply(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, List<UUID> about, List<EngineEvent> events) {
         PlayerId you = object.controllerId();
         UUID source = Amounts.source(object);
-        return switch (step.amount()) {
+        return switch (name(step)) {
             // Vesuvan Doppelganger becomes a copy of the target.
             case "copy_again" -> about.isEmpty() || object.source() == null || !state.cardInstances().get(source).matches(object.source().object())
                     ? state : PausedEffects.copy(state, source, about.getFirst(), false);
@@ -41,10 +41,10 @@ final class UniqueEffects {
                 yield Zones.withPlayer(Zones.withPlayer(state, one.withLifeTotal(two.lifeTotal())), two.withLifeTotal(one.lifeTotal()));
             }
             // Martyr's Cry: "For each creature exiled this way, its controller draws a card."
-            case "exile_white_creatures" -> {
+            case "exile_creatures" -> {
                 GameState next = state;
                 Map<PlayerId, Integer> exiled = new HashMap<>();
-                for (CardObjectReference creature : Targets.all("creature white", you, source, state, derived)) {
+                for (CardObjectReference creature : Targets.all("creature " + word(step), you, source, state, derived)) {
                     exiled.merge(derived.characteristics(creature.instanceId()).controllerId(), 1, Integer::sum);
                     next = Zones.move(next, creature.instanceId(), Zone.EXILE, null, next.stack());
                 }
@@ -114,7 +114,12 @@ final class UniqueEffects {
         UUID source = Amounts.source(object), first = about.isEmpty() ? null : about.getFirst(), noted = Effects.noted(object);
         List<UUID> chosen = object.memory().chosen();
         boolean present = object.source() != null && state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
-        return switch (step.amount()) {
+        return switch (name(step)) {
+            case "hack", "sleight" -> {
+                List<String> options = TextChange.options(state, first, step.amount());
+                yield options.isEmpty() ? state : TextChange.apply(state, first, options.get(Math.min(object.memory().numbers().getOrDefault("option", 0), options.size() - 1)));
+            }
+
             // Remembering a card that was chosen, while something else is chosen
             case "note_card" -> note(state, derived, chosen.isEmpty() ? null : chosen.getFirst());
 
@@ -154,12 +159,12 @@ final class UniqueEffects {
             case "become_copy" -> first == null ? state : PausedEffects.copy(state, source, first, true);
             case "fork" -> {
                 StackObject original = state.stack().stream().filter(one -> one.objectId().equals(first)).findFirst().orElse(null);
-                yield original == null ? state : copySpell(state, original, you, Set.of("R"));
+                yield original == null ? state : copySpell(state, original, you, Set.of(TextChange.letter(word(step))));
             }
             case "copy_this" -> copySpell(state, object, new PlayerId(first), null);
             case "token_copy" -> {
                 if (first == null) yield state;
-                CardDefinition original = Effects.definition(state, first);
+                CardDefinition original = TextChange.original(state, first);
                 CardInstance token = CardInstance.token(UUID.randomUUID(), original.oracleId(), you, you, state.revision() + 1).withCounters("note:created_by=" + source, 1);
                 GameState next = state.withToken(original, token);
                 next = Zones.withCard(next, Zones.entering(next, token));
@@ -274,7 +279,7 @@ final class UniqueEffects {
                 if (first == null) yield state;
                 CardInstance land = state.cardInstances().get(first);
                 GameState next = Zones.withCard(state, land.withCounters("mire", land.counters("mire") + 1).withCounters("note:mired_by=" + source, 1));
-                yield TemporaryEffects.addLasting(next, "land=Swamp", Integer::parseInt, Set.of(land.objectReference()), null, "while_mire", you);
+                yield TemporaryEffects.addLasting(next, "land=" + word(step), Integer::parseInt, Set.of(land.objectReference()), null, "while_mire", you);
             }
             case "unmire" -> first == null ? state : Zones.withCard(state, state.cardInstances().get(first).withCounters("note:mired_by=" + source, 0));
             case "divide_four" -> {
@@ -421,6 +426,11 @@ final class UniqueEffects {
 
     // Helpers
 
+    private static String name(SpellAbility step) { return TextChange.WORD_LAST.matcher(step.amount()).replaceFirst(""); }
+
+    /** The color or land type after the name, which Magical Hack and Sleight of Mind can change. */
+    private static String word(SpellAbility step) { return step.amount().substring(name(step).length() + 1); }
+
     private static UUID id(String text) { return UUID.nameUUIDFromBytes(text.getBytes(StandardCharsets.UTF_8)); }
 
     private static GameState fact(GameState state, Fact fact) { return state.withScheduled(state.scheduled().with(edit -> edit.facts.add(fact))); }
@@ -444,14 +454,17 @@ final class UniqueEffects {
 
     /** Puts a copy of a spell right below the top of the stack. Its characteristics are those of a token that only exists there. */
     private static GameState copySpell(GameState state, StackObject original, PlayerId controller, Set<String> colors) {
-        CardDefinition printed = Effects.definition(state, Amounts.source(original));
+        CardDefinition printed = TextChange.original(state, Amounts.source(original));
+        // The key of the chosen effect, as it was before the text was changed.
+        List<String> changed = SpellAbility.keys(Effects.definition(state, Amounts.source(original)).abilities());
+        String mode = original.abilityKey() == null ? null : SpellAbility.keys(printed.abilities()).get(changed.indexOf(original.abilityKey()));
         CardDefinition copied = colors == null || colors.equals(printed.colors()) ? printed : new CardDefinition(id(colors + " copy of " + printed.oracleId()), printed.name(), printed.manaCost(),
                 printed.typeLine(), printed.oracleText(), colors, printed.power(), printed.toughness(), printed.abilities());
         CardInstance card = new CardInstance(UUID.randomUUID(), copied.oracleId(), controller, controller, Zone.STACK, false, 0,
                 Map.of(Effects.COPY_OF + Effects.origin(state, original).instanceId(), 1), 0, null, 0, true);
         Map<String, Integer> paid = new HashMap<>();
         original.memory().numbers().forEach((name, number) -> { if (name.startsWith("paid_")) paid.put(name, number); });
-        StackObject copy = new StackObject(UUID.randomUUID(), StackObjectKind.SPELL_COPY, controller, null, card.instanceId(), original.abilityKey(), original.targets(),
+        StackObject copy = new StackObject(UUID.randomUUID(), StackObjectKind.SPELL_COPY, controller, null, card.instanceId(), mode, original.targets(),
                 original.objectId(), null, original.chosenX(), new Memory(paid, List.of(), null, null));
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(stack.size() - 1, copy);
