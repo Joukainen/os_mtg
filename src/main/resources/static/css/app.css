@@ -277,3 +277,16 @@ button.stack-item { display: block; width: 100%; background: none; color: inheri
   .battlefield-lane-label { font-size: 6px; letter-spacing: .03em; }
   .battlefield-lane-cards .game-card { flex-basis: 54px; width: 54px; }
 }
+
+/* Keep the established tap-angle convention inside the new battlefield lanes. */
+.battlefield-lane-cards .game-card.tapped:not(.half-turn) {
+  transform: rotate(90deg) scale(.78);
+  margin-inline: 3px;
+}
+.battlefield-lane-cards .game-card.half-turn.tapped {
+  transform: rotate(45deg) scale(.82);
+  margin-inline: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drag-ghost { transition: none !important; }
+}
