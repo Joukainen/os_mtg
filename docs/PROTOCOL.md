@@ -16,6 +16,7 @@ everything: it tells the client which choices exist, and the client answers with
 | `JOIN_GAME` | `gameId` and a deck payload | `GAME_UPDATE` to both players |
 | `SYNC` | | `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
+| `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -28,7 +29,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `GAME_SNAPSHOT` | `{"view": ...}` |
 | `ERROR` | none; see `code` and `message` |
 
-- A `GAME_UPDATE` with your own `commandId` means that your command was accepted. For the opponent's commands `commandId` is null.
+- A `GAME_UPDATE` with your own `commandId` means that your command was accepted. One command can give several updates with the same `commandId`. For the opponent's commands `commandId` is null.
 - An `ERROR` with your `commandId` means that nothing changed. Codes: `ILLEGAL_ACTION`, `STALE_REVISION`, `INVALID_PAYLOAD`, `INVALID_COMMAND`, `INVALID_JSON`, `UNKNOWN_COMMAND`, `UNAUTHENTICATED`, `INTERNAL_ERROR`.
 - Send `SYNC` after connecting, after reconnecting, and after `STALE_REVISION`. Ignore a view with a lower `revision` than the one you have in the same `gameId`.
 
@@ -38,7 +39,8 @@ The exact fields are in `GameView.java`. The most important ones:
 
 - `you`, `players` (you first), `hand`, `stack` (the last object resolves first), `attacks`, `activePlayer`, `step`, `turn`.
 - `phase`: `OPENING_HANDS`, `PLAYING` or `FINISHED`. `winner` is null for a draw.
-- `waitingFor`: the player who must act. `decision` is null when that is not you.
+- `waitingFor`: the player who must act. `decision` is null when that is not you. Both are null while the server passes for a player; the next update follows at once.
+- `automation`: your settings for automatic passing. The opponent never sees them.
 - Cards have a stable `id` for the whole game. Use it as the key of the card element.
 - Cards in the opponent's hand and in libraries are never sent, only their number.
 
@@ -68,6 +70,32 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 - `CAST` is only offered when the mana is already in the pool, so lands must be tapped first. The server picks the payment; `mana`, for example `"RRC"`, chooses it exactly.
 - In a division, `power` must be dealt in full. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
 
+## Automatic passing
+
+The server passes for you when you have nothing to do, in the style of MTG Arena:
+
+- With an empty stack you are asked in your main phases, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet.
+- You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
+- You are always asked while you have unspent mana and the stack is empty.
+- Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.
+
+A player can change this:
+
+| Wish | Message |
+|---|---|
+| Pass the rest of the turn, but ask me if I can respond to the opponent | `DECIDE` with `{"action": "PASS_TURN"}` |
+| Pass the rest of the turn whatever happens | `DECIDE` with `{"action": "PASS_TURN_NO_RESPONSES"}` |
+| Stops, holding priority, full control | `SET_AUTOMATION` |
+
+```json
+{"stops": {"ownTurnStops": ["UPKEEP"], "opponentTurnStops": ["BEGIN_COMBAT"], "holdPriorityAfterAction": false}, "fullControl": false}
+```
+
+- Send all the fields. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
+- A stop asks you in that step even if you have nothing to play. `holdPriorityAfterAction` asks you before your own spell resolves. `fullControl` asks you every time you have priority.
+- Passing the turn ends when you choose to do something else, or with the turn. You still choose blockers. If it is your own turn, you do not attack.
+- Suggested keys, as in Arena: Space for `PASS`, Enter for `PASS_TURN`, Shift+Enter for `PASS_TURN_NO_RESPONSES`, Ctrl for full control.
+
 ## Events
 
 `events` describe what happened, in the order to animate them. The view is the final result.
@@ -84,7 +112,7 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 - Animate card movement from `CARD_MOVED` only. `CARD_DRAWN`, `CARD_DISCARDED`, `LAND_PLAYED` and similar events give the reason for a move, not another move.
 - `cardId` is null when you may not know the card, for example when the opponent draws.
 - Ignore event types you do not know. The other types are in `EngineEvent.EventType`.
-- One command can lead through several steps. Changes of life, tapping and zones are listed after the engine's own events, not between them.
+- Every update has its own events. Animate the updates one after another. Within one update, changes of life, tapping and zones are listed after the engine's own events, not between them.
 
 ## Trying it on one computer
 

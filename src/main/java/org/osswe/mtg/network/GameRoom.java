@@ -33,11 +33,19 @@ final class GameRoom {
     private final GameSetup setup;
     private final RulesSequencer sequencer = new RulesSequencer();
     private final LegalChoices choices = new LegalChoices(sequencer);
+    private final AutoPass autoPass = new AutoPass(choices);
+    private final Map<PlayerId, Automation> automation = new HashMap<>();
+    private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
     private final List<EngineEvent> firstDeal;
     private final Set<UUID> losers = new HashSet<>();
     /** Null once both players have kept their hands. */
     private GameOpening opening;
     private GameState state;
+    /** True while the server is about to act for the player it would otherwise wait for. */
+    private boolean movingOn;
+
+    /** A player passes for the rest of this turn; {@code responses} is true if they still want to respond to the opponent. */
+    private record PassingTurn(int turn, boolean responses) {}
 
     GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, RandomGenerator random) {
         if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
@@ -45,6 +53,7 @@ final class GameRoom {
         PlayerId first = PlayerId.create(), second = PlayerId.create();
         seats.put(one, first);
         seats.put(two, second);
+        seats.values().forEach(id -> automation.put(id, new Automation(PlayerStopPreferences.none(), false)));
         setup = new GameSetup(random);
         opening = setup.deal(new GameSetup.Seat(first, one, deckOne), new GameSetup.Seat(second, two, deckTwo),
                 setup.flipCoin(first, second));
@@ -63,13 +72,27 @@ final class GameRoom {
         seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
     }
 
+    /** Changes when the server passes for a player. It takes effect the next time they receive priority. */
+    synchronized void automate(String player, Automation settings, java.util.function.Consumer<GameView> publish) {
+        automation.put(seats.get(player), settings);
+        publish.accept(view(player));
+    }
+
     synchronized void decide(String player, long expectedRevision, PlayerDecision decision, BiConsumer<String, Update> publish) {
         PlayerId actor = seats.get(player);
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         if (expectedRevision != state.revision()) throw new StaleRevision();
         GameState before = state;
         if (opening == null) {
-            finish(before, List.of(), decideGame(actor, decision), publish);
+            EngineResult result = decideGame(actor, decision);
+            switch (decision.action()) {
+                case PASS_TURN -> passingTurn.put(actor, new PassingTurn(before.turnNumber(), true));
+                case PASS_TURN_NO_RESPONSES -> passingTurn.put(actor, new PassingTurn(before.turnNumber(), false));
+                // Required choices do not end the passing; anything the player chooses to do does.
+                case CHOOSE, BLOCK, ASSIGN_DAMAGE -> { }
+                default -> passingTurn.remove(actor);
+            }
+            finish(before, List.of(), result, publish);
             return;
         }
         GameOpening next = decideOpening(actor, decision);
@@ -98,11 +121,36 @@ final class GameRoom {
         finish(now, List.of(), new EngineResult(over, List.of(lost)), publish);
     }
 
-    /** Stores the result of a command and publishes it. */
+    /** Stores and publishes the result of a command, and then of every step the server takes for the players. */
     private void finish(GameState before, List<EngineEvent> openingEvents, EngineResult result, BiConsumer<String, Update> publish) {
+        apply(before, openingEvents, result, publish);
+        while (movingOn) apply(state, List.of(), moveOn(), publish);
+    }
+
+    private EngineResult moveOn() {
+        PlayerId player = deciding();
+        return state.priority().isOpen() ? sequencer.pass(state, player) : sequencer.choose(state, player, List.of());
+    }
+
+    /** Whether the server acts for the player the game waits for. Choices are never made for them, except not to attack. */
+    private boolean shouldMoveOn() {
+        PlayerId player = deciding();
+        if (player == null) return false;
+        PassingTurn passing = passingTurn.get(player);
+        boolean passesTurn = passing != null && passing.turn() == state.turnNumber();
+        if (!state.priority().isOpen()) {
+            return passesTurn && sequencer.pendingChoice(state).orElseThrow().kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS;
+        }
+        if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);
+        Automation settings = automation.get(player);
+        return !settings.fullControl() && autoPass.passes(state, player, settings.stops());
+    }
+
+    private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result, BiConsumer<String, Update> publish) {
         if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
         state = result.state();
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
+        movingOn = shouldMoveOn();
         seats.forEach((name, id) -> {
             List<EventView> events = new ArrayList<>(EventView.ofOpening(openingEvents, null, id));
             events.addAll(EventView.ofGame(result.events(), before, state, id));
@@ -122,7 +170,7 @@ final class GameRoom {
     private EngineResult decideGame(PlayerId actor, PlayerDecision decision) {
         return switch (decision.action()) {
             case KEEP, MULLIGAN, PUT_ON_BOTTOM -> throw new GameRuleViolation("The opening hands are already settled");
-            case PASS -> sequencer.pass(state, actor);
+            case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> sequencer.pass(state, actor);
             case PLAY_LAND -> sequencer.playLand(state, actor, decision.cardId());
             case CAST -> cast(actor, decision);
             case ADD_MANA -> sequencer.activateManaAbility(state, actor, decision.cardId(),
@@ -150,7 +198,7 @@ final class GameRoom {
     private GameView viewOf(PlayerId viewer) {
         PlayerId opponent = state.players().keySet().stream().filter(id -> !id.equals(viewer)).findFirst().orElseThrow();
         DerivedGameState derived = sequencer.project(state);
-        PlayerId deciding = deciding();
+        PlayerId deciding = movingOn ? null : deciding();
         boolean finished = isFinished();
         UUID winner = !finished || losers.size() != 1 ? null
                 : losers.contains(viewer.value()) ? opponent.value() : viewer.value();
@@ -160,7 +208,7 @@ final class GameRoom {
                 deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived), player(opponent, derived)),
                 cards(state.players().get(viewer).hand(), derived),
                 state.stack().stream().map(object -> onStack(object, derived)).toList(), attacks(),
-                viewer.equals(deciding) ? decision(viewer) : null);
+                viewer.equals(deciding) ? decision(viewer) : null, automation.get(viewer));
     }
 
     /** The player the game waits for, or null when it is finished. */

@@ -19,7 +19,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage) {
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
-        PASS, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
+        PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
         CHOOSE, BLOCK, ASSIGN_DAMAGE
     }
 

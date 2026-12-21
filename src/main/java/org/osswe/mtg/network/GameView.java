@@ -4,6 +4,7 @@ import org.osswe.mtg.engine.LegalChoices.DamageDivision;
 import org.osswe.mtg.engine.LegalChoices.LegalAction;
 import org.osswe.mtg.game.GameStep;
 import org.osswe.mtg.game.ManaPool;
+import org.osswe.mtg.game.PlayerStopPreferences;
 import org.osswe.mtg.game.StackObjectKind;
 
 import java.util.List;
@@ -17,15 +18,24 @@ import java.util.UUID;
  * @param revision   increases with every accepted command; a view with a lower revision is outdated
  * @param you        the id of the player this view is for
  * @param priority   the player who has priority, if any
- * @param waitingFor the player who must act now; null when the game is finished
+ * @param waitingFor the player who must act now; null when the game is finished or moves on by itself
  * @param winner     the winner of a finished game; null for a draw
  * @param players    you first, then the opponent
  * @param stack      bottom to top; the last object resolves first
- * @param decision   what you can do now; null while the game waits for the opponent
+ * @param decision   what you can do now; null while the game waits for the opponent or moves on by itself
+ * @param automation your own settings for automatic passing
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
-                       List<StackView> stack, List<AttackView> attacks, DecisionView decision) {
+                       List<StackView> stack, List<AttackView> attacks, DecisionView decision,
+                       Automation automation) {
+
+    /** @param fullControl true to be asked every time you have priority */
+    public record Automation(PlayerStopPreferences stops, boolean fullControl) {
+        public Automation {
+            if (stops == null) throw new IllegalArgumentException("stops is required");
+        }
+    }
 
     public enum Phase { OPENING_HANDS, PLAYING, FINISHED }
 

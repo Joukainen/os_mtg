@@ -16,6 +16,8 @@ class NetworkGameTest {
     private static final Map<String, Integer> DECK = Map.of("Mountain", 20, "Forest", 20, "Grizzly Bears", 4,
             "Hill Giant", 4, "Lightning Bolt", 4, "Giant Growth", 4, "Winter Orb", 4);
 
+    private static final Map<String, Integer> BOLTS = Map.of("Mountain", 56, "Lightning Bolt", 4);
+
     private static final Set<String> KINDS = Set.of("KEEP_OR_MULLIGAN", "PUT_ON_BOTTOM", "PRIORITY", "DECLARE_ATTACKERS",
             "DECLARE_BLOCKERS", "ASSIGN_COMBAT_DAMAGE");
     private static final Set<String> ACTIONS = Set.of("PASS", "PLAY_LAND", "CAST", "ADD_MANA", "USE_ABILITY", "CHOOSE",
@@ -24,6 +26,8 @@ class NetworkGameTest {
     private final JsonMapper json = JsonMapper.builder().build();
     private final GameCommandDispatcher dispatcher = new GameCommandDispatcher(new GameLobby(), json);
     private final Map<String, JsonNode> latest = new HashMap<>();
+    /** Every message since the last accepted command. */
+    private final Map<String, List<JsonNode>> received = new HashMap<>(Map.of("anna", new ArrayList<>(), "bo", new ArrayList<>()));
     private String gameId;
 
     /** Sends a command as JSON text, and returns the direct answer or null. */
@@ -35,7 +39,10 @@ class NetworkGameTest {
         command.put("expectedRevision", revision);
         command.put("payload", payload);
         ClientCommand parsed = json.readValue(json.writeValueAsString(command), ClientCommand.class);
-        return dispatcher.dispatch(player, parsed, (to, message) -> latest.put(to, tree(message))).map(this::tree).orElse(null);
+        return dispatcher.dispatch(player, parsed, (to, message) -> {
+            latest.put(to, tree(message));
+            received.get(to).add(latest.get(to));
+        }).map(this::tree).orElse(null);
     }
 
     private JsonNode tree(ServerMessage message) { return json.readTree(json.writeValueAsString(message)); }
@@ -52,7 +59,22 @@ class NetworkGameTest {
         assertEquals(code, answer.get("code").asString(), answer.toString());
     }
 
+    /** Starts a game in which both players are asked every time they have priority. */
     private void start(Map<String, Integer> anna, Map<String, Integer> bo) {
+        startAutomatic(anna, bo);
+        for (String player : List.of("anna", "bo")) automate(player, List.of(), List.of(), false, true);
+    }
+
+    private void automate(String player, List<String> own, List<String> opponents, boolean hold, boolean fullControl) {
+        Map<String, ?> settings = Map.of("fullControl", fullControl, "stops", Map.of("ownTurnStops", own,
+                "opponentTurnStops", opponents, "holdPriorityAfterAction", hold));
+        assertNull(send(player, "SET_AUTOMATION", settings, null));
+        assertEquals("GAME_SNAPSHOT", latest.get(player).get("type").asString());
+        assertEquals(json.valueToTree(settings), view(player).get("automation"));
+    }
+
+    private void startAutomatic(Map<String, Integer> anna, Map<String, Integer> bo) {
+        received.values().forEach(List::clear);
         JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", anna), null);
         assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
         gameId = created.get("gameId").asString();
@@ -87,7 +109,7 @@ class NetworkGameTest {
 
     @Test
     void aBoltShowsWhereTheDamageGoesAndHowMuch() {
-        start(Map.of("Mountain", 56, "Lightning Bolt", 4), Map.of("Mountain", 56, "Lightning Bolt", 4));
+        start(BOLTS, BOLTS);
         for (int commands = 0; commands < 5_000 && view("anna").get("phase").asString().equals("PLAYING")
                 || view("anna").get("phase").asString().equals("OPENING_HANDS"); commands++) {
             String player = decider();
@@ -177,6 +199,170 @@ class NetworkGameTest {
         assertEquals("OPENING_HANDS", view("anna").get("phase").asString());
     }
 
+    /** Keeps both hands, then answers every question until the condition holds. Lands are played and nothing is cast. */
+    private void playUntil(java.util.function.BooleanSupplier condition) {
+        for (int commands = 0; commands < 3_000; commands++) {
+            String player = decider();
+            JsonNode decision = view(player).get("decision");
+            assertFalse(decision.isNull(), "The game ended too early");
+            if (condition.getAsBoolean()) return;
+            Optional<JsonNode> land = action(decision, "PLAY_LAND");
+            accept(player, switch (decision.get("kind").asString()) {
+                case "KEEP_OR_MULLIGAN" -> Map.of("action", "KEEP");
+                case "PRIORITY" -> land.isPresent() ? Map.of("action", "PLAY_LAND", "cardId", land.get().get("cardId").asString())
+                        : Map.of("action", "PASS");
+                case "DISCARD_TO_HAND_SIZE" -> Map.of("action", "CHOOSE", "cards", StreamSupport.stream(view(player).get("hand").spliterator(), false)
+                        .sorted(Comparator.comparing((JsonNode card) -> card.get("name").asString().equals("Lightning Bolt")))
+                        .map(card -> card.get("id").asString()).limit(decision.get("minimum").asInt()).toList());
+                default -> simpleAnswer(decision, new Random(commands));
+            });
+        }
+        fail("The condition never held");
+    }
+
+    private boolean asked(String player, String step, boolean ownTurn) {
+        JsonNode view = view(player);
+        return !view.get("decision").isNull() && view.get("decision").get("kind").asString().equals("PRIORITY")
+                && view.get("step").asString().equals(step) && view.get("you").equals(view.get("activePlayer")) == ownTurn;
+    }
+
+    private Map<String, ?> castBolt(String player) {
+        JsonNode bolt = action(view(player).get("decision"), "CAST").orElseThrow();
+        return Map.of("action", "CAST", "cardId", bolt.get("cardId").asString(),
+                "targetId", view(player).get("players").get(1).get("id").asString());
+    }
+
+    private Map<String, ?> tapMountain(String player) {
+        JsonNode mana = action(view(player).get("decision"), "ADD_MANA").orElseThrow();
+        return Map.of("action", "ADD_MANA", "cardId", mana.get("cardId").asString(), "mana", "R");
+    }
+
+    private boolean hasBoltAndMana(String player) {
+        return view(player).get("hand").toString().contains("Lightning Bolt")
+                && view(player).get("players").get(0).get("battlefield").size() > 0;
+    }
+
+    @Test
+    void withoutAnythingElseToPlayYouAreOnlyAskedAboutLands() {
+        startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
+        int questions = 0;
+        while (view("anna").get("turn").asInt() < 20) {
+            String player = decider();
+            JsonNode decision = view(player).get("decision");
+            if (decision.get("kind").asString().equals("PRIORITY")) {
+                questions++;
+                assertTrue(asked(player, "PRECOMBAT_MAIN", true));
+                accept(player, Map.of("action", "PLAY_LAND", "cardId", action(decision, "PLAY_LAND").orElseThrow().get("cardId").asString()));
+            } else {
+                accept(player, decision.get("kind").asString().equals("KEEP_OR_MULLIGAN") ? Map.of("action", "KEEP")
+                        : simpleAnswer(decision, new Random(1)));
+            }
+        }
+        assertEquals(19, questions);
+    }
+
+    @Test
+    void anInstantStopsAtTheOpponentsEndStepAndThenResolvesByItself() {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        playUntil(() -> asked("anna", "END_STEP", false));
+        accept("anna", tapMountain("anna"));
+        assertTrue(asked("anna", "END_STEP", false), "Making mana must not pass priority");
+        int life = view("bo").get("players").get(0).get("life").asInt();
+        accept("anna", castBolt("anna"));
+        assertEquals(1, received.get("bo").getFirst().get("payload").get("view").get("stack").size(), "The spell is shown first");
+        assertEquals(life - 3, view("bo").get("players").get(0).get("life").asInt());
+    }
+
+    @Test
+    void youAreAskedWhenYouCanRespondToASpell() {
+        startAutomatic(BOLTS, BOLTS);
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna") && hasBoltAndMana("bo"));
+        accept("anna", tapMountain("anna"));
+        accept("anna", castBolt("anna"));
+        assertFalse(view("bo").get("decision").isNull());
+        assertEquals(1, view("bo").get("stack").size());
+        accept("bo", Map.of("action", "PASS"));
+        assertEquals(0, view("bo").get("stack").size());
+    }
+
+    @Test
+    void aStopAsksEvenWhenThereIsNothingToPlay() {
+        startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
+        automate("anna", List.of("DRAW"), List.of("UPKEEP"), false, false);
+        playUntil(() -> asked("anna", "UPKEEP", false));
+        playUntil(() -> asked("anna", "DRAW", true));
+        assertError("INVALID_PAYLOAD", send("anna", "SET_AUTOMATION", Map.of("fullControl", true), null));
+        assertError("INVALID_PAYLOAD", send("anna", "SET_AUTOMATION", Map.of("fullControl", true, "stops",
+                Map.of("ownTurnStops", Arrays.asList((Object) null), "opponentTurnStops", List.of(), "holdPriorityAfterAction", false)), null));
+    }
+
+    @Test
+    void holdingPriorityLetsYouRespondToYourOwnSpell() {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        automate("anna", List.of(), List.of(), true, false);
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna"));
+        accept("anna", tapMountain("anna"));
+        accept("anna", castBolt("anna"));
+        assertFalse(view("anna").get("decision").isNull());
+        assertEquals(1, view("anna").get("stack").size());
+    }
+
+    @Test
+    void passingTheTurnLastsUntilTheNextTurn() {
+        for (String action : List.of("PASS_TURN", "PASS_TURN_NO_RESPONSES")) {
+            latest.clear();
+            gameId = null;
+            startAutomatic(BOLTS, BOLTS);
+            playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna") && hasBoltAndMana("bo"));
+            int turn = view("anna").get("turn").asInt();
+            accept("anna", Map.of("action", action));
+            assertTrue(asked("bo", "END_STEP", false), "The opponent may still act");
+            accept("bo", tapMountain("bo"));
+            accept("bo", castBolt("bo"));
+            // Only the first kind of passing still asks about the opponent's spells.
+            boolean asksAnna = view("anna").get("turn").asInt() == turn && !view("anna").get("decision").isNull();
+            assertEquals(action.equals("PASS_TURN"), asksAnna);
+            playUntil(() -> view("anna").get("turn").asInt() > turn && asked("anna", "PRECOMBAT_MAIN", true));
+            assertError("ILLEGAL_ACTION", decide("bo", Map.of("action", action)));
+            send("anna", "CONCEDE", null, null);
+        }
+    }
+
+    @Test
+    void youStillChooseBlockersAfterPassingTheTurn() {
+        blockAfter("PASS_TURN");
+        blockAfter("PASS_TURN_NO_RESPONSES");
+    }
+
+    private void blockAfter(String action) {
+        for (int game = 0; game < 20; game++) {
+            Random random = new Random(game);
+            latest.clear();
+            gameId = null;
+            Map<String, Integer> creatures = deck(Set.of("R", "G"), "Mountain", "Forest");
+            startAutomatic(creatures, creatures);
+            automate("anna", List.of(), List.of("UPKEEP"), false, false);
+            int passedTurn = -1;
+            while (view("anna").get("phase").asString().equals("OPENING_HANDS") || view("anna").get("phase").asString().equals("PLAYING")) {
+                String player = decider();
+                JsonNode view = view(player), decision = view.get("decision");
+                String kind = decision.get("kind").asString();
+                if (player.equals("anna") && kind.equals("DECLARE_BLOCKERS") && view.get("turn").asInt() == passedTurn) {
+                    assertFalse(decision.get("blocks").isEmpty());
+                    assertNull(send("anna", "CONCEDE", null, null));
+                    return;
+                }
+                if (asked("anna", "UPKEEP", false)) {
+                    passedTurn = view.get("turn").asInt();
+                    accept("anna", Map.of("action", action));
+                } else {
+                    accept(player, kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                }
+            }
+        }
+        fail("Anna was never asked to block");
+    }
+
     /**
      * Whole games with many different cards. Every offered choice must be accepted, hands must stay secret, and
      * a client that only follows the CARD_MOVED events must end up with the same cards as the view.
@@ -189,7 +375,9 @@ class NetworkGameTest {
             Random random = new Random(seed);
             latest.clear();
             gameId = null;
-            start(deck(Set.of("R", "G"), "Mountain", "Forest"), deck(Set.of("W", "B"), "Plains", "Swamp"));
+            // Every other game is played with automatic passing.
+            Map<String, Integer> anna = deck(Set.of("R", "G"), "Mountain", "Forest"), bo = deck(Set.of("W", "B"), "Plains", "Swamp");
+            if (seed % 2 == 0) start(anna, bo); else startAutomatic(anna, bo);
             Map<String, Set<String>> hands = new HashMap<>();
             for (String player : List.of("anna", "bo")) hands.put(player, new HashSet<>());
             follow(hands, events);
@@ -215,9 +403,20 @@ class NetworkGameTest {
     private void accept(String player, Map<String, ?> decision) {
         long revision = view(player).get("revision").asLong();
         JsonNode offered = view(player).get("decision");
+        received.values().forEach(List::clear);
         JsonNode answer = decide(player, decision);
         assertNull(answer, () -> decision + " was rejected: " + answer + " for " + offered);
-        assertTrue(view(player).get("revision").asLong() > revision);
+        for (String each : List.of("anna", "bo")) {
+            long last = revision;
+            List<JsonNode> messages = received.get(each);
+            for (JsonNode message : messages) {
+                assertTrue(message.get("revision").asLong() > last);
+                last = message.get("revision").asLong();
+                if (message == messages.getLast()) continue;
+                assertTrue(message.get("payload").get("view").get("waitingFor").isNull(), "Nobody is asked while the server moves on");
+                assertTrue(message.get("payload").get("view").get("decision").isNull());
+            }
+        }
         assertEquals(view("anna").get("revision"), view("bo").get("revision"));
         assertFalse(latest.get(player).get("commandId").isNull());
         assertTrue(latest.get(other(player)).get("commandId").isNull());
@@ -225,9 +424,13 @@ class NetworkGameTest {
 
     private void assertHandsAreSecret() {
         for (String player : List.of("anna", "bo")) {
-            String message = latest.get(player).toString();
-            for (String card : ids(view(other(player)).get("hand"))) {
-                assertFalse(message.contains(card), "A hidden card was sent to " + player);
+            List<JsonNode> seen = received.get(player), others = received.get(other(player));
+            assertEquals(seen.size(), others.size());
+            for (int i = 0; i < seen.size(); i++) {
+                String message = seen.get(i).toString();
+                for (String card : ids(others.get(i).get("payload").get("view").get("hand"))) {
+                    assertFalse(message.contains(card), "A hidden card was sent to " + player);
+                }
             }
         }
     }
@@ -235,7 +438,8 @@ class NetworkGameTest {
     private void follow(Map<String, Set<String>> hands, Set<String> types) {
         hands.forEach((player, hand) -> {
             String you = view(player).get("you").asString();
-            for (JsonNode event : latest.get(player).get("payload").get("events")) {
+            for (JsonNode event : received.get(player).stream().map(message -> message.get("payload").get("events"))
+                    .filter(Objects::nonNull).flatMap(events -> StreamSupport.stream(events.spliterator(), false)).toList()) {
                 types.add(event.get("type").asString());
                 if (!event.get("type").asString().equals("CARD_MOVED") || !event.get("playerId").asString().equals(you)) continue;
                 String card = event.get("cardId").asString();
