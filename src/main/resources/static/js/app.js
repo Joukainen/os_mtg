@@ -13,7 +13,7 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 const uuid = () => crypto.randomUUID();
-const defaultDeck = { Mountain: 20, Plains: 20, Island: 20 };
+const defaultDeck = "20 Mountain\n20 Plains\n20 Island";
 
 function send(type, fields = {}) {
   if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
@@ -27,6 +27,11 @@ function send(type, fields = {}) {
 function setStatus(message, mode = "info") {
   $("connection-status").textContent = message;
   $("connection-status").dataset.state = mode;
+}
+
+/** A click before the connection is ready would be lost. */
+function enableLobby(enabled) {
+  $("create-game").disabled = $("join-game").disabled = !enabled;
 }
 
 function showError(message) {
@@ -47,7 +52,8 @@ function connect() {
   state.socket = socket;
   setStatus("Connecting…", "connecting");
   socket.addEventListener("open", () => {
-    setStatus("Connected · syncing game state", "online");
+    setStatus("Connected", "online");
+    enableLobby(true);
     send("SYNC");
   });
   socket.addEventListener("message", (event) => {
@@ -56,8 +62,11 @@ function connect() {
     catch { showError("The server sent an invalid JSON message."); return; }
     handleMessage(message);
   });
-  socket.addEventListener("close", () => {
+  socket.addEventListener("close", (event) => {
+    // The server ends the connection with 1008 when the login is over.
+    if (event.code === 1008) { location.href = "/login"; return; }
     setStatus("Connection lost · reconnecting…", "offline");
+    enableLobby(false);
     if (!state.manuallyClosed) {
       clearTimeout(state.reconnectTimer);
       state.reconnectTimer = setTimeout(connect, 1200);
@@ -107,9 +116,7 @@ function handleMessage(message) {
 }
 
 function deckPayload() {
-  let deck;
-  try { deck = JSON.parse($("deck-list").value); }
-  catch { throw new Error("Deck must be valid JSON, e.g. {\"Mountain\": 20, \"Plains\": 20, \"Island\": 20}."); }
+  const deck = parseDeckList($("deck-list").value, state.catalog.keys());
   if (!deck || Array.isArray(deck) || typeof deck !== "object") throw new Error("Deck must be a JSON object of card names and copy counts.");
   const entries = Object.entries(deck);
   if (!entries.length || entries.some(([name, count]) => !name.trim() || !Number.isInteger(count) || count < 1)) {
@@ -261,7 +268,7 @@ function renderGame(view, events = [], previous = null) {
   $("turn-value").textContent = view.turn;
   $("step-value").textContent = view.step || "—";
   $("phase-value").textContent = view.phase;
-  $("priority-value").textContent = view.waitingFor === view.you ? "YOU" : "OPPONENT";
+  $("priority-value").textContent = !view.waitingFor ? "—" : view.waitingFor === view.you ? "YOU" : "OPPONENT";
   const you = view.players[0];
   const opponent = view.players[1];
   renderPlayer(opponent, "opponent");
@@ -271,6 +278,9 @@ function renderGame(view, events = [], previous = null) {
   renderCards($("hand"), view.hand || [], "your hand");
   renderStack(view.stack || []);
   renderDecision(view.decision, view);
+  renderFullControl(view.automation.fullControl);
+  $("new-game-button").hidden = view.phase !== "FINISHED";
+  $("concede-button").hidden = view.phase === "FINISHED";
   $("winner-banner").hidden = view.phase !== "FINISHED";
   if (view.phase === "FINISHED") $("winner-banner").textContent = view.winner === view.you ? "You won" : view.winner ? "You lost" : "Game ended in a draw";
   $("event-line").textContent = events.length ? events.map(event => event.type).join(" · ") : "Game state synchronized";
@@ -282,6 +292,12 @@ function renderGame(view, events = [], previous = null) {
   }
 }
 
+function renderFullControl(enabled) {
+  const button = $("full-control-button");
+  button.setAttribute("aria-pressed", String(enabled));
+  button.textContent = enabled ? "Full control: ON" : "Full control: OFF";
+}
+
 function renderPlayer(player, prefix) {
   $(`${prefix}-name`).textContent = player.name || (prefix === "own" ? "You" : "Opponent");
   $(`${prefix}-life`).textContent = player.life;
@@ -291,9 +307,8 @@ function renderPlayer(player, prefix) {
   if (prefix === "own") {
     const mana = player.mana || {};
     for (const color of ["white", "blue", "black", "red", "green", "colorless"]) {
-      const key = { white: "white", blue: "blue", black: "black", red: "red", green: "green", colorless: "colorless" }[color];
-      const value = mana[key] ?? mana[color[0]] ?? 0;
-      $(`mana-${color}`).textContent = `${color[0].toUpperCase()} ${value}`;
+      const symbol = { white: "W", blue: "U", black: "B", red: "R", green: "G", colorless: "C" }[color];
+      $(`mana-${color}`).textContent = `${symbol} ${mana[color] ?? 0}`;
     }
   }
 }
@@ -327,7 +342,7 @@ function renderDecision(decision, view) {
   state.pendingAction = null;
   state.selected.clear();
   if (!decision) {
-    root.textContent = "Waiting for the opponent…";
+    root.textContent = view.phase === "FINISHED" ? "The game is over." : "Waiting for the opponent…";
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
     $("pass-turn-button").disabled = true;
@@ -510,6 +525,15 @@ function renderDamageChoice(root, decision) {
     const heading = document.createElement("p");
     heading.textContent = `Assign ${division.power} damage from ${attacker?.name || "attacker"}`;
     root.append(heading);
+    // Start with a legal division: lethal damage in order, and the rest to the player or the last blocker.
+    const suggested = damage[division.attackerId] = {};
+    let left = division.power;
+    for (const [id, lethal] of Object.entries(division.lethal || {})) {
+      suggested[id] = Math.min(left, lethal);
+      left -= suggested[id];
+    }
+    const last = division.tramplesOver || Object.keys(division.lethal || {}).at(-1);
+    if (last && left) suggested[last] = (suggested[last] || 0) + left;
     const recipients = [...Object.keys(division.lethal || {}), ...(division.tramplesOver ? [division.tramplesOver] : [])];
     const fields = document.createElement("div");
     fields.className = "damage-fields";
@@ -522,10 +546,9 @@ function renderDamageChoice(root, decision) {
       input.type = "number";
       input.min = "0";
       input.max = String(division.power);
-      input.value = "0";
+      input.value = String(suggested[id] || 0);
       input.addEventListener("input", () => {
-        damage[division.attackerId] ||= {};
-        damage[division.attackerId][id] = Number(input.value);
+        suggested[id] = Number(input.value);
       });
       label.append(input);
       fields.append(label);
@@ -542,7 +565,7 @@ function decide(payload) {
 }
 
 async function initialize() {
-  $("deck-list").value = JSON.stringify(defaultDeck, null, 2);
+  $("deck-list").value = defaultDeck;
   const response = await fetch("/data/card-catalog-preview.json", { cache: "no-cache" });
   if (!response.ok) throw new Error(`Card catalog request failed: HTTP ${response.status}`);
   const payload = await response.json();
@@ -560,13 +583,12 @@ async function initialize() {
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));
-  $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS" }));
+  $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
   $("new-game-button").addEventListener("click", resetForNewGame);
   $("full-control-button").addEventListener("click", () => {
-    const button = $("full-control-button");
-    const enabled = button.getAttribute("aria-pressed") !== "true";
-    button.setAttribute("aria-pressed", String(enabled));
-    button.textContent = enabled ? "Full control: ON" : "Full control: OFF";
+    if (!state.view) return;
+    const { stops, fullControl } = state.view.automation;
+    send("SET_AUTOMATION", { gameId: state.gameId, payload: { stops, fullControl: !fullControl } });
   });
   $("concede-button").addEventListener("click", () => {
     if (state.gameId && confirm("Concede this game?")) send("CONCEDE", { gameId: state.gameId });

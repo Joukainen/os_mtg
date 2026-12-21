@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#101714">
   <title>OS SWE Arena</title>
   <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/deck-list.js" defer></script>
   <script src="/js/app.js" defer></script>
 </head>
 <body>
@@ -22,16 +23,16 @@
       <div class="lobby-intro">
         <span class="eyebrow">TWO-PLAYER LOCAL PLAY</span>
         <h1>Start a game</h1>
-        <p>Sign in as a local player, choose a deck, then create a game or join using the other player's code.</p>
+        <p>Paste a deck list, then create a game or join using the other player's code.</p>
       </div>
       <div class="deck-editor">
-        <label for="deck-list">Deck list · JSON card counts</label>
-        <textarea id="deck-list" spellcheck="false" rows="8"></textarea>
-        <small>Default test deck: 20 Mountain, 20 Plains and 20 Island. The server validates the deck.</small>
+        <label for="deck-list">Deck list · one card per line, such as 4 Lightning Bolt</label>
+        <textarea id="deck-list" spellcheck="false" rows="14"></textarea>
+        <small>At least 60 cards. The sideboard is ignored.</small>
       </div>
       <div class="lobby-actions">
-        <button class="decision-button" id="create-game">Create game</button>
-        <div class="join-box"><label for="join-code">Join with game code</label><input id="join-code" autocomplete="off" placeholder="Paste game UUID"><button class="decision-button" id="join-game">Join game</button></div>
+        <button class="decision-button" id="create-game" disabled>Create game</button>
+        <div class="join-box"><label for="join-code">Join with game code</label><input id="join-code" autocomplete="off" placeholder="Paste game UUID"><button class="decision-button" id="join-game" disabled>Join game</button></div>
       </div>
       <div class="game-code-panel" id="game-code-panel" hidden><strong>Share this game code</strong><code id="game-code"></code><button class="decision-button secondary" id="copy-code">Copy code</button></div>
       <p class="lobby-status" id="lobby-status">Waiting for server connection…</p>
@@ -59,7 +60,7 @@
         </section>
       </section>
       <section class="hand-dock"><div class="dock-heading"><div><span class="eyebrow">YOUR PRIVATE ZONE</span><h2>Hand</h2></div><span class="muted">Select a card to inspect</span></div><div class="hand-row" id="hand"></div></section>
-      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="full-control-button" aria-pressed="true">Full control: ON</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
+      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="full-control-button" aria-pressed="false">Full control: OFF</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
       <footer class="bottom-bar"><div class="event-line" id="event-line">Waiting for game events</div><button class="end-button" id="end-button" disabled>Pass priority</button></footer>
     </section>
   </main>
