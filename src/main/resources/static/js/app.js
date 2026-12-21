@@ -115,6 +115,19 @@ function handleMessage(message) {
   }
 }
 
+/** Makes the field as tall as the list, and says how many cards were read. */
+function updateDeckField() {
+  const field = $("deck-list");
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  let status;
+  try {
+    const total = Object.values(parseDeckList(field.value, state.catalog.keys())).reduce((sum, count) => sum + count, 0);
+    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards. Ready to play.`;
+  } catch (error) { status = error.message; }
+  $("deck-status").textContent = status;
+}
+
 function deckPayload() {
   const deck = parseDeckList($("deck-list").value, state.catalog.keys());
   if (!deck || Array.isArray(deck) || typeof deck !== "object") throw new Error("Deck must be a JSON object of card names and copy counts.");
@@ -224,6 +237,9 @@ function renderCards(root, cards, zone, previousElements) {
       if (state.pendingAction) chooseCardForAction(card.id);
       else inspectCard(card, zone);
     };
+    element.querySelector(".card-name").textContent = card.name;
+    element.querySelector(".card-type").textContent = card.typeLine || "";
+    element.querySelector(".card-rules").textContent = card.rulesText || cardData(card).oracleText || "";
     const stats = element.querySelector(".card-stats");
     if (card.power != null && card.toughness != null) {
       if (stats) stats.textContent = `${card.power}/${card.toughness}`;
@@ -277,6 +293,7 @@ function renderGame(view, events = [], previous = null) {
   renderCards($("own-board"), you.battlefield || [], "your battlefield");
   renderCards($("hand"), view.hand || [], "your hand");
   renderStack(view.stack || []);
+  renderBlackjack(view);
   renderDecision(view.decision, view);
   renderFullControl(view.automation.fullControl);
   $("new-game-button").hidden = view.phase !== "FINISHED";
@@ -335,6 +352,31 @@ function renderStack(stack) {
   }
 }
 
+/** The cards of the latest Chaos Orb flip, which both players may see. */
+function renderBlackjack(view) {
+  const round = view.blackjack, root = $("blackjack-hands");
+  $("blackjack-panel").hidden = !round;
+  root.replaceChildren();
+  if (!round) return;
+  const addLine = text => {
+    const line = document.createElement("div");
+    line.className = "stack-item";
+    line.textContent = text;
+    root.append(line);
+  };
+  for (const player of view.players) {
+    if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id]}`);
+  }
+  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? "Chaos Orb hits" : "Chaos Orb misses");
+}
+
+const choiceTitles = {
+  PAY_COST: "Pay?", COPY_ARTIFACT: "Copy an artifact?", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
+  SACRIFICE_LANDS: "Balance: choose lands to sacrifice", SACRIFICE_CREATURES: "Balance: choose creatures to sacrifice",
+  DISCARD_CARDS: "Choose cards to discard", RETURN_TO_HAND: "Choose cards to return to your hand",
+  ORB_HIT: "Chaos Orb hits! Choose what it destroys"
+};
+
 function renderDecision(decision, view) {
   clearTargets();
   const root = $("decision-panel");
@@ -352,7 +394,7 @@ function renderDecision(decision, view) {
   $("pass-button").disabled = decision.kind !== "PRIORITY";
   $("pass-turn-button").disabled = decision.kind !== "PRIORITY";
   const heading = document.createElement("h3");
-  heading.textContent = decision.kind.replaceAll("_", " ");
+  heading.textContent = choiceTitles[decision.kind] || decision.kind.replaceAll("_", " ");
   root.append(heading);
   if (decision.kind === "KEEP_OR_MULLIGAN") {
     addActionButton(root, "Keep hand", () => decide({ action: "KEEP" }));
@@ -364,9 +406,22 @@ function renderDecision(decision, view) {
     for (const action of decision.actions || []) renderLegalAction(root, action);
     return;
   }
-  if (decision.kind === "PUT_ON_BOTTOM" || ["DECLARE_ATTACKERS", "DISCARD_TO_HAND_SIZE", "LEGEND_RULE", "UNTAP_ONE_LAND"].includes(decision.kind)) {
+  if (decision.kind === "PUT_ON_BOTTOM" || ["DECLARE_ATTACKERS", "DISCARD_TO_HAND_SIZE", "LEGEND_RULE", "UNTAP_ONE_LAND", "SACRIFICE_LANDS", "SACRIFICE_CREATURES",
+    "DISCARD_CARDS", "RETURN_TO_HAND"].includes(decision.kind)) {
     const min = decision.minimum ?? 0, max = decision.maximum ?? min;
     addSelectionPrompt(root, decision.options || [], min, max, view);
+    return;
+  }
+  if (decision.kind === "SEARCH_LIBRARY") {
+    renderSearch(root, decision);
+    return;
+  }
+  if (["PAY_COST", "COPY_ARTIFACT", "CHOOSE_UPKEEP_TARGET", "ORB_HIT"].includes(decision.kind)) {
+    renderSingleChoice(root, decision, view);
+    return;
+  }
+  if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
+    renderBlackjackChoice(root, decision, view);
     return;
   }
   if (decision.kind === "DECLARE_BLOCKERS") {
@@ -378,6 +433,59 @@ function renderDecision(decision, view) {
     return;
   }
   showError(`Unsupported decision kind: ${decision.kind}`);
+}
+
+/** One button per card name; which copy is taken makes no difference. */
+function renderSearch(root, decision) {
+  const byName = new Map();
+  for (const card of decision.cards || []) byName.set(card.name, [...(byName.get(card.name) || []), card.id]);
+  for (const [name, ids] of byName) {
+    addActionButton(root, `Find: ${name}${ids.length > 1 ? ` (${ids.length})` : ""}`, () => decide({ action: "CHOOSE", cards: [ids[0]] }), "secondary");
+  }
+}
+
+/** One button per option, and one for choosing nothing if that is allowed. */
+function renderSingleChoice(root, decision, view) {
+  const choose = cards => decide({ action: "CHOOSE", cards });
+  const source = view.stack.at(-1)?.card;
+  if (decision.kind === "PAY_COST") {
+    const hint = document.createElement("p");
+    hint.textContent = `${source?.name}: ${cardData(source || {}).oracleText || ""}`;
+    root.append(hint);
+  }
+  const names = decision.options.map(id => findVisibleCard(id)?.name || "Card");
+  decision.options.forEach((id, index) => {
+    const owner = view.players[1].battlefield.some(card => card.id === id) ? " (opponent)" : "";
+    const label = decision.kind !== "PAY_COST" ? names[index] + owner
+      : id === source?.id ? "Pay from the mana pool" : `Tap ${names[index]}`;
+    // Identical cards are only listed once when it makes no difference which one is used.
+    if (decision.kind === "PAY_COST" && names.indexOf(names[index]) !== index) return;
+    addActionButton(root, label, () => choose([id]), "secondary");
+  });
+  if (decision.minimum === 0) addActionButton(root, decision.kind === "PAY_COST" ? "Do not pay" : "Do not copy", () => choose([]));
+}
+
+function renderBlackjackChoice(root, decision, view) {
+  const yes = () => decide({ action: "CHOOSE", cards: decision.options }), no = () => decide({ action: "CHOOSE", cards: [] });
+  const flipping = view.stack.at(-1)?.controllerId === view.you;
+  const hint = document.createElement("p");
+  if (decision.kind === "ORB_GENTLEMAN") {
+    root.querySelector("h3").textContent = "Gentleman blackjack?";
+    hint.textContent = flipping
+      ? "Recommended: play blackjack against your opponent. Beat them without passing 21 and Chaos Orb hits. Alone you need 16 to 21."
+      : "Your opponent flips Chaos Orb and suggests blackjack against you. If you win or tie, it misses.";
+    root.append(hint);
+    addActionButton(root, "Gentleman blackjack", yes);
+    addActionButton(root, flipping ? "Play alone" : "No, let them play alone", no, "secondary");
+    return;
+  }
+  const round = view.blackjack;
+  root.querySelector("h3").textContent = `You have ${round.totals[view.you]}`;
+  hint.textContent = round.hands[view.you].join(" ") + (flipping ? round.gentleman ? " · Your opponent draws after you." : " · You need 16 to 21."
+    : ` · You need ${round.totals[round.flipperId]} to stop Chaos Orb.`);
+  root.append(hint);
+  addActionButton(root, "Draw a card", yes, "secondary");
+  addActionButton(root, "Stand", no);
 }
 
 function addActionButton(root, label, handler, style = "") {
@@ -393,7 +501,7 @@ function renderLegalAction(root, action) {
   const card = findVisibleCard(action.cardId);
   const label = action.kind === "PLAY_LAND" ? `Play ${card?.name || "land"}`
     : action.kind === "ADD_MANA" ? `Tap ${card?.name || "source"} for ${action.mana}`
-    : action.kind === "USE_ABILITY" ? `Activate ${card?.name || "ability"}`
+    : action.kind === "USE_ABILITY" ? `Activate ${card?.name || "ability"}${abilityText(action, card)}`
     : `Cast ${card?.name || "spell"}`;
   addActionButton(root, label, () => {
     if (action.targets?.length) {
@@ -401,6 +509,7 @@ function renderLegalAction(root, action) {
       return;
     }
     const payload = { action: action.kind, cardId: action.cardId };
+    if (action.ability) payload.ability = action.ability;
     if (action.mana) payload.mana = action.mana;
     if (action.maximumX != null) {
       const x = Number(prompt(`Choose X (0–${action.maximumX})`, "0"));
@@ -411,19 +520,42 @@ function renderLegalAction(root, action) {
   });
 }
 
+/** Only needed when the permanent has several abilities. */
+function abilityText(action, card) {
+  const same = (state.view.decision.actions || []).filter(other => other.kind === "USE_ABILITY" && other.cardId === action.cardId);
+  return action.text && (same.length > 1 || card?.typeLine.includes("Land")) ? `: ${action.text}` : "";
+}
+
 function findVisibleCard(id) {
   if (!id) return null;
   const view = state.view;
-  return [...(view?.hand || []), ...(view?.players || []).flatMap(player => player.battlefield || [])].find(card => card.id === id);
+  return [...(view?.hand || []), ...(view?.players || []).flatMap(player => [...(player.battlefield || []), ...(player.graveyard || [])])].find(card => card.id === id);
 }
 
-function chooseTarget(action, label) {
-  state.pendingAction = { action, label };
+function chooseTarget(action, label, chosen = []) {
+  state.pendingAction = { action, label, chosen };
   showError(`Choose a target for ${label} by clicking a highlighted target card or player.`);
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
     const id = element.dataset.cardId || element.dataset.stackId;
     if (action.targets.includes(id)) element.classList.add("target-available");
   });
+  // Cards in a graveyard are not drawn on the table, so they get buttons instead.
+  const buried = state.view.players.flatMap(player => player.graveyard || []).filter(card => action.targets.includes(card.id));
+  if (buried.length) {
+    const root = $("decision-panel");
+    root.replaceChildren();
+    for (const card of buried) addActionButton(root, `Target: ${card.name}`, () => submitTarget(card.id), "secondary");
+    addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view));
+  }
+  if (action.maximumTargets > 1) {
+    const root = $("decision-panel");
+    root.replaceChildren();
+    const hint = document.createElement("p");
+    hint.textContent = `${label}: up to ${action.maximumTargets} targets. The damage is divided evenly, and each target after the first costs {1} more.`;
+    root.append(hint);
+    addActionButton(root, "Targets chosen", () => submitTarget(null));
+    addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
+  }
   for (const id of action.targets) {
     const player = state.view.players.find(item => item.id === id);
     if (player) {
@@ -444,21 +576,40 @@ function chooseCardForAction(cardId) {
 function submitTarget(targetId) {
   const pending = state.pendingAction;
   if (!pending) return;
+  const action = pending.action;
+  if (action.maximumTargets > 1 && targetId) {
+    const chosen = pending.chosen;
+    if (chosen.includes(targetId)) chosen.splice(chosen.indexOf(targetId), 1);
+    else if (chosen.length < action.maximumTargets) chosen.push(targetId);
+    showError(`${chosen.length} of up to ${action.maximumTargets} targets chosen.`);
+    markChosenTargets(chosen);
+    return;
+  }
+  if (action.maximumTargets > 1 && !pending.chosen.length) { showError("Choose at least one target."); return; }
+  const targets = action.maximumTargets > 1 ? pending.chosen : [targetId];
+  const maximumX = action.maximumX == null ? null : action.maximumX - (targets.length - 1);
   clearTargets();
   state.pendingAction = null;
-  const action = pending.action;
-  const payload = { action: action.kind, cardId: action.cardId, targetId };
+  const payload = { action: action.kind, cardId: action.cardId, targetId: targets[0] };
+  if (targets.length > 1) payload.moreTargets = targets.slice(1);
+  if (action.ability) payload.ability = action.ability;
   if (action.mana) payload.mana = action.mana;
   if (action.maximumX != null) {
-    const x = Number(prompt(`Choose X (0–${action.maximumX})`, "0"));
-    if (!Number.isInteger(x) || x < 0 || x > action.maximumX) return;
+    const x = Number(prompt(`Choose X (0–${maximumX})`, "0"));
+    if (!Number.isInteger(x) || x < 0 || x > maximumX) return;
     payload.x = x;
   }
   decide(payload);
 }
 
+function markChosenTargets(chosen) {
+  document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", chosen.includes(element.dataset.cardId)));
+  for (const id of ["own-name", "opponent-name"]) $(id).classList.toggle("selected", chosen.includes($(id).dataset.targetId));
+}
+
 function clearTargets() {
   document.querySelectorAll(".target-available").forEach(element => element.classList.remove("target-available"));
+  markChosenTargets([]);
   for (const id of ["own-name", "opponent-name"]) {
     const element = $(id);
     element.onclick = null;
@@ -574,6 +725,11 @@ async function initialize() {
   }
   state.catalog = new Map(payload.cards.map(card => [card.name, card]));
   if (state.catalog.size !== payload.cards.length) throw new Error("Card catalog contains duplicate names.");
+  const deckField = $("deck-list");
+  deckField.addEventListener("input", updateDeckField);
+  // The example is selected, so that a pasted list replaces it instead of being added to it.
+  deckField.addEventListener("click", () => { if (deckField.value === defaultDeck) deckField.select(); });
+  updateDeckField();
   $("create-game").addEventListener("click", createGame);
   $("join-game").addEventListener("click", joinGame);
   $("inspector-toggle").addEventListener("click", () => {

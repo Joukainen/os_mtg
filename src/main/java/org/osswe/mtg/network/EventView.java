@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Something that happened, as one player may see it. Clients animate these in order.
@@ -42,10 +43,20 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
             int change = player.lifeTotal() - before.players().get(id).lifeTotal();
             if (change != 0) result.add(new EventView("LIFE_CHANGED", id.value(), null, null, change, null, null, null));
         });
+        Set<PlayerId> shuffled = events.stream().filter(event -> event.type() == EventType.HAND_AND_GRAVEYARD_SHUFFLED)
+                .map(event -> new PlayerId(event.playerId())).collect(Collectors.toSet());
         List<EventView> moves = new ArrayList<>();
+        // Every card is shown going into the library and every card in hand coming out of it. Showing only the
+        // difference would tell the opponent which cards were drawn again.
+        for (PlayerId owner : shuffled) {
+            before.players().get(owner).hand().forEach(card -> moves.add(moved(owner, card, Zone.HAND, Zone.LIBRARY, viewer)));
+            before.players().get(owner).graveyard().forEach(card -> moves.add(moved(owner, card, Zone.GRAVEYARD, Zone.LIBRARY, viewer)));
+            after.players().get(owner).hand().forEach(card -> moves.add(moved(owner, card, Zone.LIBRARY, Zone.HAND, viewer)));
+        }
         after.cardInstances().forEach((id, card) -> {
             CardInstance old = before.cardInstances().get(id);
-            if (old == null) return;
+            if (old == null || shuffled.contains(card.ownerId())
+                    && Set.of(Zone.HAND, Zone.LIBRARY, Zone.GRAVEYARD).contains(old.zone())) return;
             if (old.zone() != card.zone()) {
                 moves.add(moved(card.ownerId(), id, old.zone(), card.zone(), viewer));
             } else if (old.tapped() != card.tapped()) {

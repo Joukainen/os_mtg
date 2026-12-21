@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.engine.SpellEngine.CastRequest;
 import org.osswe.mtg.game.*;
@@ -20,7 +21,12 @@ class CardCatalogTest {
     private static final List<String> BASIC_LANDS = List.of("Plains", "Island", "Swamp", "Mountain", "Forest");
     private static final Set<String> KEYS_WITHOUT_ARGUMENTS = Set.of(CombatEngine.FLYING, CombatEngine.REACH,
             CombatEngine.FIRST_STRIKE, CombatEngine.TRAMPLE, CombatEngine.VIGILANCE, CombatEngine.DEFENDER, CombatEngine.HASTE,
-            ArtifactRulesEngine.WINTER_ORB, ArtifactRulesEngine.HOWLING_MINE, ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT);
+            ArtifactRulesEngine.WINTER_ORB, ArtifactRulesEngine.HOWLING_MINE, ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT,
+            TriggeredAbilities.DAMAGE_WHEN_OPPONENT_DRAWS, TriggeredAbilities.DAMAGE_WHEN_TAPPED,
+            TriggeredAbilities.UPKEEP_DAMAGE_ABOVE_FOUR_CARDS, TriggeredAbilities.UPKEEP_DESTROY_CHOSEN_CREATURE,
+            TriggeredAbilities.ENTERS_TAP_ENCHANTED, TriggeredAbilities.AGAINST_ARABIAN_NIGHTS, TriggeredAbilities.ARABIAN_NIGHTS,
+            ArtifactRulesEngine.ENCHANTED_STAYS_TAPPED, ManaAbility.LIKE_OPPONENTS_LANDS,
+            SpellEngine.ENTERS_AS_COPY_OF_ARTIFACT, RulesSequencer.SKIP_UNTAP_STEPS);
 
     private final RulesSequencer sequencer = new RulesSequencer();
 
@@ -30,7 +36,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(89, CATALOG.all().size());
+        assertEquals(119, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -40,6 +46,16 @@ class CardCatalogTest {
         assertTrue(CATALOG.find("Not A Card").isEmpty());
     }
 
+    /** City in a Bottle needs to know these names. The list comes from the oldest printing of each card in the Scryfall data. */
+    @Test
+    void cardsFromArabianNightsAreMarked() throws Exception {
+        String names = new String(getClass().getResourceAsStream("/arabian-nights-names.json").readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        for (CardDefinition card : CATALOG.all()) {
+            assertEquals(names.contains("\"" + card.name() + "\""), card.abilities().contains(TriggeredAbilities.ARABIAN_NIGHTS), card.name());
+        }
+    }
+
     /** A misspelled key would otherwise leave a card without its ability and nothing would report it. */
     @Test
     void everyAbilityKeyIsKnownToTheEngine() {
@@ -47,6 +63,8 @@ class CardCatalogTest {
             for (String key : card.abilities()) {
                 assertTrue(KEYS_WITHOUT_ARGUMENTS.contains(key) || key.startsWith("spell:")
                         || key.matches("mana_tap(_sacrifice)?:[WUBRGC]+(\\|[WUBRGC]+)*")
+                        || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key) != null
+                        || TriggeredAbilities.asksForPayment(key) && !ManaCost.parse(key.split(":")[1]).equals(ManaCost.zero())
                         || key.matches("enchanted_pt:[+-]\\d+/[+-]\\d+"), card.name() + ": " + key);
             }
         }
@@ -62,6 +80,7 @@ class CardCatalogTest {
         UUID blocker = t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Hill Giant").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Winter Orb").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Forest").orElseThrow());
+        t.card(t.one, Zone.GRAVEYARD, CATALOG.find("Terror").orElseThrow());
         UUID bolt = t.card(t.one, Zone.HAND, CATALOG.find("Lightning Bolt").orElseThrow());
         UUID spell = t.card(t.one, Zone.HAND, card);
         t.library(t.one, 10);
@@ -87,6 +106,10 @@ class CardCatalogTest {
             }
             cast++;
             EngineResult resolved = sequencer.pass(pass(onStack), t.two);
+            for (var choice = sequencer.pendingChoice(resolved.state()); choice.isPresent(); choice = sequencer.pendingChoice(resolved.state())) {
+                resolved = sequencer.choose(resolved.state(), choice.get().playerId(),
+                        choice.get().options().subList(0, Math.max(1, choice.get().minimum())));
+            }
             assertTrue(resolved.events().stream().anyMatch(e -> e.type() == EventType.SPELL_RESOLVED), name);
         }
         assertTrue(cast > 0, "No legal way to cast " + name);
@@ -104,7 +127,7 @@ class CardCatalogTest {
     @Test
     void randomGamesWithRealCardsReachALegalEnd() {
         Set<String> resolved = new TreeSet<>();
-        for (int seed = 0; seed < 8; seed++) {
+        for (int seed = 0; seed < 12; seed++) {
             Random random = new Random(seed);
             TestTable table = new TestTable();
             fillDeck(table, table.one, random);
@@ -115,7 +138,9 @@ class CardCatalogTest {
             for (int commands = 0; state.status() == GameStatus.ACTIVE; commands++) {
                 assertTrue(commands < 20_000, "Game did not end, seed " + seed);
                 assertNotEquals(state.priority().isOpen(), sequencer.pendingChoice(state).isPresent(), "seed " + seed);
+                if (commands % 25 == 0 && state.priority().isOpen()) assertCanActAgreesWithTryingEveryPool(state);
                 EngineResult result = player.act(state);
+                assertTrue(result.state().revision() > state.revision(), "Every change needs a new revision, seed " + seed);
                 state = result.state();
                 assertEquals(cards, state.cardInstances().keySet());
                 for (EngineEvent event : result.events()) {
@@ -129,6 +154,22 @@ class CardCatalogTest {
         assertTrue(resolved.size() >= 40, "Too few different cards were played: " + resolved);
     }
 
+    /** The quick answer must be the same as the slow one that tries all actions with every possible mana pool. */
+    private void assertCanActAgreesWithTryingEveryPool(GameState state) {
+        LegalChoices choices = new LegalChoices(sequencer);
+        PlayerId actor = state.priority().playerWithPriority().orElseThrow();
+        Set<ManaPool> pools = choices.possiblePools(state, actor);
+        // The slow way takes seconds on a table with many any-color sources.
+        if (pools.size() > 40) return;
+        boolean slow = pools.stream().anyMatch(pool -> {
+            Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+            players.put(actor, players.get(actor).withManaPool(pool));
+            return choices.actions(state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority()), actor)
+                    .stream().anyMatch(action -> action.kind() != LegalChoices.ActionKind.ADD_MANA);
+        });
+        assertEquals(slow, choices.canAct(state, actor));
+    }
+
     private static void fillDeck(TestTable table, PlayerId player, Random random) {
         List<CardDefinition> lands = new ArrayList<>(BASIC_LANDS.stream().map(name -> CATALOG.find(name).orElseThrow()).toList());
         Collections.shuffle(lands, random);
@@ -139,7 +180,8 @@ class CardCatalogTest {
                 .filter(card -> !card.isLand() && colors.containsAll(card.colors())).toList();
         List<CardDefinition> deck = new ArrayList<>();
         for (int i = 0; i < 40; i++) {
-            deck.add(i < 17 ? lands.get(i % 2) : pool.get(random.nextInt(pool.size())));
+            deck.add(i < 12 ? lands.get(i % 2) : i < 17 ? CATALOG.find(List.of("Strip Mine", "Library of Alexandria", "City of Brass",
+                    "Mishra's Factory", "Maze of Ith").get(i - 12)).orElseThrow() : pool.get(random.nextInt(pool.size())));
         }
         Collections.shuffle(deck, random);
         for (int i = 0; i < deck.size(); i++) table.card(player, i < 7 ? Zone.HAND : Zone.LIBRARY, deck.get(i));

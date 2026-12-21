@@ -14,8 +14,8 @@ import java.util.stream.Collectors;
 /**
  * Finds and rechecks targets.
  *
- * <p>Filters: {@code any} (creature or player), {@code player}, {@code spell}, or a description of a
- * permanent. A description lists words that must all match, with {@code |} between alternatives. A word is
+ * <p>Filters: {@code any} (creature or player), {@code player}, {@code spell}, {@code card_in_your_graveyard}, or a
+ * description of a permanent. A description lists words that must all match, with {@code |} between alternatives. A word is
  * a card type, a color, a subtype or {@code permanent}, and {@code non} in front of a type or color negates it.
  * The words {@code attacking}, {@code blocking} and {@code you_control} describe the current situation.
  */
@@ -28,6 +28,10 @@ final class Targets {
         if (filter.equals("spell")) {
             return state.stack().stream().filter(o -> o.objectId().equals(id) && isSpell(o)).findFirst()
                     .map(o -> new TargetReference("spell", id));
+        }
+        if (filter.equals("card_in_your_graveyard")) {
+            return state.players().get(controller).graveyard().contains(id)
+                    ? Optional.of(TargetReference.card("card", state.cardInstances().get(id))) : Optional.empty();
         }
         if ((filter.equals("any") || filter.equals("player")) && state.players().containsKey(new PlayerId(id))) {
             return Optional.of(new TargetReference("player", id));

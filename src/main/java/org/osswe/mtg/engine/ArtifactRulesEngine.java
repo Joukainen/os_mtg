@@ -13,12 +13,18 @@ public final class ArtifactRulesEngine {
     public static final String WINTER_ORB = "winter_orb";
     public static final String HOWLING_MINE = "howling_mine";
     public static final String RELIC_BARRIER_TAP_ARTIFACT = "relic_barrier_tap_artifact";
+    /** On an Aura: "Enchanted creature doesn't untap during its controller's untap step." */
+    static final String ENCHANTED_STAYS_TAPPED = "enchanted_stays_tapped";
 
     /**
      * Activates "{T}: Tap target artifact". Tapping the source is the cost and happens now; the
      * target is only tapped when the ability resolves (CR 602.2). A tapped artifact is a legal target.
      */
     public EngineResult activateRelicBarrier(GameState state, PlayerId actor, UUID barrierId, UUID targetId) {
+        return activateRelicBarrier(state, new ContinuousEffectEngine().project(state, state.untilEndOfTurn()), actor, barrierId, targetId);
+    }
+
+    EngineResult activateRelicBarrier(GameState state, DerivedGameState derived, PlayerId actor, UUID barrierId, UUID targetId) {
         if (state.status() != GameStatus.ACTIVE) throw new GameRuleViolation("The game is not active");
         if (state.priority().playerWithPriority().filter(actor::equals).isEmpty())
             throw new GameRuleViolation("The player must have priority to activate an ability");
@@ -27,10 +33,9 @@ public final class ArtifactRulesEngine {
         if (!barrier.controllerId().equals(actor)) throw new GameRuleViolation("Only the artifact's controller may activate its ability");
         if (barrier.tapped()) throw new GameRuleViolation("The artifact is already tapped");
         CardDefinition source = definition(state, barrier);
-        CardDefinition targetDefinition = definition(state, target);
         if (!source.abilities().contains(RELIC_BARRIER_TAP_ARTIFACT))
             throw new GameRuleViolation("This artifact has no Relic Barrier-style tap ability");
-        if (!isArtifact(source) || !isArtifact(targetDefinition))
+        if (!isArtifact(derived, barrier) || !isArtifact(derived, target))
             throw new GameRuleViolation("The ability requires an artifact target");
         Map<UUID,CardInstance> cards = new HashMap<>(state.cardInstances());
         CardInstance tappedBarrier = barrier.withTapped(true);
@@ -44,11 +49,11 @@ public final class ArtifactRulesEngine {
     }
 
     /** Resolves a Relic Barrier-style ability; it does nothing if its target became illegal (CR 608.2b). */
-    GameState resolveTapArtifact(GameState state, StackObject ability) {
+    GameState resolveTapArtifact(GameState state, DerivedGameState derived, StackObject ability) {
         StackObject.TargetReference reference = ability.targets().getFirst();
         CardInstance target = state.cardInstances().get(reference.targetId());
         if (!reference.stillIdentifies(target) || target.zone() != Zone.BATTLEFIELD
-                || !isArtifact(definition(state, target)) || target.tapped()) return state;
+                || !isArtifact(derived, target) || target.tapped()) return state;
         Map<UUID,CardInstance> cards = new HashMap<>(state.cardInstances());
         cards.put(target.instanceId(), target.withTapped(true));
         return state.next(state.players(), cards, state.stack(), state.step(), state.priority());
@@ -102,11 +107,17 @@ public final class ArtifactRulesEngine {
         Map<UUID,CardInstance> cards = new HashMap<>(state.cardInstances());
         for (CardInstance permanent : state.cardInstances().values()) {
             if (permanent.zone() != Zone.BATTLEFIELD || !permanent.controllerId().equals(activePlayer) || !permanent.tapped()) continue;
+            if (staysTapped(state, permanent)) continue;
             CardDefinition d = definition(state, permanent);
             if (!isLand(d) || !orbRestricts || permanent.instanceId().equals(chosenLandId))
                 cards.put(permanent.instanceId(), permanent.withTapped(false));
         }
         return state.next(state.players(), cards, state.stack(), state.step(), state.priority());
+    }
+
+    private static boolean staysTapped(GameState state, CardInstance permanent) {
+        return state.cardInstances().values().stream().anyMatch(aura -> aura.zone() == Zone.BATTLEFIELD
+            && permanent.matches(aura.attachedTo()) && definition(state, aura).abilities().contains(ENCHANTED_STAYS_TAPPED));
     }
 
     /** Number of Howling Mine draw triggers created at the beginning of this player's draw step. */
@@ -140,6 +151,8 @@ public final class ArtifactRulesEngine {
         if (d == null) throw new IllegalStateException("Missing card definition for battlefield permanent");
         return d;
     }
-    private static boolean isArtifact(CardDefinition d) { return d.typeLine().matches("(?i).*\\bArtifact\\b.*"); }
+    private static boolean isArtifact(DerivedGameState derived, CardInstance card) {
+        return derived.characteristics(card.instanceId()).cardTypes().contains("Artifact");
+    }
     private static boolean isLand(CardDefinition d) { return d.isLand(); }
 }

@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Creates "until end of turn" effects from resolving spells.
+ * Creates "until end of turn" effects from resolving spells and abilities.
  *
  * <p>A change is one of: {@code <power>/<toughness>} with explicit signs, where a number may be {@code X}
  * ({@code +3/+3}, {@code +X/+0}); {@code switch} for switching power and toughness; or the ability key of a
@@ -25,6 +25,26 @@ final class TemporaryEffects {
         if (affected.isEmpty()) return state;
         // CR 613.7b: the timestamp is the moment the effect is created.
         return state.addUntilEndOfTurn(effect(change, chosenX, affected, state.revision() + 1));
+    }
+
+    /**
+     * Adds card types, a creature type, and power and toughness. It keeps its other types.
+     *
+     * @param change power and toughness, the creature type and the card types, such as {@code 2/2 Assembly-Worker Artifact Creature}
+     */
+    static GameState becomeCreature(GameState state, String change, CardObjectReference permanent) {
+        String[] words = change.split(" ");
+        String[] size = words[0].split("/");
+        long timestamp = state.revision() + 1;
+        Set<CardObjectReference> affected = Set.of(permanent);
+        GameState next = state.addUntilEndOfTurn(new ContinuousEffect(UUID.randomUUID(), timestamp, Layer.TYPE, 0, affected,
+                Set.of(), Operation.ADD_SUBTYPE, Map.of("value", words[1]), 0, 0, null));
+        for (int i = 2; i < words.length; i++) {
+            next = next.addUntilEndOfTurn(new ContinuousEffect(UUID.randomUUID(), timestamp, Layer.TYPE, 0, affected,
+                    Set.of(), Operation.ADD_CARD_TYPE, Map.of("value", words[i]), 0, 0, null));
+        }
+        return next.addUntilEndOfTurn(new ContinuousEffect(UUID.randomUUID(), timestamp, Layer.POWER_TOUGHNESS, 2, affected,
+                Set.of(), Operation.SET_POWER_TOUGHNESS, Map.of("power", size[0], "toughness", size[1]), 0, 0, null));
     }
 
     private static ContinuousEffect effect(String change, int chosenX, Set<CardObjectReference> affected, long timestamp) {

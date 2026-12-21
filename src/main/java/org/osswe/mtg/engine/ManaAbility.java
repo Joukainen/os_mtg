@@ -10,13 +10,15 @@ import java.util.List;
  *
  * <p>Ability keys: {@code mana_tap:<options>} and {@code mana_tap_sacrifice:<options>}, where options are
  * separated by {@code |} and use one letter per mana. Examples: Sol Ring {@code mana_tap:CC}, Birds of
- * Paradise {@code mana_tap:W|U|B|R|G}. Basic land types need no key (CR 305.6).
+ * Paradise {@code mana_tap:W|U|B|R|G}. Basic land types need no key (CR 305.6). Fellwar Stone has
+ * {@code mana_tap_like_opponents_lands}, which depends on the other player's lands.
  *
  * @param mana the mana this option adds, one letter per mana
  */
 public record ManaAbility(String mana, boolean sacrifice) {
     private static final String TAP = "mana_tap:";
     private static final String TAP_SACRIFICE = "mana_tap_sacrifice:";
+    static final String LIKE_OPPONENTS_LANDS = "mana_tap_like_opponents_lands";
 
     static List<ManaAbility> of(DerivedCharacteristics permanent) {
         List<ManaAbility> result = new ArrayList<>();

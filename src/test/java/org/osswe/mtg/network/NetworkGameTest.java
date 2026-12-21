@@ -18,6 +18,25 @@ class NetworkGameTest {
 
     private static final Map<String, Integer> BOLTS = Map.of("Mountain", 56, "Lightning Bolt", 4);
 
+    private static final Map<String, Integer> ANGELS = list("""
+            1 Ancestral Recall, 2 Badlands, 1 Bayou, 3 Black Vise, 4 Boomerang, 1 Chaos Orb, 2 City of Brass, 1 Demonic Tutor,
+            3 Disenchant, 2 Fellwar Stone, 1 Fireball, 1 Jayemdae Tome, 1 Library of Alexandria, 1 Maze of Ith,
+            4 Mishra's Factory, 1 Mox Emerald, 1 Mox Jet, 1 Mox Pearl, 1 Mox Ruby, 1 Mox Sapphire, 3 Plains, 1 Regrowth,
+            3 Serra Angel, 3 Sinkhole, 1 Sol Ring, 2 Stasis, 1 Strip Mine, 1 Swamp, 3 Swords to Plowshares, 1 Taiga,
+            2 The Abyss, 1 Timetwister, 2 Tundra, 4 Underground Sea, 3 Underworld Dreams, 1 Wheel of Fortune""");
+    private static final Map<String, Integer> VISE = list("""
+            1 Ancestral Recall, 2 Badlands, 1 Balance, 4 Black Vise, 1 Boomerang, 1 Braingeyser, 1 Chaos Orb,
+            1 City in a Bottle, 2 City of Brass, 2 Copy Artifact, 1 Counterspell, 1 Demonic Tutor, 1 Fireball, 3 Howling Mine,
+            1 Library of Alexandria, 1 Mana Drain, 1 Maze of Ith, 4 Mishra's Factory, 1 Mox Emerald, 1 Mox Jet, 1 Mox Pearl,
+            1 Mox Ruby, 1 Mox Sapphire, 2 Paralyze, 1 Recall, 4 Relic Barrier, 4 Sinkhole, 1 Sol Ring, 1 Strip Mine, 3 Swamp,
+            2 The Abyss, 1 Time Walk, 1 Timetwister, 3 Tundra, 4 Underground Sea, 4 Underworld Dreams, 1 Wheel of Fortune,
+            3 Winter Orb""");
+
+    private static Map<String, Integer> list(String cards) {
+        return Arrays.stream(cards.split(",")).map(String::strip)
+                .collect(Collectors.toMap(card -> card.substring(card.indexOf(' ') + 1), card -> Integer.valueOf(card.substring(0, card.indexOf(' ')))));
+    }
+
     private static final Set<String> KINDS = Set.of("KEEP_OR_MULLIGAN", "PUT_ON_BOTTOM", "PRIORITY", "DECLARE_ATTACKERS",
             "DECLARE_BLOCKERS", "ASSIGN_COMBAT_DAMAGE");
     private static final Set<String> ACTIONS = Set.of("PASS", "PLAY_LAND", "CAST", "ADD_MANA", "USE_ABILITY", "CHOOSE",
@@ -401,6 +420,136 @@ class NetworkGameTest {
                 "SPELL_CAST", "STEP_BEGAN", "PLAYER_LOST")), events.toString());
     }
 
+    /** Searching a library and Timetwister move hidden cards; the opponent must never learn which. */
+    @Test
+    void searchingAndShufflingKeepHiddenCardsSecret() {
+        Map<String, Integer> deck = Map.of("Swamp", 20, "Island", 20, "Black Lotus", 4, "Demonic Tutor", 4, "Timetwister", 4,
+                "Underworld Dreams", 4, "Strip Mine", 4, "Mana Drain", 4, "Time Walk", 4);
+        Set<String> kinds = new TreeSet<>(), events = new TreeSet<>();
+        for (int seed = 0; seed < 25 && !(kinds.contains("SEARCH_LIBRARY") && events.contains("HAND_AND_GRAVEYARD_SHUFFLED")); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            Map<String, Set<String>> hands = new HashMap<>(Map.of("anna", new HashSet<>(), "bo", new HashSet<>()));
+            follow(hands, events);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                String kind = decision.get("kind").asString();
+                kinds.add(kind);
+                if (kind.equals("SEARCH_LIBRARY")) {
+                    assertEquals(texts(decision.get("options")), ids(decision.get("cards")));
+                    assertTrue(view(other(player)).get("decision").isNull());
+                    assertFalse(latest.get(other(player)).toString().contains(decision.get("options").get(0).asString()));
+                }
+                accept(player, kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+                follow(hands, events);
+            }
+        }
+        assertTrue(kinds.contains("SEARCH_LIBRARY"), kinds.toString());
+        assertTrue(events.contains("HAND_AND_GRAVEYARD_SHUFFLED"), events.toString());
+    }
+
+    /** The owner's two decks. Every offered choice must be accepted, and hidden cards must stay hidden. */
+    @Test
+    void theTwoPowerDecksCanBePlayedAgainstEachOther() {
+        playPowerGames(ANGELS, VISE, 2, Set.of());
+    }
+
+    /** The same cards, but with more copies of those that ask for rare choices, so that few games are needed. */
+    @Test
+    void rareChoicesAreAcceptedOverTheNetwork() {
+        Map<String, Integer> deck = Map.of("Island", 24, "Copy Artifact", 4, "Chaos Orb", 4, "Stasis", 4, "Recall", 4,
+                "Black Vise", 4, "Mox Sapphire", 4, "Fellwar Stone", 4, "Mishra's Factory", 4, "Sol Ring", 4);
+        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_HIT"));
+    }
+
+    /** Plays whole games, and then until every wanted kind of choice has been answered. */
+    private void playPowerGames(Map<String, Integer> anna, Map<String, Integer> bo, int games, Set<String> wanted) {
+        Set<String> kinds = new TreeSet<>();
+        for (int seed = 0; seed < games || seed < 40 && !kinds.containsAll(wanted); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            if (seed % 2 == 0) start(anna, bo); else startAutomatic(anna, bo);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                String kind = decision.get("kind").asString();
+                kinds.add(kind);
+                if (seed >= games && kinds.containsAll(wanted)) return;
+                long revision = view(player).get("revision").asLong();
+                Map<String, ?> answer = kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random);
+                accept(player, answer);
+                assertEquals(view("anna").get("blackjack"), view("bo").get("blackjack"));
+                if (commands % 20 == 0 && view("anna").get("phase").asString().equals("PLAYING")) {
+                    assertError("STALE_REVISION", send(player, "DECIDE", answer, revision));
+                    for (String each : List.of("anna", "bo")) {
+                        assertEquals(view(each), send(each, "SYNC", null, null).get("payload").get("view"));
+                    }
+                }
+            }
+        }
+        assertTrue(kinds.containsAll(wanted), kinds.toString());
+    }
+
+    @Test
+    void theAbyssAsksTheActivePlayerOverTheNetwork() {
+        Map<String, Integer> deck = new HashMap<>(Map.of("Swamp", 16, "Forest", 16, "The Abyss", 4, "Black Lotus", 4, "Mox Jet", 4));
+        CardCatalog.load().all().stream().filter(card -> card.typeLine().startsWith("Creature") && Set.of("G", "B").containsAll(card.colors()))
+                .forEach(card -> deck.put(card.name(), 4));
+        for (int seed = 0; seed < 25; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            while (!view("anna").get("phase").asString().equals("FINISHED")) {
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                if (decision.get("kind").asString().equals("CHOOSE_UPKEEP_TARGET")) {
+                    assertEquals(view(player).get("you"), view(player).get("activePlayer"));
+                    String chosen = decision.get("options").get(0).asString();
+                    accept(player, Map.of("action", "CHOOSE", "cards", List.of(chosen)));
+                    assertTrue(view(player).get("stack").toString().contains(chosen));
+                    return;
+                }
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+            }
+        }
+        fail("The Abyss never asked");
+    }
+
+    /** Several connections of the same player send an answer at the same time; only one may count. */
+    @Test
+    void onlyOneOfSeveralSimultaneousCommandsIsAccepted() throws Exception {
+        start(DECK, DECK);
+        String player = decider();
+        long revision = view(player).get("revision").asLong();
+        try (var threads = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var ready = new java.util.concurrent.CountDownLatch(8);
+            List<java.util.concurrent.Future<JsonNode>> answers = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                answers.add(threads.submit(() -> {
+                    ready.countDown();
+                    ready.await();
+                    return send(player, "DECIDE", Map.of("action", "KEEP"), revision);
+                }));
+            }
+            int accepted = 0;
+            for (var answer : answers) {
+                if (answer.get() == null) accepted++;
+                else assertError("STALE_REVISION", answer.get());
+            }
+            assertEquals(1, accepted);
+        }
+        assertEquals(view("anna").get("revision"), view("bo").get("revision"));
+        assertEquals(view(player), send(player, "SYNC", null, null).get("payload").get("view"));
+    }
+
     private void accept(String player, Map<String, ?> decision) {
         long revision = view(player).get("revision").asLong();
         JsonNode offered = view(player).get("decision");
@@ -429,7 +578,23 @@ class NetworkGameTest {
             assertEquals(seen.size(), others.size());
             for (int i = 0; i < seen.size(); i++) {
                 String message = seen.get(i).toString();
+                // A card that was just returned from a public zone is known, for example with Regrowth.
+                JsonNode events = seen.get(i).get("payload").get("events");
+                Set<String> known = events == null ? Set.of() : StreamSupport.stream(events.spliterator(), false)
+                        .filter(event -> Set.of("GRAVEYARD", "BATTLEFIELD").contains(event.get("from").asString(""))
+                                && event.get("to").asString("").equals("HAND"))
+                        .map(event -> event.get("cardId").asString()).collect(Collectors.toSet());
                 for (String card : ids(others.get(i).get("payload").get("view").get("hand"))) {
+                    if (known.contains(card)) continue;
+                    // Timetwister shows which cards leave the graveyard, but not that one of them was drawn again.
+                    String leftGraveyard = events == null ? null : StreamSupport.stream(events.spliterator(), false)
+                            .filter(event -> event.get("from").asString("").equals("GRAVEYARD") && event.get("to").asString("").equals("LIBRARY")
+                                    && event.get("cardId").asString().equals(card))
+                            .map(JsonNode::toString).findFirst().orElse(null);
+                    if (leftGraveyard != null) {
+                        assertFalse(message.replace(leftGraveyard, "").contains(card), "A redrawn card was revealed to " + player);
+                        continue;
+                    }
                     assertFalse(message.contains(card), "A hidden card was sent to " + player);
                 }
             }
@@ -468,6 +633,15 @@ class NetworkGameTest {
         answer.put("cardId", chosen.get("cardId").asString());
         if (!chosen.get("targets").isEmpty()) answer.put("targetId", pick(texts(chosen.get("targets")), random));
         if (!chosen.get("maximumX").isNull()) answer.put("x", random.nextInt(chosen.get("maximumX").asInt() + 1));
+        if (!chosen.get("ability").isNull()) answer.put("ability", chosen.get("ability").asString());
+        int targets = 1 + (chosen.get("maximumTargets").asInt() > 1 ? random.nextInt(chosen.get("maximumTargets").asInt()) : 0);
+        if (targets > 1) {
+            List<String> several = new ArrayList<>(texts(chosen.get("targets")));
+            Collections.shuffle(several, random);
+            answer.put("targetId", several.getFirst());
+            answer.put("moreTargets", several.subList(1, targets));
+            answer.put("x", random.nextInt(chosen.get("maximumX").asInt() - targets + 2));
+        }
         if (!chosen.get("mana").isNull()) answer.put("mana", chosen.get("mana").asString());
         return answer;
     }
