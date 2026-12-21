@@ -1,4 +1,4 @@
-name: Server setup # Runs deploy/install.sh on a clean Ubuntu 24.04, as on the real server
+name: Server setup # Runs deploy/install.sh on a clean Ubuntu, as on the real server
 
 on:
   push:
@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   install:
-    name: Install and update (Ubuntu 24.04)
-    runs-on: ubuntu-24.04
+    name: Install and update
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 20
     steps:
       - name: Check out source

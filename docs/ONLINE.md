@@ -17,7 +17,7 @@ browser  --- HTTPS and WSS (TLS) --->  proxy  --- 127.0.0.1:8080 --->  game serv
 
 Whoever controls the server can see everything, since the server must be able to deal the cards.
 
-## Setting up a new Ubuntu 24.04 server
+## Setting up a new server with Ubuntu 24.04 or 26.04
 
 1. Create A records for the domain and for `www` that point to the IP address of the server.
 2. Build the jar with `mvn package`. Copy it and the folder `deploy` to the server.
@@ -42,7 +42,7 @@ The copies are on the same disk as the original, so also fetch them to another c
 
 The script does not change how you log in to the server with SSH. Use a key, and turn off login with a password when the key works.
 
-`.github/workflows/server-setup.yml` runs the script on a clean Ubuntu 24.04 when something in `deploy` is changed.
+`.github/workflows/server-setup.yml` runs the script on a clean Ubuntu 24.04 and 26.04 when something in `deploy` is changed.
 
 ## Setting it up by hand
 

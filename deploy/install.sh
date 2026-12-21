@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up the game server on Ubuntu 24.04, or updates it to a new version. See docs/ONLINE.md.
+# Sets up the game server on Ubuntu 24.04 or 26.04, or updates it to a new version. See docs/ONLINE.md.
 # Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file>
 set -euo pipefail
 
@@ -17,7 +17,7 @@ for file in Caddyfile backup.sh osswe.service osswe-backup.service osswe-backup.
     [[ -f $here/$file ]] || fail "cannot find $here/$file"
 done
 . /etc/os-release
-[[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || fail "this is only made for Ubuntu 24.04, not ${PRETTY_NAME:-this system}"
+[[ $ID == ubuntu && ($VERSION_ID == 24.04 || $VERSION_ID == 26.04) ]] || fail "this is only made for Ubuntu 24.04 and 26.04, not ${PRETTY_NAME:-this system}"
 
 echo "== Installing programs"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
