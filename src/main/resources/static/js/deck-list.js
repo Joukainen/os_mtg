@@ -23,8 +23,8 @@ function readDeck(text, knownNames, ignoreUnknownInSideboard = false) {
     if (!line || /^(\/\/|#|about$)/i.test(line) || deckHeading.test(line)) continue;
     const target = /^sb:/i.test(line) ? sideboard : deck;
     const [, count, rest] = line.replace(/^sb:\s*/i, "").match(/^(?:(\d+)\s*x?\s+)?(.+)$/i);
-    // Some sites add the printing, such as "4 Lightning Bolt (LEA) 161".
-    const written = rest.replace(/\s+\([a-z0-9]{2,5}\)(\s+\S+)?$/i, "").replace(/[\u2018\u2019]/g, "'").trim();
+    // Some sites add the printing, such as "4 Lightning Bolt (LEA) 161", and Moxfield may add *F* for foil.
+    const written = rest.replace(/(\s+\*[a-z]+\*)+$/i, "").replace(/\s+\([a-z0-9]{2,6}\)(\s+\S+)?$/i, "").replace(/[\u2018\u2019]/g, "'").trim();
     const name = names.get(written.toLowerCase());
     if (name) target[name] = (target[name] || 0) + Number(count || 1);
     else if (target === main || !ignoreUnknownInSideboard) unknown.add(written);

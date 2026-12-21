@@ -108,11 +108,16 @@ class DeckLibraryTest {
     }
 
     @Test
-    void anUnfinishedDeckIsSavedWithWhatIsWrong() throws Exception {
-        String problem = body(save("Anna", "Draft", Map.of("Mountain", 10, "Lightning Bolt", 3),
-                Map.of("Lightning Bolt", 2, "Plains", 14))).get("problem").asString();
+    void aDeckThatBreaksARuleIsNotSavedAndSaysWhy() throws Exception {
+        MockHttpServletResponse answer = save("Anna", "Draft", Map.of("Mountain", 10, "Lightning Bolt", 3), Map.of("Lightning Bolt", 2, "Plains", 14));
+        assertEquals(400, answer.getStatus());
+        String problem = body(answer).get("message").asString();
         assertTrue(problem.contains("13 cards") && problem.contains("5 copies of Lightning Bolt") && problem.contains("16 cards"), problem);
         assertFalse(problem.contains("Plains"));
+        MockHttpServletResponse lotus = save("Anna", "Two lotus", Map.of("Mountain", 58, "Black Lotus", 2), Map.of());
+        assertEquals(400, lotus.getStatus());
+        assertTrue(body(lotus).get("message").asString().contains("2 copies of Black Lotus; it is restricted"), body(lotus).toString());
+        assertTrue(decks("Anna").isEmpty());
     }
 
     @Test

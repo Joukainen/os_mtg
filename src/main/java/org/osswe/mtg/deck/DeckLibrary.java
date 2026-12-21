@@ -78,7 +78,8 @@ public class DeckLibrary {
     }
 
     /**
-     * Saves a deck, also one that is not finished. It replaces the player's deck with the same name, without regard to upper and lower case.
+     * Saves a deck that can be played. Lists are imported finished, from Moxfield and the like, so a deck that breaks a
+     * rule is refused with what is wrong. It replaces the player's deck with the same name, without regard to upper and lower case.
      *
      * @throws IllegalArgumentException with a message for the player
      */
@@ -89,6 +90,8 @@ public class DeckLibrary {
         }
         Map<String, Integer> cards = checked(main), side = checked(sideboard);
         if (cards.isEmpty() && side.isEmpty()) throw new IllegalArgumentException("The deck has no cards");
+        String problem = problem(cards, side);
+        if (problem != null) throw new IllegalArgumentException("The deck was not saved. " + problem);
         String owner = AccountService.key(player), key = AccountService.key(shown);
         // Everything is in one statement, so that two saves at the same time cannot pass the limit.
         int saved = database.sql("""
@@ -102,7 +105,7 @@ public class DeckLibrary {
                 .update();
         if (saved == 0) throw new IllegalArgumentException("You can save at most " + MAXIMUM_DECKS + " decks");
         UUID id = UUID.fromString(database.sql("SELECT id FROM deck WHERE owner_key = ? AND name_key = ?").params(owner, key).query(String.class).single());
-        return new SavedDeck(id, shown, cards, side, problem(cards, side));
+        return new SavedDeck(id, shown, cards, side, null);
     }
 
     /** Returns false if the player has no such deck. */
@@ -110,7 +113,7 @@ public class DeckLibrary {
         return database.sql("DELETE FROM deck WHERE id = ? AND owner_key = ?").params(id.toString(), AccountService.key(player)).update() > 0;
     }
 
-    /** Refuses what can never be part of a deck. A deck with too few cards can still be saved. */
+    /** Refuses what can never be part of a deck. */
     private Map<String, Integer> checked(Map<String, Integer> counts) {
         Map<String, Integer> cards = new TreeMap<>(counts == null ? Map.of() : counts);
         List<String> problems = new ArrayList<>();
