@@ -1,0 +1,3 @@
+# Overrides the main configuration, so that tests never touch the real account file.
+os-swe:
+  accounts-file: ":memory:"

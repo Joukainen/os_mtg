@@ -116,6 +116,6 @@ A player can change this:
 
 ## Trying it on one computer
 
-`OS_SWE_LOCAL_PLAYERS=anna,bo` gives the server one login per name. The password is new at every start and is
-written in the server log. Use two different browsers, or a private window, for the two players. If the page is
-not opened from port 8080, set `OS_SWE_ALLOWED_ORIGINS` to its address.
+Start the server and create two accounts at `/login`. Use two different browsers, or open `http://localhost:8080`
+for one player and `http://127.0.0.1:8080` for the other; they have separate logins. If the page is not opened from
+port 8080, set `OS_SWE_ALLOWED_ORIGINS` to its address.

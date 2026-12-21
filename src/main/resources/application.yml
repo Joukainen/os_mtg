@@ -4,6 +4,9 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  sql:
+    init:
+      mode: always
 
 management:
   endpoints:
@@ -12,8 +15,17 @@ management:
         include: health,info
 
 os-swe:
+  # Ignored by Git. Back it up: it holds all player accounts.
+  accounts-file: ${OS_SWE_DATA_DIR:./data/local}/accounts.db
   websocket:
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
 
 server:
+  servlet:
+    session:
+      # A game uses no ordinary requests, so a short timeout would end the login in the middle of a game.
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
   shutdown: graceful
