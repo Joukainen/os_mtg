@@ -157,6 +157,37 @@ class MishrasFactoryTest extends CardRulesTest {
         assertEquals(15, life(passUntil(state, GameStep.POSTCOMBAT_MAIN), t.two));
     }
 
+    /** Of several that look the same, the one that could not attack pays. */
+    @Test
+    void aFactoryThatCameThisTurnIsTappedBeforeOneThatCanAttack() {
+        for (int i = 0; i < 5; i++) {
+            MishrasFactoryTest table = new MishrasFactoryTest();
+            UUID old = table.mine("Mishra's Factory"), other = table.mine("Mishra's Factory"), fresh = table.hand(table.t.one, "Mishra's Factory");
+            GameState state = dry(table.sequencer.playLand(table.main(), table.t.one, fresh).state());
+            assertEquals(Set.of(fresh), tapped(table.plan(state, table.t.one, old)));
+            assertEquals(Set.of(fresh), tapped(table.plan(state, table.t.one, other)));
+        }
+    }
+
+    @Test
+    void thePlayerSeesWhatCanAttackIfTheyGoOn() {
+        UUID factory = mine("Mishra's Factory"), fresh = hand(t.one, "Mishra's Factory");
+        mine("Forest");
+        mine("Forest");
+        LegalChoices choices = new LegalChoices(sequencer);
+        GameState state = dry(sequencer.playLand(main(), t.one, fresh).state());
+        assertEquals(List.of(), choices.attackersNext(state, t.one));
+        state = resolve(sequencer.activateAbility(state, t.one, factory, ANIMATE, List.of(), 0, List.of(new Tap(fresh, "C"))).state());
+        assertEquals(List.of(factory), choices.attackersNext(state, t.one));
+        assertEquals(List.of(), choices.attackersNext(state, t.two));
+        GameState attack = state;
+        while (attack.priority().isOpen()) attack = pass(attack);
+        assertEquals(List.of(factory), sequencer.pendingChoice(attack).orElseThrow().options());
+        assertEquals(List.of(), choices.attackersNext(passUntil(attack, GameStep.POSTCOMBAT_MAIN), t.one));
+        GameState both = animate(animate(dry(state), t.one, factory), t.one, factory);
+        assertEquals(List.of(factory), choices.attackersNext(both, t.one));
+    }
+
     @Test
     void itDiesToABoltOnlyWhileItIsACreature() {
         UUID factory = mine("Mishra's Factory"), bolt = hand(t.one, "Lightning Bolt");

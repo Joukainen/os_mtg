@@ -89,7 +89,10 @@ public final class AutoTap {
             DerivedCharacteristics c = derived.characteristics(id);
             List<ActivatedAbility> others = ActivatedAbility.all(c.abilities());
             // The player has paid to make it a creature, and it could not attack or block if it were tapped.
-            int otherUse = c.isCreature() && others.stream().anyMatch(ActivatedAbility::makesCreature) ? ANIMATED : c.isCreature() || !others.isEmpty() ? 4 : 0;
+            boolean makesCreature = others.stream().anyMatch(ActivatedAbility::makesCreature);
+            // One that came this turn could not attack, so it is tapped before the others.
+            boolean isNew = makesCreature && player.equals(state.activePlayerId()) && !state.presentSinceControllersTurnBegan(state.cardInstances().get(id));
+            int otherUse = makesCreature && c.isCreature() ? ANIMATED : isNew ? 3 : c.isCreature() || !others.isEmpty() ? 4 : 0;
             boolean consequence = c.abilities().contains(ArtifactRulesEngine.STAYS_TAPPED) || TriggeredAbilities.triggersWhenTappedForMana(state, derived, id);
             Set<Character> colors = new HashSet<>();
             abilities.forEach(ability -> letters(spells.producedMana(state, derived, id, ability)).forEach((letter, count) -> colors.add(letter)));

@@ -190,6 +190,12 @@ public final class LegalChoices {
         return result;
     }
 
+    /** The creatures that can attack if the player goes on now, in their own turn before the attack. */
+    public List<UUID> attackersNext(GameState state, PlayerId actor) {
+        boolean beforeAttack = state.step() == GameStep.PRECOMBAT_MAIN || state.step() == GameStep.BEGIN_COMBAT;
+        return beforeAttack && actor.equals(state.activePlayerId()) && state.stack().isEmpty() ? combat.possibleAttackers(state, sequencer.project(state)) : List.of();
+    }
+
     /** Attackers that must be declared, while attackers are being declared. */
     public List<UUID> mustAttack(GameState state) { return combat.mustAttack(state, sequencer.project(state)); }
 

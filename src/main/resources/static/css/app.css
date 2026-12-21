@@ -214,3 +214,7 @@ body { background-attachment: fixed; }
 .pile-cards .decision-button { text-align: left; }
 button.stack-item { display: block; width: 100%; background: none; color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
 .game-card.acting { box-shadow: 0 0 0 3px #e5c16e, 0 0 14px #e5c16e; }
+.question { zoom: var(--zoom); max-width: 380px; padding: 20px; border: 1px solid #9d8654; border-radius: 10px; background: #18231d; color: var(--text); box-shadow: var(--shadow); }
+.question::backdrop { background: #000a; }
+.question p { margin: 0 0 16px; line-height: 1.5; }
+.question div { display: flex; justify-content: flex-end; gap: 10px; }

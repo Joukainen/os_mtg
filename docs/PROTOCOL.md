@@ -95,6 +95,7 @@ The exact fields are in `GameView.java`. The most important ones:
 - Cards have a stable `id` for the whole game. Use it as the key of the card element. A card that is exiled face down has another `id`, which
   only stands for its place in the pile, and `cardId` is null when it goes there.
 - Cards in the opponent's hand and in libraries are never sent, only their number. The exceptions are `decision.cards`, when a card lets you search or look at them, and `revealed` and `topCard` of a player, which a card says that both players may see.
+- `summoningSick` is also true for a land that came this turn and can become a creature, such as Mishra's Factory. It can be tapped for mana, but it could not attack.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
 - `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.
 - `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
@@ -127,6 +128,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
+- For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first. After `PASS_TURN` you do not attack.
 - `prompt` is the rules text of the card that asks, or null. Show it: the kind alone does not say what the choice is for.
 - An option is a card, a player, an object on the stack, or something with a text in `labels`. `cards` shows the options that are not visible anywhere else.
 - `required` has the creatures that must attack or must block if they can. A declaration without them is refused.
@@ -224,7 +226,7 @@ draw it again from the view instead of animating the difference. These updates h
 
 The server passes for you when you have nothing to do, in the style of MTG Arena:
 
-- With an empty stack you are asked in your main phases, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet.
+- With an empty stack you are asked in your main phases, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
 - Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.

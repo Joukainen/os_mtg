@@ -377,7 +377,8 @@ final class GameRoom {
                     decision.cardsToPutBack(), decision.cardsToPutBack());
         }
         if (state.priority().isOpen()) {
-            return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), 0, 0);
+            return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(),
+                    choices.attackersNext(state, viewer));
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),
@@ -387,7 +388,7 @@ final class GameRoom {
                 choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of(),
                 choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state)
                         : choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.mustBlock(state) : List.of(),
-                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of());
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of(), List.of());
     }
 
     /** Cards in a library, or in the opponent's hand, are only shown to the player who may choose among them. */
@@ -476,7 +477,7 @@ final class GameRoom {
                 permanent ? now.abilities() : printed.abilities(), card.ownerId().value(),
                 (permanent ? now.controllerId() : card.controllerId()).value(), card.tapped(), card.markedDamage(),
                 card.attachedTo() == null ? null : card.attachedTo().instanceId(),
-                permanent && now.isCreature() && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card),
+                permanent && (now.isCreature() || now.abilities().stream().anyMatch(key -> key.contains("::become_creature:"))) && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card),
                 visibleCounters(card));
     }
 
