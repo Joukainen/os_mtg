@@ -1,0 +1,47 @@
+package org.osswe.mtg.deck;
+
+import org.osswe.mtg.deck.DeckLibrary.SavedDeck;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** The logged-in player's own decks. The player always comes from the login, never from the request. */
+@RestController
+@RequestMapping("/api/decks")
+public class DeckController {
+    record DeckToSave(String name, Map<String, Integer> main, Map<String, Integer> sideboard) {}
+
+    private final DeckLibrary decks;
+
+    public DeckController(DeckLibrary decks) { this.decks = decks; }
+
+    @GetMapping
+    List<SavedDeck> all(Principal player) { return decks.decksOf(player.getName()); }
+
+    @PostMapping
+    SavedDeck save(Principal player, @RequestBody DeckToSave deck) {
+        return decks.save(player.getName(), deck.name(), deck.main(), deck.sideboard());
+    }
+
+    @DeleteMapping("/{id}")
+    ResponseEntity<Void> delete(Principal player, @PathVariable UUID id) {
+        return ResponseEntity.status(decks.delete(player.getName(), id) ? HttpStatus.NO_CONTENT : HttpStatus.NOT_FOUND).build();
+    }
+
+    @ExceptionHandler
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    Map<String, String> invalid(IllegalArgumentException invalid) { return Map.of("code", "INVALID_DECK", "message", String.valueOf(invalid.getMessage())); }
+}

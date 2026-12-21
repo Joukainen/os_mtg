@@ -36,6 +36,20 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 - An `ERROR` with your `commandId` means that nothing changed. Codes: `ILLEGAL_ACTION`, `STALE_REVISION`, `INVALID_PAYLOAD`, `INVALID_COMMAND`, `INVALID_JSON`, `UNKNOWN_COMMAND`, `UNAUTHENTICATED`, `INTERNAL_ERROR`.
 - Send `SYNC` after connecting, after reconnecting, and after `STALE_REVISION`. Ignore a view with a lower `revision` than the one you have in the same `gameId`.
 
+## Saved decks
+
+These are ordinary requests with the login, not messages on the WebSocket. A `POST` or `DELETE` needs the `X-XSRF-TOKEN` header, like the login.
+
+| Request | Answer |
+|---|---|
+| `GET /api/decks` | all decks of the player, ordered by name |
+| `POST /api/decks` with `{"name": "Burn", "main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}}` | the saved deck; it replaces the player's deck with the same name |
+| `DELETE /api/decks/<id>` | 204, or 404 if the player has no such deck |
+
+- A deck is `{"id": ..., "name": ..., "main": {...}, "sideboard": {...}, "problem": null}`. `problem` says why it cannot be played yet, such as too few cards.
+- An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
+- Games do not use the sideboard yet. `CREATE_GAME` and `JOIN_GAME` still take the main deck only.
+
 ## The view
 
 The exact fields are in `GameView.java`. The most important ones:

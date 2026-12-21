@@ -140,8 +140,11 @@ function updateDeckField() {
   field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
   let status;
   try {
-    const total = Object.values(parseDeckList(field.value, state.catalog.keys())).reduce((sum, count) => sum + count, 0);
+    const count = cards => Object.values(cards).reduce((sum, count) => sum + count, 0);
+    const { main, sideboard } = readDeck(field.value, state.catalog.keys());
+    const total = count(main), side = count(sideboard);
     status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards. Ready to play.`;
+    if (side) status += ` ${side} cards in the sideboard.`;
   } catch (error) { status = error.message; }
   $("deck-status").textContent = status;
 }

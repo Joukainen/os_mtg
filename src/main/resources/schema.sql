@@ -11,3 +11,15 @@ CREATE TABLE IF NOT EXISTS saved_game (
     data     BLOB        NOT NULL,
     saved_at TIMESTAMP   DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
+
+-- Main deck and sideboard are JSON objects with the number of copies by card name.
+CREATE TABLE IF NOT EXISTS deck (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    name_key  VARCHAR(120) NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    main      TEXT         NOT NULL,
+    sideboard TEXT         NOT NULL,
+    saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (owner_key, name_key)
+);

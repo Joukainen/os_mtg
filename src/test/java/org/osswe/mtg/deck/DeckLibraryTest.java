@@ -1,0 +1,119 @@
+package org.osswe.mtg.deck;
+
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+/** Saved decks as the client uses them. No network is used. */
+@SpringBootTest
+class DeckLibraryTest {
+    private static final Map<String, Integer> MAIN = Map.of("Mountain", 56, "Lightning Bolt", 4);
+
+    @Autowired private WebApplicationContext context;
+    @Autowired @Qualifier("springSecurityFilterChain") private Filter security;
+    @Autowired private JdbcClient database;
+    @Autowired private DeckLibrary library;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
+        database.sql("DELETE FROM deck").update();
+    }
+
+    private MockHttpServletResponse send(String player, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.with(user(player)).with(csrf())).andReturn().getResponse();
+    }
+
+    private static JsonNode body(MockHttpServletResponse answer) throws Exception {
+        return JsonMapper.shared().readTree(answer.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private MockHttpServletResponse save(String player, String name, Map<String, Integer> main, Map<String, Integer> sideboard) throws Exception {
+        return send(player, post("/api/decks").contentType("application/json")
+                .content(JsonMapper.shared().writeValueAsString(Map.of("name", name, "main", main, "sideboard", sideboard))));
+    }
+
+    private JsonNode decks(String player) throws Exception { return body(send(player, get("/api/decks"))); }
+
+    @Test
+    void aDeckIsSavedWithItsSideboardAndCanBeReplacedAndDeleted() throws Exception {
+        JsonNode saved = body(save("Anna", " Burn ", MAIN, Map.of("Red Elemental Blast", 4, "Shatter", 3)));
+        assertEquals("Burn", saved.get("name").asString());
+        assertTrue(saved.get("problem").isNull(), saved.toString());
+        assertEquals(saved, decks("anna").get(0));
+        assertEquals(4, saved.get("sideboard").get("Red Elemental Blast").asInt());
+
+        JsonNode replaced = body(save("Anna", "BURN", MAIN, Map.of()));
+        assertEquals(saved.get("id"), replaced.get("id"));
+        assertEquals(1, decks("Anna").size());
+        assertTrue(decks("Anna").get(0).get("sideboard").isEmpty());
+
+        assertEquals(204, send("Anna", delete("/api/decks/" + saved.get("id").asString())).getStatus());
+        assertTrue(decks("Anna").isEmpty());
+    }
+
+    @Test
+    void nobodyElseCanSeeReplaceOrDeleteADeck() throws Exception {
+        JsonNode saved = body(save("Anna", "Secret", MAIN, Map.of()));
+        String path = "/api/decks/" + saved.get("id").asString();
+        assertTrue(decks("Bo").isEmpty());
+        assertEquals(404, send("Bo", delete(path)).getStatus());
+        save("Bo", "Secret", Map.of("Island", 60), Map.of());
+        assertEquals(saved, decks("Anna").get(0));
+        assertEquals(401, mvc.perform(get("/api/decks")).andReturn().getResponse().getStatus());
+        assertEquals(403, mvc.perform(delete(path).with(user("Anna"))).andReturn().getResponse().getStatus(), "Another website cannot delete it");
+        assertEquals(1, decks("Anna").size());
+    }
+
+    @Test
+    void anUnfinishedDeckIsSavedWithWhatIsWrong() throws Exception {
+        String problem = body(save("Anna", "Draft", Map.of("Mountain", 10, "Lightning Bolt", 3),
+                Map.of("Lightning Bolt", 2, "Plains", 14))).get("problem").asString();
+        assertTrue(problem.contains("13 cards") && problem.contains("5 copies of Lightning Bolt") && problem.contains("16 cards"), problem);
+        assertFalse(problem.contains("Plains"));
+    }
+
+    @Test
+    void impossibleDecksAreRefused() throws Exception {
+        for (MockHttpServletResponse answer : java.util.List.of(save("Anna", " ", MAIN, Map.of()), save("Anna", "x".repeat(61), MAIN, Map.of()),
+                save("Anna", "a\nb", MAIN, Map.of()), save("Anna", "Empty", Map.of(), Map.of()), save("Anna", "Zero", Map.of("Mountain", 0), Map.of()),
+                save("Anna", "Unknown", MAIN, Map.of("Tarmogoyf", 1)))) {
+            assertEquals(400, answer.getStatus());
+            assertFalse(body(answer).get("message").asString().isBlank());
+        }
+        assertEquals(400, send("Anna", post("/api/decks").contentType("application/json").content("{\"name\":\"x\",\"main\":{\"Mountain\":null}}")).getStatus());
+        assertEquals(400, send("Anna", delete("/api/decks/nothing")).getStatus());
+        assertEquals(404, send("Anna", delete("/api/decks/" + UUID.randomUUID())).getStatus());
+        assertTrue(decks("Anna").isEmpty());
+    }
+
+    @Test
+    void theNumberOfDecksIsLimitedButOldOnesCanStillBeChanged() {
+        for (int i = 0; i < DeckLibrary.MAXIMUM_DECKS; i++) library.save("Anna", "Deck " + i, MAIN, Map.of());
+        assertThrows(IllegalArgumentException.class, () -> library.save("Anna", "One more", MAIN, Map.of()));
+        library.save("Anna", "deck 7", Map.of("Island", 60), Map.of());
+        library.save("Bo", "First", MAIN, Map.of());
+        assertEquals(DeckLibrary.MAXIMUM_DECKS, library.decksOf("Anna").size());
+    }
+}
