@@ -178,22 +178,32 @@ def main():
         import urllib.error
         failures = []
         checked = 0
+        content_types = Counter()
         for row in selected:
             uri = row["imageUri"]
             if not uri:
                 continue
-            req = urllib.request.Request(uri, method="HEAD", headers={"User-Agent": USER_AGENT})
+            # A ranged GET is more representative than HEAD for image CDNs.
+            req = urllib.request.Request(
+                uri, headers={"User-Agent": USER_AGENT, "Range": "bytes=0-31"})
             try:
                 with urllib.request.urlopen(req, timeout=20) as response:
-                    if response.status < 200 or response.status >= 400:
+                    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
+                    content_types[content_type or "missing"] += 1
+                    if response.status < 200 or response.status >= 400 or not content_type.startswith("image/"):
                         failures.append({"name": row["name"], "setCode": row["setCode"],
-                                         "collectorNumber": row["collectorNumber"], "status": response.status})
+                                         "collectorNumber": row["collectorNumber"],
+                                         "status": response.status, "contentType": content_type})
             except (urllib.error.URLError, TimeoutError) as exc:
                 failures.append({"name": row["name"], "setCode": row["setCode"],
                                  "collectorNumber": row["collectorNumber"], "error": str(exc)})
             checked += 1
             time.sleep(0.1)
-        report["imageUrlChecks"] = {"checked": checked, "failures": failures}
+        report["imageUrlChecks"] = {
+            "checked": checked, "failures": failures,
+            "contentTypes": dict(sorted(content_types.items())),
+            "method": "GET with Range: bytes=0-31; validates HTTP status and image/* Content-Type"
+        }
 
     output_dir = ROOT / "src/main/resources/cards"
     output_dir.mkdir(parents=True, exist_ok=True)
