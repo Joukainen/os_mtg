@@ -567,6 +567,34 @@ function renderDecision(decision, view) {
     renderChoice(root, decision, view);
   }
   continueAttack(decision, view);
+  continueToNextPhase(decision, view);
+}
+
+/** The parts of a turn that the Next button moves between. */
+const phases = ["beginning", "main", "combat", "second main", "end"];
+
+function phaseOf(step) {
+  return ({ UNTAP: 0, UPKEEP: 0, DRAW: 0, PRECOMBAT_MAIN: 1, BEGIN_COMBAT: 2, DECLARE_ATTACKERS: 2, DECLARE_BLOCKERS: 2, COMBAT_DAMAGE: 2,
+    END_COMBAT: 2, POSTCOMBAT_MAIN: 3, END_STEP: 4, CLEANUP: 4 })[step] ?? 0;
+}
+
+function nextPhaseName(phase, yours) {
+  if (phase === 4) return yours ? "opponent's turn" : "your turn";
+  return ["main phase", "combat", "second main phase", "end of turn"][phase];
+}
+
+/**
+ * After Next: passes again while it is still the same part of the turn and nothing has happened that you may want
+ * to answer. It stops when a spell or an ability is on the stack, and at every other question.
+ */
+function continueToNextPhase(decision, view) {
+  const from = state.nextFrom;
+  if (!from || state.attackSent === view.revision) return;
+  const same = view.turn === from.turn && phaseOf(view.step) === from.phase;
+  if (decision.kind === "PRIORITY" && same && !view.stack.length) {
+    state.attackSent = view.revision;
+    decide({ action: "PASS" });
+  } else state.nextFrom = null;
 }
 
 /** A double click on your creature attacks with it. A land that can become a creature, such as Mishra's Factory, becomes one first. */
@@ -612,7 +640,8 @@ function continueAttack(decision, view) {
 /** Passing in the main phase leads to the attack, and passing the turn skips it. */
 function namePassButtons(canAttack) {
   $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
-  $("pass-button").textContent = canAttack ? "Go to attack" : "Pass";
+  const view = state.view, group = phaseOf(view?.step);
+  $("pass-button").textContent = canAttack ? "Go to attack" : !view?.decision ? "Next" : `Next: ${nextPhaseName(group, view.activePlayer === view.you)}`;
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
@@ -1096,7 +1125,11 @@ async function initialize() {
   for (const [prefix, index] of [["own", 0], ["opponent", 1]]) $(`${prefix}-graveyard`).addEventListener("click", () => { if (state.view) showPlayersPile(index, "graveyard"); });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
-  $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));
+  $("pass-button").addEventListener("click", () => {
+    state.nextFrom = { turn: state.view.turn, phase: phaseOf(state.view.step) };
+    state.attackSent = state.view.revision;
+    decide({ action: "PASS" });
+  });
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
   $("new-game-button").addEventListener("click", resetForNewGame);
   $("full-control-button").addEventListener("click", () => {

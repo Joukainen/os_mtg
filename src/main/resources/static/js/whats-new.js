@@ -10,7 +10,8 @@ const whatsNew = {
     "Click a card on the table to see what it can do. Click GRAVEYARD to see the cards in it, yours or your opponent's.",
     "Mishra's Factory no longer taps itself to become a creature, and you are only asked about it when it could attack or block.",
     "New button: Go to attack. You can also click a creature and choose to attack with it.",
-    "Double-click a creature to attack with it. A Mishra's Factory becomes a creature first, and attacks."
+    "Double-click a creature to attack with it. A Mishra's Factory becomes a creature first, and attacks.",
+    "Next goes on to the next part of the turn: main phase, combat, second main phase or end of turn. It stops if your opponent plays something you may want to answer."
   ]
 };
 
