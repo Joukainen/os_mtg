@@ -245,6 +245,7 @@ function renderCards(root, cards, zone, previousElements) {
     let element = state.cards.get(card.id);
     if (!element) element = makeCard(card, zone);
     element.classList.toggle("tapped", Boolean(card.tapped));
+    element.classList.toggle("land", /\bLand\b/.test(card.typeLine || ""));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
     element.onclick = () => {
       if (state.pendingAction) chooseCardForAction(card.id);
