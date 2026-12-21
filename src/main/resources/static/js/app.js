@@ -302,6 +302,14 @@ function isManaSource(card) {
 function installHandDragAndDrop() {
   const hand = $("hand"), battlefield = $("own-board");
   let drag = null;
+  let suppressClickUntil = 0;
+
+  // A completed pointer drag must not also trigger the card's normal click action.
+  hand.addEventListener("click", event => {
+    if (performance.now() > suppressClickUntil) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
 
   const clearDrag = (current) => {
     current?.source?.classList.remove("dragging-card");
@@ -342,6 +350,7 @@ function installHandDragAndDrop() {
       drag.offsetY = event.clientY - rect.top;
       drag.source.classList.add("dragging-card");
       document.body.classList.add("card-drag-active");
+      if (event.cancelable) event.preventDefault();
     }
     drag.ghost.style.left = `${event.clientX - drag.offsetX}px`;
     drag.ghost.style.top = `${event.clientY - drag.offsetY}px`;
@@ -357,6 +366,7 @@ function installHandDragAndDrop() {
     const validDrop = current.moved && over && (over === battlefield || battlefield.contains(over));
     clearDrag(current);
     if (!current.moved) return;
+    suppressClickUntil = performance.now() + 450;
     event.preventDefault();
     if (!validDrop) {
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -368,9 +378,19 @@ function installHandDragAndDrop() {
       }
       return;
     }
-    const action = current.legal.find(item => item.kind === "PLAY_LAND") || current.legal.find(item => item.kind === "CAST");
-    if (!action) return;
-    const label = action.kind === "PLAY_LAND" ? `Play ${findVisibleCard(current.cardId)?.name || "land"}` : `Cast ${findVisibleCard(current.cardId)?.name || "spell"}`;
+    // Never guess between multiple server-provided modes, costs, or casting choices.
+    const actions = current.legal.filter(item => item.kind === "PLAY_LAND" || item.kind === "CAST");
+    if (actions.length !== 1) {
+      const card = findVisibleCard(current.cardId);
+      if (card) {
+        inspectCard(card, "your hand");
+        showActionsOf(card);
+      }
+      return;
+    }
+    const action = actions[0];
+    const card = findVisibleCard(current.cardId);
+    const label = action.kind === "PLAY_LAND" ? `Play ${card?.name || "land"}` : `Cast ${card?.name || "spell"}`;
     if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);
   });
