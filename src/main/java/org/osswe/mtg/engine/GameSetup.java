@@ -1,0 +1,170 @@
+package org.osswe.mtg.engine;
+
+import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.engine.EngineEvent.EventType;
+import org.osswe.mtg.engine.GameOpening.Decision;
+import org.osswe.mtg.engine.GameOpening.DecisionKind;
+import org.osswe.mtg.engine.GameOpening.Hand;
+import org.osswe.mtg.engine.GameOpening.Progress;
+import org.osswe.mtg.game.*;
+
+import java.util.*;
+import java.util.random.RandomGenerator;
+
+/**
+ * Starts a game: shuffling, opening hands and mulligans (CR 103).
+ *
+ * <p>Use a {@link java.security.SecureRandom} for real games, so that nobody can predict a shuffle.
+ */
+public final class GameSetup {
+    public static final int STARTING_HAND_SIZE = 7;
+
+    /** One player with the deck for this game. */
+    public record Seat(PlayerId playerId, String displayName, Deck deck) {}
+
+    private final RandomGenerator random;
+
+    public GameSetup(RandomGenerator random) {
+        this.random = Objects.requireNonNull(random, "random is required");
+    }
+
+    /** Picks the starting player at random, as a coin flip would (CR 103.1). */
+    public PlayerId flipCoin(PlayerId one, PlayerId two) { return random.nextBoolean() ? one : two; }
+
+    /** Shuffles both decks and deals the first hands (CR 103.3-103.5). */
+    public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer) {
+        Map<PlayerId, PlayerState> players = new HashMap<>();
+        Map<UUID, CardDefinition> definitions = new HashMap<>();
+        Map<UUID, CardInstance> cards = new HashMap<>();
+        Map<PlayerId, Hand> hands = new HashMap<>();
+        for (Seat seat : List.of(one, two)) {
+            PlayerId id = seat.playerId();
+            List<UUID> library = new ArrayList<>();
+            for (CardDefinition definition : seat.deck().cards()) {
+                UUID card = UUID.randomUUID();
+                definitions.put(definition.oracleId(), definition);
+                cards.put(card, new CardInstance(card, definition.oracleId(), id, id, Zone.LIBRARY, false, 0, Map.of()));
+                library.add(card);
+            }
+            players.put(id, PlayerState.empty(id, seat.displayName()).withZones(library, List.of(), List.of(), List.of(), List.of(), 0));
+            hands.put(id, new Hand(Progress.DECIDING, 0));
+        }
+        GameState table = new GameState(UUID.randomUUID(), 0, 1, startingPlayer, GameStep.UNTAP, GameStatus.ACTIVE,
+                players, definitions, cards, List.of(), PriorityState.closed());
+        List<EngineEvent> events = new ArrayList<>();
+        for (PlayerId player : turnOrder(table)) table = shuffleAndDraw(table, player, events);
+        return new GameOpening(table, hands, events);
+    }
+
+    /** The decision the game waits for; empty when both players have kept. */
+    public Optional<Decision> pendingDecision(GameOpening opening) {
+        // Everyone finishes the current mulligans before anyone declares again.
+        for (Progress progress : List.of(Progress.PUTTING_BACK, Progress.DECIDING)) {
+            for (PlayerId player : turnOrder(opening.table())) {
+                Hand hand = opening.hands().get(player);
+                if (hand.progress() != progress) continue;
+                return Optional.of(progress == Progress.DECIDING
+                        ? new Decision(DecisionKind.KEEP_OR_MULLIGAN, player, 0)
+                        : new Decision(DecisionKind.PUT_ON_BOTTOM, player, hand.mulligans()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    public GameOpening keep(GameOpening opening, PlayerId actor) {
+        requireDecision(opening, actor, DecisionKind.KEEP_OR_MULLIGAN);
+        return declare(opening, actor, Progress.KEPT, EventType.HAND_KEPT);
+    }
+
+    /** Declares a mulligan. The new hand is dealt when every player has declared (CR 103.5). */
+    public GameOpening mulligan(GameOpening opening, PlayerId actor) {
+        requireDecision(opening, actor, DecisionKind.KEEP_OR_MULLIGAN);
+        return declare(opening, actor, Progress.WILL_MULLIGAN, EventType.MULLIGAN_DECLARED);
+    }
+
+    /** Puts cards from the new hand on the bottom of the library; the last card in the list ends up lowest. */
+    public GameOpening putOnBottom(GameOpening opening, PlayerId actor, List<UUID> chosen) {
+        int count = requireDecision(opening, actor, DecisionKind.PUT_ON_BOTTOM).cardsToPutBack();
+        PlayerState player = opening.table().players().get(actor);
+        if (chosen == null || chosen.size() != count || new HashSet<>(chosen).size() != count
+                || !new HashSet<>(player.hand()).containsAll(chosen)) {
+            throw new GameRuleViolation("Choose " + count + " different cards from your hand");
+        }
+        List<UUID> hand = new ArrayList<>(player.hand());
+        List<UUID> library = new ArrayList<>(player.library());
+        hand.removeAll(chosen);
+        library.addAll(chosen);
+        List<EngineEvent> events = new ArrayList<>();
+        chosen.forEach(card -> events.add(EngineEvent.of(EventType.CARD_PUT_ON_BOTTOM, actor.value(), card)));
+        // With no cards left there is nothing to decide and no further mulligan (CR 103.5).
+        Progress next = hand.isEmpty() ? Progress.KEPT : Progress.DECIDING;
+        return new GameOpening(rearrange(opening.table(), actor, library, hand),
+                with(opening.hands(), actor, new Hand(next, count)), events);
+    }
+
+    /** The state to give to {@link RulesSequencer#start} once both players have kept. */
+    public GameState finish(GameOpening opening) {
+        if (!opening.isComplete()) throw new GameRuleViolation("The opening hands are not settled yet");
+        return opening.table();
+    }
+
+    private GameOpening declare(GameOpening opening, PlayerId actor, Progress progress, EventType event) {
+        Map<PlayerId, Hand> hands = with(opening.hands(), actor, new Hand(progress, opening.hands().get(actor).mulligans()));
+        List<EngineEvent> events = new ArrayList<>(List.of(EngineEvent.of(event, actor.value(), null)));
+        GameState table = opening.table();
+        // A declaration changes what the game waits for, so it needs a new revision as well.
+        table = table.next(table.players(), table.cardInstances(), table.stack(), table.step(), table.priority());
+        if (hands.values().stream().noneMatch(hand -> hand.progress() == Progress.DECIDING)) {
+            for (PlayerId player : turnOrder(table)) {
+                Hand hand = hands.get(player);
+                if (hand.progress() != Progress.WILL_MULLIGAN) continue;
+                table = shuffleAndDraw(table, player, events);
+                hands.put(player, new Hand(Progress.PUTTING_BACK, hand.mulligans() + 1));
+            }
+        }
+        return new GameOpening(table, hands, events);
+    }
+
+    private Decision requireDecision(GameOpening opening, PlayerId actor, DecisionKind kind) {
+        Decision decision = pendingDecision(opening)
+                .orElseThrow(() -> new GameRuleViolation("The opening hands are already settled"));
+        if (!decision.playerId().equals(actor)) throw new GameRuleViolation("Another player must decide first");
+        if (decision.kind() != kind) throw new GameRuleViolation("The pending decision is " + decision.kind());
+        return decision;
+    }
+
+    /** Shuffles the hand into the library and draws a full starting hand. */
+    private GameState shuffleAndDraw(GameState table, PlayerId id, List<EngineEvent> events) {
+        PlayerState player = table.players().get(id);
+        List<UUID> library = new ArrayList<>(player.library());
+        library.addAll(player.hand());
+        Collections.shuffle(library, random);
+        List<UUID> hand = List.copyOf(library.subList(0, STARTING_HAND_SIZE));
+        events.add(EngineEvent.of(EventType.LIBRARY_SHUFFLED, id.value(), null));
+        hand.forEach(card -> events.add(EngineEvent.of(EventType.CARD_DRAWN, id.value(), card)));
+        return rearrange(table, id, library.subList(STARTING_HAND_SIZE, library.size()), hand);
+    }
+
+    private static GameState rearrange(GameState table, PlayerId id, List<UUID> library, List<UUID> hand) {
+        Map<UUID, CardInstance> cards = new HashMap<>(table.cardInstances());
+        library.forEach(card -> cards.put(card, cards.get(card).moveTo(Zone.LIBRARY, id)));
+        hand.forEach(card -> cards.put(card, cards.get(card).moveTo(Zone.HAND, id)));
+        Map<PlayerId, PlayerState> players = new HashMap<>(table.players());
+        players.computeIfPresent(id, (key, player) -> player.withZones(library, hand, player.battlefield(),
+                player.graveyard(), player.exile(), player.landPlaysThisTurn()));
+        return table.next(players, cards, table.stack(), table.step(), table.priority());
+    }
+
+    private static Map<PlayerId, Hand> with(Map<PlayerId, Hand> hands, PlayerId player, Hand hand) {
+        Map<PlayerId, Hand> changed = new HashMap<>(hands);
+        changed.put(player, hand);
+        return changed;
+    }
+
+    private static List<PlayerId> turnOrder(GameState table) {
+        PlayerId first = table.activePlayerId();
+        return table.players().keySet().stream()
+                .sorted(Comparator.comparing((PlayerId id) -> !id.equals(first))).toList();
+    }
+}

@@ -1,0 +1,47 @@
+package org.osswe.mtg.network;
+
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/** The client's own files are public; everything else still needs a login. Runs without a network. */
+@SpringBootTest
+class SecurityConfigurationTest {
+    @Autowired private WebApplicationContext context;
+    @Autowired @Qualifier("springSecurityFilterChain") private Filter security;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() { mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build(); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/index.html", "/css/app.css", "/js/app.js", "/actuator/health"})
+    void clientFilesNeedNoLogin(String path) throws Exception {
+        // The files belong to the client branch, so "not found" is fine here; being stopped is not.
+        int status = mvc.perform(get(path)).andReturn().getResponse().getStatus();
+        assertTrue(status == 200 || status == 404, path + " answered " + status);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json"})
+    void everythingElseNeedsALogin(String path) throws Exception {
+        assertEquals(401, mvc.perform(get(path)).andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    void publicFilesCannotBePostedTo() throws Exception {
+        assertEquals(403, mvc.perform(post("/index.html")).andReturn().getResponse().getStatus());
+    }
+}

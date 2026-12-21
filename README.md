@@ -38,7 +38,7 @@ mvn --batch-mode verify
 mvn spring-boot:run
 ```
 
-The WebSocket endpoint is `/ws/games`. The initial transport only answers PING and rejects gameplay commands. Spring Security's default development authentication is active; do not expose this build publicly. Production identity, authorization, session lifecycle and deployment security are future requirements.
+The WebSocket endpoint is `/ws/games`. The initial transport only answers PING and rejects gameplay commands. Spring Security's default development authentication is active for everything except the browser client's static files; do not expose this build publicly. Production identity, authorization, session lifecycle and deployment security are future requirements.
 
 ## Branch strategy
 
