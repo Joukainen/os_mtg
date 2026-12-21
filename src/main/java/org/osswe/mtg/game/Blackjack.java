@@ -1,0 +1,67 @@
+package org.osswe.mtg.game;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.random.RandomGenerator;
+
+/**
+ * A quick blackjack that replaces the physical flip of Chaos Orb. This is a house rule of this game, decided by the
+ * project owner on 2026-12-21. It is not from the card or from any tournament rules.
+ *
+ * <p>Alone, the flipping player hits with 16 to 21. In "gentleman blackjack", which needs a yes from both players, they
+ * must beat the opponent; a tie misses. More than 21 always loses. One deck of 52 cards is used for each flip.
+ *
+ * @param gentleman whether the opponent plays too
+ * @param hands     the cards of each player who has started, such as {@code 10♥}
+ */
+public record Blackjack(PlayerId flipper, boolean gentleman, Map<PlayerId, List<String>> hands, Result result) {
+    public enum Result { PLAYING, HIT, MISS }
+
+    public static final int LOWEST_HIT_ALONE = 16;
+
+    public Blackjack {
+        Map<PlayerId, List<String>> copy = new HashMap<>();
+        hands.forEach((player, cards) -> copy.put(player, List.copyOf(cards)));
+        hands = Map.copyOf(copy);
+    }
+
+    public static Blackjack start(PlayerId flipper, boolean gentleman) {
+        return new Blackjack(flipper, gentleman, Map.of(), Result.PLAYING);
+    }
+
+    /** Gives the player a card that has not been used in this round. */
+    public Blackjack draw(PlayerId player, RandomGenerator random) {
+        List<String> deck = new ArrayList<>();
+        for (String suit : List.of("♠", "♥", "♦", "♣")) {
+            for (String rank : List.of("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")) deck.add(rank + suit);
+        }
+        hands.values().forEach(deck::removeAll);
+        List<String> cards = new ArrayList<>(hands.getOrDefault(player, List.of()));
+        cards.add(deck.get(random.nextInt(deck.size())));
+        Map<PlayerId, List<String>> next = new HashMap<>(hands);
+        next.put(player, cards);
+        return new Blackjack(flipper, gentleman, next, result);
+    }
+
+    /** An ace counts as 11 if that does not make more than 21, otherwise as 1. */
+    public int total(PlayerId player) {
+        int total = 0;
+        boolean ace = false;
+        for (String card : hands.getOrDefault(player, List.of())) {
+            String rank = card.substring(0, card.length() - 1);
+            ace |= rank.equals("A");
+            total += rank.equals("A") ? 1 : "JQK".contains(rank) ? 10 : Integer.parseInt(rank);
+        }
+        return ace && total <= 11 ? total + 10 : total;
+    }
+
+    /** Settles the round when everybody has finished drawing. */
+    public Blackjack finish() {
+        int own = total(flipper);
+        int other = hands.keySet().stream().filter(id -> !id.equals(flipper)).mapToInt(this::total).findFirst().orElse(0);
+        boolean hit = own <= 21 && (gentleman ? other > 21 || own > other : own >= LOWEST_HIT_ALONE);
+        return new Blackjack(flipper, gentleman, hands, hit ? Result.HIT : Result.MISS);
+    }
+}

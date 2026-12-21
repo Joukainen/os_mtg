@@ -65,6 +65,11 @@ public record StackObject(
                 targets, null, null, chosenX);
     }
 
+    public StackObject withTargets(List<TargetReference> newTargets) {
+        return new StackObject(objectId, kind, controllerId, cardInstanceId, sourceCardInstanceId, abilityKey,
+                newTargets, copiedFromObjectId, source, chosenX);
+    }
+
     public StackObject withSource(SourceSnapshot newSource) {
         return new StackObject(objectId, kind, controllerId, cardInstanceId, sourceCardInstanceId, abilityKey,
                 targets, copiedFromObjectId, newSource, chosenX);

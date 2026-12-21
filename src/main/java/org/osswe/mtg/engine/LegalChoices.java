@@ -4,6 +4,7 @@ import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.game.*;
 
 import java.util.*;
+import java.util.stream.Stream;
 
 /**
  * Lists what a player may do, so that a client never has to know the rules.
@@ -21,8 +22,16 @@ public final class LegalChoices {
      * @param maximumX the highest X the mana in the pool can pay for; null if the cost has no X
      * @param mana     for {@code ADD_MANA}, the mana this adds, one letter per mana; otherwise null
      * @param sacrifice whether the permanent is sacrificed as a cost
+     * @param maximumTargets how many of the targets may be chosen. Each target after the first makes X one lower at most
+     * @param ability  for {@code USE_ABILITY}, which of the permanent's abilities this is
+     * @param text     for {@code USE_ABILITY}, the rules text of that ability
      */
-    public record LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice) {
+    public record LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
+                              int maximumTargets, String ability, String text) {
+        LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice) {
+            this(kind, cardId, targets, maximumX, mana, sacrifice, targets.isEmpty() ? 0 : 1, null, null);
+        }
+
         public LegalAction { targets = List.copyOf(targets); }
     }
 
@@ -61,16 +70,17 @@ public final class LegalChoices {
             }
             if (definition(state, permanent).abilities().contains(ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT)) {
                 List<UUID> targets = targetsOnTable(state).stream()
-                        .filter(target -> isLegal(() -> artifacts.activateRelicBarrier(state, actor, permanent, target))).toList();
+                        .filter(target -> isLegal(() -> artifacts.activateRelicBarrier(state, derived, actor, permanent, target))).toList();
                 if (!targets.isEmpty()) result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, false));
             }
-            ActivatedAbility.of(derived.characteristics(permanent).abilities()).ifPresent(ability -> {
+            for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(permanent).abilities())) {
                 List<UUID> targets = !ability.effect().targeted() ? List.of() : targetsOnTable(state).stream()
-                        .filter(target -> isLegal(() -> spells.activateAbility(state, derived, actor, permanent, target))).toList();
-                if (!targets.isEmpty() || isLegal(() -> spells.activateAbility(state, derived, actor, permanent, null))) {
-                    result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, ability.sacrifice()));
+                        .filter(target -> isLegal(() -> spells.activateAbility(state, derived, actor, permanent, ability.key(), target))).toList();
+                if (!targets.isEmpty() || isLegal(() -> spells.activateAbility(state, derived, actor, permanent, ability.key(), null))) {
+                    result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, ability.sacrifice(),
+                            targets.isEmpty() ? 0 : 1, ability.key(), ability.text(definition(state, permanent).oracleText())));
                 }
-            });
+            }
         }
         return result;
     }
@@ -80,7 +90,16 @@ public final class LegalChoices {
      * made yet. Making mana does not count as doing something.
      */
     public boolean canAct(GameState state, PlayerId actor) {
-        return possiblePools(state, actor).stream().anyMatch(pool -> {
+        // One pool that can pay for each cost is enough, because nothing else depends on which mana it is.
+        Set<ManaPool> pools = possiblePools(state, actor), useful = new LinkedHashSet<>();
+        useful.add(pools.iterator().next());
+        DerivedGameState derived = sequencer.project(state);
+        PlayerState player = state.players().get(actor);
+        Stream.concat(player.hand().stream().map(card -> definition(state, card)).filter(card -> !card.isLand()).map(CardDefinition::manaCost),
+                        player.battlefield().stream().flatMap(id -> ActivatedAbility.all(derived.characteristics(id).abilities()).stream())
+                                .map(ActivatedAbility::manaCost)).distinct()
+                .forEach(cost -> pools.stream().filter(pool -> pool.suggestPayment(cost, 0).isPresent()).findFirst().ifPresent(useful::add));
+        return useful.stream().anyMatch(pool -> {
             Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
             players.put(actor, players.get(actor).withManaPool(pool));
             GameState paid = state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
@@ -89,7 +108,7 @@ public final class LegalChoices {
     }
 
     /** What the mana pool can hold after using every mana source once, for each way to choose colors. */
-    private Set<ManaPool> possiblePools(GameState state, PlayerId actor) {
+    Set<ManaPool> possiblePools(GameState state, PlayerId actor) {
         DerivedGameState derived = sequencer.project(state);
         Set<ManaPool> pools = Set.of(state.players().get(actor).manaPool());
         for (UUID permanent : state.players().get(actor).battlefield()) {
@@ -144,7 +163,9 @@ public final class LegalChoices {
         List<UUID> targets = targetsOnTable(state).stream()
                 .filter(target -> canCast(state, derived, player, card, target, payment.get())).toList();
         return targets.isEmpty() ? Optional.empty()
-                : Optional.of(new LegalAction(ActionKind.CAST, card, targets, maximumX, null, false));
+                : Optional.of(new LegalAction(ActionKind.CAST, card, targets, maximumX, null, false,
+                        !SpellEngine.dividesDamage(definition) ? 1
+                                : Math.min(targets.size(), 1 + player.manaPool().total() - definition.manaCost().manaValue()), null, null));
     }
 
     private boolean canCast(GameState state, DerivedGameState derived, PlayerState player, UUID card, UUID target, ManaPool payment) {

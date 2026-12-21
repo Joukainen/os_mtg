@@ -53,6 +53,23 @@ final class Zones {
         return state.next(players, cards, state.stack(), state.step(), state.priority());
     }
 
+    static GameState discard(GameState state, PlayerId actor, List<UUID> chosen, List<EngineEvent> events) {
+        PlayerState player = state.players().get(actor);
+        List<UUID> hand = new ArrayList<>(player.hand());
+        List<UUID> graveyard = new ArrayList<>(player.graveyard());
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        for (UUID id : chosen) {
+            hand.remove(id);
+            graveyard.add(id);
+            cards.put(id, cards.get(id).moveTo(Zone.GRAVEYARD, actor));
+            events.add(EngineEvent.of(EngineEvent.EventType.CARD_DISCARDED, actor.value(), id));
+        }
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        players.put(actor, player.withZones(player.library(), hand, player.battlefield(), graveyard,
+                player.exile(), player.landPlaysThisTurn()));
+        return state.next(players, cards, state.stack(), state.step(), state.priority());
+    }
+
     /** Last known information is the source's state right before it leaves its zone (CR 113.7a, 608.2h). */
     private static List<StackObject> rememberSource(List<StackObject> stack, CardInstance leaving) {
         return stack.stream().map(object -> object.source() == null || !leaving.matches(object.source().object()) ? object

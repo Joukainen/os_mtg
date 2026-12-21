@@ -51,7 +51,7 @@ class ArtifactRulesEngineTest {
         assertTrue(result.state().cardInstances().get(f.barrier).tapped());
         assertFalse(result.state().cardInstances().get(f.orb).tapped());
         assertEquals(1, result.state().stack().size());
-        GameState resolved = engine.resolveTapArtifact(result.state(), result.state().stack().getLast());
+        GameState resolved = engine.resolveTapArtifact(result.state(), new ContinuousEffectEngine().project(result.state(), List.of()), result.state().stack().getLast());
         assertTrue(resolved.cardInstances().get(f.orb).tapped());
     }
 

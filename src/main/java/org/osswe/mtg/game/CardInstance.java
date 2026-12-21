@@ -1,9 +1,16 @@
 package org.osswe.mtg.game;
 import java.util.Map;import java.util.Objects;import java.util.UUID;
-/** Card or token game object; (instanceId, zoneChangeCount) identifies its current incarnation. */
+/** Card or token game object; (instanceId, zoneChangeCount) identifies its current incarnation.
+ * @param ownDefinitionId the card itself, while this permanent is a copy of another card; otherwise null */
 public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,
  Zone zone,boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,
- CardObjectReference attachedTo,long battlefieldTimestamp,boolean token) {
+ CardObjectReference attachedTo,long battlefieldTimestamp,boolean token,UUID ownDefinitionId) {
+ /** An object that is not a copy of another one. */
+ public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,
+  Zone zone,boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,
+  CardObjectReference attachedTo,long battlefieldTimestamp,boolean token){
+  this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,null);
+ }
  public CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerId,PlayerId controllerId,Zone zone,
   boolean tapped,int markedDamage,Map<String,Integer> counters,long zoneChangeCount,CardObjectReference attachedTo,long battlefieldTimestamp){
   this(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,false);
@@ -32,17 +39,17 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
  public CardInstance withTapped(boolean newTapped){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be tapped or untapped");
   if(tapped==newTapped)return this;
-  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,newTapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token);
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,newTapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
  }
  public CardInstance withMarkedDamage(int newMarkedDamage){
   if(markedDamage==newMarkedDamage)return this;
-  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,newMarkedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token);
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,newMarkedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
  }
  public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
  public CardInstance attachTo(CardObjectReference target,long timestamp){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be attached");
   if(timestamp<0)throw new IllegalArgumentException("timestamp cannot be negative");
-  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp,token);
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,target,timestamp,token,ownDefinitionId);
  }
  public CardInstance moveTo(Zone destination,PlayerId newController){
   if(zone!=Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD)throw new IllegalStateException("Entering the battlefield requires an explicit timestamp");
@@ -53,7 +60,14 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   PlayerId controller=newController==null?controllerId:newController;boolean changed=zone!=destination;
   boolean remains=zone==Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD;
   long nextTimestamp=destination==Zone.BATTLEFIELD?(remains?battlefieldTimestamp:timestamp):0;
-  return new CardInstance(instanceId,cardDefinitionId,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
-   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token);
+  UUID definition=remains||ownDefinitionId==null?cardDefinitionId:ownDefinitionId;
+  return new CardInstance(instanceId,definition,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
+   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,remains?ownDefinitionId:null);
+ }
+ /** Makes this permanent a copy, until it leaves the battlefield. */
+ public CardInstance asCopy(UUID definitionId){
+  if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be a copy");
+  return new CardInstance(instanceId,definitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,
+   ownDefinitionId==null?cardDefinitionId:ownDefinitionId);
  }
 }

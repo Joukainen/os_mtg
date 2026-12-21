@@ -180,7 +180,7 @@ final class GameRoom {
                     sequencer.manaAbilities(state, decision.cardId()).stream()
                             .filter(ability -> ability.mana().equals(decision.mana())).findFirst()
                             .orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana")));
-            case USE_ABILITY -> sequencer.activateAbility(state, actor, decision.cardId(), decision.targetId());
+            case USE_ABILITY -> sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), decision.targetId());
             case CHOOSE -> sequencer.choose(state, actor, decision.cards());
             case BLOCK -> sequencer.declareBlockers(state, actor, decision.blocks());
             case ASSIGN_DAMAGE -> sequencer.assignCombatDamage(state, actor, decision.damage());
@@ -193,9 +193,9 @@ final class GameRoom {
         if (!player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
         int x = decision.x() == null ? 0 : decision.x();
         ManaPool payment = decision.mana() != null ? ManaPool.of(decision.mana())
-                : player.manaPool().suggestPayment(definition(decision.cardId()).manaCost(), x)
+                : player.manaPool().suggestPayment(SpellEngine.totalCost(definition(decision.cardId()), 1 + decision.moreTargets().size()), x)
                         .orElseThrow(() -> new GameRuleViolation("There is not enough mana in the mana pool"));
-        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, payment));
+        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, payment, decision.moreTargets()));
     }
 
     private GameView viewOf(PlayerId viewer) {
@@ -211,7 +211,7 @@ final class GameRoom {
                 deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived), player(opponent, derived)),
                 cards(state.players().get(viewer).hand(), derived),
                 state.stack().stream().map(object -> onStack(object, derived)).toList(), attacks(),
-                viewer.equals(deciding) ? decision(viewer) : null, automation.get(viewer));
+                viewer.equals(deciding) ? decision(viewer) : null, blackjack(), automation.get(viewer));
     }
 
     /** The player the game waits for, or null when it is finished. */
@@ -247,6 +247,18 @@ final class GameRoom {
                 cards(player.battlefield(), derived), cards(player.graveyard(), derived), cards(player.exile(), derived));
     }
 
+    private BlackjackView blackjack() {
+        Blackjack round = state.scheduled().blackjack();
+        if (round == null) return null;
+        Map<UUID, List<String>> hands = new HashMap<>();
+        Map<UUID, Integer> totals = new HashMap<>();
+        round.hands().forEach((player, cards) -> {
+            hands.put(player.value(), cards);
+            totals.put(player.value(), round.total(player));
+        });
+        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name());
+    }
+
     private List<AttackView> attacks() {
         CombatState combat = state.combat();
         return combat == null ? List.of() : combat.attackers().stream().map(attacker -> new AttackView(attacker.instanceId(),
@@ -272,13 +284,23 @@ final class GameRoom {
         CardDefinition printed = definition(id);
         boolean permanent = card.zone() == Zone.BATTLEFIELD;
         DerivedCharacteristics now = permanent ? derived.characteristics(id) : null;
-        return new CardView(id, printed.oracleId(), printed.name(), symbols(printed), printed.typeLine(), printed.oracleText(),
+        return new CardView(id, printed.oracleId(), printed.name(), symbols(printed), permanent ? typeLine(printed, now) : printed.typeLine(), printed.oracleText(),
                 permanent ? now.colors() : printed.colors(),
                 permanent ? text(now.power()) : printed.power(), permanent ? text(now.toughness()) : printed.toughness(),
                 permanent ? now.abilities() : printed.abilities(), card.ownerId().value(),
                 (permanent ? now.controllerId() : card.controllerId()).value(), card.tapped(), card.markedDamage(),
                 card.attachedTo() == null ? null : card.attachedTo().instanceId(),
                 permanent && now.isCreature() && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card));
+    }
+
+    /** The printed type line, with the types a permanent has gained, such as "Artifact Creature Land — Assembly-Worker". */
+    private static String typeLine(CardDefinition printed, DerivedCharacteristics now) {
+        String[] parts = printed.typeLine().split(" — ", 2);
+        String types = now.cardTypes().stream().filter(type -> !parts[0].contains(type)).sorted()
+                .map(type -> type + " ").collect(java.util.stream.Collectors.joining()) + parts[0];
+        String subtypes = (parts.length > 1 ? parts[1] : "") + now.subtypes().stream()
+                .filter(type -> !printed.typeLine().contains(type)).sorted().map(type -> " " + type).collect(java.util.stream.Collectors.joining());
+        return subtypes.isBlank() ? types : types + " — " + subtypes.trim();
     }
 
     private CardDefinition definition(UUID id) {

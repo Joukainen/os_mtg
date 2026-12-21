@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
-  "cardCount": 98,
+  "cardCount": 119,
   "cards": [
     {
       "name": "Air Elemental",
@@ -41,7 +41,30 @@
       ],
       "oracleText": "Attacking creatures get +2/+0 until end of turn.",
       "abilities": [
-        "spell:until_end_of_turn_all:+2/+0:creature attacking"
+        "spell:until_end_of_turn_all:+2/+0:creature attacking",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Badlands",
+      "oracleId": "13ff3222-91cb-4796-a34e-899ed817694c",
+      "manaCost": "",
+      "typeLine": "Land — Swamp Mountain",
+      "colors": [],
+      "oracleText": "({T}: Add {B} or {R}.)",
+      "abilities": []
+    },
+    {
+      "name": "Balance",
+      "oracleId": "17fa98cd-ed8f-483f-9525-7e989a82ebb2",
+      "manaCost": "{1}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the same way.",
+      "abilities": [
+        "spell:balance::"
       ]
     },
     {
@@ -72,6 +95,15 @@
       "abilities": []
     },
     {
+      "name": "Bayou",
+      "oracleId": "b76d1ae6-ad1d-4bac-b4c3-2e03e0e84d9b",
+      "manaCost": "",
+      "typeLine": "Land — Swamp Forest",
+      "colors": [],
+      "oracleText": "({T}: Add {B} or {G}.)",
+      "abilities": []
+    },
+    {
       "name": "Black Lotus",
       "oracleId": "5089ec1a-f881-4d55-af14-5d996171203b",
       "manaCost": "{0}",
@@ -80,6 +112,17 @@
       "oracleText": "{T}, Sacrifice this artifact: Add three mana of any one color.",
       "abilities": [
         "mana_tap_sacrifice:WWW|UUU|BBB|RRR|GGG"
+      ]
+    },
+    {
+      "name": "Black Vise",
+      "oracleId": "de7839fb-7040-48ab-a6d4-d1952972943d",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "As this artifact enters, choose an opponent.\nAt the beginning of the chosen player's upkeep, this artifact deals X damage to that player, where X is the number of cards in their hand minus 4.",
+      "abilities": [
+        "upkeep_damage_above_four_cards"
       ]
     },
     {
@@ -121,6 +164,55 @@
       "oracleText": "Target player draws X cards.",
       "abilities": [
         "spell:draw:X:player"
+      ]
+    },
+    {
+      "name": "Chaos Orb",
+      "oracleId": "edb455f4-8dc9-4b7c-b25c-cb51b7dfbb41",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}: If this artifact is on the battlefield, flip it onto the battlefield from a height of at least one foot. If this artifact turns over completely at least once during the flip, destroy all nontoken permanents it touches. Then destroy this artifact.",
+      "abilities": [
+        "activated:1_tap::flip_orb::"
+      ]
+    },
+    {
+      "name": "City in a Bottle",
+      "oracleId": "a83f25e3-4d84-4c9b-ab12-19b8d326e459",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Whenever one or more other nontoken permanents with a name originally printed in the Arabian Nights expansion are on the battlefield, their controllers sacrifice them.\nPlayers can't cast spells or play lands with a name originally printed in the Arabian Nights expansion.",
+      "abilities": [
+        "against_arabian_nights",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "City of Brass",
+      "oracleId": "f25351e3-539b-4bbc-b92d-6480acf4d722",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "Whenever this land becomes tapped, it deals 1 damage to you.\n{T}: Add one mana of any color.",
+      "abilities": [
+        "damage_when_tapped",
+        "mana_tap:W|U|B|R|G",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Copy Artifact",
+      "oracleId": "80bc56a9-40e0-48da-ae86-190e39c8a4a3",
+      "manaCost": "{1}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types.",
+      "abilities": [
+        "enters_as_copy_of_artifact"
       ]
     },
     {
@@ -185,7 +277,8 @@
       ],
       "oracleText": "Destroy target permanent.",
       "abilities": [
-        "spell:destroy::permanent"
+        "spell:destroy::permanent",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -241,6 +334,17 @@
       "abilities": []
     },
     {
+      "name": "Fellwar Stone",
+      "oracleId": "95560508-7ac9-4be9-8a3f-3c7d5b52807b",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}: Add one mana of any color that a land an opponent controls could produce.",
+      "abilities": [
+        "mana_tap_like_opponents_lands"
+      ]
+    },
+    {
       "name": "Fire Elemental",
       "oracleId": "3912d21e-1ebc-4a81-9dc9-f404248d564a",
       "manaCost": "{3}{R}{R}",
@@ -252,6 +356,19 @@
       "toughness": "4",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Fireball",
+      "oracleId": "aa7714b0-2bfb-458a-8ebf-37ec2c53383e",
+      "manaCost": "{X}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "This spell costs {1} more to cast for each target beyond the first.\nFireball deals X damage divided evenly, rounded down, among any number of targets.",
+      "abilities": [
+        "spell:divided_damage:X:any"
+      ]
     },
     {
       "name": "Forest",
@@ -455,6 +572,17 @@
       "abilities": []
     },
     {
+      "name": "Jayemdae Tome",
+      "oracleId": "39ee576a-0803-4063-9c84-f2b537e4d44c",
+      "manaCost": "{4}",
+      "typeLine": "Artifact — Book",
+      "colors": [],
+      "oracleText": "{4}, {T}: Draw a card.",
+      "abilities": [
+        "activated:4_tap::draw:1:"
+      ]
+    },
+    {
       "name": "Jerrard of the Closed Fist",
       "oracleId": "fd20576d-4abe-4af8-ac53-ab9356593fe7",
       "manaCost": "{3}{R}{G}{G}",
@@ -517,7 +645,8 @@
       "oracleText": "{T}: Add {C}.\n{T}: Draw a card. Activate only if you have exactly seven cards in hand.",
       "abilities": [
         "mana_tap:C",
-        "activated:tap:seven_cards_in_hand:draw:1:"
+        "activated:tap:seven_cards_in_hand:draw:1:",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -575,6 +704,30 @@
       ]
     },
     {
+      "name": "Maze of Ith",
+      "oracleId": "38a12bd7-4394-44a8-91a0-6a4ff7fa4f71",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.",
+      "abilities": [
+        "activated:tap::untap_and_prevent_combat_damage::creature attacking"
+      ]
+    },
+    {
+      "name": "Mishra's Factory",
+      "oracleId": "5963e0ef-e0bc-4611-ad4f-813a4c0eacfb",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{1}: This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.\n{T}: Target Assembly-Worker creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:1::become_creature:2/2 Assembly-Worker Artifact Creature:",
+        "activated:tap::until_end_of_turn:+1/+1:creature assembly-worker"
+      ]
+    },
+    {
       "name": "Mons's Goblin Raiders",
       "oracleId": "a37159df-f6d7-4db6-85de-0ea77f425993",
       "manaCost": "{R}",
@@ -599,7 +752,8 @@
       "toughness": "3",
       "oracleText": "Trample",
       "abilities": [
-        "trample"
+        "trample",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -706,6 +860,21 @@
       ]
     },
     {
+      "name": "Paralyze",
+      "oracleId": "e9b4e857-39e5-4a06-89ad-3dd94b3f252a",
+      "manaCost": "{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.",
+      "abilities": [
+        "enters_tap_enchanted",
+        "enchanted_stays_tapped",
+        "upkeep_pay_to_untap_enchanted:{4}"
+      ]
+    },
+    {
       "name": "Pearled Unicorn",
       "oracleId": "c071be90-0531-40cc-af46-0cbe80c4ddd4",
       "manaCost": "{2}{W}",
@@ -728,7 +897,8 @@
       ],
       "oracleText": "Blocking creatures get +0/+3 until end of turn.",
       "abilities": [
-        "spell:until_end_of_turn_all:+0/+3:creature blocking"
+        "spell:until_end_of_turn_all:+0/+3:creature blocking",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -752,6 +922,19 @@
       "toughness": "2",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Recall",
+      "oracleId": "4158f397-4ee4-4f53-90f2-3b64bfe4f9b8",
+      "manaCost": "{X}{X}{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Discard X cards, then return a card from your graveyard to your hand for each card discarded this way. Exile Recall.",
+      "abilities": [
+        "spell:recall:X:"
+      ]
     },
     {
       "name": "Regrowth",
@@ -940,6 +1123,20 @@
       "abilities": []
     },
     {
+      "name": "Stasis",
+      "oracleId": "a8cf1379-0195-4e11-b994-481ef1284245",
+      "manaCost": "{1}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Players skip their untap steps.\nAt the beginning of your upkeep, sacrifice this enchantment unless you pay {U}.",
+      "abilities": [
+        "skip_untap_steps",
+        "upkeep_pay_or_sacrifice:{U}"
+      ]
+    },
+    {
       "name": "Stone Rain",
       "oracleId": "6e880df6-fc00-43d2-a9c8-f575f40b78c6",
       "manaCost": "{2}{R}",
@@ -964,7 +1161,8 @@
       "toughness": "1",
       "oracleText": "First strike",
       "abilities": [
-        "first_strike"
+        "first_strike",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -1015,6 +1213,15 @@
       ]
     },
     {
+      "name": "Taiga",
+      "oracleId": "22e3cf1d-3559-4ce1-954c-8dc815342979",
+      "manaCost": "",
+      "typeLine": "Land — Mountain Forest",
+      "colors": [],
+      "oracleText": "({T}: Add {R} or {G}.)",
+      "abilities": []
+    },
+    {
       "name": "Terror",
       "oracleId": "b81f041d-98db-4408-9472-c483e4a502bc",
       "manaCost": "{1}{B}",
@@ -1025,6 +1232,19 @@
       "oracleText": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
       "abilities": [
         "spell:destroy::creature nonartifact nonblack"
+      ]
+    },
+    {
+      "name": "The Abyss",
+      "oracleId": "a02a7816-c967-4503-bb08-f8db44915250",
+      "manaCost": "{3}{B}",
+      "typeLine": "World Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "At the beginning of each player's upkeep, destroy target nonartifact creature that player controls of their choice. It can't be regenerated.",
+      "abilities": [
+        "upkeep_destroy_chosen_creature"
       ]
     },
     {
@@ -1079,6 +1299,24 @@
       "abilities": [
         "spell:until_end_of_turn:switch:creature"
       ]
+    },
+    {
+      "name": "Tundra",
+      "oracleId": "02418479-9455-417f-a6a1-004356faff37",
+      "manaCost": "",
+      "typeLine": "Land — Plains Island",
+      "colors": [],
+      "oracleText": "({T}: Add {W} or {U}.)",
+      "abilities": []
+    },
+    {
+      "name": "Underground Sea",
+      "oracleId": "4b22be3a-8ce1-47d1-b82e-6c3ccfb0548b",
+      "manaCost": "",
+      "typeLine": "Land — Island Swamp",
+      "colors": [],
+      "oracleText": "({T}: Add {U} or {B}.)",
+      "abilities": []
     },
     {
       "name": "Underworld Dreams",
@@ -1249,6 +1487,19 @@
       "oracleText": "Enchant creature\nEnchanted creature gets -2/-1.",
       "abilities": [
         "enchanted_pt:-2/-1"
+      ]
+    },
+    {
+      "name": "Wheel of Fortune",
+      "oracleId": "a8abd966-de7b-46a3-8ac7-8747ab35653a",
+      "manaCost": "{2}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Each player discards their hand, then draws seven cards.",
+      "abilities": [
+        "spell:discard_then_draw:7:"
       ]
     },
     {

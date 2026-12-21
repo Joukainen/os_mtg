@@ -50,7 +50,9 @@ final class RandomPlayer {
         UUID source = pick(player.battlefield());
         List<ManaAbility> mana = sequencer.manaAbilities(state, source);
         if (!mana.isEmpty() && random.nextBoolean()) return attempt(() -> sequencer.activateManaAbility(state, player.id(), source, pick(mana)));
-        return withSomeTarget(state, target -> sequencer.activateAbility(state, player.id(), source, target));
+        List<ActivatedAbility> abilities = ActivatedAbility.all(sequencer.project(state).characteristics(source).abilities());
+        String ability = abilities.isEmpty() ? null : pick(abilities).key();
+        return withSomeTarget(state, target -> sequencer.activateAbility(state, player.id(), source, ability, target));
     }
 
     private Optional<EngineResult> playRandomCard(GameState state, PlayerState player) {

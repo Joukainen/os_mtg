@@ -97,7 +97,7 @@ final class CombatEngine {
     List<UUID> attackersNeedingDivision(GameState state, DerivedGameState derived) {
         CombatState combat = state.combat();
         return combat.attackers().stream()
-                .filter(ref -> dealsDamageNow(combat, ref) && power(derived, ref) > 0)
+                .filter(ref -> dealsDamageNow(combat, ref) && power(derived, ref) > 0 && !isPrevented(state, ref.instanceId()))
                 .filter(ref -> {
                     int blockers = combat.blockersOf(ref).size();
                     return blockers > 1 || blockers == 1 && tramples(state, derived, ref);
@@ -121,7 +121,7 @@ final class CombatEngine {
         List<EngineEvent> events = new ArrayList<>();
         for (CardObjectReference attacker : combat.attackers()) {
             int power = power(derived, attacker);
-            if (!dealsDamageNow(combat, attacker) || power <= 0) continue;
+            if (!dealsDamageNow(combat, attacker) || power <= 0 || isPrevented(state, attacker.instanceId())) continue;
             List<CardObjectReference> blockers = combat.blockersOf(attacker);
             Map<UUID, Integer> division = divisions.get(attacker.instanceId());
             if (division != null) {
@@ -136,13 +136,15 @@ final class CombatEngine {
             }
             events.add(EngineEvent.of(EventType.COMBAT_DAMAGE_DEALT, state.activePlayerId().value(), attacker.instanceId()));
             division.forEach((recipient, amount) -> {
+                if (isPrevented(state, recipient)) return;
                 damage.merge(recipient, amount, Integer::sum);
                 if (amount > 0) events.add(EngineEvent.damage(state.activePlayerId().value(), attacker.instanceId(), recipient, amount));
             });
         }
         combat.blocks().forEach((blocker, attacker) -> {
             int power = power(derived, blocker);
-            if (!dealsDamageNow(combat, blocker) || power <= 0 || !combat.attackers().contains(attacker)) return;
+            if (!dealsDamageNow(combat, blocker) || power <= 0 || !combat.attackers().contains(attacker)
+                    || isPrevented(state, blocker.instanceId()) || isPrevented(state, attacker.instanceId())) return;
             damage.merge(attacker.instanceId(), power, Integer::sum);
             events.add(EngineEvent.of(EventType.COMBAT_DAMAGE_DEALT, defendingPlayer, blocker.instanceId()));
             events.add(EngineEvent.damage(defendingPlayer, blocker.instanceId(), attacker.instanceId(), power));
@@ -191,6 +193,12 @@ final class CombatEngine {
 
     private static Stream<CardObjectReference> fighters(CombatState combat) {
         return Stream.concat(combat.attackers().stream(), combat.blocks().keySet().stream());
+    }
+
+    /** Whether all combat damage dealt to and by this creature is prevented this turn. */
+    private static boolean isPrevented(GameState state, UUID creature) {
+        return state.scheduled().noCombatDamage().stream()
+                .anyMatch(ref -> ref.instanceId().equals(creature) && state.cardInstances().get(creature).matches(ref));
     }
 
     private static boolean dealsDamageNow(CombatState combat, CardObjectReference creature) {

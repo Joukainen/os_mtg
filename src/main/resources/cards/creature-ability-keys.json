@@ -123,14 +123,16 @@
     "name": "Moorish Cavalry",
     "oracleText": "Trample",
     "abilities": [
-      "trample"
+      "trample",
+      "originally_arabian_nights"
     ]
   },
   {
     "name": "Stone-Throwing Devils",
     "oracleText": "First strike",
     "abilities": [
-      "first_strike"
+      "first_strike",
+      "originally_arabian_nights"
     ]
   },
   {

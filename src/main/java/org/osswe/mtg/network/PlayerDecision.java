@@ -14,9 +14,12 @@ import java.util.UUID;
  * @param cards    the chosen objects for {@code CHOOSE} and {@code PUT_ON_BOTTOM}
  * @param blocks   for {@code BLOCK}, the attacker by blocker
  * @param damage   for {@code ASSIGN_DAMAGE}, the damage by recipient, by attacker
+ * @param ability  for {@code USE_ABILITY}, the ability to use; not needed if the permanent has only one
+ * @param moreTargets for {@code CAST}, the targets after the first
  */
 public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
-                             Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage) {
+                             Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
+                             List<UUID> moreTargets) {
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
@@ -26,9 +29,10 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
     public PlayerDecision {
         if (action == null) throw new IllegalArgumentException("An action is required");
         cards = cards == null ? List.of() : cards;
+        moreTargets = moreTargets == null ? List.of() : moreTargets;
         blocks = blocks == null ? Map.of() : blocks;
         damage = damage == null ? Map.of() : damage;
-        if (cards.stream().anyMatch(id -> id == null) || hasNull(blocks) || hasNull(damage)
+        if (cards.stream().anyMatch(id -> id == null) || moreTargets.stream().anyMatch(id -> id == null) || hasNull(blocks) || hasNull(damage)
                 || damage.values().stream().anyMatch(PlayerDecision::hasNull)) {
             throw new IllegalArgumentException("Lists and maps cannot contain null");
         }

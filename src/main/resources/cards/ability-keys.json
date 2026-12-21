@@ -150,7 +150,8 @@
     "name": "Desert Twister",
     "oracleText": "Destroy target permanent.",
     "abilities": [
-      "spell:destroy::permanent"
+      "spell:destroy::permanent",
+      "originally_arabian_nights"
     ]
   },
   {
@@ -278,7 +279,128 @@
     "oracleText": "{T}: Add {C}.\n{T}: Draw a card. Activate only if you have exactly seven cards in hand.",
     "abilities": [
       "mana_tap:C",
-      "activated:tap:seven_cards_in_hand:draw:1:"
+      "activated:tap:seven_cards_in_hand:draw:1:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Black Vise",
+    "oracleText": "As this artifact enters, choose an opponent.\nAt the beginning of the chosen player's upkeep, this artifact deals X damage to that player, where X is the number of cards in their hand minus 4.",
+    "abilities": [
+      "upkeep_damage_above_four_cards"
+    ]
+  },
+  {
+    "name": "City of Brass",
+    "oracleText": "Whenever this land becomes tapped, it deals 1 damage to you.\n{T}: Add one mana of any color.",
+    "abilities": [
+      "damage_when_tapped",
+      "mana_tap:W|U|B|R|G",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Fellwar Stone",
+    "oracleText": "{T}: Add one mana of any color that a land an opponent controls could produce.",
+    "abilities": [
+      "mana_tap_like_opponents_lands"
+    ]
+  },
+  {
+    "name": "Fireball",
+    "oracleText": "This spell costs {1} more to cast for each target beyond the first.\nFireball deals X damage divided evenly, rounded down, among any number of targets.",
+    "abilities": [
+      "spell:divided_damage:X:any"
+    ]
+  },
+  {
+    "name": "Jayemdae Tome",
+    "oracleText": "{4}, {T}: Draw a card.",
+    "abilities": [
+      "activated:4_tap::draw:1:"
+    ]
+  },
+  {
+    "name": "Maze of Ith",
+    "oracleText": "{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.",
+    "abilities": [
+      "activated:tap::untap_and_prevent_combat_damage::creature attacking"
+    ]
+  },
+  {
+    "name": "Mishra's Factory",
+    "oracleText": "{T}: Add {C}.\n{1}: This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.\n{T}: Target Assembly-Worker creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:1::become_creature:2/2 Assembly-Worker Artifact Creature:",
+      "activated:tap::until_end_of_turn:+1/+1:creature assembly-worker"
+    ]
+  },
+  {
+    "name": "Stasis",
+    "oracleText": "Players skip their untap steps.\nAt the beginning of your upkeep, sacrifice this enchantment unless you pay {U}.",
+    "abilities": [
+      "skip_untap_steps",
+      "upkeep_pay_or_sacrifice:{U}"
+    ]
+  },
+  {
+    "name": "The Abyss",
+    "oracleText": "At the beginning of each player's upkeep, destroy target nonartifact creature that player controls of their choice. It can't be regenerated.",
+    "abilities": [
+      "upkeep_destroy_chosen_creature"
+    ]
+  },
+  {
+    "name": "Wheel of Fortune",
+    "oracleText": "Each player discards their hand, then draws seven cards.",
+    "abilities": [
+      "spell:discard_then_draw:7:"
+    ]
+  },
+  {
+    "name": "Balance",
+    "oracleText": "Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the same way.",
+    "abilities": [
+      "spell:balance::"
+    ]
+  },
+  {
+    "name": "City in a Bottle",
+    "oracleText": "Whenever one or more other nontoken permanents with a name originally printed in the Arabian Nights expansion are on the battlefield, their controllers sacrifice them.\nPlayers can't cast spells or play lands with a name originally printed in the Arabian Nights expansion.",
+    "abilities": [
+      "against_arabian_nights",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Copy Artifact",
+    "oracleText": "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types.",
+    "abilities": [
+      "enters_as_copy_of_artifact"
+    ]
+  },
+  {
+    "name": "Paralyze",
+    "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.",
+    "abilities": [
+      "enters_tap_enchanted",
+      "enchanted_stays_tapped",
+      "upkeep_pay_to_untap_enchanted:{4}"
+    ]
+  },
+  {
+    "name": "Recall",
+    "oracleText": "Discard X cards, then return a card from your graveyard to your hand for each card discarded this way. Exile Recall.",
+    "abilities": [
+      "spell:recall:X:"
+    ]
+  },
+  {
+    "name": "Chaos Orb",
+    "oracleText": "{1}, {T}: If this artifact is on the battlefield, flip it onto the battlefield from a height of at least one foot. If this artifact turns over completely at least once during the flip, destroy all nontoken permanents it touches. Then destroy this artifact.",
+    "abilities": [
+      "activated:1_tap::flip_orb::"
     ]
   }
 ]

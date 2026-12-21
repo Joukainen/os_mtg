@@ -23,12 +23,13 @@ import java.util.UUID;
  * @param players    you first, then the opponent
  * @param stack      bottom to top; the last object resolves first
  * @param decision   what you can do now; null while the game waits for the opponent or moves on by itself
+ * @param blackjack  the latest Chaos Orb flip of this turn; null if there was none
  * @param automation your own settings for automatic passing
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       Automation automation) {
+                       BlackjackView blackjack, Automation automation) {
 
     /** @param fullControl true to be asked every time you have priority */
     public record Automation(PlayerStopPreferences stops, boolean fullControl) {
@@ -50,6 +51,14 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
 
     /** @param card the spell, or the source of an ability; null if the source is hidden or gone */
     public record StackView(UUID id, StackObjectKind kind, UUID controllerId, CardView card, List<UUID> targets, int x) {}
+
+    /**
+     * @param gentleman whether both players play
+     * @param hands     the playing cards by player, such as {@code 10♥}; a player who has not started is missing
+     * @param result    {@code PLAYING}, {@code HIT} or {@code MISS}
+     */
+    public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
+                                String result) {}
 
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers) {}
 

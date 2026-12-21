@@ -114,9 +114,20 @@ public record GameState(
                 cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, newCombat, untilEndOfTurn, scheduled);
     }
 
+    /** Makes a permanent a copy with the given characteristics. */
+    public GameState withCopy(UUID permanent, CardDefinition copied) {
+        Map<UUID, CardDefinition> definitions = new HashMap<>(cardDefinitions);
+        definitions.put(copied.oracleId(), copied);
+        Map<UUID, CardInstance> cards = new HashMap<>(cardInstances);
+        cards.put(permanent, cards.get(permanent).asCopy(copied.oracleId()));
+        return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
+                definitions, cards, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
+                untilEndOfTurn, scheduled);
+    }
+
     /** Replaces what spells have set up for later. */
     public GameState withScheduled(Scheduled newScheduled) {
-        return new GameState(gameId, revision, turnNumber, activePlayerId, step, status, players,
+        return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
                 cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
                 untilEndOfTurn, newScheduled);
     }

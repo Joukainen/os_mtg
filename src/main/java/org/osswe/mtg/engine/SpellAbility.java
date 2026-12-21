@@ -27,7 +27,16 @@ record SpellAbility(Operation operation, String amount, String targetFilter) {
         COUNTER_THEN_MANA,
         EXTRA_TURN, SEARCH_LIBRARY,
         /** Each player shuffles their hand and graveyard into their library, then draws the amount. */
-        SHUFFLE_THEN_DRAW }
+        SHUFFLE_THEN_DRAW,
+        /** Each player discards their hand, then draws the amount. */
+        DISCARD_THEN_DRAW,
+        /** Damage divided evenly, rounded down, among any number of targets. Each target after the first costs {1} more. */
+        DIVIDED_DAMAGE,
+        UNTAP_AND_PREVENT_COMBAT_DAMAGE,
+        /** The source becomes a creature until end of turn. The amount is as in {@link TemporaryEffects#becomeCreature}. */
+        BECOME_CREATURE,
+        /** Resolved by {@link PausedEffects}, because players make choices. */
+        BALANCE, RECALL, FLIP_ORB }
 
     static Optional<SpellAbility> of(Set<String> abilities) {
         List<String> keys = abilities.stream().filter(key -> key.startsWith(PREFIX)).toList();
@@ -43,6 +52,8 @@ record SpellAbility(Operation operation, String amount, String targetFilter) {
     }
 
     boolean targeted() { return !targetFilter.isEmpty() && operation != Operation.UNTIL_END_OF_TURN_ALL; }
+
+    boolean dividesDamage() { return operation == Operation.DIVIDED_DAMAGE; }
 
     int amount(int chosenX) { return amount.equals("X") ? chosenX : Integer.parseInt(amount); }
 }

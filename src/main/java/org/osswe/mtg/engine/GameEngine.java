@@ -85,6 +85,9 @@ public class GameEngine {
         if (card == null || card.zone() != Zone.HAND || !card.ownerId().equals(actor)) {
             throw new GameRuleViolation("Card instance is not in the acting player's hand");
         }
+        if (TriggeredAbilities.isForbidden(state, state.cardDefinitions().get(card.cardDefinitionId()))) {
+            throw new GameRuleViolation("City in a Bottle keeps this land from being played");
+        }
         CardDefinition definition = state.cardDefinitions().get(card.cardDefinitionId());
         if (definition == null || !definition.isLand()) {
             throw new GameRuleViolation("Only a land card can be played as a land");

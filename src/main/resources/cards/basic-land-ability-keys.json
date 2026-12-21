@@ -23,5 +23,30 @@
     "name": "Forest",
     "oracleText": "({T}: Add {G}.)",
     "abilities": []
+  },
+  {
+    "name": "Badlands",
+    "oracleText": "({T}: Add {B} or {R}.)",
+    "abilities": []
+  },
+  {
+    "name": "Bayou",
+    "oracleText": "({T}: Add {B} or {G}.)",
+    "abilities": []
+  },
+  {
+    "name": "Taiga",
+    "oracleText": "({T}: Add {R} or {G}.)",
+    "abilities": []
+  },
+  {
+    "name": "Tundra",
+    "oracleText": "({T}: Add {W} or {U}.)",
+    "abilities": []
+  },
+  {
+    "name": "Underground Sea",
+    "oracleText": "({T}: Add {U} or {B}.)",
+    "abilities": []
   }
 ]
