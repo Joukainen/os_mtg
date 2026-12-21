@@ -13,12 +13,16 @@ import java.util.UUID;
  *                       first (CR 500.7)
  * @param delayedMana    mana to add at the beginning of a player's next main phase
  * @param noCombatDamage creatures whose combat damage is prevented this turn, both dealt to and dealt by them
+ * @param regeneration   one entry for each regeneration shield; a creature can have several (CR 701.15)
+ * @param noRegeneration permanents that cannot be regenerated this turn
+ * @param noCombat       whether all combat damage is prevented this turn
  * @param blackjack      the latest Chaos Orb flip of this turn, or null; it stays so that both players can see the result
  * @param paused         the choice a player must make before something can go on; otherwise null
  */
 public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana, Set<CardObjectReference> noCombatDamage,
+                        List<CardObjectReference> regeneration, Set<CardObjectReference> noRegeneration, boolean noCombat,
                         Pause paused, Blackjack blackjack) {
-    private static final Scheduled NOTHING = new Scheduled(List.of(), List.of(), Set.of(), null, null);
+    private static final Scheduled NOTHING = new Scheduled(List.of(), List.of(), Set.of(), List.of(), Set.of(), false, null, null);
 
     /** @param sourceId the card that created the delayed ability */
     public record DelayedMana(PlayerId controllerId, UUID sourceId, int amount) {}
@@ -47,6 +51,8 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         extraTurns = List.copyOf(extraTurns);
         delayedMana = List.copyOf(delayedMana);
         noCombatDamage = Set.copyOf(noCombatDamage);
+        regeneration = List.copyOf(regeneration);
+        noRegeneration = Set.copyOf(noRegeneration);
     }
 
     public static Scheduled nothing() { return NOTHING; }
@@ -54,37 +60,68 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
     public Scheduled addExtraTurn(PlayerId player) {
         List<PlayerId> turns = new ArrayList<>(extraTurns);
         turns.addFirst(player);
-        return new Scheduled(turns, delayedMana, noCombatDamage, paused, blackjack);
+        return with(turns, delayedMana);
     }
 
-    public Scheduled withoutNextExtraTurn() {
-        return new Scheduled(extraTurns.subList(1, extraTurns.size()), delayedMana, noCombatDamage, paused, blackjack);
-    }
+    public Scheduled withoutNextExtraTurn() { return with(extraTurns.subList(1, extraTurns.size()), delayedMana); }
 
     public Scheduled addMana(DelayedMana mana) {
         List<DelayedMana> all = new ArrayList<>(delayedMana);
         all.add(mana);
-        return new Scheduled(extraTurns, all, noCombatDamage, paused, blackjack);
+        return with(extraTurns, all);
     }
 
     public Scheduled withoutManaFor(PlayerId player) {
-        return new Scheduled(extraTurns, delayedMana.stream().filter(mana -> !mana.controllerId().equals(player)).toList(),
-                noCombatDamage, paused, blackjack);
+        return with(extraTurns, delayedMana.stream().filter(mana -> !mana.controllerId().equals(player)).toList());
+    }
+
+    private Scheduled with(List<PlayerId> turns, List<DelayedMana> mana) {
+        return new Scheduled(turns, mana, noCombatDamage, regeneration, noRegeneration, noCombat, paused, blackjack);
     }
 
     public Scheduled preventCombatDamage(CardObjectReference creature) {
-        Set<CardObjectReference> all = new HashSet<>(noCombatDamage);
-        all.add(creature);
-        return new Scheduled(extraTurns, delayedMana, all, paused, blackjack);
+        return new Scheduled(extraTurns, delayedMana, plus(noCombatDamage, creature), regeneration, noRegeneration, noCombat, paused, blackjack);
     }
 
-    public Scheduled endOfTurn() { return new Scheduled(extraTurns, delayedMana, Set.of(), paused, null); }
-
-    public Scheduled pause(PauseReason reason, PlayerId player, int number) {
-        return new Scheduled(extraTurns, delayedMana, noCombatDamage, new Pause(reason, player, number), blackjack);
+    public Scheduled preventAllCombatDamage() {
+        return new Scheduled(extraTurns, delayedMana, noCombatDamage, regeneration, noRegeneration, true, paused, blackjack);
     }
 
-    public Scheduled resume() { return new Scheduled(extraTurns, delayedMana, noCombatDamage, null, blackjack); }
+    public Scheduled addRegeneration(CardObjectReference permanent) {
+        List<CardObjectReference> all = new ArrayList<>(regeneration);
+        all.add(permanent);
+        return new Scheduled(extraTurns, delayedMana, noCombatDamage, all, noRegeneration, noCombat, paused, blackjack);
+    }
 
-    public Scheduled withBlackjack(Blackjack round) { return new Scheduled(extraTurns, delayedMana, noCombatDamage, paused, round); }
+    /** Uses up one regeneration shield. */
+    public Scheduled useRegeneration(CardObjectReference permanent) {
+        List<CardObjectReference> all = new ArrayList<>(regeneration);
+        all.remove(permanent);
+        return new Scheduled(extraTurns, delayedMana, noCombatDamage, all, noRegeneration, noCombat, paused, blackjack);
+    }
+
+    public Scheduled forbidRegeneration(CardObjectReference permanent) {
+        return new Scheduled(extraTurns, delayedMana, noCombatDamage, regeneration, plus(noRegeneration, permanent), noCombat, paused, blackjack);
+    }
+
+    private static Set<CardObjectReference> plus(Set<CardObjectReference> set, CardObjectReference added) {
+        Set<CardObjectReference> all = new HashSet<>(set);
+        all.add(added);
+        return all;
+    }
+
+    /** Without what only lasts for this turn. */
+    public Scheduled endOfTurn() {
+        return new Scheduled(extraTurns, delayedMana, Set.of(), List.of(), Set.of(), false, paused, null);
+    }
+
+    public Scheduled pause(PauseReason reason, PlayerId player, int number) { return with(new Pause(reason, player, number), blackjack); }
+
+    public Scheduled resume() { return with(null, blackjack); }
+
+    public Scheduled withBlackjack(Blackjack round) { return with(paused, round); }
+
+    private Scheduled with(Pause pause, Blackjack round) {
+        return new Scheduled(extraTurns, delayedMana, noCombatDamage, regeneration, noRegeneration, noCombat, pause, round);
+    }
 }

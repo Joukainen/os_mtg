@@ -1,8 +1,53 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
-  "cardCount": 119,
+  "cardCount": 380,
   "cards": [
+    {
+      "name": "Acid Rain",
+      "oracleId": "6ae3c3a2-bd17-4fea-ae27-9d2d1eaf8cc0",
+      "manaCost": "{3}{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Destroy all Forests.",
+      "abilities": [
+        "spell:destroy_all::forest"
+      ]
+    },
+    {
+      "name": "Adun Oakenshield",
+      "oracleId": "aefd49a4-ecec-42cb-b882-e5db7f81eff8",
+      "manaCost": "{B}{R}{G}",
+      "typeLine": "Legendary Creature — Human Knight",
+      "colors": [
+        "B",
+        "G",
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{B}{R}{G}, {T}: Return target creature card from your graveyard to your hand.",
+      "abilities": [
+        "activated:{B}{R}{G}_tap::return_to_hand::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Aerathi Berserker",
+      "oracleId": "5cb495a2-c683-4066-b6ee-d0b7d8843cb9",
+      "manaCost": "{2}{R}{R}{R}",
+      "typeLine": "Creature — Human Berserker",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Rampage 3 (Whenever this creature becomes blocked, it gets +3/+3 until end of turn for each creature blocking it beyond the first.)",
+      "abilities": [
+        "rampage_3"
+      ]
+    },
     {
       "name": "Air Elemental",
       "oracleId": "7744bae4-a8b7-44a5-9b4c-0048ad4cc448",
@@ -19,6 +64,64 @@
       ]
     },
     {
+      "name": "Akron Legionnaire",
+      "oracleId": "c5f50a78-9dc4-4f3c-aa11-b41c8278bc16",
+      "manaCost": "{6}{W}{W}",
+      "typeLine": "Creature — Giant Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "8",
+      "toughness": "4",
+      "oracleText": "Except for creatures named Akron Legionnaire and artifact creatures, creatures you control can't attack.",
+      "abilities": [
+        "cannot_attack=creature nonartifact nonname=Akron_Legionnaire you_control"
+      ]
+    },
+    {
+      "name": "Aladdin's Ring",
+      "oracleId": "7810915f-df4d-445a-8ba8-fe6ed3abf1ae",
+      "manaCost": "{8}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{8}, {T}: This artifact deals 4 damage to any target.",
+      "abilities": [
+        "activated:8_tap::damage:4:any",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Ali Baba",
+      "oracleId": "ef3fdfea-330d-4948-94ec-67e344b48086",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Human Rogue",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{R}: Tap target Wall.",
+      "abilities": [
+        "activated:{R}::tap::wall",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Amrou Kithkin",
+      "oracleId": "79644192-8f99-4d04-b151-6f74a4dbda0a",
+      "manaCost": "{W}{W}",
+      "typeLine": "Creature — Kithkin",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature can't be blocked by creatures with power 3 or greater.",
+      "abilities": [
+        "not_blocked_by=creature power>=3"
+      ]
+    },
+    {
       "name": "Ancestral Recall",
       "oracleId": "550c74d4-1fcb-406a-b02a-639a760a4380",
       "manaCost": "{U}",
@@ -29,6 +132,98 @@
       "oracleText": "Target player draws three cards.",
       "abilities": [
         "spell:draw:3:player"
+      ]
+    },
+    {
+      "name": "Animate Wall",
+      "oracleId": "c7a6a165-b709-46e0-ae42-6f69a17c0621",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant Wall\nEnchanted Wall can attack as though it didn't have defender.",
+      "abilities": [
+        "enchanted_ability:attacks_despite_defender"
+      ]
+    },
+    {
+      "name": "Arcades Sabboth",
+      "oracleId": "8ead94c5-8447-4f20-87ec-efdccde689fc",
+      "manaCost": "{2}{G}{G}{W}{W}{U}{U}",
+      "typeLine": "Legendary Creature — Elder Dragon",
+      "colors": [
+        "G",
+        "U",
+        "W"
+      ],
+      "power": "7",
+      "toughness": "7",
+      "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice Arcades Sabboth unless you pay {G}{W}{U}.\nEach untapped creature you control gets +0/+2 as long as it's not attacking.\n{W}: Arcades Sabboth gets +0/+1 until end of turn.",
+      "abilities": [
+        "flying",
+        "upkeep_pay_or_sacrifice:{G}{W}{U}",
+        "all_pt:+0/+2:creature untapped nonattacking you_control",
+        "activated:{W}::until_end_of_turn:+0/+1:"
+      ]
+    },
+    {
+      "name": "Argivian Archaeologist",
+      "oracleId": "4b889ec0-6130-4e31-bb02-03fdabd28bee",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Creature — Human Artificer",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{W}{W}, {T}: Return target artifact card from your graveyard to your hand.",
+      "abilities": [
+        "activated:{W}{W}_tap::return_to_hand::card_in_your_graveyard artifact"
+      ]
+    },
+    {
+      "name": "Argothian Pixies",
+      "oracleId": "bbf183bc-d502-4432-8202-f29f60c08396",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Faerie",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "This creature can't be blocked by artifact creatures.\nPrevent all damage that would be dealt to this creature by artifact creatures.",
+      "abilities": [
+        "not_blocked_by=creature artifact",
+        "no_damage_from=creature artifact"
+      ]
+    },
+    {
+      "name": "Argothian Treefolk",
+      "oracleId": "f3aaef18-dc32-40d6-b48c-f957aa31247f",
+      "manaCost": "{3}{G}{G}",
+      "typeLine": "Creature — Treefolk",
+      "colors": [
+        "G"
+      ],
+      "power": "3",
+      "toughness": "5",
+      "oracleText": "Prevent all damage that would be dealt to this creature by artifact sources.",
+      "abilities": [
+        "no_damage_from=artifact"
+      ]
+    },
+    {
+      "name": "Armageddon",
+      "oracleId": "c9ed8b01-959a-47d6-891e-0abbdccf6e4f",
+      "manaCost": "{3}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy all lands.",
+      "abilities": [
+        "spell:destroy_all::land"
       ]
     },
     {
@@ -43,6 +238,47 @@
       "abilities": [
         "spell:until_end_of_turn_all:+2/+0:creature attacking",
         "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Artifact Blast",
+      "oracleId": "2d4aedc5-31c5-4281-98e1-b0c2233c3c8a",
+      "manaCost": "{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Counter target artifact spell.",
+      "abilities": [
+        "spell:counter::spell artifact"
+      ]
+    },
+    {
+      "name": "Azure Drake",
+      "oracleId": "15cc068c-f424-433e-b165-8457c62a4b35",
+      "manaCost": "{3}{U}",
+      "typeLine": "Creature — Drake",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
+      "name": "Bad Moon",
+      "oracleId": "fc5d3341-cbce-49e5-93cc-8add92479dca",
+      "manaCost": "{1}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Black creatures get +1/+1.",
+      "abilities": [
+        "all_pt:+1/+1:creature black"
       ]
     },
     {
@@ -104,6 +340,70 @@
       "abilities": []
     },
     {
+      "name": "Beasts of Bogardan",
+      "oracleId": "9b0bc2d3-d64b-455a-a258-d3c91892f1a7",
+      "manaCost": "{4}{R}",
+      "typeLine": "Creature — Beast",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Protection from red\nThis creature gets +1/+1 as long as an opponent controls a nontoken white permanent.",
+      "abilities": [
+        "protection_R",
+        "pt_while:+1/+1:permanent nontoken white opponent_controls"
+      ]
+    },
+    {
+      "name": "Bird Maiden",
+      "oracleId": "bddd6b93-7c69-427a-97ee-0c1f9f950f09",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Human Bird",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Birds of Paradise",
+      "oracleId": "d3a0b660-358c-41bd-9cd2-41fbf3491b1a",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Bird",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "Flying\n{T}: Add one mana of any color.",
+      "abilities": [
+        "flying",
+        "mana_tap:W|U|B|R|G"
+      ]
+    },
+    {
+      "name": "Black Knight",
+      "oracleId": "9456c5b6-946d-403a-8ed0-dff9f921d98c",
+      "manaCost": "{B}{B}",
+      "typeLine": "Creature — Human Knight",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from white (This creature can't be blocked, targeted, dealt damage, or enchanted by anything white.)",
+      "abilities": [
+        "first_strike",
+        "protection_W"
+      ]
+    },
+    {
       "name": "Black Lotus",
       "oracleId": "5089ec1a-f881-4d55-af14-5d996171203b",
       "manaCost": "{0}",
@@ -126,6 +426,58 @@
       ]
     },
     {
+      "name": "Black Ward",
+      "oracleId": "7861ac9b-3024-4935-804c-2ca4c5a46bf4",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has protection from black. This effect doesn't remove this Aura.",
+      "abilities": [
+        "enchanted_ability:protection_B"
+      ]
+    },
+    {
+      "name": "Blessing",
+      "oracleId": "5c84d8da-2bfb-4618-89a0-7d9ed604e854",
+      "manaCost": "{W}{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\n{W}: Enchanted creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:{W}::until_end_of_turn:+1/+1:@enchanted"
+      ]
+    },
+    {
+      "name": "Blue Elemental Blast",
+      "oracleId": "65e1558c-6b09-4ddc-b520-f19f4fb972af",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Choose one —\n• Counter target red spell.\n• Destroy target red permanent.",
+      "abilities": [
+        "spell:counter_or_destroy::spell red|permanent red"
+      ]
+    },
+    {
+      "name": "Blue Ward",
+      "oracleId": "fc0bf1d0-46a2-4305-ab2e-466d79d60ab2",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has protection from blue. This effect doesn't remove this Aura.",
+      "abilities": [
+        "enchanted_ability:protection_U"
+      ]
+    },
+    {
       "name": "Bog Imp",
       "oracleId": "45b94e3c-a905-435b-aee5-bec9239fd24c",
       "manaCost": "{1}{B}",
@@ -138,6 +490,58 @@
       "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
       "abilities": [
         "flying"
+      ]
+    },
+    {
+      "name": "Bog Rats",
+      "oracleId": "035d61a9-5ca2-4275-b8df-fcfa9f5c1b31",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Rat",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature can't be blocked by Walls.",
+      "abilities": [
+        "not_blocked_by=wall"
+      ]
+    },
+    {
+      "name": "Bog Wraith",
+      "oracleId": "508248d1-09a4-4e41-a4c9-286618e5061e",
+      "manaCost": "{3}{B}",
+      "typeLine": "Creature — Wraith",
+      "colors": [
+        "B"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)",
+      "abilities": [
+        "landwalk_swamp"
+      ]
+    },
+    {
+      "name": "Bone Flute",
+      "oracleId": "8664a004-d786-4357-8856-2f8f5a9ae24d",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{2}, {T}: All creatures get -1/-0 until end of turn.",
+      "abilities": [
+        "activated:2_tap::until_end_of_turn_all:-1/-0:creature"
+      ]
+    },
+    {
+      "name": "Book of Rass",
+      "oracleId": "a5e3ca74-ec33-4679-9366-8b1a45048783",
+      "manaCost": "{6}",
+      "typeLine": "Artifact — Book",
+      "colors": [],
+      "oracleText": "{2}, Pay 2 life: Draw a card.",
+      "abilities": [
+        "activated:2_life2::draw:1:"
       ]
     },
     {
@@ -167,6 +571,92 @@
       ]
     },
     {
+      "name": "Brothers of Fire",
+      "oracleId": "ee9208e7-2075-45b9-9ed7-b18e1a280d79",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Human Shaman",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{1}{R}{R}: This creature deals 1 damage to any target and 1 damage to you.",
+      "abilities": [
+        "activated:{1}{R}{R}::damage_and_you:1/1:any"
+      ]
+    },
+    {
+      "name": "Burrowing",
+      "oracleId": "d6b9b88b-e31b-4b88-9d53-3df5687804ba",
+      "manaCost": "{R}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has mountainwalk. (It can't be blocked as long as defending player controls a Mountain.)",
+      "abilities": [
+        "enchanted_ability:landwalk_mountain"
+      ]
+    },
+    {
+      "name": "Carnivorous Plant",
+      "oracleId": "3a7478d7-b33e-4227-8cc3-b30643624d56",
+      "manaCost": "{3}{G}",
+      "typeLine": "Creature — Plant Wall",
+      "colors": [
+        "G"
+      ],
+      "power": "4",
+      "toughness": "5",
+      "oracleText": "Defender",
+      "abilities": [
+        "defender"
+      ]
+    },
+    {
+      "name": "Carrion Ants",
+      "oracleId": "87bc6be7-4734-4a11-806e-e9e4f5616fe0",
+      "manaCost": "{2}{B}{B}",
+      "typeLine": "Creature — Insect",
+      "colors": [
+        "B"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "{1}: This creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:1::until_end_of_turn:+1/+1:"
+      ]
+    },
+    {
+      "name": "Castle",
+      "oracleId": "f3179c3c-7e53-44d2-b579-b9e677efe9d9",
+      "manaCost": "{3}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Untapped creatures you control get +0/+2.",
+      "abilities": [
+        "all_pt:+0/+2:creature untapped you_control"
+      ]
+    },
+    {
+      "name": "Cat Warriors",
+      "oracleId": "cee3d8e5-f26f-4f47-8a7b-9ac07ebf9025",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Cat Warrior",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)",
+      "abilities": [
+        "landwalk_forest"
+      ]
+    },
+    {
       "name": "Chaos Orb",
       "oracleId": "edb455f4-8dc9-4b7c-b25c-cb51b7dfbb41",
       "manaCost": "{2}",
@@ -175,6 +665,25 @@
       "oracleText": "{1}, {T}: If this artifact is on the battlefield, flip it onto the battlefield from a height of at least one foot. If this artifact turns over completely at least once during the flip, destroy all nontoken permanents it touches. Then destroy this artifact.",
       "abilities": [
         "activated:1_tap::flip_orb::"
+      ]
+    },
+    {
+      "name": "Chromium",
+      "oracleId": "7c91ae5d-0320-46a7-98d2-df0918202478",
+      "manaCost": "{2}{W}{W}{U}{U}{B}{B}",
+      "typeLine": "Legendary Creature — Elder Dragon",
+      "colors": [
+        "B",
+        "U",
+        "W"
+      ],
+      "power": "7",
+      "toughness": "7",
+      "oracleText": "Flying\nRampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)\nAt the beginning of your upkeep, sacrifice Chromium unless you pay {W}{U}{B}.",
+      "abilities": [
+        "flying",
+        "rampage_2",
+        "upkeep_pay_or_sacrifice:{W}{U}{B}"
       ]
     },
     {
@@ -200,6 +709,56 @@
         "damage_when_tapped",
         "mana_tap:W|U|B|R|G",
         "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Clay Statue",
+      "oracleId": "cc1ba59c-bb70-4da9-bbd0-a466075f9053",
+      "manaCost": "{4}",
+      "typeLine": "Artifact Creature — Golem",
+      "colors": [],
+      "power": "3",
+      "toughness": "1",
+      "oracleText": "{2}: Regenerate this creature.",
+      "abilities": [
+        "activated:2::regenerate::"
+      ]
+    },
+    {
+      "name": "Cleanse",
+      "oracleId": "a610c77c-fe31-4465-a1c1-392db4ce4ed1",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy all black creatures.",
+      "abilities": [
+        "spell:destroy_all::creature black"
+      ]
+    },
+    {
+      "name": "Concordant Crossroads",
+      "oracleId": "ff01b408-6d17-40a3-9efd-a1b341ec1307",
+      "manaCost": "{G}",
+      "typeLine": "World Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "All creatures have haste.",
+      "abilities": [
+        "all_ability:haste:creature"
+      ]
+    },
+    {
+      "name": "Copper Tablet",
+      "oracleId": "16d1023b-2162-4010-8bf4-218dbe7c99a0",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "At the beginning of each player's upkeep, this artifact deals 1 damage to that player.",
+      "abilities": [
+        "upkeep:each:damage:1"
       ]
     },
     {
@@ -229,6 +788,22 @@
       ]
     },
     {
+      "name": "Craw Giant",
+      "oracleId": "152b621e-4c18-438c-9999-77e2685fda79",
+      "manaCost": "{3}{G}{G}{G}{G}",
+      "typeLine": "Creature — Giant",
+      "colors": [
+        "G"
+      ],
+      "power": "6",
+      "toughness": "4",
+      "oracleText": "Trample\nRampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+      "abilities": [
+        "trample",
+        "rampage_2"
+      ]
+    },
+    {
       "name": "Craw Wurm",
       "oracleId": "6a462a69-3e42-41de-a3aa-a488d9f38d69",
       "manaCost": "{4}{G}{G}",
@@ -240,6 +815,163 @@
       "toughness": "4",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Crevasse",
+      "oracleId": "6d03297b-fa54-438e-99c8-37f92163aeff",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Creatures with mountainwalk can be blocked as though they didn't have mountainwalk.",
+      "abilities": [
+        "landwalk_can_be_blocked_mountain"
+      ]
+    },
+    {
+      "name": "Crimson Kobolds",
+      "oracleId": "93fdcc49-e3c8-4f8c-a3bc-064c6392b4ca",
+      "manaCost": "{0}",
+      "typeLine": "Creature — Kobold",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Crimson Manticore",
+      "oracleId": "35d4e500-28c8-44c9-990f-3aa25ed5dd14",
+      "manaCost": "{2}{R}{R}",
+      "typeLine": "Creature — Manticore",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying\n{R}, {T}: This creature deals 1 damage to target attacking or blocking creature.",
+      "abilities": [
+        "flying",
+        "activated:{R}_tap::damage:1:creature attacking|creature blocking"
+      ]
+    },
+    {
+      "name": "Crookshank Kobolds",
+      "oracleId": "61023b48-0433-4993-9534-308c08cef07e",
+      "manaCost": "{0}",
+      "typeLine": "Creature — Kobold",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Crumble",
+      "oracleId": "8d6e39b0-a190-40a0-a8e1-ee82f477376f",
+      "manaCost": "{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Destroy target artifact. It can't be regenerated. That artifact's controller gains life equal to its mana value.",
+      "abilities": [
+        "spell:bury_controller_gains_mana_value::artifact"
+      ]
+    },
+    {
+      "name": "Crusade",
+      "oracleId": "4692740f-be90-459f-8d90-c4ae71771595",
+      "manaCost": "{W}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "White creatures get +1/+1.",
+      "abilities": [
+        "all_pt:+1/+1:creature white"
+      ]
+    },
+    {
+      "name": "Cursed Land",
+      "oracleId": "0d61239f-28e4-4adb-8f6e-b56e9c8699af",
+      "manaCost": "{2}{B}{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, this Aura deals 1 damage to that player.",
+      "abilities": [
+        "upkeep:enchanted:damage:1"
+      ]
+    },
+    {
+      "name": "D'Avenant Archer",
+      "oracleId": "81bc4a5e-812f-4809-b6df-271c3c22f4fc",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Soldier Archer",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}: This creature deals 1 damage to target attacking or blocking creature.",
+      "abilities": [
+        "activated:tap::damage:1:creature attacking|creature blocking"
+      ]
+    },
+    {
+      "name": "Dakkon Blackblade",
+      "oracleId": "1aa78e3b-bf7e-4645-9521-4b3537c93f46",
+      "manaCost": "{2}{W}{U}{U}{B}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "B",
+        "U",
+        "W"
+      ],
+      "power": "*",
+      "toughness": "*",
+      "oracleText": "Dakkon Blackblade's power and toughness are each equal to the number of lands you control.",
+      "abilities": [
+        "count_pt:n/n:land you_control"
+      ]
+    },
+    {
+      "name": "Dancing Scimitar",
+      "oracleId": "82b13601-d460-45c5-94a1-07e146d463a9",
+      "manaCost": "{4}",
+      "typeLine": "Artifact Creature — Spirit",
+      "colors": [],
+      "power": "1",
+      "toughness": "5",
+      "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
+      "abilities": [
+        "flying",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Dandân",
+      "oracleId": "88929373-b2c8-4a81-a809-fed87fd5b0d7",
+      "manaCost": "{U}{U}",
+      "typeLine": "Creature — Fish",
+      "colors": [
+        "U"
+      ],
+      "power": "4",
+      "toughness": "1",
+      "oracleText": "This creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.",
+      "abilities": [
+        "attack_needs=island",
+        "sacrifice_without:island",
+        "originally_arabian_nights"
+      ]
     },
     {
       "name": "Dark Ritual",
@@ -255,6 +987,58 @@
       ]
     },
     {
+      "name": "Darkness",
+      "oracleId": "932708ae-9d5c-4561-aa8b-0d2222d37fdc",
+      "manaCost": "{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Prevent all combat damage that would be dealt this turn.",
+      "abilities": [
+        "spell:prevent_all_combat_damage::"
+      ]
+    },
+    {
+      "name": "Deadfall",
+      "oracleId": "6a7d6bb7-d6ad-48a4-8923-4083e0c90786",
+      "manaCost": "{2}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Creatures with forestwalk can be blocked as though they didn't have forestwalk.",
+      "abilities": [
+        "landwalk_can_be_blocked_forest"
+      ]
+    },
+    {
+      "name": "Death Ward",
+      "oracleId": "0544b707-ec67-43e3-a25d-fd7005ab673d",
+      "manaCost": "{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Regenerate target creature.",
+      "abilities": [
+        "spell:regenerate::creature"
+      ]
+    },
+    {
+      "name": "Deathgrip",
+      "oracleId": "20ae75a7-14ca-4366-af0a-3f3f02159f3f",
+      "manaCost": "{B}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "{B}{B}: Counter target green spell.",
+      "abilities": [
+        "activated:{B}{B}::counter::spell green"
+      ]
+    },
+    {
       "name": "Demonic Tutor",
       "oracleId": "82004860-e589-4e38-8d61-8c0210e4ea39",
       "manaCost": "{1}{B}",
@@ -265,6 +1049,23 @@
       "oracleText": "Search your library for a card, put that card into your hand, then shuffle.",
       "abilities": [
         "spell:search_library::"
+      ]
+    },
+    {
+      "name": "Desert Nomads",
+      "oracleId": "3247fca3-7458-47ee-875b-c55f2a3e2962",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Human Nomad",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Desertwalk\nPrevent all damage that would be dealt to this creature by Deserts.",
+      "abilities": [
+        "landwalk_desert",
+        "no_damage_from=desert",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -282,6 +1083,34 @@
       ]
     },
     {
+      "name": "Devouring Deep",
+      "oracleId": "e0f18302-5ccf-47d2-a8a1-bb7aeaca9a53",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Fish",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)",
+      "abilities": [
+        "landwalk_island"
+      ]
+    },
+    {
+      "name": "Diabolic Machine",
+      "oracleId": "afd9b232-3f46-40c5-b1cf-2a7e8c955eba",
+      "manaCost": "{7}",
+      "typeLine": "Artifact Creature — Construct",
+      "colors": [],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "{3}: Regenerate this creature.",
+      "abilities": [
+        "activated:3::regenerate::"
+      ]
+    },
+    {
       "name": "Disenchant",
       "oracleId": "a7e97fa9-4b72-4548-b854-5be5f18a6f1a",
       "manaCost": "{1}{W}",
@@ -292,6 +1121,19 @@
       "oracleText": "Destroy target artifact or enchantment.",
       "abilities": [
         "spell:destroy::artifact|enchantment"
+      ]
+    },
+    {
+      "name": "Divine Offering",
+      "oracleId": "231f8edb-4ea1-44be-8794-b76a31462dfc",
+      "manaCost": "{1}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy target artifact. You gain life equal to its mana value.",
+      "abilities": [
+        "spell:destroy_and_gain_mana_value::artifact"
       ]
     },
     {
@@ -308,6 +1150,49 @@
       ]
     },
     {
+      "name": "Dragon Engine",
+      "oracleId": "727a6474-d5b5-42ab-ace3-352d28f499eb",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Dragon Construct",
+      "colors": [],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "{2}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "activated:2::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Drowned",
+      "oracleId": "3da87e58-6a4b-48c3-873c-bc654277d4df",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Zombie",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{B}: Regenerate this creature.",
+      "abilities": [
+        "activated:{B}::regenerate::"
+      ]
+    },
+    {
+      "name": "Drudge Skeletons",
+      "oracleId": "c180ed02-07f4-4538-9bea-8c249234a8e2",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Skeleton",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+      "abilities": [
+        "activated:{B}::regenerate::"
+      ]
+    },
+    {
       "name": "Durkwood Boars",
       "oracleId": "8bb2ac6c-20aa-46dd-883f-b629855cabb0",
       "manaCost": "{4}{G}",
@@ -321,6 +1206,21 @@
       "abilities": []
     },
     {
+      "name": "Dwarven Demolition Team",
+      "oracleId": "caf3c6ec-d17e-497c-8fe7-6f818ce93f96",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Dwarf",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Destroy target Wall.",
+      "abilities": [
+        "activated:tap::destroy::wall"
+      ]
+    },
+    {
       "name": "Earth Elemental",
       "oracleId": "3c97c311-7ad5-47ec-b421-f6c3bfbda9fb",
       "manaCost": "{3}{R}{R}",
@@ -332,6 +1232,148 @@
       "toughness": "5",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Earthquake",
+      "oracleId": "9a40614b-50a3-422c-849e-53c8b7d3d204",
+      "manaCost": "{X}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Earthquake deals X damage to each creature without flying and each player.",
+      "abilities": [
+        "spell:damage_all_and_players:X:creature nonflying"
+      ]
+    },
+    {
+      "name": "Elephant Graveyard",
+      "oracleId": "8ada7388-fd8b-434c-a17a-bce19cf3e615",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{T}: Regenerate target Elephant.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:tap::regenerate::elephant",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Elven Riders",
+      "oracleId": "9a6ff511-3c8f-446e-8cad-b8997a753958",
+      "manaCost": "{3}{G}{G}",
+      "typeLine": "Creature — Elf",
+      "colors": [
+        "G"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "This creature can't be blocked except by Walls and/or creatures with flying.",
+      "abilities": [
+        "blocked_only_by=wall|creature flying"
+      ]
+    },
+    {
+      "name": "Elvish Archers",
+      "oracleId": "534ce8e2-53a1-407c-9881-d3b5347d43c3",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elf Archer",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "First strike",
+      "abilities": [
+        "first_strike"
+      ]
+    },
+    {
+      "name": "Emerald Dragonfly",
+      "oracleId": "b067aa04-5977-4371-85d1-78d2884df03f",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Insect",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\n{G}{G}: This creature gains first strike until end of turn.",
+      "abilities": [
+        "flying",
+        "activated:{G}{G}::until_end_of_turn:first_strike:"
+      ]
+    },
+    {
+      "name": "Eternal Warrior",
+      "oracleId": "dab28bc6-3b2a-444f-b596-0a8d95d6d28c",
+      "manaCost": "{R}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has vigilance.",
+      "abilities": [
+        "enchanted_ability:vigilance"
+      ]
+    },
+    {
+      "name": "Evil Eye of Orms-by-Gore",
+      "oracleId": "3f79780a-accd-4782-94a8-a6e71fb3ada7",
+      "manaCost": "{4}{B}",
+      "typeLine": "Creature — Eye",
+      "colors": [
+        "B"
+      ],
+      "power": "3",
+      "toughness": "6",
+      "oracleText": "Non-Eye creatures you control can't attack.\nThis creature can't be blocked except by Walls.",
+      "abilities": [
+        "cannot_attack=creature noneye you_control",
+        "blocked_only_by=wall"
+      ]
+    },
+    {
+      "name": "Exorcist",
+      "oracleId": "2a1ca3e2-e1d1-4525-a07e-13d5ba1ac431",
+      "manaCost": "{W}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{W}, {T}: Destroy target black creature.",
+      "abilities": [
+        "activated:{1}{W}_tap::destroy::creature black"
+      ]
+    },
+    {
+      "name": "Fear",
+      "oracleId": "355bbe9b-59bf-470f-8600-410af4c7fe18",
+      "manaCost": "{B}{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature has fear. (It can't be blocked except by artifact creatures and/or black creatures.)",
+      "abilities": [
+        "enchanted_ability:fear"
+      ]
+    },
+    {
+      "name": "Feedback",
+      "oracleId": "2ff92886-5c17-47a4-a02b-a97432d9203e",
+      "manaCost": "{2}{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant enchantment\nAt the beginning of the upkeep of enchanted enchantment's controller, this Aura deals 1 damage to that player.",
+      "abilities": [
+        "upkeep:enchanted:damage:1"
+      ]
     },
     {
       "name": "Fellwar Stone",
@@ -371,6 +1413,139 @@
       ]
     },
     {
+      "name": "Firebreathing",
+      "oracleId": "8603bf74-faab-4910-8e45-0f2e3b318efb",
+      "manaCost": "{R}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Enchant creature\n{R}: Enchanted creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "activated:{R}::until_end_of_turn:+1/+0:@enchanted"
+      ]
+    },
+    {
+      "name": "Fishliver Oil",
+      "oracleId": "75457fe5-4ab6-42c4-98e5-8ed6e8bf122c",
+      "manaCost": "{1}{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature has islandwalk. (It can't be blocked as long as defending player controls an Island.)",
+      "abilities": [
+        "enchanted_ability:landwalk_island",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Fissure",
+      "oracleId": "c8b1e9f3-b014-4e57-b278-6d84a7e88b23",
+      "manaCost": "{3}{R}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy target creature or land. It can't be regenerated.",
+      "abilities": [
+        "spell:bury::creature|land"
+      ]
+    },
+    {
+      "name": "Flash Counter",
+      "oracleId": "75b2dd64-a2f5-4032-a19f-5b485dc44b16",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target instant spell.",
+      "abilities": [
+        "spell:counter::spell instant"
+      ]
+    },
+    {
+      "name": "Flashfires",
+      "oracleId": "c281f436-8c77-48f7-b31c-d40cd7f9ed6a",
+      "manaCost": "{3}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy all Plains.",
+      "abilities": [
+        "spell:destroy_all::plains"
+      ]
+    },
+    {
+      "name": "Flight",
+      "oracleId": "6a4068b0-fb4f-429c-a94e-47849f3eb7ef",
+      "manaCost": "{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has flying.",
+      "abilities": [
+        "enchanted_ability:flying"
+      ]
+    },
+    {
+      "name": "Flood",
+      "oracleId": "e8eb2abb-daf9-43e0-b909-d96b679f71c2",
+      "manaCost": "{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "{U}{U}: Tap target creature without flying.",
+      "abilities": [
+        "activated:{U}{U}::tap::creature nonflying"
+      ]
+    },
+    {
+      "name": "Flying Carpet",
+      "oracleId": "453524fb-2ffa-421f-883c-b77ae2850c52",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{2}, {T}: Target creature gains flying until end of turn.",
+      "abilities": [
+        "activated:2_tap::until_end_of_turn:flying:creature",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Flying Men",
+      "oracleId": "b5666c68-059d-4e32-9b04-548b3058430d",
+      "manaCost": "{U}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Fog",
+      "oracleId": "27e9db49-7af7-4bef-ad4c-bf5dfb92030d",
+      "manaCost": "{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Prevent all combat damage that would be dealt this turn.",
+      "abilities": [
+        "spell:prevent_all_combat_damage::"
+      ]
+    },
+    {
       "name": "Forest",
       "oracleId": "b34bb2dc-c1af-4d77-b0b3-a0fb342a5fc6",
       "manaCost": "",
@@ -378,6 +1553,93 @@
       "colors": [],
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Fountain of Youth",
+      "oracleId": "b906923c-9997-4da5-a05e-53eb4d2dff32",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{2}, {T}: You gain 1 life.",
+      "abilities": [
+        "activated:2_tap::gain_life:1:"
+      ]
+    },
+    {
+      "name": "Frost Giant",
+      "oracleId": "56ed6af3-8f85-4907-9364-eca71f21bb11",
+      "manaCost": "{3}{R}{R}{R}",
+      "typeLine": "Creature — Giant",
+      "colors": [
+        "R"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+      "abilities": [
+        "rampage_2"
+      ]
+    },
+    {
+      "name": "Frozen Shade",
+      "oracleId": "f75f9006-217d-4ec8-9c35-ceefe1c5ae4e",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Shade",
+      "colors": [
+        "B"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "{B}: This creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:{B}::until_end_of_turn:+1/+1:"
+      ]
+    },
+    {
+      "name": "Gaea's Avenger",
+      "oracleId": "a4b60080-3f80-4aeb-8bd9-7953e77aaf75",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Treefolk",
+      "colors": [
+        "G"
+      ],
+      "power": "1+*",
+      "toughness": "1+*",
+      "oracleText": "Gaea's Avenger's power and toughness are each equal to 1 plus the number of artifacts your opponents control.",
+      "abilities": [
+        "count_pt:1+n/1+n:artifact opponent_controls"
+      ]
+    },
+    {
+      "name": "Ghost Ship",
+      "oracleId": "09de1136-8a8f-4539-92a2-611dcdd0790b",
+      "manaCost": "{2}{U}{U}",
+      "typeLine": "Creature — Spirit",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Flying\n{U}{U}{U}: Regenerate this creature.",
+      "abilities": [
+        "flying",
+        "activated:{U}{U}{U}::regenerate::"
+      ]
+    },
+    {
+      "name": "Ghosts of the Damned",
+      "oracleId": "1b3bbd3c-f5ef-4940-82a2-d36f4d148b9a",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Spirit",
+      "colors": [
+        "B"
+      ],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "{T}: Target creature gets -1/-0 until end of turn.",
+      "abilities": [
+        "activated:tap::until_end_of_turn:-1/-0:creature"
+      ]
     },
     {
       "name": "Giant Growth",
@@ -408,6 +1670,65 @@
       ]
     },
     {
+      "name": "Giant Strength",
+      "oracleId": "db85ba13-f00d-4cdd-99e1-22a4d39c8837",
+      "manaCost": "{R}{R}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +2/+2.",
+      "abilities": [
+        "enchanted_pt:+2/+2"
+      ]
+    },
+    {
+      "name": "Giant Tortoise",
+      "oracleId": "2dd50d7f-941f-4deb-a15c-ee2357844c35",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Turtle",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature gets +0/+3 as long as it's untapped.",
+      "abilities": [
+        "pt_while:+0/+3:this untapped",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Goblin Balloon Brigade",
+      "oracleId": "10bc98b0-3fdc-46d1-8d3b-6d160e9dd62f",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin Warrior",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{R}: This creature gains flying until end of turn.",
+      "abilities": [
+        "activated:{R}::until_end_of_turn:flying:"
+      ]
+    },
+    {
+      "name": "Goblin Digging Team",
+      "oracleId": "8408f2a1-e321-43f5-a7d1-1911eba9d706",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}, Sacrifice this creature: Destroy target Wall.",
+      "abilities": [
+        "activated:tap_sacrifice::destroy::wall"
+      ]
+    },
+    {
       "name": "Goblin Hero",
       "oracleId": "ee969637-a20e-4163-97c0-9fd5cb17b741",
       "manaCost": "{2}{R}",
@@ -419,6 +1740,97 @@
       "toughness": "2",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Goblin King",
+      "oracleId": "d236b3fc-0d3f-4d99-875d-e32a33fe5767",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Other Goblins get +1/+1 and have mountainwalk.",
+      "abilities": [
+        "all_pt:+1/+1:goblin another",
+        "all_ability:landwalk_mountain:goblin another"
+      ]
+    },
+    {
+      "name": "Goblins of the Flarg",
+      "oracleId": "3a620d92-ec92-4733-8c05-7fa1b956bab6",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin Warrior",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)\nWhen you control a Dwarf, sacrifice this creature.",
+      "abilities": [
+        "landwalk_mountain",
+        "sacrifice_with:dwarf"
+      ]
+    },
+    {
+      "name": "Gosta Dirk",
+      "oracleId": "fb966147-1d60-4150-b4e7-acf301b2d067",
+      "manaCost": "{3}{W}{W}{U}{U}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "First strike\nCreatures with islandwalk can be blocked as though they didn't have islandwalk.",
+      "abilities": [
+        "first_strike",
+        "landwalk_can_be_blocked_island"
+      ]
+    },
+    {
+      "name": "Granite Gargoyle",
+      "oracleId": "ef5248d4-4cd1-447c-bdcc-78a09a67d923",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Gargoyle",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying\n{R}: This creature gets +0/+1 until end of turn.",
+      "abilities": [
+        "flying",
+        "activated:{R}::until_end_of_turn:+0/+1:"
+      ]
+    },
+    {
+      "name": "Grapeshot Catapult",
+      "oracleId": "23f73983-0337-4464-8817-5f7596d65b38",
+      "manaCost": "{4}",
+      "typeLine": "Artifact Creature — Construct",
+      "colors": [],
+      "power": "2",
+      "toughness": "3",
+      "oracleText": "{T}: This creature deals 1 damage to target creature with flying.",
+      "abilities": [
+        "activated:tap::damage:1:creature flying"
+      ]
+    },
+    {
+      "name": "Gravity Sphere",
+      "oracleId": "8ddf93fe-980b-4dc4-b56f-6a2ee50100a6",
+      "manaCost": "{2}{R}",
+      "typeLine": "World Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "All creatures lose flying.",
+      "abilities": [
+        "all_lose:flying:creature"
+      ]
     },
     {
       "name": "Gray Ogre",
@@ -434,12 +1846,81 @@
       "abilities": []
     },
     {
+      "name": "Great Wall",
+      "oracleId": "232d7613-4156-4bf5-9746-97fc79e4193d",
+      "manaCost": "{2}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Creatures with plainswalk can be blocked as though they didn't have plainswalk.",
+      "abilities": [
+        "landwalk_can_be_blocked_plains"
+      ]
+    },
+    {
+      "name": "Greed",
+      "oracleId": "1ff62220-be95-4901-b8d8-812b9a1a1b0a",
+      "manaCost": "{3}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "{B}, Pay 2 life: Draw a card.",
+      "abilities": [
+        "activated:{B}_life2::draw:1:"
+      ]
+    },
+    {
+      "name": "Green Ward",
+      "oracleId": "727ab7f2-741e-4442-b5cb-e3032549fa87",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has protection from green. This effect doesn't remove this Aura.",
+      "abilities": [
+        "enchanted_ability:protection_G"
+      ]
+    },
+    {
       "name": "Grizzly Bears",
       "oracleId": "14c8f55d-d177-4c25-a931-ebeb9e6062a0",
       "manaCost": "{1}{G}",
       "typeLine": "Creature — Bear",
       "colors": [
         "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Gwendlyn Di Corci",
+      "oracleId": "de44e7c8-01f9-44f9-9716-9e8a5b82b1ff",
+      "manaCost": "{U}{B}{B}{R}",
+      "typeLine": "Legendary Creature — Human Rogue",
+      "colors": [
+        "B",
+        "R",
+        "U"
+      ],
+      "power": "3",
+      "toughness": "5",
+      "oracleText": "{T}: Target player discards a card at random. Activate only during your turn.",
+      "abilities": [
+        "activated:tap:your_turn:discard_at_random:1:player"
+      ]
+    },
+    {
+      "name": "Headless Horseman",
+      "oracleId": "5bb4961f-0a24-40f8-bfba-8618a9375c93",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Zombie Knight",
+      "colors": [
+        "B"
       ],
       "power": "2",
       "toughness": "2",
@@ -460,6 +1941,19 @@
       ]
     },
     {
+      "name": "Hidden Path",
+      "oracleId": "f1c9f5df-d36a-4e15-bae4-81190e4be477",
+      "manaCost": "{2}{G}{G}{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Green creatures have forestwalk. (They can't be blocked as long as defending player controls a Forest.)",
+      "abilities": [
+        "all_ability:landwalk_forest:creature green"
+      ]
+    },
+    {
       "name": "Hill Giant",
       "oracleId": "342199e0-15b6-4824-83da-25caef2592b3",
       "manaCost": "{3}{R}",
@@ -471,6 +1965,33 @@
       "toughness": "3",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Holy Armor",
+      "oracleId": "912164c2-b4d4-42e3-a10e-903b8c7b2e6d",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +0/+2.\n{W}: Enchanted creature gets +0/+1 until end of turn.",
+      "abilities": [
+        "enchanted_pt:+0/+2",
+        "activated:{W}::until_end_of_turn:+0/+1:@enchanted"
+      ]
+    },
+    {
+      "name": "Holy Day",
+      "oracleId": "98423a34-f044-4811-b288-56981d604b6e",
+      "manaCost": "{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Prevent all combat damage that would be dealt this turn.",
+      "abilities": [
+        "spell:prevent_all_combat_damage::"
+      ]
     },
     {
       "name": "Holy Light",
@@ -499,6 +2020,21 @@
       ]
     },
     {
+      "name": "Hornet Cobra",
+      "oracleId": "4958baf3-2f5a-4087-bc14-ffee9887db1d",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Snake",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "First strike",
+      "abilities": [
+        "first_strike"
+      ]
+    },
+    {
       "name": "Howl from Beyond",
       "oracleId": "403cf6ae-48a9-4ea9-894e-7135cfca4e1b",
       "manaCost": "{X}{B}",
@@ -523,6 +2059,64 @@
       ]
     },
     {
+      "name": "Hunding Gjornersen",
+      "oracleId": "dd4f3a78-3167-42d0-8334-5ac36750a253",
+      "manaCost": "{3}{W}{U}{U}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "power": "5",
+      "toughness": "4",
+      "oracleText": "Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)",
+      "abilities": [
+        "rampage_1"
+      ]
+    },
+    {
+      "name": "Hurloon Minotaur",
+      "oracleId": "8f1dae40-b307-446e-bbd2-86aa35813871",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Minotaur",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "3",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Hurr Jackal",
+      "oracleId": "d17f5afa-a884-4b99-aa9e-89ddb3d43b22",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Jackal",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Target creature can't be regenerated this turn.",
+      "abilities": [
+        "activated:tap::forbid_regeneration::creature",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Hurricane",
+      "oracleId": "9c021685-4017-49c7-9f58-2ae0243361a0",
+      "manaCost": "{X}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Hurricane deals X damage to each creature with flying and each player.",
+      "abilities": [
+        "spell:damage_all_and_players:X:creature flying"
+      ]
+    },
+    {
       "name": "Ice Storm",
       "oracleId": "a0b97e33-2d0c-4800-a9f5-9cd9be651ea8",
       "manaCost": "{2}{G}",
@@ -533,6 +2127,17 @@
       "oracleText": "Destroy target land.",
       "abilities": [
         "spell:destroy::land"
+      ]
+    },
+    {
+      "name": "Icy Manipulator",
+      "oracleId": "3608f1f7-8dc5-4dd1-ae91-c830e1de9529",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}: Tap target artifact, creature, or land.",
+      "abilities": [
+        "activated:1_tap::tap::artifact|creature|land"
       ]
     },
     {
@@ -549,6 +2154,60 @@
       ]
     },
     {
+      "name": "Inferno",
+      "oracleId": "69e2df4e-c7f3-4c3a-be5b-1c4afb29cead",
+      "manaCost": "{5}{R}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Inferno deals 6 damage to each creature and each player.",
+      "abilities": [
+        "spell:damage_all_and_players:6:creature"
+      ]
+    },
+    {
+      "name": "Invisibility",
+      "oracleId": "de26b0c6-dfb7-45a8-9d7f-f8d45522d675",
+      "manaCost": "{U}{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature can't be blocked except by Walls.",
+      "abilities": [
+        "enchanted_ability:blocked_only_by=wall"
+      ]
+    },
+    {
+      "name": "Ironclaw Orcs",
+      "oracleId": "c645a616-0d7d-416c-b5f3-057b3a1666a0",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Orc",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "This creature can't block creatures with power 2 or greater.",
+      "abilities": [
+        "cannot_block=creature power>=2"
+      ]
+    },
+    {
+      "name": "Ironroot Treefolk",
+      "oracleId": "b7c0bb85-fb87-4c73-bc1b-7b4dc763c7e8",
+      "manaCost": "{4}{G}",
+      "typeLine": "Creature — Treefolk",
+      "colors": [
+        "G"
+      ],
+      "power": "3",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
       "name": "Island",
       "oracleId": "b2c6aa39-2d2a-459c-a555-fb48ba993373",
       "manaCost": "",
@@ -556,6 +2215,46 @@
       "colors": [],
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Ivory Tower",
+      "oracleId": "d416a4ed-9f16-4a8b-8aee-03c630e1eb6c",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "At the beginning of your upkeep, you gain X life, where X is the number of cards in your hand minus 4.",
+      "abilities": [
+        "upkeep:you:gain:above4"
+      ]
+    },
+    {
+      "name": "Jacques le Vert",
+      "oracleId": "c030ca14-33cb-40b3-a1f5-b6d0cb0efd49",
+      "manaCost": "{1}{R}{G}{W}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "G",
+        "R",
+        "W"
+      ],
+      "power": "3",
+      "toughness": "2",
+      "oracleText": "Green creatures you control get +0/+2.",
+      "abilities": [
+        "all_pt:+0/+2:creature green you_control"
+      ]
+    },
+    {
+      "name": "Jandor's Saddlebags",
+      "oracleId": "3aa0e73f-ac88-47a5-9cc5-0c941a939eae",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{3}, {T}: Untap target creature.",
+      "abilities": [
+        "activated:3_tap::untap::creature",
+        "originally_arabian_nights"
+      ]
     },
     {
       "name": "Jasmine Boreal",
@@ -581,6 +2280,20 @@
       "abilities": [
         "activated:4_tap::draw:1:"
       ]
+    },
+    {
+      "name": "Jedit Ojanen",
+      "oracleId": "523cca7d-7d21-45de-b82d-58e777bf7f72",
+      "manaCost": "{4}{W}{W}{U}",
+      "typeLine": "Legendary Creature — Cat Warrior",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
     },
     {
       "name": "Jerrard of the Closed Fist",
@@ -610,6 +2323,78 @@
       ]
     },
     {
+      "name": "Junún Efreet",
+      "oracleId": "afda663e-c5f7-4182-86f7-d95d71793717",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Efreet",
+      "colors": [
+        "B"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice this creature unless you pay {B}{B}.",
+      "abilities": [
+        "flying",
+        "upkeep_pay_or_sacrifice:{B}{B}",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Juzám Djinn",
+      "oracleId": "4e81596c-9225-43d1-bd35-798212144f2c",
+      "manaCost": "{2}{B}{B}",
+      "typeLine": "Creature — Djinn",
+      "colors": [
+        "B"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "At the beginning of your upkeep, this creature deals 1 damage to you.",
+      "abilities": [
+        "upkeep:you:damage:1",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Karakas",
+      "oracleId": "59119143-c0fa-49dd-adf0-e2fd3029c48b",
+      "manaCost": "",
+      "typeLine": "Legendary Land",
+      "colors": [],
+      "oracleText": "{T}: Add {W}.\n{T}: Return target legendary creature to its owner's hand.",
+      "abilities": [
+        "mana_tap:W",
+        "activated:tap::return_to_hand::creature legendary"
+      ]
+    },
+    {
+      "name": "Karma",
+      "oracleId": "fac4da47-f0b2-4b57-9703-e0ed100d3499",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "At the beginning of each player's upkeep, this enchantment deals damage to that player equal to the number of Swamps they control.",
+      "abilities": [
+        "upkeep:each:damage:count=swamp"
+      ]
+    },
+    {
+      "name": "Kasimir the Lone Wolf",
+      "oracleId": "64b1a2a2-d3ff-41c6-8d92-987ef29bb776",
+      "manaCost": "{4}{W}{U}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "power": "5",
+      "toughness": "3",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
       "name": "Keepers of the Faith",
       "oracleId": "6ddc1256-a166-464f-8136-bd111cba6327",
       "manaCost": "{1}{W}{W}",
@@ -621,6 +2406,145 @@
       "toughness": "3",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Keldon Warlord",
+      "oracleId": "acc869f8-dcbe-4d57-baa0-3eef4aceb251",
+      "manaCost": "{2}{R}{R}",
+      "typeLine": "Creature — Human Barbarian",
+      "colors": [
+        "R"
+      ],
+      "power": "*",
+      "toughness": "*",
+      "oracleText": "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
+      "abilities": [
+        "count_pt:n/n:creature nonwall you_control"
+      ]
+    },
+    {
+      "name": "Killer Bees",
+      "oracleId": "5da1f1af-d2e5-4e14-914b-d93f15626636",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Insect",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "Flying\n{G}: This creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "flying",
+        "activated:{G}::until_end_of_turn:+1/+1:"
+      ]
+    },
+    {
+      "name": "King Suleiman",
+      "oracleId": "97f548b1-6398-4dc7-b5eb-da5a3f24ddb7",
+      "manaCost": "{1}{W}",
+      "typeLine": "Creature — Human Noble",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Destroy target Djinn or Efreet.",
+      "abilities": [
+        "activated:tap::destroy::djinn|efreet",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Kird Ape",
+      "oracleId": "fbbc3acb-c917-44ff-ac6f-9dd6ebe3f4ad",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Ape",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature gets +1/+2 as long as you control a Forest.",
+      "abilities": [
+        "pt_while:+1/+2:forest you_control",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Kobold Drill Sergeant",
+      "oracleId": "a6409aa6-035c-4859-8135-90d34d67f72c",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Kobold Soldier",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Other Kobold creatures you control get +0/+1 and have trample.",
+      "abilities": [
+        "all_pt:+0/+1:creature kobold another you_control",
+        "all_ability:trample:creature kobold another you_control"
+      ]
+    },
+    {
+      "name": "Kobold Overlord",
+      "oracleId": "5839bc83-868e-402a-9233-ad3d2871ac6d",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Kobold",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "First strike\nOther Kobold creatures you control have first strike.",
+      "abilities": [
+        "first_strike",
+        "all_ability:first_strike:creature kobold another you_control"
+      ]
+    },
+    {
+      "name": "Kobold Taskmaster",
+      "oracleId": "372f2534-25dc-4ff3-9891-31ee42b33345",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Kobold",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Other Kobold creatures you control get +1/+0.",
+      "abilities": [
+        "all_pt:+1/+0:creature kobold another you_control"
+      ]
+    },
+    {
+      "name": "Kobolds of Kher Keep",
+      "oracleId": "badf0669-9f65-44e3-bf91-6c57ac2fecff",
+      "manaCost": "{0}",
+      "typeLine": "Creature — Kobold",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Lady Caleria",
+      "oracleId": "74284bbc-b011-4e16-b8d5-7ddacc77f9d7",
+      "manaCost": "{3}{G}{G}{W}{W}",
+      "typeLine": "Legendary Creature — Elf Archer",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "3",
+      "toughness": "6",
+      "oracleText": "{T}: Lady Caleria deals 3 damage to target attacking or blocking creature.",
+      "abilities": [
+        "activated:tap::damage:3:creature attacking|creature blocking"
+      ]
     },
     {
       "name": "Lady Orca",
@@ -637,6 +2561,49 @@
       "abilities": []
     },
     {
+      "name": "Lance",
+      "oracleId": "5960dd01-6797-4c73-b48a-f637b9c288cc",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has first strike.",
+      "abilities": [
+        "enchanted_ability:first_strike"
+      ]
+    },
+    {
+      "name": "Land Leeches",
+      "oracleId": "228f0afa-146b-4564-a380-71595cdf1ef4",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Leech",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "First strike",
+      "abilities": [
+        "first_strike"
+      ]
+    },
+    {
+      "name": "Ley Druid",
+      "oracleId": "a4ae41c7-9631-407d-8fd3-04f403d940a8",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Human Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Untap target land.",
+      "abilities": [
+        "activated:tap::untap::land"
+      ]
+    },
+    {
       "name": "Library of Alexandria",
       "oracleId": "2111588d-9af5-4a33-989e-b074d83f0463",
       "manaCost": "",
@@ -650,6 +2617,19 @@
       ]
     },
     {
+      "name": "Lifeforce",
+      "oracleId": "07ae1fe5-5c3e-4d94-b809-8defd2ef44e3",
+      "manaCost": "{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{G}{G}: Counter target black spell.",
+      "abilities": [
+        "activated:{G}{G}::counter::spell black"
+      ]
+    },
+    {
       "name": "Lightning Bolt",
       "oracleId": "4457ed35-7c10-48c8-9776-456485fdf070",
       "manaCost": "{R}",
@@ -660,6 +2640,37 @@
       "oracleText": "Lightning Bolt deals 3 damage to any target.",
       "abilities": [
         "spell:damage:3:any"
+      ]
+    },
+    {
+      "name": "Living Wall",
+      "oracleId": "4844312c-3c9d-4ca1-986d-4ad35e68454e",
+      "manaCost": "{4}",
+      "typeLine": "Artifact Creature — Wall",
+      "colors": [],
+      "power": "0",
+      "toughness": "6",
+      "oracleText": "Defender (This creature can't attack.)\n{1}: Regenerate this creature.",
+      "abilities": [
+        "defender",
+        "activated:1::regenerate::"
+      ]
+    },
+    {
+      "name": "Livonya Silone",
+      "oracleId": "57f2aa02-f5f3-42a5-939d-5cc94200951e",
+      "manaCost": "{2}{R}{R}{G}{G}",
+      "typeLine": "Legendary Creature — Human Warrior",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "First strike; legendary landwalk (This creature can't be blocked as long as defending player controls a legendary land.)",
+      "abilities": [
+        "first_strike",
+        "landwalk_legendary"
       ]
     },
     {
@@ -678,6 +2689,70 @@
       ]
     },
     {
+      "name": "Lord Magnus",
+      "oracleId": "59258149-1c18-421b-b940-d0aa29da572a",
+      "manaCost": "{3}{G}{W}{W}",
+      "typeLine": "Legendary Creature — Human Druid",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "4",
+      "toughness": "3",
+      "oracleText": "First strike\nCreatures with plainswalk can be blocked as though they didn't have plainswalk.\nCreatures with forestwalk can be blocked as though they didn't have forestwalk.",
+      "abilities": [
+        "first_strike",
+        "landwalk_can_be_blocked_plains",
+        "landwalk_can_be_blocked_forest"
+      ]
+    },
+    {
+      "name": "Lord of Atlantis",
+      "oracleId": "cc7f290f-ca00-4285-9bdb-4b4402444f30",
+      "manaCost": "{U}{U}",
+      "typeLine": "Creature — Merfolk",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Other Merfolk get +1/+1 and have islandwalk. (They can't be blocked as long as defending player controls an Island.)",
+      "abilities": [
+        "all_pt:+1/+1:merfolk another",
+        "all_ability:landwalk_island:merfolk another"
+      ]
+    },
+    {
+      "name": "Lost Soul",
+      "oracleId": "1c68e877-ee47-42bf-a867-3f7f479eae1c",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Spirit Minion",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)",
+      "abilities": [
+        "landwalk_swamp"
+      ]
+    },
+    {
+      "name": "Mahamoti Djinn",
+      "oracleId": "c39ea5f9-6ec0-4697-897b-779e326754a7",
+      "manaCost": "{4}{U}{U}",
+      "typeLine": "Creature — Djinn",
+      "colors": [
+        "U"
+      ],
+      "power": "5",
+      "toughness": "6",
+      "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
       "name": "Mana Drain",
       "oracleId": "74d3277a-38e5-4732-afed-084a56148f20",
       "manaCost": "{U}{U}",
@@ -688,6 +2763,22 @@
       "oracleText": "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
       "abilities": [
         "spell:counter_then_mana::spell"
+      ]
+    },
+    {
+      "name": "Marhault Elsdragon",
+      "oracleId": "c202f124-4283-48f6-aef1-470ad9ded22b",
+      "manaCost": "{3}{R}{R}{G}",
+      "typeLine": "Legendary Creature — Elf Warrior",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "4",
+      "toughness": "6",
+      "oracleText": "Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)",
+      "abilities": [
+        "rampage_1"
       ]
     },
     {
@@ -704,6 +2795,22 @@
       ]
     },
     {
+      "name": "Marsh Goblins",
+      "oracleId": "a2c5a504-5c8f-4c1b-a8b1-4e045aee4673",
+      "manaCost": "{B}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)",
+      "abilities": [
+        "landwalk_swamp"
+      ]
+    },
+    {
       "name": "Maze of Ith",
       "oracleId": "38a12bd7-4394-44a8-91a0-6a4ff7fa4f71",
       "manaCost": "",
@@ -712,6 +2819,69 @@
       "oracleText": "{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.",
       "abilities": [
         "activated:tap::untap_and_prevent_combat_damage::creature attacking"
+      ]
+    },
+    {
+      "name": "Merfolk Assassin",
+      "oracleId": "7edd536c-c043-4189-aa57-83d22eed3103",
+      "manaCost": "{U}{U}",
+      "typeLine": "Creature — Merfolk Assassin",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}: Destroy target creature with islandwalk.",
+      "abilities": [
+        "activated:tap::destroy::creature landwalk_island"
+      ]
+    },
+    {
+      "name": "Merfolk of the Pearl Trident",
+      "oracleId": "218d9277-c179-4de3-9c7f-79b5a6d4fa38",
+      "manaCost": "{U}",
+      "typeLine": "Creature — Merfolk",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Mightstone",
+      "oracleId": "2f578020-9b39-4c61-8b0b-6d29187e022a",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Attacking creatures get +1/+0.",
+      "abilities": [
+        "all_pt:+1/+0:creature attacking"
+      ]
+    },
+    {
+      "name": "Millstone",
+      "oracleId": "3212e47a-5492-4c50-9d4a-6ea562f1a6e1",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{2}, {T}: Target player mills two cards.",
+      "abilities": [
+        "activated:2_tap::mill:2:player"
+      ]
+    },
+    {
+      "name": "Mind Twist",
+      "oracleId": "78f9c223-9982-4282-a496-a6f892f0a5bf",
+      "manaCost": "{X}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Target player discards X cards at random.",
+      "abilities": [
+        "spell:discard_at_random:X:player"
       ]
     },
     {
@@ -725,6 +2895,19 @@
         "mana_tap:C",
         "activated:1::become_creature:2/2 Assembly-Worker Artifact Creature:",
         "activated:tap::until_end_of_turn:+1/+1:creature assembly-worker"
+      ]
+    },
+    {
+      "name": "Moat",
+      "oracleId": "42208fea-8c24-451f-861d-6d70c0a7a502",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Creatures without flying can't attack.",
+      "abilities": [
+        "cannot_attack=creature nonflying"
       ]
     },
     {
@@ -792,6 +2975,22 @@
       "abilities": []
     },
     {
+      "name": "Mountain Yeti",
+      "oracleId": "375ea10b-da68-4c66-b3eb-f5113c09ea4b",
+      "manaCost": "{2}{R}{R}",
+      "typeLine": "Creature — Yeti",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)\nProtection from white",
+      "abilities": [
+        "landwalk_mountain",
+        "protection_W"
+      ]
+    },
+    {
       "name": "Mox Emerald",
       "oracleId": "376ee366-e082-402f-b4db-6592fcfcacd2",
       "manaCost": "{0}",
@@ -847,6 +3046,91 @@
       ]
     },
     {
+      "name": "Niall Silvain",
+      "oracleId": "9d2dd032-bcef-4d04-8836-1eaff1c56b98",
+      "manaCost": "{G}{G}{G}",
+      "typeLine": "Creature — Ouphe",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{G}{G}{G}{G}, {T}: Regenerate target creature.",
+      "abilities": [
+        "activated:{G}{G}{G}{G}_tap::regenerate::creature"
+      ]
+    },
+    {
+      "name": "Nightmare",
+      "oracleId": "375932e6-1b3e-48dc-8154-9b664c3add34",
+      "manaCost": "{5}{B}",
+      "typeLine": "Creature — Nightmare Horse",
+      "colors": [
+        "B"
+      ],
+      "power": "*",
+      "toughness": "*",
+      "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nNightmare's power and toughness are each equal to the number of Swamps you control.",
+      "abilities": [
+        "flying",
+        "count_pt:n/n:swamp you_control"
+      ]
+    },
+    {
+      "name": "Northern Paladin",
+      "oracleId": "f5975294-508a-453e-893a-2fbea2487d17",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Creature — Human Knight",
+      "colors": [
+        "W"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "{W}{W}, {T}: Destroy target black permanent.",
+      "abilities": [
+        "activated:{W}{W}_tap::destroy::permanent black"
+      ]
+    },
+    {
+      "name": "Obsianus Golem",
+      "oracleId": "ac41171e-c454-49e9-9004-c082ae099630",
+      "manaCost": "{6}",
+      "typeLine": "Artifact Creature — Golem",
+      "colors": [],
+      "power": "4",
+      "toughness": "6",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Orcish Artillery",
+      "oracleId": "c000811e-bde7-4840-a3bb-9714d5c977eb",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Orc Warrior",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
+      "abilities": [
+        "activated:tap::damage_and_you:2/3:any"
+      ]
+    },
+    {
+      "name": "Orcish Oriflamme",
+      "oracleId": "0b16a650-68b0-44dc-a9e1-15b7966e0b18",
+      "manaCost": "{3}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Attacking creatures you control get +1/+0.",
+      "abilities": [
+        "all_pt:+1/+0:creature attacking you_control"
+      ]
+    },
+    {
       "name": "Ornithopter",
       "oracleId": "a3a98bc9-caa0-49b7-951c-fe4e4f54e4ba",
       "manaCost": "{0}",
@@ -857,6 +3141,25 @@
       "oracleText": "Flying",
       "abilities": [
         "flying"
+      ]
+    },
+    {
+      "name": "Palladia-Mors",
+      "oracleId": "d7121ac7-e425-46cd-b006-1af391d97f87",
+      "manaCost": "{2}{R}{R}{G}{G}{W}{W}",
+      "typeLine": "Legendary Creature — Elder Dragon",
+      "colors": [
+        "G",
+        "R",
+        "W"
+      ],
+      "power": "7",
+      "toughness": "7",
+      "oracleText": "Flying, trample\nAt the beginning of your upkeep, sacrifice Palladia-Mors unless you pay {R}{G}{W}.",
+      "abilities": [
+        "flying",
+        "trample",
+        "upkeep_pay_or_sacrifice:{R}{G}{W}"
       ]
     },
     {
@@ -875,6 +3178,22 @@
       ]
     },
     {
+      "name": "Pavel Maliki",
+      "oracleId": "41026872-3c7b-40c7-8d0b-9d2f9b6c3e91",
+      "manaCost": "{4}{B}{R}",
+      "typeLine": "Legendary Creature — Human",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "power": "5",
+      "toughness": "3",
+      "oracleText": "{B}{R}: Pavel Maliki gets +1/+0 until end of turn.",
+      "abilities": [
+        "activated:{B}{R}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
       "name": "Pearled Unicorn",
       "oracleId": "c071be90-0531-40cc-af46-0cbe80c4ddd4",
       "manaCost": "{2}{W}",
@@ -886,6 +3205,52 @@
       "toughness": "2",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "People of the Woods",
+      "oracleId": "66e7a760-2b2f-4af9-983c-300c657beaaf",
+      "manaCost": "{G}{G}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "*",
+      "oracleText": "People of the Woods's toughness is equal to the number of Forests you control.",
+      "abilities": [
+        "count_pt:1/n:forest you_control"
+      ]
+    },
+    {
+      "name": "Phantasmal Forces",
+      "oracleId": "06a158c6-7e36-49f8-a8e0-a7b7df5fd7ed",
+      "manaCost": "{3}{U}",
+      "typeLine": "Creature — Illusion",
+      "colors": [
+        "U"
+      ],
+      "power": "4",
+      "toughness": "1",
+      "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice this creature unless you pay {U}.",
+      "abilities": [
+        "flying",
+        "upkeep_pay_or_sacrifice:{U}"
+      ]
+    },
+    {
+      "name": "Phantom Monster",
+      "oracleId": "bbd30183-524c-4b93-b953-90853ec3f39f",
+      "manaCost": "{3}{U}",
+      "typeLine": "Creature — Illusion",
+      "colors": [
+        "U"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying"
+      ]
     },
     {
       "name": "Piety",
@@ -902,6 +3267,54 @@
       ]
     },
     {
+      "name": "Pirate Ship",
+      "oracleId": "c6b3f924-806d-47d3-b044-72b48470196c",
+      "manaCost": "{4}{U}",
+      "typeLine": "Creature — Human Pirate",
+      "colors": [
+        "U"
+      ],
+      "power": "4",
+      "toughness": "3",
+      "oracleText": "This creature can't attack unless defending player controls an Island.\n{T}: This creature deals 1 damage to any target.\nWhen you control no Islands, sacrifice this creature.",
+      "abilities": [
+        "attack_needs=island",
+        "activated:tap::damage:1:any",
+        "sacrifice_without:island"
+      ]
+    },
+    {
+      "name": "Pixie Queen",
+      "oracleId": "38a7d4ef-d296-4896-9b6b-2fd3ad518243",
+      "manaCost": "{2}{G}{G}",
+      "typeLine": "Creature — Faerie",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\n{G}{G}{G}, {T}: Target creature gains flying until end of turn.",
+      "abilities": [
+        "flying",
+        "activated:{G}{G}{G}_tap::until_end_of_turn:flying:creature"
+      ]
+    },
+    {
+      "name": "Plague Rats",
+      "oracleId": "16cf1cf9-6900-406c-a5b4-0e5750f530e0",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Rat",
+      "colors": [
+        "B"
+      ],
+      "power": "*",
+      "toughness": "*",
+      "oracleText": "Plague Rats's power and toughness are each equal to the number of creatures named Plague Rats on the battlefield.",
+      "abilities": [
+        "count_pt:n/n:creature name=Plague_Rats"
+      ]
+    },
+    {
       "name": "Plains",
       "oracleId": "bc71ebf6-2056-41f7-be35-b2e5c34afa99",
       "manaCost": "",
@@ -909,6 +3322,102 @@
       "colors": [],
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Plateau",
+      "oracleId": "c7a15ca4-085f-4d92-8387-c3711c04c8fa",
+      "manaCost": "",
+      "typeLine": "Land — Mountain Plains",
+      "colors": [],
+      "oracleText": "({T}: Add {R} or {W}.)",
+      "abilities": []
+    },
+    {
+      "name": "Pradesh Gypsies",
+      "oracleId": "37c49483-bef6-47c6-9354-ead8560d48da",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Human Nomad",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{G}, {T}: Target creature gets -2/-0 until end of turn.",
+      "abilities": [
+        "activated:{1}{G}_tap::until_end_of_turn:-2/-0:creature"
+      ]
+    },
+    {
+      "name": "Princess Lucrezia",
+      "oracleId": "dd1d21f5-f5cd-43e4-8155-3cca85da80a9",
+      "manaCost": "{3}{U}{U}{B}",
+      "typeLine": "Legendary Creature — Human Wizard",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "5",
+      "toughness": "4",
+      "oracleText": "{T}: Add {U}.",
+      "abilities": [
+        "mana_tap:U"
+      ]
+    },
+    {
+      "name": "Prodigal Sorcerer",
+      "oracleId": "5e961d15-5972-4e4b-9385-1cd7cd7c6bbe",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Human Wizard Sorcerer",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: This creature deals 1 damage to any target.",
+      "abilities": [
+        "activated:tap::damage:1:any"
+      ]
+    },
+    {
+      "name": "Psionic Blast",
+      "oracleId": "7f221ad6-7ec4-483d-a6b5-1456c95c1cad",
+      "manaCost": "{2}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
+      "abilities": [
+        "spell:damage_and_you:4/2:any"
+      ]
+    },
+    {
+      "name": "Quagmire",
+      "oracleId": "0fb54ed7-4c64-4029-b52d-2bf5343e7426",
+      "manaCost": "{2}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Creatures with swampwalk can be blocked as though they didn't have swampwalk.",
+      "abilities": [
+        "landwalk_can_be_blocked_swamp"
+      ]
+    },
+    {
+      "name": "Radjan Spirit",
+      "oracleId": "c9ffce6c-a113-4c9d-9148-5ace68f68793",
+      "manaCost": "{3}{G}",
+      "typeLine": "Creature — Spirit",
+      "colors": [
+        "G"
+      ],
+      "power": "3",
+      "toughness": "2",
+      "oracleText": "{T}: Target creature loses flying until end of turn.",
+      "abilities": [
+        "activated:tap::until_end_of_turn:-flying:creature"
+      ]
     },
     {
       "name": "Raging Bull",
@@ -924,6 +3433,68 @@
       "abilities": []
     },
     {
+      "name": "Ragnar",
+      "oracleId": "6d474413-e72f-414e-872f-aa00d38b7da4",
+      "manaCost": "{G}{W}{U}",
+      "typeLine": "Legendary Creature — Human Cleric",
+      "colors": [
+        "G",
+        "U",
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{G}{W}{U}, {T}: Regenerate target creature.",
+      "abilities": [
+        "activated:{G}{W}{U}_tap::regenerate::creature"
+      ]
+    },
+    {
+      "name": "Raise Dead",
+      "oracleId": "cbc9c731-181a-4f00-a7b0-eb7e56eac2ea",
+      "manaCost": "{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Return target creature card from your graveyard to your hand.",
+      "abilities": [
+        "spell:return_to_hand::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Ramirez DePietro",
+      "oracleId": "48b9c510-03ed-41cb-8c17-16110d447490",
+      "manaCost": "{3}{U}{B}{B}",
+      "typeLine": "Legendary Creature — Human Pirate",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "4",
+      "toughness": "3",
+      "oracleText": "First strike",
+      "abilities": [
+        "first_strike"
+      ]
+    },
+    {
+      "name": "Ramses Overdark",
+      "oracleId": "6c9a9071-8159-4607-9465-de796f1dc2cc",
+      "manaCost": "{2}{U}{U}{B}{B}",
+      "typeLine": "Legendary Creature — Human Assassin",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "4",
+      "toughness": "3",
+      "oracleText": "{T}: Destroy target enchanted creature.",
+      "abilities": [
+        "activated:tap::destroy::creature enchanted"
+      ]
+    },
+    {
       "name": "Recall",
       "oracleId": "4158f397-4ee4-4f53-90f2-3b64bfe4f9b8",
       "manaCost": "{X}{X}{U}",
@@ -934,6 +3505,58 @@
       "oracleText": "Discard X cards, then return a card from your graveyard to your hand for each card discarded this way. Exile Recall.",
       "abilities": [
         "spell:recall:X:"
+      ]
+    },
+    {
+      "name": "Reconstruction",
+      "oracleId": "ad8fb78b-5ca5-4ef1-8c68-ee57d1e32fec",
+      "manaCost": "{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Return target artifact card from your graveyard to your hand.",
+      "abilities": [
+        "spell:return_to_hand::card_in_your_graveyard artifact"
+      ]
+    },
+    {
+      "name": "Red Elemental Blast",
+      "oracleId": "bb329a5c-b9f9-4973-a53f-090024146325",
+      "manaCost": "{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent.",
+      "abilities": [
+        "spell:counter_or_destroy::spell blue|permanent blue"
+      ]
+    },
+    {
+      "name": "Red Ward",
+      "oracleId": "73f84440-425f-4cf5-b01a-3ae89f1f6e37",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has protection from red. This effect doesn't remove this Aura.",
+      "abilities": [
+        "enchanted_ability:protection_R"
+      ]
+    },
+    {
+      "name": "Regeneration",
+      "oracleId": "89390a33-b289-4edd-a114-6616e49a49c2",
+      "manaCost": "{1}{G}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\n{G}: Regenerate enchanted creature. (The next time that creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+      "abilities": [
+        "activated:{G}::regenerate::@enchanted"
       ]
     },
     {
@@ -961,6 +3584,63 @@
       ]
     },
     {
+      "name": "Remove Soul",
+      "oracleId": "b13c0f76-fbda-4911-9442-c3d7e97f1aac",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target creature spell.",
+      "abilities": [
+        "spell:counter::spell creature"
+      ]
+    },
+    {
+      "name": "Repentant Blacksmith",
+      "oracleId": "a83073a2-e63d-4105-8bad-9612e411fc85",
+      "manaCost": "{1}{W}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Protection from red",
+      "abilities": [
+        "protection_R",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Resurrection",
+      "oracleId": "837417d8-8260-486d-a3ed-3b5711eaf34a",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "spell:put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Righteous Avengers",
+      "oracleId": "e7c07e41-3654-47da-afe3-88aae4c034b6",
+      "manaCost": "{4}{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "3",
+      "toughness": "1",
+      "oracleText": "Plainswalk (This creature can't be blocked as long as defending player controls a Plains.)",
+      "abilities": [
+        "landwalk_plains"
+      ]
+    },
+    {
       "name": "Righteousness",
       "oracleId": "3f6b2f76-0364-415e-a6a2-e9e5bf31b745",
       "manaCost": "{W}",
@@ -972,6 +3652,99 @@
       "abilities": [
         "spell:until_end_of_turn:+7/+7:creature blocking"
       ]
+    },
+    {
+      "name": "Riptide",
+      "oracleId": "b4541f38-23c1-4f51-a35b-0b222cdaed2c",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Tap all blue creatures.",
+      "abilities": [
+        "spell:tap_all::creature blue"
+      ]
+    },
+    {
+      "name": "Riven Turnbull",
+      "oracleId": "2742d506-897f-4d30-ba43-ce0374984849",
+      "manaCost": "{5}{U}{B}",
+      "typeLine": "Legendary Creature — Human Advisor",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "5",
+      "toughness": "7",
+      "oracleText": "{T}: Add {B}.",
+      "abilities": [
+        "mana_tap:B"
+      ]
+    },
+    {
+      "name": "Roc of Kher Ridges",
+      "oracleId": "01f07ab9-3c3e-4fea-9cd6-543a5b7056b8",
+      "manaCost": "{3}{R}",
+      "typeLine": "Creature — Bird",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Flying",
+      "abilities": [
+        "flying"
+      ]
+    },
+    {
+      "name": "Rod of Ruin",
+      "oracleId": "c29a04ab-4e14-45d8-a993-3fffd0e2f6eb",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{3}, {T}: This artifact deals 1 damage to any target.",
+      "abilities": [
+        "activated:3_tap::damage:1:any"
+      ]
+    },
+    {
+      "name": "Royal Assassin",
+      "oracleId": "9ed6f28f-a3db-48c5-9ab0-b90a7fba5f57",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Human Assassin",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Destroy target tapped creature.",
+      "abilities": [
+        "activated:tap::destroy::creature tapped"
+      ]
+    },
+    {
+      "name": "Sandstorm",
+      "oracleId": "7bb41690-f8ec-462a-ba29-be453eb86fca",
+      "manaCost": "{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Sandstorm deals 1 damage to each attacking creature.",
+      "abilities": [
+        "spell:damage_all:1:creature attacking",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Savannah",
+      "oracleId": "703243f0-8cb3-420f-958f-5fd4bde30293",
+      "manaCost": "",
+      "typeLine": "Land — Forest Plains",
+      "colors": [],
+      "oracleText": "({T}: Add {G} or {W}.)",
+      "abilities": []
     },
     {
       "name": "Savannah Lions",
@@ -987,6 +3760,36 @@
       "abilities": []
     },
     {
+      "name": "Scarwood Goblins",
+      "oracleId": "5314e57b-107c-4478-9cdb-51d1732f9468",
+      "manaCost": "{R}{G}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Scarwood Hag",
+      "oracleId": "2b483041-4dea-468a-9857-50dae2e8a57d",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Hag",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{G}{G}{G}{G}, {T}: Target creature gains forestwalk until end of turn. (It can't be blocked as long as defending player controls a Forest.)\n{T}: Target creature loses forestwalk until end of turn.",
+      "abilities": [
+        "activated:{G}{G}{G}{G}_tap::until_end_of_turn:landwalk_forest:creature",
+        "activated:tap::until_end_of_turn:-landwalk_forest:creature"
+      ]
+    },
+    {
       "name": "Scathe Zombies",
       "oracleId": "e0fefaf0-da20-4d58-8db7-019dba16c780",
       "manaCost": "{2}{B}",
@@ -997,6 +3800,30 @@
       "power": "2",
       "toughness": "2",
       "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Scavenger Folk",
+      "oracleId": "74f361f8-a0d8-4824-9380-61469d6a19cf",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{G}, {T}, Sacrifice this creature: Destroy target artifact.",
+      "abilities": [
+        "activated:{G}_tap_sacrifice::destroy::artifact"
+      ]
+    },
+    {
+      "name": "Scrubland",
+      "oracleId": "c8d95ca8-7d12-4072-aeaf-e20f248c7e39",
+      "manaCost": "",
+      "typeLine": "Land — Plains Swamp",
+      "colors": [],
+      "oracleText": "({T}: Add {W} or {B}.)",
       "abilities": []
     },
     {
@@ -1012,6 +3839,83 @@
       "oracleText": "Flying",
       "abilities": [
         "flying"
+      ]
+    },
+    {
+      "name": "Sea Serpent",
+      "oracleId": "c16495fc-784d-4bac-9a68-ed437008df73",
+      "manaCost": "{5}{U}",
+      "typeLine": "Creature — Serpent",
+      "colors": [
+        "U"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "This creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.",
+      "abilities": [
+        "attack_needs=island",
+        "sacrifice_without:island"
+      ]
+    },
+    {
+      "name": "Sedge Troll",
+      "oracleId": "a6a43190-cca2-4f07-afe9-8af681d777da",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Troll",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "This creature gets +1/+1 as long as you control a Swamp.\n{B}: Regenerate this creature.",
+      "abilities": [
+        "pt_while:+1/+1:swamp you_control",
+        "activated:{B}::regenerate::"
+      ]
+    },
+    {
+      "name": "Seeker",
+      "oracleId": "ca00eb17-e5c3-42c8-a665-431f5f95b67f",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature can't be blocked except by artifact creatures and/or white creatures.",
+      "abilities": [
+        "enchanted_ability:blocked_only_by=creature artifact|creature white"
+      ]
+    },
+    {
+      "name": "Segovian Leviathan",
+      "oracleId": "853b02e1-fc0a-413b-8381-88596624440f",
+      "manaCost": "{4}{U}",
+      "typeLine": "Creature — Leviathan",
+      "colors": [
+        "U"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)",
+      "abilities": [
+        "landwalk_island"
+      ]
+    },
+    {
+      "name": "Serendib Efreet",
+      "oracleId": "dd520d83-297a-487f-b8f3-4997bbc056e0",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Efreet",
+      "colors": [
+        "U"
+      ],
+      "power": "3",
+      "toughness": "4",
+      "oracleText": "Flying\nAt the beginning of your upkeep, this creature deals 1 damage to you.",
+      "abilities": [
+        "flying",
+        "upkeep:you:damage:1",
+        "originally_arabian_nights"
       ]
     },
     {
@@ -1031,6 +3935,21 @@
       ]
     },
     {
+      "name": "Shanodin Dryads",
+      "oracleId": "998484cc-fefc-4da5-9987-5d6e89599c34",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Nymph Dryad",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)",
+      "abilities": [
+        "landwalk_forest"
+      ]
+    },
+    {
       "name": "Shatter",
       "oracleId": "84d32e68-72b9-432d-a023-7bc6a26b8ad0",
       "manaCost": "{1}{R}",
@@ -1041,6 +3960,19 @@
       "oracleText": "Destroy target artifact.",
       "abilities": [
         "spell:destroy::artifact"
+      ]
+    },
+    {
+      "name": "Shatterstorm",
+      "oracleId": "96ce2403-4607-440a-92ae-80aceb458c5d",
+      "manaCost": "{2}{R}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy all artifacts. They can't be regenerated.",
+      "abilities": [
+        "spell:bury_all::artifact"
       ]
     },
     {
@@ -1057,6 +3989,22 @@
       ]
     },
     {
+      "name": "Shivan Dragon",
+      "oracleId": "711eea87-0fa3-46e0-a42b-fa5a86455f04",
+      "manaCost": "{4}{R}{R}",
+      "typeLine": "Creature — Dragon",
+      "colors": [
+        "R"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "Flying\n{R}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "flying",
+        "activated:{R}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
       "name": "Sinkhole",
       "oracleId": "5a46ad2a-35b1-4dd5-b7c3-fec36b7c67ab",
       "manaCost": "{B}{B}",
@@ -1068,6 +4016,20 @@
       "abilities": [
         "spell:destroy::land"
       ]
+    },
+    {
+      "name": "Sir Shandlar of Eberyn",
+      "oracleId": "7a9942cd-32ac-4cc9-8840-3fe6b092d0b8",
+      "manaCost": "{4}{G}{W}",
+      "typeLine": "Legendary Creature — Human Knight",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "4",
+      "toughness": "7",
+      "oracleText": "",
+      "abilities": []
     },
     {
       "name": "Sisters of the Flame",
@@ -1099,6 +4061,17 @@
       "abilities": []
     },
     {
+      "name": "Skull of Orm",
+      "oracleId": "67601399-089b-44fe-82db-c319729c75bf",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{5}, {T}: Return target enchantment card from your graveyard to your hand.",
+      "abilities": [
+        "activated:5_tap::return_to_hand::card_in_your_graveyard enchantment"
+      ]
+    },
+    {
       "name": "Sol Ring",
       "oracleId": "6ad8011d-3471-4369-9d68-b264cc027487",
       "manaCost": "{1}",
@@ -1107,6 +4080,37 @@
       "oracleText": "{T}: Add {C}{C}.",
       "abilities": [
         "mana_tap:CC"
+      ]
+    },
+    {
+      "name": "Sorceress Queen",
+      "oracleId": "3e4cb1b2-e2cc-4925-a226-6c6f1501d9c1",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Human Wizard Sorcerer",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Target creature other than this creature has base power and toughness 0/2 until end of turn.",
+      "abilities": [
+        "activated:tap::until_end_of_turn:=0/2:creature another",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Spinal Villain",
+      "oracleId": "990c0359-c2d6-4a3c-aa0b-1904da805e15",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Beast",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}: Destroy target blue creature.",
+      "abilities": [
+        "activated:tap::destroy::creature blue"
       ]
     },
     {
@@ -1121,6 +4125,17 @@
       "toughness": "2",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "Staff of Zegon",
+      "oracleId": "52c53132-146a-4912-8e0f-1d4d9937fff3",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{3}, {T}: Target creature gets -2/-0 until end of turn.",
+      "abilities": [
+        "activated:3_tap::until_end_of_turn:-2/-0:creature"
+      ]
     },
     {
       "name": "Stasis",
@@ -1166,6 +4181,19 @@
       ]
     },
     {
+      "name": "Storm World",
+      "oracleId": "868f4ab2-a846-4ad0-8720-95fd234dd36b",
+      "manaCost": "{R}",
+      "typeLine": "World Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is 4 minus the number of cards in their hand.",
+      "abilities": [
+        "upkeep:each:damage:below4"
+      ]
+    },
+    {
       "name": "Stream of Life",
       "oracleId": "9eb2912d-2130-49f2-9529-b58fa5a97a15",
       "manaCost": "{X}{G}",
@@ -1191,6 +4219,36 @@
       ]
     },
     {
+      "name": "Sunastian Falconer",
+      "oracleId": "3d6314b5-3ace-4793-9549-7b17db2a735d",
+      "manaCost": "{3}{R}{G}",
+      "typeLine": "Legendary Creature — Human Shaman",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "{T}: Add {C}{C}.",
+      "abilities": [
+        "mana_tap:CC"
+      ]
+    },
+    {
+      "name": "Sunken City",
+      "oracleId": "17841133-c526-42a3-a1d2-a874e9bb7138",
+      "manaCost": "{U}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {U}{U}.\nBlue creatures get +1/+1.",
+      "abilities": [
+        "upkeep_pay_or_sacrifice:{U}{U}",
+        "all_pt:+1/+1:creature blue"
+      ]
+    },
+    {
       "name": "Swamp",
       "oracleId": "56719f6a-1a6c-4c0a-8d21-18f7d7350b68",
       "manaCost": "",
@@ -1210,6 +4268,19 @@
       "oracleText": "Exile target creature. Its controller gains life equal to its power.",
       "abilities": [
         "spell:exile_controller_gains_power::creature"
+      ]
+    },
+    {
+      "name": "Syphon Soul",
+      "oracleId": "d47e55a6-7a16-4ed9-a94b-f1575588ee9e",
+      "manaCost": "{2}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Syphon Soul deals 2 damage to each other player. You gain life equal to the damage dealt this way.",
+      "abilities": [
+        "spell:drain_opponent:2:"
       ]
     },
     {
@@ -1248,6 +4319,20 @@
       ]
     },
     {
+      "name": "The Brute",
+      "oracleId": "99587b7a-cbd0-4ade-b517-50aaf0635fb1",
+      "manaCost": "{1}{R}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +1/+0.\n{R}{R}{R}: Regenerate enchanted creature.",
+      "abilities": [
+        "enchanted_pt:+1/+0",
+        "activated:{R}{R}{R}::regenerate::@enchanted"
+      ]
+    },
+    {
       "name": "The Lady of the Mountain",
       "oracleId": "3ef03975-0f46-43aa-b461-bd3b6f5d4613",
       "manaCost": "{4}{R}{G}",
@@ -1260,6 +4345,33 @@
       "toughness": "5",
       "oracleText": "",
       "abilities": []
+    },
+    {
+      "name": "The Rack",
+      "oracleId": "3d873e1d-4fac-42c4-bb31-77e76099e1ef",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "As this artifact enters, choose an opponent.\nAt the beginning of the chosen player's upkeep, this artifact deals X damage to that player, where X is 3 minus the number of cards in their hand.",
+      "abilities": [
+        "upkeep:opponent:damage:below3"
+      ]
+    },
+    {
+      "name": "Thunder Spirit",
+      "oracleId": "6efad3d6-4886-4b62-a4ff-bc0622f9672a",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Creature — Elemental Spirit",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying, first strike",
+      "abilities": [
+        "flying",
+        "first_strike"
+      ]
     },
     {
       "name": "Time Walk",
@@ -1288,6 +4400,87 @@
       ]
     },
     {
+      "name": "Tivadar's Crusade",
+      "oracleId": "5cf4d98e-f2f4-435b-a633-990b2e654f3a",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy all Goblins.",
+      "abilities": [
+        "spell:destroy_all::goblin"
+      ]
+    },
+    {
+      "name": "Tobias Andrion",
+      "oracleId": "55dfe722-7487-4d25-b90c-e6ad2c82a671",
+      "manaCost": "{3}{W}{U}",
+      "typeLine": "Legendary Creature — Human Advisor",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Tor Wauki",
+      "oracleId": "9439dfa0-daf8-4dac-af32-755fc2984126",
+      "manaCost": "{2}{B}{B}{R}",
+      "typeLine": "Legendary Creature — Human Archer",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "{T}: Tor Wauki deals 2 damage to target attacking or blocking creature.",
+      "abilities": [
+        "activated:tap::damage:2:creature attacking|creature blocking"
+      ]
+    },
+    {
+      "name": "Tormod's Crypt",
+      "oracleId": "1573f7f9-672c-421a-b1ac-3d0d8aea59ca",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}, Sacrifice this artifact: Exile target player's graveyard.",
+      "abilities": [
+        "activated:tap_sacrifice::exile_graveyard::player"
+      ]
+    },
+    {
+      "name": "Torsten Von Ursus",
+      "oracleId": "633b8f22-0384-4f60-ba78-b52c2d82dfde",
+      "manaCost": "{3}{G}{G}{W}",
+      "typeLine": "Legendary Creature — Human Soldier",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Tranquility",
+      "oracleId": "f671e3c3-cd59-4d06-a1af-5d04892cf74d",
+      "manaCost": "{2}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Destroy all enchantments.",
+      "abilities": [
+        "spell:destroy_all::enchantment"
+      ]
+    },
+    {
       "name": "Transmutation",
       "oracleId": "72a75113-4ddf-460d-8d9b-03931c2788da",
       "manaCost": "{1}{B}",
@@ -1301,6 +4494,45 @@
       ]
     },
     {
+      "name": "Tropical Island",
+      "oracleId": "74b7fe23-5d3a-4092-8d78-7c0eba8f6f73",
+      "manaCost": "",
+      "typeLine": "Land — Forest Island",
+      "colors": [],
+      "oracleText": "({T}: Add {G} or {U}.)",
+      "abilities": []
+    },
+    {
+      "name": "Tsunami",
+      "oracleId": "ef2b1565-7b02-4cab-9031-beb1701ee929",
+      "manaCost": "{3}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Destroy all Islands.",
+      "abilities": [
+        "spell:destroy_all::island"
+      ]
+    },
+    {
+      "name": "Tuknir Deathlock",
+      "oracleId": "0b6fa658-a344-4202-866b-e19997e32ff2",
+      "manaCost": "{R}{R}{G}{G}",
+      "typeLine": "Legendary Creature — Human Wizard",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying\n{R}{G}, {T}: Target creature gets +2/+2 until end of turn.",
+      "abilities": [
+        "flying",
+        "activated:{R}{G}_tap::until_end_of_turn:+2/+2:creature"
+      ]
+    },
+    {
       "name": "Tundra",
       "oracleId": "02418479-9455-417f-a6a1-004356faff37",
       "manaCost": "",
@@ -1310,6 +4542,49 @@
       "abilities": []
     },
     {
+      "name": "Tundra Wolves",
+      "oracleId": "2155864e-5788-4e72-a800-e2cf25cf59a7",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Wolf",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)",
+      "abilities": [
+        "first_strike"
+      ]
+    },
+    {
+      "name": "Tunnel",
+      "oracleId": "80559618-9dd9-4987-b3bc-1a1b5537bbc5",
+      "manaCost": "{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy target Wall. It can't be regenerated.",
+      "abilities": [
+        "spell:bury::wall"
+      ]
+    },
+    {
+      "name": "Uncle Istvan",
+      "oracleId": "44e855a4-95f9-4515-a868-a8ad7a2db751",
+      "manaCost": "{1}{B}{B}{B}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "Prevent all damage that would be dealt to this creature by creatures.",
+      "abilities": [
+        "no_damage_from=creature"
+      ]
+    },
+    {
       "name": "Underground Sea",
       "oracleId": "4b22be3a-8ce1-47d1-b82e-6c3ccfb0548b",
       "manaCost": "",
@@ -1317,6 +4592,19 @@
       "colors": [],
       "oracleText": "({T}: Add {U} or {B}.)",
       "abilities": []
+    },
+    {
+      "name": "Undertow",
+      "oracleId": "1dc51112-ee5d-492a-9c79-80ebcad60bc8",
+      "manaCost": "{2}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Creatures with islandwalk can be blocked as though they didn't have islandwalk.",
+      "abilities": [
+        "landwalk_can_be_blocked_island"
+      ]
     },
     {
       "name": "Underworld Dreams",
@@ -1358,6 +4646,83 @@
       ]
     },
     {
+      "name": "Ur-Drago",
+      "oracleId": "537162d5-a2c2-4ad4-9fae-d2ec7a269dcc",
+      "manaCost": "{3}{U}{U}{B}{B}",
+      "typeLine": "Legendary Creature — Elemental",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "First strike\nCreatures with swampwalk can be blocked as though they didn't have swampwalk.",
+      "abilities": [
+        "first_strike",
+        "landwalk_can_be_blocked_swamp"
+      ]
+    },
+    {
+      "name": "Uthden Troll",
+      "oracleId": "d6329dcc-b450-482a-8ee3-45449f7a4b3d",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Troll",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{R}: Regenerate this creature.",
+      "abilities": [
+        "activated:{R}::regenerate::"
+      ]
+    },
+    {
+      "name": "Vaevictis Asmadi",
+      "oracleId": "4d2cc2a8-e08a-420a-8922-c63e39129e23",
+      "manaCost": "{2}{B}{B}{R}{R}{G}{G}",
+      "typeLine": "Legendary Creature — Elder Dragon",
+      "colors": [
+        "B",
+        "G",
+        "R"
+      ],
+      "power": "7",
+      "toughness": "7",
+      "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice Vaevictis Asmadi unless you pay {B}{R}{G}.\n{B}: Vaevictis Asmadi gets +1/+0 until end of turn.\n{R}: Vaevictis Asmadi gets +1/+0 until end of turn.\n{G}: Vaevictis Asmadi gets +1/+0 until end of turn.",
+      "abilities": [
+        "flying",
+        "upkeep_pay_or_sacrifice:{B}{R}{G}",
+        "activated:{B}::until_end_of_turn:+1/+0:",
+        "activated:{R}::until_end_of_turn:+1/+0:",
+        "activated:{G}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Volcanic Island",
+      "oracleId": "c718911c-c955-4eb9-9e16-be4bd49a4e4e",
+      "manaCost": "",
+      "typeLine": "Land — Island Mountain",
+      "colors": [],
+      "oracleText": "({T}: Add {U} or {R}.)",
+      "abilities": []
+    },
+    {
+      "name": "Walking Dead",
+      "oracleId": "5791456c-7b3c-4e93-a6d1-94ab01858816",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Zombie",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{B}: Regenerate this creature.",
+      "abilities": [
+        "activated:{B}::regenerate::"
+      ]
+    },
+    {
       "name": "Wall of Air",
       "oracleId": "b2d3da40-e2f7-4480-9da9-33019d6f4071",
       "manaCost": "{1}{U}{U}",
@@ -1374,6 +4739,84 @@
       ]
     },
     {
+      "name": "Wall of Bone",
+      "oracleId": "8ffe4986-9e09-4421-ad26-296a4c0df9e4",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Skeleton Wall",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "4",
+      "oracleText": "Defender (This creature can't attack.)\n{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+      "abilities": [
+        "defender",
+        "activated:{B}::regenerate::"
+      ]
+    },
+    {
+      "name": "Wall of Brambles",
+      "oracleId": "f8d82a00-c10e-4b9e-9642-d05706900a97",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Plant Wall",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "3",
+      "oracleText": "Defender (This creature can't attack.)\n{G}: Regenerate this creature.",
+      "abilities": [
+        "defender",
+        "activated:{G}::regenerate::"
+      ]
+    },
+    {
+      "name": "Wall of Earth",
+      "oracleId": "1e3e1916-bb82-481e-9b10-225504ef06b3",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "6",
+      "oracleText": "Defender (This creature can't attack.)",
+      "abilities": [
+        "defender"
+      ]
+    },
+    {
+      "name": "Wall of Fire",
+      "oracleId": "f38c8b47-e8e0-4d2f-b1da-d8d986805a48",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "5",
+      "oracleText": "Defender (This creature can't attack.)\n{R}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "defender",
+        "activated:{R}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Wall of Heat",
+      "oracleId": "c7bbfd32-2a6f-44e9-b51e-9b272f48d458",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "6",
+      "oracleText": "Defender (This creature can't attack.)",
+      "abilities": [
+        "defender"
+      ]
+    },
+    {
       "name": "Wall of Ice",
       "oracleId": "1945e165-7636-4727-89ba-3811251ef175",
       "manaCost": "{2}{G}",
@@ -1386,6 +4829,55 @@
       "oracleText": "Defender (This creature can't attack.)",
       "abilities": [
         "defender"
+      ]
+    },
+    {
+      "name": "Wall of Light",
+      "oracleId": "d0c05cad-6e14-4726-b7fc-8f2fc7df7267",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "5",
+      "oracleText": "Defender (This creature can't attack.)\nProtection from black",
+      "abilities": [
+        "defender",
+        "protection_B"
+      ]
+    },
+    {
+      "name": "Wall of Opposition",
+      "oracleId": "30254aa2-2307-4f42-926a-54a416f55f87",
+      "manaCost": "{3}{R}{R}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "6",
+      "oracleText": "Defender (This creature can't attack.)\n{1}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "defender",
+        "activated:1::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Wall of Putrid Flesh",
+      "oracleId": "e31d4be7-cd24-4287-b8ca-66f8612731a6",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Defender (This creature can't attack.)\nProtection from white\nPrevent all damage that would be dealt to this creature by enchanted creatures.",
+      "abilities": [
+        "defender",
+        "protection_W",
+        "no_damage_from=creature enchanted"
       ]
     },
     {
@@ -1434,6 +4926,38 @@
       ]
     },
     {
+      "name": "Wall of Water",
+      "oracleId": "608cc65c-f99a-4ca3-be24-190d2556b411",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "U"
+      ],
+      "power": "0",
+      "toughness": "5",
+      "oracleText": "Defender (This creature can't attack.)\n{U}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "defender",
+        "activated:{U}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Wall of Wonder",
+      "oracleId": "10889b44-d031-413c-a8c4-d6c13c400e01",
+      "manaCost": "{2}{U}{U}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "5",
+      "oracleText": "Defender (This creature can't attack.)\n{2}{U}{U}: This creature gets +4/-4 until end of turn and can attack this turn as though it didn't have defender.",
+      "abilities": [
+        "defender",
+        "activated:{2}{U}{U}::until_end_of_turn:+4/-4;attacks_despite_defender:"
+      ]
+    },
+    {
       "name": "Wall of Wood",
       "oracleId": "aa5e6894-8c97-46f8-a0fd-07c6db51e9a7",
       "manaCost": "{G}",
@@ -1446,6 +4970,19 @@
       "oracleText": "Defender (This creature can't attack.)",
       "abilities": [
         "defender"
+      ]
+    },
+    {
+      "name": "Wanderlust",
+      "oracleId": "73bddfdb-d1fb-4038-b676-201f6b82beb0",
+      "manaCost": "{2}{G}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Enchant creature\nAt the beginning of the upkeep of enchanted creature's controller, this Aura deals 1 damage to that player.",
+      "abilities": [
+        "upkeep:enchanted:damage:1"
       ]
     },
     {
@@ -1464,6 +5001,19 @@
       ]
     },
     {
+      "name": "Warp Artifact",
+      "oracleId": "f4b18451-1f40-48bd-8ca9-eec784ad5dd7",
+      "manaCost": "{B}{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant artifact\nAt the beginning of the upkeep of enchanted artifact's controller, this Aura deals 1 damage to that player.",
+      "abilities": [
+        "upkeep:enchanted:damage:1"
+      ]
+    },
+    {
       "name": "Water Elemental",
       "oracleId": "c470fbe1-0538-46ec-8741-3143f5e78af8",
       "manaCost": "{3}{U}{U}",
@@ -1477,6 +5027,21 @@
       "abilities": []
     },
     {
+      "name": "Water Wurm",
+      "oracleId": "cfa373c4-6e42-4cf3-94a4-841f2824603e",
+      "manaCost": "{U}",
+      "typeLine": "Creature — Wurm",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature gets +0/+1 as long as an opponent controls an Island.",
+      "abilities": [
+        "pt_while:+0/+1:island opponent_controls"
+      ]
+    },
+    {
       "name": "Weakness",
       "oracleId": "f07a24c0-bf3c-4733-9473-c6be3b16950e",
       "manaCost": "{B}",
@@ -1487,6 +5052,31 @@
       "oracleText": "Enchant creature\nEnchanted creature gets -2/-1.",
       "abilities": [
         "enchanted_pt:-2/-1"
+      ]
+    },
+    {
+      "name": "Weakstone",
+      "oracleId": "004584f8-fd89-4a3e-9782-c117dbe1532b",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Attacking creatures get -1/-0.",
+      "abilities": [
+        "all_pt:-1/-0:creature attacking"
+      ]
+    },
+    {
+      "name": "Web",
+      "oracleId": "5aa12aff-db3c-4be5-822b-3afdf536b33e",
+      "manaCost": "{G}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature gets +0/+2 and has reach. (It can block creatures with flying.)",
+      "abilities": [
+        "enchanted_pt:+0/+2",
+        "enchanted_ability:reach"
       ]
     },
     {
@@ -1503,6 +5093,51 @@
       ]
     },
     {
+      "name": "White Knight",
+      "oracleId": "ddb021df-ae4a-4ac1-8353-d0b375761714",
+      "manaCost": "{W}{W}",
+      "typeLine": "Creature — Human Knight",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from black (This creature can't be blocked, targeted, dealt damage, or enchanted by anything black.)",
+      "abilities": [
+        "first_strike",
+        "protection_B"
+      ]
+    },
+    {
+      "name": "White Ward",
+      "oracleId": "860468b3-625a-4663-a5ae-336ae10fc7d0",
+      "manaCost": "{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature has protection from white. This effect doesn't remove this Aura.",
+      "abilities": [
+        "enchanted_ability:protection_W"
+      ]
+    },
+    {
+      "name": "Will-o'-the-Wisp",
+      "oracleId": "8b60fcfe-fb90-4a00-a708-25b59bfc9b5a",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Spirit",
+      "colors": [
+        "B"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+      "abilities": [
+        "flying",
+        "activated:{B}::regenerate::"
+      ]
+    },
+    {
       "name": "Winter Orb",
       "oracleId": "1dcbd583-3388-4b34-a7cd-131648aa6abd",
       "manaCost": "{2}",
@@ -1511,6 +5146,84 @@
       "oracleText": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
       "abilities": [
         "winter_orb"
+      ]
+    },
+    {
+      "name": "Witch Hunter",
+      "oracleId": "5fc1f04a-2c39-4b3a-b62e-6e30c3d8a583",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: This creature deals 1 damage to target player or planeswalker.\n{1}{W}{W}, {T}: Return target creature an opponent controls to its owner's hand.",
+      "abilities": [
+        "activated:tap::damage:1:player",
+        "activated:{1}{W}{W}_tap::return_to_hand::creature opponent_controls"
+      ]
+    },
+    {
+      "name": "Wolverine Pack",
+      "oracleId": "d67d9d82-2786-48fc-8107-11d12c5813d0",
+      "manaCost": "{2}{G}{G}",
+      "typeLine": "Creature — Wolverine",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+      "abilities": [
+        "rampage_2"
+      ]
+    },
+    {
+      "name": "Wrath of God",
+      "oracleId": "34515b16-c9a4-4f98-8c77-416a7a523407",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy all creatures. They can't be regenerated.",
+      "abilities": [
+        "spell:bury_all::creature"
+      ]
+    },
+    {
+      "name": "Wyluli Wolf",
+      "oracleId": "00185f3b-2777-4417-a8e0-4691f41c0ec1",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Wolf",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Target creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:tap::until_end_of_turn:+1/+1:creature",
+        "originally_arabian_nights"
+      ]
+    },
+    {
+      "name": "Xira Arien",
+      "oracleId": "4a6e367c-7bc9-44a3-8ede-f2d0651abad3",
+      "manaCost": "{B}{R}{G}",
+      "typeLine": "Legendary Creature — Insect Wizard",
+      "colors": [
+        "B",
+        "G",
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Flying\n{B}{R}{G}, {T}: Target player draws a card.",
+      "abilities": [
+        "flying",
+        "activated:{B}{R}{G}_tap::draw:1:player"
       ]
     },
     {
@@ -1524,6 +5237,38 @@
       "oracleText": "Vigilance",
       "abilities": [
         "vigilance"
+      ]
+    },
+    {
+      "name": "Zephyr Falcon",
+      "oracleId": "b5e44bd6-0b67-4770-868d-c46af5b6a42f",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Bird",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying, vigilance",
+      "abilities": [
+        "flying",
+        "vigilance"
+      ]
+    },
+    {
+      "name": "Zombie Master",
+      "oracleId": "5446c92f-ff22-4e9b-a2f6-e64c8560c1e0",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Zombie",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "3",
+      "oracleText": "Other Zombie creatures have swampwalk. (They can't be blocked as long as defending player controls a Swamp.)\nOther Zombies have \"{B}: Regenerate this permanent.\"",
+      "abilities": [
+        "all_ability:landwalk_swamp:creature zombie another",
+        "all_ability:activated:{B}::regenerate:::zombie another"
       ]
     }
   ]

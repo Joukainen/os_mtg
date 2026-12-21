@@ -28,6 +28,19 @@ final class TriggeredAbilities {
     static final String AGAINST_ARABIAN_NIGHTS = "against_arabian_nights";
     /** Not an ability: marks a card with a name originally printed in the Arabian Nights expansion. */
     static final String ARABIAN_NIGHTS = "originally_arabian_nights";
+    /**
+     * {@code upkeep:<whose>:<damage or gain>:<amount>}: something happens to the player whose upkeep it is. Whose is
+     * {@code you}, {@code opponent}, {@code each} or {@code enchanted}, the controller of the enchanted permanent. The amount is
+     * a number, {@code above<number>} or {@code below<number>} for the difference from the cards in their hand, or
+     * {@code count=<filter>} for the permanents they control.
+     */
+    private static final String UPKEEP = "upkeep:";
+    /** "When you control no" permanent that matches the filter after the colon, "sacrifice this." */
+    private static final String SACRIFICE_WITHOUT = "sacrifice_without:";
+    /** "When you control a" permanent that matches the filter after the colon, "sacrifice this." */
+    private static final String SACRIFICE_WITH = "sacrifice_with:";
+    /** With a number after it: "Whenever this becomes blocked, it gets +N/+N for each creature blocking it beyond the first." */
+    private static final String RAMPAGE = "rampage_";
     private static final String DELAYED_MANA = "delayed_mana:";
 
     private TriggeredAbilities() {}
@@ -48,6 +61,15 @@ final class TriggeredAbilities {
                 case SPELL_RESOLVED -> withAbility(state, ENTERS_TAP_ENCHANTED)
                         .filter(card -> card.instanceId().equals(event.cardInstanceId()))
                         .forEach(card -> triggers.add(trigger(card, ENTERS_TAP_ENCHANTED, List.of())));
+                // Only the first of several blockers is counted here, because the attacker becomes blocked once.
+                case BLOCKER_DECLARED -> {
+                    if (events.stream().filter(other -> other.type() == EventType.BLOCKER_DECLARED
+                            && other.targetId().equals(event.targetId())).findFirst().orElseThrow() == event) {
+                        CardInstance attacker = state.cardInstances().get(event.targetId());
+                        definition(state, attacker).abilities().stream().filter(key -> key.startsWith(RAMPAGE))
+                                .forEach(key -> triggers.add(trigger(attacker, key, List.of())));
+                    }
+                }
                 default -> { }
             }
         }
@@ -55,7 +77,18 @@ final class TriggeredAbilities {
     }
 
     /** Triggers caused by how the table looks. Such an ability does not trigger again while it is on the stack (CR 603.8). */
-    static List<StackObject> forState(GameState state) {
+    static List<StackObject> forState(GameState state, DerivedGameState derived) {
+        List<StackObject> triggers = new ArrayList<>(againstArabianNights(state));
+        onBattlefield(state).forEach(card -> definition(state, card).abilities().stream()
+                .filter(key -> key.startsWith(SACRIFICE_WITHOUT) || key.startsWith(SACRIFICE_WITH))
+                .filter(key -> CombatEngine.controls(state, derived, card.controllerId(), key.substring(key.indexOf(':') + 1))
+                        == key.startsWith(SACRIFICE_WITH))
+                .filter(key -> state.stack().stream().noneMatch(object -> key.equals(object.abilityKey()) && card.matches(object.source().object())))
+                .forEach(key -> triggers.add(trigger(card, key, List.of()))));
+        return triggers;
+    }
+
+    private static List<StackObject> againstArabianNights(GameState state) {
         return withAbility(state, AGAINST_ARABIAN_NIGHTS)
                 .filter(bottle -> withAbility(state, ARABIAN_NIGHTS).anyMatch(card -> isOther(card, bottle.instanceId())))
                 .filter(bottle -> state.stack().stream().noneMatch(object -> AGAINST_ARABIAN_NIGHTS.equals(object.abilityKey())
@@ -63,7 +96,10 @@ final class TriggeredAbilities {
                 .map(bottle -> trigger(bottle, AGAINST_ARABIAN_NIGHTS, List.of())).toList();
     }
 
-    static boolean isStateTrigger(StackObject trigger) { return AGAINST_ARABIAN_NIGHTS.equals(trigger.abilityKey()); }
+    static boolean isStateTrigger(StackObject trigger) {
+        String key = trigger.abilityKey();
+        return AGAINST_ARABIAN_NIGHTS.equals(key) || key.startsWith(SACRIFICE_WITHOUT) || key.startsWith(SACRIFICE_WITH);
+    }
 
     /** Whether City in a Bottle keeps this card from being cast or played. */
     static boolean isForbidden(GameState state, CardDefinition card) {
@@ -99,6 +135,14 @@ final class TriggeredAbilities {
                                 .filter(creature -> creature.controllerId().equals(active)).isPresent()) {
                     triggers.add(trigger(card, key, List.of()));
                 }
+                if (key.startsWith(UPKEEP) && switch (key.split(":")[1]) {
+                    case "you" -> own;
+                    case "opponent" -> !own;
+                    case "enchanted" -> enchanted(state, card).filter(permanent -> permanent.controllerId().equals(active)).isPresent();
+                    default -> true;
+                }) {
+                    triggers.add(trigger(card, key, List.of()));
+                }
                 if (key.equals(UPKEEP_DESTROY_CHOSEN_CREATURE) && chosen != null) {
                     triggers.add(trigger(card, key, List.of(upkeepTarget(state, derived, chosen).orElseThrow())));
                 }
@@ -108,7 +152,8 @@ final class TriggeredAbilities {
     }
 
     private static Optional<TargetReference> upkeepTarget(GameState state, DerivedGameState derived, UUID id) {
-        return Targets.find("creature nonartifact you_control", state.activePlayerId(), state, derived, id);
+        UUID source = withAbility(state, UPKEEP_DESTROY_CHOSEN_CREATURE).findFirst().map(CardInstance::instanceId).orElse(id);
+        return Targets.find("creature nonartifact you_control", state.activePlayerId(), source, state, derived, id);
     }
 
     /** The permanent an Aura is attached to now, if both are still there. */
@@ -124,7 +169,8 @@ final class TriggeredAbilities {
 
     static boolean resolves(String key) {
         return Set.of(DAMAGE_WHEN_OPPONENT_DRAWS, DAMAGE_WHEN_TAPPED, UPKEEP_DAMAGE_ABOVE_FOUR_CARDS, UPKEEP_DESTROY_CHOSEN_CREATURE,
-                ENTERS_TAP_ENCHANTED, AGAINST_ARABIAN_NIGHTS).contains(key) || key.startsWith(DELAYED_MANA);
+                ENTERS_TAP_ENCHANTED, AGAINST_ARABIAN_NIGHTS).contains(key)
+                || Stream.of(DELAYED_MANA, UPKEEP, SACRIFICE_WITHOUT, SACRIFICE_WITH, RAMPAGE).anyMatch(key::startsWith);
     }
 
     static GameState resolve(GameState state, DerivedGameState derived, StackObject trigger, List<EngineEvent> events) {
@@ -132,6 +178,18 @@ final class TriggeredAbilities {
         // With two players, the opponent who drew is always the other player.
         PlayerId opponent = state.players().keySet().stream().filter(id -> !id.equals(controller)).findFirst().orElseThrow();
         CardInstance source = state.cardInstances().get(trigger.sourceCardInstanceId());
+        String key = trigger.abilityKey();
+        boolean present = source.matches(trigger.source().object());
+        if (key.startsWith(UPKEEP)) return upkeep(state, derived, trigger, key.split(":", 4), events);
+        if (key.startsWith(SACRIFICE_WITHOUT) || key.startsWith(SACRIFICE_WITH)) {
+            return present ? Zones.move(state, source.instanceId(), Zone.GRAVEYARD, null, state.stack()) : state;
+        }
+        if (key.startsWith(RAMPAGE)) {
+            int beyondFirst = state.combat() == null ? 0 : state.combat().blockersOf(source.objectReference()).size() - 1;
+            int bonus = Integer.parseInt(key.substring(RAMPAGE.length())) * beyondFirst;
+            return !present || bonus <= 0 ? state
+                    : TemporaryEffects.add(state, "+" + bonus + "/+" + bonus, 0, Set.of(source.objectReference()));
+        }
         return switch (trigger.abilityKey()) {
             case DAMAGE_WHEN_OPPONENT_DRAWS -> damage(state, trigger, opponent, 1, events);
             case DAMAGE_WHEN_TAPPED -> damage(state, trigger, controller, 1, events);
@@ -140,7 +198,7 @@ final class TriggeredAbilities {
             case UPKEEP_DESTROY_CHOSEN_CREATURE -> {
                 TargetReference target = trigger.targets().getFirst();
                 yield Targets.unchanged(target, upkeepTarget(state, derived, target.targetId()))
-                        ? Zones.move(state, target.targetId(), Zone.GRAVEYARD, null, state.stack()) : state;
+                        ? Destruction.destroy(state, target.targetId()) : state;
             }
             case ENTERS_TAP_ENCHANTED -> source.matches(trigger.source().object())
                     ? enchanted(state, source).map(creature -> withCard(state, creature.withTapped(true))).orElse(state) : state;
@@ -158,6 +216,18 @@ final class TriggeredAbilities {
                 yield withPlayer(state, player.withManaPool(player.manaPool().plus(ManaPool.of("C".repeat(amount)))));
             }
         };
+    }
+
+    private static GameState upkeep(GameState state, DerivedGameState derived, StackObject trigger, String[] parts, List<EngineEvent> events) {
+        PlayerState player = state.players().get(state.activePlayerId());
+        String text = parts[3];
+        int amount = text.startsWith("above") ? player.hand().size() - Integer.parseInt(text.substring(5))
+                : text.startsWith("below") ? Integer.parseInt(text.substring(5)) - player.hand().size()
+                : text.startsWith("count=") ? (int) player.battlefield().stream().filter(id -> Targets.matches(text.substring(6),
+                        player.id(), trigger.sourceCardInstanceId(), state, id, derived.characteristics(id))).count()
+                : Integer.parseInt(text);
+        if (parts[2].equals("damage")) return damage(state, trigger, player.id(), amount, events);
+        return amount <= 0 ? state : withPlayer(state, player.withLifeTotal(player.lifeTotal() + amount));
     }
 
     private static GameState damage(GameState state, StackObject trigger, PlayerId recipient, int amount, List<EngineEvent> events) {

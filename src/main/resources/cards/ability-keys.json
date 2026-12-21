@@ -402,5 +402,696 @@
     "abilities": [
       "activated:1_tap::flip_orb::"
     ]
+  },
+  {
+    "name": "Acid Rain",
+    "oracleText": "Destroy all Forests.",
+    "abilities": [
+      "spell:destroy_all::forest"
+    ]
+  },
+  {
+    "name": "Aladdin's Ring",
+    "oracleText": "{8}, {T}: This artifact deals 4 damage to any target.",
+    "abilities": [
+      "activated:8_tap::damage:4:any",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Animate Wall",
+    "oracleText": "Enchant Wall\nEnchanted Wall can attack as though it didn't have defender.",
+    "abilities": [
+      "enchanted_ability:attacks_despite_defender"
+    ]
+  },
+  {
+    "name": "Armageddon",
+    "oracleText": "Destroy all lands.",
+    "abilities": [
+      "spell:destroy_all::land"
+    ]
+  },
+  {
+    "name": "Artifact Blast",
+    "oracleText": "Counter target artifact spell.",
+    "abilities": [
+      "spell:counter::spell artifact"
+    ]
+  },
+  {
+    "name": "Bad Moon",
+    "oracleText": "Black creatures get +1/+1.",
+    "abilities": [
+      "all_pt:+1/+1:creature black"
+    ]
+  },
+  {
+    "name": "Black Ward",
+    "oracleText": "Enchant creature\nEnchanted creature has protection from black. This effect doesn't remove this Aura.",
+    "abilities": [
+      "enchanted_ability:protection_B"
+    ]
+  },
+  {
+    "name": "Blessing",
+    "oracleText": "Enchant creature\n{W}: Enchanted creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:{W}::until_end_of_turn:+1/+1:@enchanted"
+    ]
+  },
+  {
+    "name": "Blue Elemental Blast",
+    "oracleText": "Choose one —\n• Counter target red spell.\n• Destroy target red permanent.",
+    "abilities": [
+      "spell:counter_or_destroy::spell red|permanent red"
+    ]
+  },
+  {
+    "name": "Blue Ward",
+    "oracleText": "Enchant creature\nEnchanted creature has protection from blue. This effect doesn't remove this Aura.",
+    "abilities": [
+      "enchanted_ability:protection_U"
+    ]
+  },
+  {
+    "name": "Bone Flute",
+    "oracleText": "{2}, {T}: All creatures get -1/-0 until end of turn.",
+    "abilities": [
+      "activated:2_tap::until_end_of_turn_all:-1/-0:creature"
+    ]
+  },
+  {
+    "name": "Book of Rass",
+    "oracleText": "{2}, Pay 2 life: Draw a card.",
+    "abilities": [
+      "activated:2_life2::draw:1:"
+    ]
+  },
+  {
+    "name": "Burrowing",
+    "oracleText": "Enchant creature\nEnchanted creature has mountainwalk. (It can't be blocked as long as defending player controls a Mountain.)",
+    "abilities": [
+      "enchanted_ability:landwalk_mountain"
+    ]
+  },
+  {
+    "name": "Castle",
+    "oracleText": "Untapped creatures you control get +0/+2.",
+    "abilities": [
+      "all_pt:+0/+2:creature untapped you_control"
+    ]
+  },
+  {
+    "name": "Cleanse",
+    "oracleText": "Destroy all black creatures.",
+    "abilities": [
+      "spell:destroy_all::creature black"
+    ]
+  },
+  {
+    "name": "Concordant Crossroads",
+    "oracleText": "All creatures have haste.",
+    "abilities": [
+      "all_ability:haste:creature"
+    ]
+  },
+  {
+    "name": "Copper Tablet",
+    "oracleText": "At the beginning of each player's upkeep, this artifact deals 1 damage to that player.",
+    "abilities": [
+      "upkeep:each:damage:1"
+    ]
+  },
+  {
+    "name": "Crevasse",
+    "oracleText": "Creatures with mountainwalk can be blocked as though they didn't have mountainwalk.",
+    "abilities": [
+      "landwalk_can_be_blocked_mountain"
+    ]
+  },
+  {
+    "name": "Crumble",
+    "oracleText": "Destroy target artifact. It can't be regenerated. That artifact's controller gains life equal to its mana value.",
+    "abilities": [
+      "spell:bury_controller_gains_mana_value::artifact"
+    ]
+  },
+  {
+    "name": "Crusade",
+    "oracleText": "White creatures get +1/+1.",
+    "abilities": [
+      "all_pt:+1/+1:creature white"
+    ]
+  },
+  {
+    "name": "Cursed Land",
+    "oracleText": "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, this Aura deals 1 damage to that player.",
+    "abilities": [
+      "upkeep:enchanted:damage:1"
+    ]
+  },
+  {
+    "name": "Darkness",
+    "oracleText": "Prevent all combat damage that would be dealt this turn.",
+    "abilities": [
+      "spell:prevent_all_combat_damage::"
+    ]
+  },
+  {
+    "name": "Deadfall",
+    "oracleText": "Creatures with forestwalk can be blocked as though they didn't have forestwalk.",
+    "abilities": [
+      "landwalk_can_be_blocked_forest"
+    ]
+  },
+  {
+    "name": "Death Ward",
+    "oracleText": "Regenerate target creature.",
+    "abilities": [
+      "spell:regenerate::creature"
+    ]
+  },
+  {
+    "name": "Deathgrip",
+    "oracleText": "{B}{B}: Counter target green spell.",
+    "abilities": [
+      "activated:{B}{B}::counter::spell green"
+    ]
+  },
+  {
+    "name": "Divine Offering",
+    "oracleText": "Destroy target artifact. You gain life equal to its mana value.",
+    "abilities": [
+      "spell:destroy_and_gain_mana_value::artifact"
+    ]
+  },
+  {
+    "name": "Earthquake",
+    "oracleText": "Earthquake deals X damage to each creature without flying and each player.",
+    "abilities": [
+      "spell:damage_all_and_players:X:creature nonflying"
+    ]
+  },
+  {
+    "name": "Elephant Graveyard",
+    "oracleText": "{T}: Add {C}.\n{T}: Regenerate target Elephant.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:tap::regenerate::elephant",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Eternal Warrior",
+    "oracleText": "Enchant creature\nEnchanted creature has vigilance.",
+    "abilities": [
+      "enchanted_ability:vigilance"
+    ]
+  },
+  {
+    "name": "Fear",
+    "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature has fear. (It can't be blocked except by artifact creatures and/or black creatures.)",
+    "abilities": [
+      "enchanted_ability:fear"
+    ]
+  },
+  {
+    "name": "Feedback",
+    "oracleText": "Enchant enchantment\nAt the beginning of the upkeep of enchanted enchantment's controller, this Aura deals 1 damage to that player.",
+    "abilities": [
+      "upkeep:enchanted:damage:1"
+    ]
+  },
+  {
+    "name": "Firebreathing",
+    "oracleText": "Enchant creature\n{R}: Enchanted creature gets +1/+0 until end of turn.",
+    "abilities": [
+      "activated:{R}::until_end_of_turn:+1/+0:@enchanted"
+    ]
+  },
+  {
+    "name": "Fishliver Oil",
+    "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature has islandwalk. (It can't be blocked as long as defending player controls an Island.)",
+    "abilities": [
+      "enchanted_ability:landwalk_island",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Fissure",
+    "oracleText": "Destroy target creature or land. It can't be regenerated.",
+    "abilities": [
+      "spell:bury::creature|land"
+    ]
+  },
+  {
+    "name": "Flash Counter",
+    "oracleText": "Counter target instant spell.",
+    "abilities": [
+      "spell:counter::spell instant"
+    ]
+  },
+  {
+    "name": "Flashfires",
+    "oracleText": "Destroy all Plains.",
+    "abilities": [
+      "spell:destroy_all::plains"
+    ]
+  },
+  {
+    "name": "Flight",
+    "oracleText": "Enchant creature\nEnchanted creature has flying.",
+    "abilities": [
+      "enchanted_ability:flying"
+    ]
+  },
+  {
+    "name": "Flood",
+    "oracleText": "{U}{U}: Tap target creature without flying.",
+    "abilities": [
+      "activated:{U}{U}::tap::creature nonflying"
+    ]
+  },
+  {
+    "name": "Flying Carpet",
+    "oracleText": "{2}, {T}: Target creature gains flying until end of turn.",
+    "abilities": [
+      "activated:2_tap::until_end_of_turn:flying:creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Fog",
+    "oracleText": "Prevent all combat damage that would be dealt this turn.",
+    "abilities": [
+      "spell:prevent_all_combat_damage::"
+    ]
+  },
+  {
+    "name": "Fountain of Youth",
+    "oracleText": "{2}, {T}: You gain 1 life.",
+    "abilities": [
+      "activated:2_tap::gain_life:1:"
+    ]
+  },
+  {
+    "name": "Giant Strength",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+2.",
+    "abilities": [
+      "enchanted_pt:+2/+2"
+    ]
+  },
+  {
+    "name": "Gravity Sphere",
+    "oracleText": "All creatures lose flying.",
+    "abilities": [
+      "all_lose:flying:creature"
+    ]
+  },
+  {
+    "name": "Great Wall",
+    "oracleText": "Creatures with plainswalk can be blocked as though they didn't have plainswalk.",
+    "abilities": [
+      "landwalk_can_be_blocked_plains"
+    ]
+  },
+  {
+    "name": "Greed",
+    "oracleText": "{B}, Pay 2 life: Draw a card.",
+    "abilities": [
+      "activated:{B}_life2::draw:1:"
+    ]
+  },
+  {
+    "name": "Green Ward",
+    "oracleText": "Enchant creature\nEnchanted creature has protection from green. This effect doesn't remove this Aura.",
+    "abilities": [
+      "enchanted_ability:protection_G"
+    ]
+  },
+  {
+    "name": "Hidden Path",
+    "oracleText": "Green creatures have forestwalk. (They can't be blocked as long as defending player controls a Forest.)",
+    "abilities": [
+      "all_ability:landwalk_forest:creature green"
+    ]
+  },
+  {
+    "name": "Holy Armor",
+    "oracleText": "Enchant creature\nEnchanted creature gets +0/+2.\n{W}: Enchanted creature gets +0/+1 until end of turn.",
+    "abilities": [
+      "enchanted_pt:+0/+2",
+      "activated:{W}::until_end_of_turn:+0/+1:@enchanted"
+    ]
+  },
+  {
+    "name": "Holy Day",
+    "oracleText": "Prevent all combat damage that would be dealt this turn.",
+    "abilities": [
+      "spell:prevent_all_combat_damage::"
+    ]
+  },
+  {
+    "name": "Hurricane",
+    "oracleText": "Hurricane deals X damage to each creature with flying and each player.",
+    "abilities": [
+      "spell:damage_all_and_players:X:creature flying"
+    ]
+  },
+  {
+    "name": "Icy Manipulator",
+    "oracleText": "{1}, {T}: Tap target artifact, creature, or land.",
+    "abilities": [
+      "activated:1_tap::tap::artifact|creature|land"
+    ]
+  },
+  {
+    "name": "Inferno",
+    "oracleText": "Inferno deals 6 damage to each creature and each player.",
+    "abilities": [
+      "spell:damage_all_and_players:6:creature"
+    ]
+  },
+  {
+    "name": "Invisibility",
+    "oracleText": "Enchant creature\nEnchanted creature can't be blocked except by Walls.",
+    "abilities": [
+      "enchanted_ability:blocked_only_by=wall"
+    ]
+  },
+  {
+    "name": "Ivory Tower",
+    "oracleText": "At the beginning of your upkeep, you gain X life, where X is the number of cards in your hand minus 4.",
+    "abilities": [
+      "upkeep:you:gain:above4"
+    ]
+  },
+  {
+    "name": "Jandor's Saddlebags",
+    "oracleText": "{3}, {T}: Untap target creature.",
+    "abilities": [
+      "activated:3_tap::untap::creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Karakas",
+    "oracleText": "{T}: Add {W}.\n{T}: Return target legendary creature to its owner's hand.",
+    "abilities": [
+      "mana_tap:W",
+      "activated:tap::return_to_hand::creature legendary"
+    ]
+  },
+  {
+    "name": "Karma",
+    "oracleText": "At the beginning of each player's upkeep, this enchantment deals damage to that player equal to the number of Swamps they control.",
+    "abilities": [
+      "upkeep:each:damage:count=swamp"
+    ]
+  },
+  {
+    "name": "Lance",
+    "oracleText": "Enchant creature\nEnchanted creature has first strike.",
+    "abilities": [
+      "enchanted_ability:first_strike"
+    ]
+  },
+  {
+    "name": "Lifeforce",
+    "oracleText": "{G}{G}: Counter target black spell.",
+    "abilities": [
+      "activated:{G}{G}::counter::spell black"
+    ]
+  },
+  {
+    "name": "Mightstone",
+    "oracleText": "Attacking creatures get +1/+0.",
+    "abilities": [
+      "all_pt:+1/+0:creature attacking"
+    ]
+  },
+  {
+    "name": "Millstone",
+    "oracleText": "{2}, {T}: Target player mills two cards.",
+    "abilities": [
+      "activated:2_tap::mill:2:player"
+    ]
+  },
+  {
+    "name": "Mind Twist",
+    "oracleText": "Target player discards X cards at random.",
+    "abilities": [
+      "spell:discard_at_random:X:player"
+    ]
+  },
+  {
+    "name": "Moat",
+    "oracleText": "Creatures without flying can't attack.",
+    "abilities": [
+      "cannot_attack=creature nonflying"
+    ]
+  },
+  {
+    "name": "Orcish Oriflamme",
+    "oracleText": "Attacking creatures you control get +1/+0.",
+    "abilities": [
+      "all_pt:+1/+0:creature attacking you_control"
+    ]
+  },
+  {
+    "name": "Psionic Blast",
+    "oracleText": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
+    "abilities": [
+      "spell:damage_and_you:4/2:any"
+    ]
+  },
+  {
+    "name": "Quagmire",
+    "oracleText": "Creatures with swampwalk can be blocked as though they didn't have swampwalk.",
+    "abilities": [
+      "landwalk_can_be_blocked_swamp"
+    ]
+  },
+  {
+    "name": "Raise Dead",
+    "oracleText": "Return target creature card from your graveyard to your hand.",
+    "abilities": [
+      "spell:return_to_hand::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Reconstruction",
+    "oracleText": "Return target artifact card from your graveyard to your hand.",
+    "abilities": [
+      "spell:return_to_hand::card_in_your_graveyard artifact"
+    ]
+  },
+  {
+    "name": "Red Elemental Blast",
+    "oracleText": "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent.",
+    "abilities": [
+      "spell:counter_or_destroy::spell blue|permanent blue"
+    ]
+  },
+  {
+    "name": "Red Ward",
+    "oracleText": "Enchant creature\nEnchanted creature has protection from red. This effect doesn't remove this Aura.",
+    "abilities": [
+      "enchanted_ability:protection_R"
+    ]
+  },
+  {
+    "name": "Regeneration",
+    "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\n{G}: Regenerate enchanted creature. (The next time that creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "abilities": [
+      "activated:{G}::regenerate::@enchanted"
+    ]
+  },
+  {
+    "name": "Remove Soul",
+    "oracleText": "Counter target creature spell.",
+    "abilities": [
+      "spell:counter::spell creature"
+    ]
+  },
+  {
+    "name": "Resurrection",
+    "oracleText": "Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "spell:put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Riptide",
+    "oracleText": "Tap all blue creatures.",
+    "abilities": [
+      "spell:tap_all::creature blue"
+    ]
+  },
+  {
+    "name": "Rod of Ruin",
+    "oracleText": "{3}, {T}: This artifact deals 1 damage to any target.",
+    "abilities": [
+      "activated:3_tap::damage:1:any"
+    ]
+  },
+  {
+    "name": "Sandstorm",
+    "oracleText": "Sandstorm deals 1 damage to each attacking creature.",
+    "abilities": [
+      "spell:damage_all:1:creature attacking",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Seeker",
+    "oracleText": "Enchant creature\nEnchanted creature can't be blocked except by artifact creatures and/or white creatures.",
+    "abilities": [
+      "enchanted_ability:blocked_only_by=creature artifact|creature white"
+    ]
+  },
+  {
+    "name": "Shatterstorm",
+    "oracleText": "Destroy all artifacts. They can't be regenerated.",
+    "abilities": [
+      "spell:bury_all::artifact"
+    ]
+  },
+  {
+    "name": "Skull of Orm",
+    "oracleText": "{5}, {T}: Return target enchantment card from your graveyard to your hand.",
+    "abilities": [
+      "activated:5_tap::return_to_hand::card_in_your_graveyard enchantment"
+    ]
+  },
+  {
+    "name": "Staff of Zegon",
+    "oracleText": "{3}, {T}: Target creature gets -2/-0 until end of turn.",
+    "abilities": [
+      "activated:3_tap::until_end_of_turn:-2/-0:creature"
+    ]
+  },
+  {
+    "name": "Storm World",
+    "oracleText": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is 4 minus the number of cards in their hand.",
+    "abilities": [
+      "upkeep:each:damage:below4"
+    ]
+  },
+  {
+    "name": "Sunken City",
+    "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {U}{U}.\nBlue creatures get +1/+1.",
+    "abilities": [
+      "upkeep_pay_or_sacrifice:{U}{U}",
+      "all_pt:+1/+1:creature blue"
+    ]
+  },
+  {
+    "name": "Syphon Soul",
+    "oracleText": "Syphon Soul deals 2 damage to each other player. You gain life equal to the damage dealt this way.",
+    "abilities": [
+      "spell:drain_opponent:2:"
+    ]
+  },
+  {
+    "name": "The Brute",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+0.\n{R}{R}{R}: Regenerate enchanted creature.",
+    "abilities": [
+      "enchanted_pt:+1/+0",
+      "activated:{R}{R}{R}::regenerate::@enchanted"
+    ]
+  },
+  {
+    "name": "The Rack",
+    "oracleText": "As this artifact enters, choose an opponent.\nAt the beginning of the chosen player's upkeep, this artifact deals X damage to that player, where X is 3 minus the number of cards in their hand.",
+    "abilities": [
+      "upkeep:opponent:damage:below3"
+    ]
+  },
+  {
+    "name": "Tivadar's Crusade",
+    "oracleText": "Destroy all Goblins.",
+    "abilities": [
+      "spell:destroy_all::goblin"
+    ]
+  },
+  {
+    "name": "Tormod's Crypt",
+    "oracleText": "{T}, Sacrifice this artifact: Exile target player's graveyard.",
+    "abilities": [
+      "activated:tap_sacrifice::exile_graveyard::player"
+    ]
+  },
+  {
+    "name": "Tranquility",
+    "oracleText": "Destroy all enchantments.",
+    "abilities": [
+      "spell:destroy_all::enchantment"
+    ]
+  },
+  {
+    "name": "Tsunami",
+    "oracleText": "Destroy all Islands.",
+    "abilities": [
+      "spell:destroy_all::island"
+    ]
+  },
+  {
+    "name": "Tunnel",
+    "oracleText": "Destroy target Wall. It can't be regenerated.",
+    "abilities": [
+      "spell:bury::wall"
+    ]
+  },
+  {
+    "name": "Undertow",
+    "oracleText": "Creatures with islandwalk can be blocked as though they didn't have islandwalk.",
+    "abilities": [
+      "landwalk_can_be_blocked_island"
+    ]
+  },
+  {
+    "name": "Wanderlust",
+    "oracleText": "Enchant creature\nAt the beginning of the upkeep of enchanted creature's controller, this Aura deals 1 damage to that player.",
+    "abilities": [
+      "upkeep:enchanted:damage:1"
+    ]
+  },
+  {
+    "name": "Warp Artifact",
+    "oracleText": "Enchant artifact\nAt the beginning of the upkeep of enchanted artifact's controller, this Aura deals 1 damage to that player.",
+    "abilities": [
+      "upkeep:enchanted:damage:1"
+    ]
+  },
+  {
+    "name": "Weakstone",
+    "oracleText": "Attacking creatures get -1/-0.",
+    "abilities": [
+      "all_pt:-1/-0:creature attacking"
+    ]
+  },
+  {
+    "name": "Web",
+    "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature gets +0/+2 and has reach. (It can block creatures with flying.)",
+    "abilities": [
+      "enchanted_pt:+0/+2",
+      "enchanted_ability:reach"
+    ]
+  },
+  {
+    "name": "White Ward",
+    "oracleText": "Enchant creature\nEnchanted creature has protection from white. This effect doesn't remove this Aura.",
+    "abilities": [
+      "enchanted_ability:protection_W"
+    ]
+  },
+  {
+    "name": "Wrath of God",
+    "oracleText": "Destroy all creatures. They can't be regenerated.",
+    "abilities": [
+      "spell:bury_all::creature"
+    ]
   }
 ]

@@ -336,7 +336,7 @@ public final class RulesSequencer {
     private GameState finishCleanup(GameState state, List<EngineEvent> events) {
         // Damage and "until end of turn" effects end simultaneously, before state-based actions (CR 514.2).
         GameState healed = removeDamage(state).endUntilEndOfTurn();
-        if (!healed.scheduled().noCombatDamage().isEmpty() || healed.scheduled().blackjack() != null) healed = healed.withScheduled(healed.scheduled().endOfTurn());
+        if (!healed.scheduled().equals(healed.scheduled().endOfTurn())) healed = healed.withScheduled(healed.scheduled().endOfTurn());
         Settlement settlement = settle(healed, List.of(), Set.of());
         if (settlement.awaitingChoice() || settlement.state() != healed) {
             return openPriority(settlement, state.activePlayerId(), Set.of(), events);
@@ -410,8 +410,10 @@ public final class RulesSequencer {
     /** CR 117.5: state-based actions until stable, then waiting triggers, repeated. */
     private Settlement settle(GameState state, List<StackObject> waitingTriggers, Set<PlayerId> failedDraws) {
         Deque<StackObject> waiting = new ArrayDeque<>(waitingTriggers);
+        List<CardObjectReference> regenerated = new ArrayList<>();
         try {
-            GameState settled = settler.settle(state, effects, new StateBasedActionContext(failedDraws), null,
+            GameState settled = settler.settle(state, effects, new StateBasedActionContext(failedDraws),
+                    Destruction.replacement(regenerated),
                     choice -> { throw new LegendChoicePending(); },
                     current -> {
                         if (waiting.isEmpty()) return current;
@@ -420,7 +422,7 @@ public final class RulesSequencer {
                         waiting.clear();
                         return current.next(current.players(), current.cardInstances(), stack, current.step(), current.priority());
                     });
-            return new Settlement(settled, false);
+            return new Settlement(Destruction.used(settled, regenerated), false);
         } catch (LegendChoicePending pending) {
             // Triggers come from drawing cards, making mana or a new step, which cannot itself create a legend-rule conflict.
             // Abilities that trigger on the state of the table do so again after the choice.
@@ -437,7 +439,7 @@ public final class RulesSequencer {
                                    Set<PlayerId> failedDraws, List<EngineEvent> events) {
         List<StackObject> triggers = new ArrayList<>(stepTriggers);
         triggers.addAll(TriggeredAbilities.forEvents(state, events));
-        triggers.addAll(TriggeredAbilities.forState(state));
+        triggers.addAll(TriggeredAbilities.forState(state, project(state)));
         triggers.sort(Comparator.comparing(trigger -> !trigger.controllerId().equals(state.activePlayerId())));
         Settlement settlement = settle(rememberSources(state), triggers, failedDraws);
         if (settlement.state().status() == GameStatus.ACTIVE) {

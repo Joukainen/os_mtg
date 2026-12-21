@@ -91,7 +91,7 @@ public final class SpellEngine {
             if (chosen.isEmpty()) throw new GameRuleViolation("This spell requires a target");
             if (chosen.size() > 1 && !dividesDamage(card)) throw new GameRuleViolation("This spell has only one target");
             if (new HashSet<>(chosen).size() != chosen.size()) throw new GameRuleViolation("The targets must be different");
-            targets = chosen.stream().map(id -> findTarget(card, actor, state, derived, id)
+            targets = chosen.stream().map(id -> findTarget(card, request.cardId(), actor, state, derived, id)
                     .orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
         } else if (!chosen.isEmpty()) {
             throw new GameRuleViolation("This spell has no target");
@@ -121,7 +121,7 @@ public final class SpellEngine {
         CardDefinition card = definition(state, cardId);
         // Only targets that are still legal are affected; without any, the spell does not resolve (CR 608.2b).
         StackObject spell = onStack.withTargets(onStack.targets().stream()
-                .filter(target -> Targets.unchanged(target, findTarget(card, controller, state, derived, target.targetId()))).toList());
+                .filter(target -> Targets.unchanged(target, findTarget(card, cardId, controller, state, derived, target.targetId()))).toList());
         if (spell.targets().isEmpty() && !onStack.targets().isEmpty()) {
             return new EngineResult(leaveStack(state, spell, Zone.GRAVEYARD),
                     List.of(event(EventType.SPELL_DID_NOT_RESOLVE, controller, cardId)));
@@ -172,18 +172,19 @@ public final class SpellEngine {
         PlayerState player = state.players().get(actor);
         ManaPool payment = player.manaPool().suggestPayment(ability.manaCost(), 0)
                 .orElseThrow(() -> new GameRuleViolation("There is not enough mana in the mana pool"));
-        if (ability.needsSevenCards() && player.hand().size() != 7) {
-            throw new GameRuleViolation("This ability can only be activated with exactly seven cards in hand");
-        }
+        String unmet = ability.unmetCondition(state, actor);
+        if (unmet != null) throw new GameRuleViolation(unmet);
+        if (player.lifeTotal() < ability.life()) throw new GameRuleViolation("There is not enough life to pay");
         if (!ability.effect().targeted() && targetId != null) throw new GameRuleViolation("This ability has no target");
         if (ability.effect().targeted() && targetId == null) throw new GameRuleViolation("This ability requires a target");
         List<TargetReference> targets = !ability.effect().targeted() ? List.of()
-                : List.of(Targets.find(ability.effect().targetFilter(), actor, state, derived, targetId)
+                : List.of(Targets.find(ability.effect().targetFilter(), actor, permanentId, state, derived, targetId)
                         .orElseThrow(() -> new GameRuleViolation("Illegal target")));
         CardInstance source = ability.tap() ? permanent.withTapped(true) : permanent;
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, actor, source, ability.key(), targets));
-        GameState next = withCard(withPlayer(state, player.withManaPool(player.manaPool().minus(payment))), source);
+        GameState next = withCard(withPlayer(state, player.withManaPool(player.manaPool().minus(payment))
+                .withLifeTotal(player.lifeTotal() - ability.life())), source);
         next = ability.sacrifice() ? Zones.move(next, permanentId, Zone.GRAVEYARD, null, stack)
                 : next.next(next.players(), next.cardInstances(), stack, next.step(), next.priority());
         return new EngineResult(keepPriority(next, actor),
@@ -195,7 +196,7 @@ public final class SpellEngine {
         SpellAbility effect = ActivatedAbility.parse(object.abilityKey()).effect();
         if (effect.targeted()) {
             TargetReference target = object.targets().getFirst();
-            if (!Targets.unchanged(target, Targets.find(effect.targetFilter(), object.controllerId(), state, derived, target.targetId()))) {
+            if (!Targets.unchanged(target, Targets.find(effect.targetFilter(), object.controllerId(), object.sourceCardInstanceId(), state, derived, target.targetId()))) {
                 return new EngineResult(state, List.of());
             }
         }
@@ -275,11 +276,11 @@ public final class SpellEngine {
         PlayerState player = !playerTarget ? null
                 : state.players().get(target == null ? spell.controllerId() : new PlayerId(targetId));
         return switch (ability.operation()) {
-            case DAMAGE -> damage(state, spell, playerTarget ? player.id().value() : targetId, ability.amount(spell.chosenX()), events);
+            case DAMAGE -> damage(state, derived, spell, playerTarget ? player.id().value() : targetId, ability.amount(spell.chosenX()), events);
             case DIVIDED_DAMAGE -> {
                 int each = ability.amount(spell.chosenX()) / spell.targets().size();
                 GameState next = state;
-                for (TargetReference one : spell.targets()) next = damage(next, spell, one.targetId(), each, events);
+                for (TargetReference one : spell.targets()) next = damage(next, derived, spell, one.targetId(), each, events);
                 yield next;
             }
             case UNTAP_AND_PREVENT_COMBAT_DAMAGE -> {
@@ -295,7 +296,74 @@ public final class SpellEngine {
             case GAIN_LIFE -> withPlayer(state, player.withLifeTotal(player.lifeTotal() + ability.amount(spell.chosenX())));
             case ADD_MANA -> withPlayer(state, player.withManaPool(player.manaPool().plus(ManaPool.of(ability.amount()))));
             case DRAW -> draw(state, player.id(), ability.amount(spell.chosenX()), events);
-            case DESTROY -> Zones.move(state, targetId, Zone.GRAVEYARD, null, state.stack());
+            case DAMAGE_AND_YOU -> {
+                String[] amounts = ability.amount().split("/");
+                GameState next = damage(state, derived, spell, targetId, Integer.parseInt(amounts[0]), events);
+                yield damage(next, derived, spell, spell.controllerId().value(), Integer.parseInt(amounts[1]), events);
+            }
+            case DRAIN_OPPONENT -> {
+                int amount = ability.amount(spell.chosenX());
+                PlayerId opponent = turnOrder(state).stream().filter(id -> !id.equals(spell.controllerId())).findFirst().orElseThrow();
+                GameState next = damage(state, derived, spell, opponent.value(), amount, events);
+                PlayerState you = next.players().get(spell.controllerId());
+                yield withPlayer(next, you.withLifeTotal(you.lifeTotal() + amount));
+            }
+            case DAMAGE_ALL, DAMAGE_ALL_AND_PLAYERS -> {
+                GameState next = state;
+                for (CardObjectReference creature : affected(state, derived, spell, ability)) {
+                    next = damage(next, derived, spell, creature.instanceId(), ability.amount(spell.chosenX()), events);
+                }
+                if (ability.operation() == SpellAbility.Operation.DAMAGE_ALL_AND_PLAYERS) {
+                    for (PlayerId id : turnOrder(state)) next = damage(next, derived, spell, id.value(), ability.amount(spell.chosenX()), events);
+                }
+                yield next;
+            }
+            case DESTROY -> Destruction.destroy(state, targetId);
+            case BURY -> Destruction.bury(state, targetId);
+            case DESTROY_ALL -> Destruction.destroyAll(state, affected(state, derived, spell, ability), true);
+            case BURY_ALL -> Destruction.destroyAll(state, affected(state, derived, spell, ability), false);
+            case DESTROY_AND_GAIN_MANA_VALUE, BURY_CONTROLLER_GAINS_MANA_VALUE -> {
+                DerivedCharacteristics permanent = derived.characteristics(targetId);
+                boolean bury = ability.operation() == SpellAbility.Operation.BURY_CONTROLLER_GAINS_MANA_VALUE;
+                GameState next = bury ? Destruction.bury(state, targetId) : Destruction.destroy(state, targetId);
+                PlayerState gains = next.players().get(bury ? permanent.controllerId() : spell.controllerId());
+                yield withPlayer(next, gains.withLifeTotal(gains.lifeTotal() + permanent.manaCost().manaValue()));
+            }
+            case TAP, UNTAP, TAP_ALL, UNTAP_ALL -> {
+                boolean tap = Set.of(SpellAbility.Operation.TAP, SpellAbility.Operation.TAP_ALL).contains(ability.operation());
+                GameState next = state;
+                for (CardObjectReference permanent : affected(state, derived, spell, ability)) {
+                    next = withCard(next, next.cardInstances().get(permanent.instanceId()).withTapped(tap));
+                }
+                yield next;
+            }
+            case REGENERATE -> {
+                Scheduled scheduled = state.scheduled();
+                for (CardObjectReference permanent : affected(state, derived, spell, ability)) scheduled = scheduled.addRegeneration(permanent);
+                yield state.withScheduled(scheduled);
+            }
+            case FORBID_REGENERATION -> state.withScheduled(state.scheduled()
+                    .forbidRegeneration(state.cardInstances().get(targetId).objectReference()));
+            case PREVENT_ALL_COMBAT_DAMAGE -> state.withScheduled(state.scheduled().preventAllCombatDamage());
+            case DISCARD_AT_RANDOM -> {
+                List<UUID> hand = new ArrayList<>(player.hand());
+                Collections.shuffle(hand, random);
+                yield Zones.discard(state, player.id(), hand.subList(0, Math.min(hand.size(), ability.amount(spell.chosenX()))), events);
+            }
+            case MILL -> {
+                List<UUID> top = player.library().subList(0, Math.min(player.library().size(), ability.amount(spell.chosenX())));
+                GameState next = state;
+                for (UUID milled : top) next = Zones.move(next, milled, Zone.GRAVEYARD, null, next.stack());
+                yield next;
+            }
+            case EXILE_GRAVEYARD -> {
+                GameState next = state;
+                for (UUID exiled : player.graveyard()) next = Zones.move(next, exiled, Zone.EXILE, null, next.stack());
+                yield next;
+            }
+            case PUT_ONTO_BATTLEFIELD -> Zones.move(state, targetId, Zone.BATTLEFIELD, spell.controllerId(), state.stack());
+            case COUNTER_OR_DESTROY -> target.targetType().equals("spell")
+                    ? counter(state, targetId, events) : Destruction.destroy(state, targetId);
             case RETURN_TO_HAND -> Zones.move(state, targetId, Zone.HAND, null, state.stack());
             case EXILE_CONTROLLER_GAINS_POWER -> {
                 DerivedCharacteristics creature = derived.characteristics(targetId);
@@ -304,14 +372,11 @@ public final class SpellEngine {
                 int power = creature.power() == null ? 0 : Math.max(0, creature.power());
                 yield withPlayer(exiled, gains.withLifeTotal(gains.lifeTotal() + power));
             }
-            case UNTIL_END_OF_TURN -> TemporaryEffects.add(state, ability.amount(), spell.chosenX(),
-                    Set.of(state.cardInstances().get(targetId).objectReference()));
-            case UNTIL_END_OF_TURN_ALL -> TemporaryEffects.add(state, ability.amount(), spell.chosenX(),
-                    Targets.all(ability.targetFilter(), spell.controllerId(), state, derived));
+            case UNTIL_END_OF_TURN, UNTIL_END_OF_TURN_ALL -> TemporaryEffects.add(state, ability.amount(), spell.chosenX(),
+                    affected(state, derived, spell, ability));
             case COUNTER, COUNTER_THEN_MANA -> {
-                StackObject countered = state.stack().stream().filter(o -> o.objectId().equals(targetId)).findFirst().orElseThrow();
-                events.add(event(EventType.SPELL_COUNTERED, countered.controllerId(), countered.cardInstanceId()));
-                GameState next = leaveStack(state, countered, Zone.GRAVEYARD);
+                StackObject countered = onStack(state, targetId);
+                GameState next = counter(state, targetId, events);
                 if (ability.operation() == SpellAbility.Operation.COUNTER) yield next;
                 int value = definition(state, countered.cardInstanceId()).manaCost().manaValueOnStack(countered.chosenX());
                 yield next.withScheduled(next.scheduled().addMana(
@@ -349,14 +414,44 @@ public final class SpellEngine {
         };
     }
 
+    /** The permanents an effect changes: its target, everything that matches, the source itself, or what the source is attached to. */
+    private static Set<CardObjectReference> affected(GameState state, DerivedGameState derived, StackObject spell, SpellAbility ability) {
+        if (ability.targeted()) return Set.of(state.cardInstances().get(spell.targets().getFirst().targetId()).objectReference());
+        if (!ability.targetFilter().isEmpty() && !ability.targetFilter().equals(SpellAbility.ENCHANTED)) {
+            return Targets.all(ability.targetFilter(), spell.controllerId(), sourceId(spell), state, derived);
+        }
+        CardInstance source = state.cardInstances().get(spell.source().object().instanceId());
+        if (!source.matches(spell.source().object())) return Set.of();
+        if (ability.targetFilter().isEmpty()) return Set.of(source.objectReference());
+        return TriggeredAbilities.enchanted(state, source).map(CardInstance::objectReference).map(Set::of).orElse(Set.of());
+    }
+
+    /** The card that a spell is, or whose ability it is. */
+    private static UUID sourceId(StackObject object) {
+        return object.cardInstanceId() != null ? object.cardInstanceId() : object.sourceCardInstanceId();
+    }
+
+    private static StackObject onStack(GameState state, UUID objectId) {
+        return state.stack().stream().filter(object -> object.objectId().equals(objectId)).findFirst().orElseThrow();
+    }
+
+    private static GameState counter(GameState state, UUID objectId, List<EngineEvent> events) {
+        StackObject countered = onStack(state, objectId);
+        events.add(event(EventType.SPELL_COUNTERED, countered.controllerId(), countered.cardInstanceId()));
+        return leaveStack(state, countered, Zone.GRAVEYARD);
+    }
+
     /** The active player first (CR 101.4). */
     private static List<PlayerId> turnOrder(GameState state) {
         return state.players().keySet().stream().sorted(Comparator.comparing(id -> !id.equals(state.activePlayerId()))).toList();
     }
 
     /** Deals damage to a player or a creature. */
-    private static GameState damage(GameState state, StackObject spell, UUID recipient, int damage, List<EngineEvent> events) {
-        if (damage > 0) events.add(EngineEvent.damage(spell.controllerId().value(), spell.cardInstanceId(), recipient, damage));
+    private static GameState damage(GameState state, DerivedGameState derived, StackObject spell, UUID recipient, int damage,
+                                    List<EngineEvent> events) {
+        UUID source = sourceId(spell);
+        if (damage <= 0 || state.cardInstances().containsKey(recipient) && Protection.preventsDamage(state, derived, source, recipient)) return state;
+        events.add(EngineEvent.damage(spell.controllerId().value(), source, recipient, damage));
         PlayerState player = state.players().get(new PlayerId(recipient));
         if (player != null) return withPlayer(state, player.withLifeTotal(player.lifeTotal() - damage));
         CardInstance creature = state.cardInstances().get(recipient);
@@ -386,11 +481,11 @@ public final class SpellEngine {
         return withCard(state, state.cardInstances().get(auraId).attachTo(enchanted));
     }
 
-    private static Optional<TargetReference> findTarget(CardDefinition card, PlayerId controller, GameState state,
+    private static Optional<TargetReference> findTarget(CardDefinition card, UUID cardId, PlayerId controller, GameState state,
                                                         DerivedGameState derived, UUID id) {
         return isAura(card)
-                ? Targets.findEnchantable(card.oracleText(), controller, state, derived, id)
-                : Targets.find(SpellAbility.of(card.abilities()).orElseThrow().targetFilter(), controller, state, derived, id);
+                ? Targets.findEnchantable(card.oracleText(), controller, cardId, state, derived, id)
+                : Targets.find(SpellAbility.of(card.abilities()).orElseThrow().targetFilter(), controller, cardId, state, derived, id);
     }
 
     private static boolean needsTarget(CardDefinition card) {

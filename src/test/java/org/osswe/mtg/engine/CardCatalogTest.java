@@ -21,6 +21,7 @@ class CardCatalogTest {
     private static final List<String> BASIC_LANDS = List.of("Plains", "Island", "Swamp", "Mountain", "Forest");
     private static final Set<String> KEYS_WITHOUT_ARGUMENTS = Set.of(CombatEngine.FLYING, CombatEngine.REACH,
             CombatEngine.FIRST_STRIKE, CombatEngine.TRAMPLE, CombatEngine.VIGILANCE, CombatEngine.DEFENDER, CombatEngine.HASTE,
+            "fear", "unblockable", "attacks_despite_defender",
             ArtifactRulesEngine.WINTER_ORB, ArtifactRulesEngine.HOWLING_MINE, ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT,
             TriggeredAbilities.DAMAGE_WHEN_OPPONENT_DRAWS, TriggeredAbilities.DAMAGE_WHEN_TAPPED,
             TriggeredAbilities.UPKEEP_DAMAGE_ABOVE_FOUR_CARDS, TriggeredAbilities.UPKEEP_DESTROY_CHOSEN_CREATURE,
@@ -36,7 +37,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(119, CATALOG.all().size());
+        assertEquals(380, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -61,13 +62,29 @@ class CardCatalogTest {
     void everyAbilityKeyIsKnownToTheEngine() {
         for (CardDefinition card : CATALOG.all()) {
             for (String key : card.abilities()) {
-                assertTrue(KEYS_WITHOUT_ARGUMENTS.contains(key) || key.startsWith("spell:")
+                assertTrue(isKnown(key), card.name() + ": " + key);
+            }
+        }
+    }
+
+    private static boolean isKnown(String key) {
+        String filter = "[a-zA-Z_=<>0-9 |]+", size = "[+-]\\d+/[+-]\\d+";
+        String word = key.split("[:=]")[0], rest = key.substring(Math.min(key.length(), word.length() + 1));
+        return switch (word) {
+            case "enchanted_ability" -> isKnown(rest);
+            case "all_ability", "all_lose" -> isKnown(rest.substring(0, rest.lastIndexOf(':'))) && rest.substring(rest.lastIndexOf(':') + 1).matches(filter);
+            case "all_pt", "pt_while" -> rest.matches(size + ":" + filter);
+            case "count_pt" -> rest.matches("(\\d+\\+)?[n0-9]/(\\d+\\+)?n:" + filter);
+            case "upkeep" -> rest.matches("(you|opponent|each|enchanted):(damage|gain):(\\d+|(above|below)\\d+|count=" + filter + ")");
+            case "sacrifice_with", "sacrifice_without", "attack_needs", "cannot_attack", "cannot_block", "blocked_only_by", "not_blocked_by",
+                 "no_damage_from" -> rest.matches(filter);
+            default -> key.matches("rampage_\\d|protection_[WUBRG]|landwalk_(can_be_blocked_)?(plains|island|swamp|mountain|forest|desert|legendary)")
+                        || KEYS_WITHOUT_ARGUMENTS.contains(key) || SpellAbility.of(Set.of(key)).isPresent()
                         || key.matches("mana_tap(_sacrifice)?:[WUBRGC]+(\\|[WUBRGC]+)*")
                         || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key) != null
                         || TriggeredAbilities.asksForPayment(key) && !ManaCost.parse(key.split(":")[1]).equals(ManaCost.zero())
-                        || key.matches("enchanted_pt:[+-]\\d+/[+-]\\d+"), card.name() + ": " + key);
-            }
-        }
+                        || key.matches("enchanted_pt:" + size);
+        };
     }
 
     @ParameterizedTest
@@ -75,7 +92,23 @@ class CardCatalogTest {
     void everySpellCanBeCastAndResolves(String name) {
         CardDefinition card = CATALOG.find(name).orElseThrow();
         assertTrue(SpellEngine.isSupported(card));
+        int cast = castAtEveryTarget(card, null);
+        // Some spells need a certain spell on the stack.
+        for (String other : List.of("Hill Giant", "Air Elemental", "Terror", "Giant Growth", "Mox Pearl")) {
+            if (cast == 0 && card.typeLine().startsWith("Instant")) cast = castAtEveryTarget(card, other);
+        }
+        assertTrue(cast > 0, "No legal way to cast " + name);
+    }
+
+    /** @param other a spell to cast first in the main phase; null for the declare blockers step, or an empty stack for a sorcery */
+    private int castAtEveryTarget(CardDefinition card, String other) {
+        String name = card.name();
         TestTable t = new TestTable();
+        for (String permanent : List.of("Wall of Swords", "Drudge Skeletons", "Prodigal Sorcerer", "Bad Moon", "Island")) {
+            t.card(t.two, Zone.BATTLEFIELD, CATALOG.find(permanent).orElseThrow());
+        }
+        for (String dead : List.of("Mox Pearl", "Hill Giant")) t.card(t.one, Zone.GRAVEYARD, CATALOG.find(dead).orElseThrow());
+        UUID first = other == null ? null : t.card(t.one, Zone.HAND, CATALOG.find(other).orElseThrow());
         UUID attacker = t.card(t.one, Zone.BATTLEFIELD, CATALOG.find("Grizzly Bears").orElseThrow());
         UUID blocker = t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Hill Giant").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Winter Orb").orElseThrow());
@@ -86,7 +119,13 @@ class CardCatalogTest {
         t.library(t.one, 10);
         t.library(t.two, 10);
         GameState state = pass(pass(sequencer.start(t.state(1, GameStep.UNTAP)).state()));
-        if (card.typeLine().startsWith("Instant")) {
+        if (first != null) {
+            state = withMana(state, t.one);
+            var definition = CATALOG.find(other).orElseThrow();
+            ManaPool cost = state.players().get(t.one).manaPool().suggestPayment(definition.manaCost(), 0).orElseThrow();
+            UUID target = definition.typeLine().startsWith("Instant") ? attacker : null;
+            state = sequencer.castSpell(state, t.one, new CastRequest(first, target, 0, cost)).state();
+        } else if (card.typeLine().startsWith("Instant")) {
             // During combat every kind of target exists: attacking, blocking, and a spell on the stack.
             state = pass(pass(pass(pass(state))));
             state = pass(pass(sequencer.choose(state, t.one, List.of(attacker)).state()));
@@ -112,7 +151,7 @@ class CardCatalogTest {
             }
             assertTrue(resolved.events().stream().anyMatch(e -> e.type() == EventType.SPELL_RESOLVED), name);
         }
-        assertTrue(cast > 0, "No legal way to cast " + name);
+        return cast;
     }
 
     @Test

@@ -48,5 +48,30 @@
     "name": "Underground Sea",
     "oracleText": "({T}: Add {U} or {B}.)",
     "abilities": []
+  },
+  {
+    "name": "Plateau",
+    "oracleText": "({T}: Add {R} or {W}.)",
+    "abilities": []
+  },
+  {
+    "name": "Savannah",
+    "oracleText": "({T}: Add {G} or {W}.)",
+    "abilities": []
+  },
+  {
+    "name": "Scrubland",
+    "oracleText": "({T}: Add {W} or {B}.)",
+    "abilities": []
+  },
+  {
+    "name": "Tropical Island",
+    "oracleText": "({T}: Add {G} or {U}.)",
+    "abilities": []
+  },
+  {
+    "name": "Volcanic Island",
+    "oracleText": "({T}: Add {U} or {R}.)",
+    "abilities": []
   }
 ]

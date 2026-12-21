@@ -13,7 +13,8 @@ import java.util.UUID;
  *
  * <p>A change is one of: {@code <power>/<toughness>} with explicit signs, where a number may be {@code X}
  * ({@code +3/+3}, {@code +X/+0}); {@code switch} for switching power and toughness; or the ability key of a
- * gained keyword ({@code flying}).
+ * gained keyword ({@code flying}), with {@code -} in front of a lost one ({@code -flying}). With {@code =} in front,
+ * power and toughness become exactly those numbers ({@code =0/2}). Several changes have {@code ;} between them.
  */
 final class TemporaryEffects {
     private static final String SWITCH = "switch";
@@ -24,7 +25,9 @@ final class TemporaryEffects {
     static GameState add(GameState state, String change, int chosenX, Set<CardObjectReference> affected) {
         if (affected.isEmpty()) return state;
         // CR 613.7b: the timestamp is the moment the effect is created.
-        return state.addUntilEndOfTurn(effect(change, chosenX, affected, state.revision() + 1));
+        GameState next = state;
+        for (String one : change.split(";")) next = next.addUntilEndOfTurn(effect(one, chosenX, affected, state.revision() + 1));
+        return next;
     }
 
     /**
@@ -52,6 +55,15 @@ final class TemporaryEffects {
         if (change.equals(SWITCH)) {
             return new ContinuousEffect(id, timestamp, Layer.POWER_TOUGHNESS, 4, affected, Set.of(),
                     Operation.SWITCH_POWER_TOUGHNESS, Map.of(), 0, 0, null);
+        }
+        if (change.startsWith("=")) {
+            String[] size = change.substring(1).split("/", -1);
+            return new ContinuousEffect(id, timestamp, Layer.POWER_TOUGHNESS, 2, affected, Set.of(),
+                    Operation.SET_POWER_TOUGHNESS, Map.of("power", size[0], "toughness", size[1]), 0, 0, null);
+        }
+        if (change.startsWith("-") && !change.contains("/")) {
+            return new ContinuousEffect(id, timestamp, Layer.ABILITY, 0, affected, Set.of(),
+                    Operation.REMOVE_ABILITY, Map.of("value", change.substring(1)), 0, 0, null);
         }
         if (change.contains("/")) {
             String[] parts = change.split("/", -1);

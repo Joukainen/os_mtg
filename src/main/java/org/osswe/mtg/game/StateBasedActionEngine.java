@@ -40,7 +40,16 @@ public final class StateBasedActionEngine {
   DerivedCharacteristics auraCharacteristics=derived.characteristics(aura.instanceId());
   DerivedCharacteristics targetCharacteristics=derived.characteristics(target.instanceId());
   if(auraCharacteristics==null||targetCharacteristics==null)return false;
-  return enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics);
+  return enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics)
+   &&auraCharacteristics.colors().stream().map("protection_"::concat).noneMatch(protection->targetCharacteristics.abilities().contains(protection)&&!onlyFrom(state,aura,target,protection));
+ }
+ /** "This effect doesn't remove this Aura": true if nothing else than this Aura gives the protection. */
+ private static boolean onlyFrom(GameState state,CardInstance aura,CardInstance target,String protection){
+  return grants(state,aura,protection)&&!state.cardDefinitions().get(target.cardDefinitionId()).abilities().contains(protection)
+   &&state.cardInstances().values().stream().noneMatch(other->other!=aura&&target.matches(other.attachedTo())&&grants(state,other,protection));
+ }
+ private static boolean grants(GameState state,CardInstance aura,String protection){
+  return state.cardDefinitions().get(aura.cardDefinitionId()).abilities().contains("enchanted_ability:"+protection);
  }
  /** Whether an Aura with this rules text and controller may enchant a permanent with these characteristics (CR 303.4a). */
  public static boolean enchantAllows(String text,PlayerId auraController,DerivedCharacteristics targetCharacteristics){

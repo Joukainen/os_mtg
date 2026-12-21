@@ -88,7 +88,7 @@ final class PausedEffects {
             }
             case ORB_DRAW -> chosen.isEmpty() ? stand(state, events)
                     : advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().draw(player, random))), events);
-            case ORB_HIT -> finishFlip(Zones.move(state, chosen.getFirst(), Zone.GRAVEYARD, null, state.stack()), events);
+            case ORB_HIT -> finishFlip(Destruction.destroy(state, chosen.getFirst()), events);
             case RECALL_DISCARD -> Zones.discard(state, player, chosen, events)
                     .withScheduled(state.scheduled().pause(PauseReason.RECALL_RETURN, player, chosen.size()));
             case RECALL_RETURN -> {

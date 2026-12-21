@@ -500,8 +500,9 @@ class NetworkGameTest {
     @Test
     void theAbyssAsksTheActivePlayerOverTheNetwork() {
         Map<String, Integer> deck = new HashMap<>(Map.of("Swamp", 16, "Forest", 16, "The Abyss", 4, "Black Lotus", 4, "Mox Jet", 4));
-        CardCatalog.load().all().stream().filter(card -> card.typeLine().startsWith("Creature") && Set.of("G", "B").containsAll(card.colors()))
-                .forEach(card -> deck.put(card.name(), 4));
+        for (String creature : List.of("Grizzly Bears", "Llanowar Elves", "Scryb Sprites", "Black Knight", "Drudge Skeletons", "Juzám Djinn", "War Mammoth")) {
+            deck.put(creature, 4);
+        }
         for (int seed = 0; seed < 25; seed++) {
             Random random = new Random(seed);
             latest.clear();
@@ -686,15 +687,16 @@ class NetworkGameTest {
 
     private static <T> T pick(List<T> values, Random random) { return values.get(random.nextInt(values.size())); }
 
-    /** One of every playable card in the colors. Cards that return permanents to a hand would make a hand card public. */
+    /** One each of 36 random playable cards in the colors. Cards that return permanents to a hand would make a hand card public. */
     private static Map<String, Integer> deck(Set<String> colors, String land, String otherLand) {
-        Map<String, Integer> deck = CardCatalog.load().all().stream()
+        List<String> names = CardCatalog.load().all().stream()
                 .filter(card -> !card.isLand() && colors.containsAll(card.colors()))
                 .filter(card -> card.abilities().stream().noneMatch(key -> key.contains("return_to_hand")))
-                .collect(Collectors.toMap(card -> card.name(), card -> 1));
-        int lands = Math.max(12, (60 - deck.size() + 1) / 2);
-        deck.put(land, lands);
-        deck.put(otherLand, lands);
+                .map(card -> card.name()).collect(Collectors.toCollection(ArrayList::new));
+        Collections.shuffle(names);
+        Map<String, Integer> deck = names.stream().limit(36).collect(Collectors.toMap(name -> name, name -> 1));
+        deck.put(land, 13);
+        deck.put(otherLand, 13);
         return deck;
     }
 

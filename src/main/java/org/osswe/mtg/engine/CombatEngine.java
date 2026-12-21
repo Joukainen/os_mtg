@@ -12,8 +12,11 @@ import java.util.stream.Stream;
  * Turn-based actions of the combat phase for a two-player game.
  *
  * <p>Combat abilities are ability keys: {@code flying}, {@code reach}, {@code first_strike}, {@code trample},
- * {@code vigilance}, {@code defender} and {@code haste}. Banding, landwalk, and requirements or costs to attack
- * or block are not supported.
+ * {@code vigilance}, {@code defender}, {@code haste}, {@code fear}, {@code unblockable} and {@code landwalk_<land type>}.
+ * With a filter as in {@link Targets}: {@code blocked_only_by=}, {@code not_blocked_by=} and {@code cannot_block=}.
+ * {@code attack_needs=} is what the defending player must control, {@code cannot_attack=} is on a permanent that stops
+ * all matching creatures, and {@code landwalk_can_be_blocked_<land type>} on one that makes landwalk useless.
+ * Banding, and requirements or costs to attack or block, are not supported.
  */
 final class CombatEngine {
     static final String FLYING = "flying";
@@ -27,9 +30,31 @@ final class CombatEngine {
     /** CR 508.1a, 702.3b, 702.10b. */
     List<UUID> possibleAttackers(GameState state, DerivedGameState derived) {
         return creaturesOf(state, derived, state.activePlayerId())
-                .filter(card -> !card.tapped() && !has(derived, card, DEFENDER))
+                .filter(card -> !card.tapped() && (!has(derived, card, DEFENDER) || has(derived, card, "attacks_despite_defender")))
+                .filter(card -> mayAttack(state, derived, card))
                 .filter(card -> has(derived, card, HASTE) || state.presentSinceControllersTurnBegan(card))
                 .map(CardInstance::instanceId).toList();
+    }
+
+    private static boolean mayAttack(GameState state, DerivedGameState derived, CardInstance creature) {
+        DerivedCharacteristics c = derived.characteristics(creature.instanceId());
+        return arguments(c, "attack_needs=").allMatch(land -> controls(state, derived, defender(state), land))
+                && onBattlefield(state).noneMatch(other -> arguments(derived.characteristics(other.instanceId()), "cannot_attack=")
+                        .anyMatch(filter -> Targets.matches(filter, other.controllerId(), other.instanceId(), state, creature.instanceId(), c)));
+    }
+
+    private static Stream<String> arguments(DerivedCharacteristics c, String prefix) {
+        return c.abilities().stream().filter(key -> key.startsWith(prefix)).map(key -> key.substring(prefix.length()));
+    }
+
+    private static Stream<CardInstance> onBattlefield(GameState state) {
+        return state.cardInstances().values().stream().filter(card -> card.zone() == Zone.BATTLEFIELD);
+    }
+
+    /** Whether the player controls a permanent that matches the filter. */
+    static boolean controls(GameState state, DerivedGameState derived, PlayerId player, String filter) {
+        return state.players().get(player).battlefield().stream()
+                .anyMatch(id -> Targets.matches(filter, player, id, state, id, derived.characteristics(id)));
     }
 
     EngineResult declareAttackers(GameState state, DerivedGameState derived, List<UUID> chosen) {
@@ -49,7 +74,7 @@ final class CombatEngine {
     /** Creatures that could legally block at least one attacker. */
     List<UUID> possibleBlockers(GameState state, DerivedGameState derived) {
         return creaturesOf(state, derived, defender(state))
-                .filter(card -> state.combat().attackers().stream().anyMatch(attacker -> canBlock(derived, card, attacker)))
+                .filter(card -> state.combat().attackers().stream().anyMatch(attacker -> canBlock(state, derived, card, attacker)))
                 .map(CardInstance::instanceId).toList();
     }
 
@@ -61,7 +86,7 @@ final class CombatEngine {
             CardObjectReference attacker = state.combat().attackers().stream()
                     .filter(ref -> ref.instanceId().equals(attackerId)).findFirst()
                     .orElseThrow(() -> new GameRuleViolation("A creature can only block an attacking creature"));
-            if (!possible.contains(blockerId) || !canBlock(derived, state.cardInstances().get(blockerId), attacker)) {
+            if (!possible.contains(blockerId) || !canBlock(state, derived, state.cardInstances().get(blockerId), attacker)) {
                 throw new GameRuleViolation("A chosen creature cannot block that attacker");
             }
             blocks.put(state.cardInstances().get(blockerId).objectReference(), attacker);
@@ -136,7 +161,8 @@ final class CombatEngine {
             }
             events.add(EngineEvent.of(EventType.COMBAT_DAMAGE_DEALT, state.activePlayerId().value(), attacker.instanceId()));
             division.forEach((recipient, amount) -> {
-                if (isPrevented(state, recipient)) return;
+                if (isPrevented(state, recipient) || !recipient.equals(defendingPlayer)
+                        && Protection.preventsDamage(state, derived, attacker.instanceId(), recipient)) return;
                 damage.merge(recipient, amount, Integer::sum);
                 if (amount > 0) events.add(EngineEvent.damage(state.activePlayerId().value(), attacker.instanceId(), recipient, amount));
             });
@@ -144,7 +170,8 @@ final class CombatEngine {
         combat.blocks().forEach((blocker, attacker) -> {
             int power = power(derived, blocker);
             if (!dealsDamageNow(combat, blocker) || power <= 0 || !combat.attackers().contains(attacker)
-                    || isPrevented(state, blocker.instanceId()) || isPrevented(state, attacker.instanceId())) return;
+                    || isPrevented(state, blocker.instanceId()) || isPrevented(state, attacker.instanceId())
+                    || Protection.preventsDamage(state, derived, blocker.instanceId(), attacker.instanceId())) return;
             damage.merge(attacker.instanceId(), power, Integer::sum);
             events.add(EngineEvent.of(EventType.COMBAT_DAMAGE_DEALT, defendingPlayer, blocker.instanceId()));
             events.add(EngineEvent.damage(defendingPlayer, blocker.instanceId(), attacker.instanceId(), power));
@@ -197,7 +224,7 @@ final class CombatEngine {
 
     /** Whether all combat damage dealt to and by this creature is prevented this turn. */
     private static boolean isPrevented(GameState state, UUID creature) {
-        return state.scheduled().noCombatDamage().stream()
+        return state.scheduled().noCombat() || state.scheduled().noCombatDamage().stream()
                 .anyMatch(ref -> ref.instanceId().equals(creature) && state.cardInstances().get(creature).matches(ref));
     }
 
@@ -205,9 +232,21 @@ final class CombatEngine {
         return (combat.damageStep() == DamageStep.FIRST_STRIKE) == combat.firstStrikers().contains(creature);
     }
 
-    static boolean canBlock(DerivedGameState derived, CardInstance blocker, CardObjectReference attacker) {
-        return !blocker.tapped() && (!derived.characteristics(attacker.instanceId()).abilities().contains(FLYING)
-                || has(derived, blocker, FLYING) || has(derived, blocker, REACH));
+    static boolean canBlock(GameState state, DerivedGameState derived, CardInstance blocker, CardObjectReference attacker) {
+        DerivedCharacteristics a = derived.characteristics(attacker.instanceId()), b = derived.characteristics(blocker.instanceId());
+        if (blocker.tapped() || a.abilities().contains("unblockable")) return false;
+        if (a.abilities().contains(FLYING) && !b.abilities().contains(FLYING) && !b.abilities().contains(REACH)) return false;
+        if (a.abilities().contains("fear") && !b.cardTypes().contains("Artifact") && !b.colors().contains("B")) return false;
+        if (Protection.isProtected(a, b.colors())) return false;
+        return arguments(a, "landwalk_").noneMatch(land -> controls(state, derived, defender(state), "land " + land)
+                        && onBattlefield(state).noneMatch(card -> has(derived, card, "landwalk_can_be_blocked_" + land)))
+                && arguments(a, "blocked_only_by=").allMatch(filter -> fits(state, filter, attacker.instanceId(), a, blocker.instanceId(), b))
+                && arguments(a, "not_blocked_by=").noneMatch(filter -> fits(state, filter, attacker.instanceId(), a, blocker.instanceId(), b))
+                && arguments(b, "cannot_block=").noneMatch(filter -> fits(state, filter, blocker.instanceId(), b, attacker.instanceId(), a));
+    }
+
+    private static boolean fits(GameState state, String filter, UUID source, DerivedCharacteristics from, UUID other, DerivedCharacteristics c) {
+        return Targets.matches(filter, from.controllerId(), source, state, other, c);
     }
 
     private static boolean stillFights(GameState state, DerivedGameState derived, CardObjectReference ref, PlayerId controller) {

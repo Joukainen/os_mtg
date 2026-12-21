@@ -129,7 +129,7 @@ public final class LegalChoices {
         Map<UUID, List<UUID>> result = new HashMap<>();
         for (UUID blocker : combat.possibleBlockers(state, derived)) {
             result.put(blocker, state.combat().attackers().stream()
-                    .filter(attacker -> CombatEngine.canBlock(derived, state.cardInstances().get(blocker), attacker))
+                    .filter(attacker -> CombatEngine.canBlock(state, derived, state.cardInstances().get(blocker), attacker))
                     .map(CardObjectReference::instanceId).toList());
         }
         return result;

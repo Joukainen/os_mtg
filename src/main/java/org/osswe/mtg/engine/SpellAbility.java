@@ -11,7 +11,8 @@ import java.util.Set;
  * <p>Ability key: {@code spell:<operation>:<amount>:<target filter>}. The amount may be {@code X}. An empty
  * filter means the spell has no target and affects its controller. See {@link Targets} for filters.
  * Examples: Lightning Bolt {@code spell:damage:3:any}, Terror {@code spell:destroy::creature nonartifact nonblack},
- * Dark Ritual {@code spell:add_mana:BBB:}.
+ * Dark Ritual {@code spell:add_mana:BBB:}. For an ability of a permanent, an effect on a permanent without a filter
+ * affects that permanent itself, and {@code @enchanted} the one it is attached to.
  *
  * <p>{@code until_end_of_turn} changes the target and {@code until_end_of_turn_all} changes everything that matches
  * the filter, without targeting. Their amount is a change as described in {@link TemporaryEffects}. Examples:
@@ -35,6 +36,22 @@ record SpellAbility(Operation operation, String amount, String targetFilter) {
         UNTAP_AND_PREVENT_COMBAT_DAMAGE,
         /** The source becomes a creature until end of turn. The amount is as in {@link TemporaryEffects#becomeCreature}. */
         BECOME_CREATURE,
+        /** Destroys the target, which cannot be regenerated. */
+        BURY,
+        /** Everything that matches the filter, without targeting. */
+        DESTROY_ALL, BURY_ALL, TAP_ALL, UNTAP_ALL, DAMAGE_ALL,
+        /** Damage to each permanent that matches the filter, and to each player. */
+        DAMAGE_ALL_AND_PLAYERS,
+        /** The amount has two numbers: damage to the target, and to the controller. Example: {@code 4/2}. */
+        DAMAGE_AND_YOU,
+        /** Damage to the opponent, and as much life for the controller. */
+        DRAIN_OPPONENT,
+        REGENERATE, FORBID_REGENERATION, TAP, UNTAP, PREVENT_ALL_COMBAT_DAMAGE, DISCARD_AT_RANDOM, MILL, EXILE_GRAVEYARD,
+        /** Puts the target on the battlefield under the controller's control. */
+        PUT_ONTO_BATTLEFIELD,
+        /** Counters a target that is a spell, and destroys one that is a permanent. */
+        COUNTER_OR_DESTROY,
+        DESTROY_AND_GAIN_MANA_VALUE, BURY_CONTROLLER_GAINS_MANA_VALUE,
         /** Resolved by {@link PausedEffects}, because players make choices. */
         BALANCE, RECALL, FLIP_ORB }
 
@@ -51,7 +68,12 @@ record SpellAbility(Operation operation, String amount, String targetFilter) {
         return new SpellAbility(Operation.valueOf(parts[0].toUpperCase(Locale.ROOT)), parts[1], parts[2]);
     }
 
-    boolean targeted() { return !targetFilter.isEmpty() && operation != Operation.UNTIL_END_OF_TURN_ALL; }
+    /** Instead of a filter: the permanent that the source of the ability is attached to. */
+    static final String ENCHANTED = "@enchanted";
+    private static final Set<Operation> WITHOUT_TARGET = Set.of(Operation.UNTIL_END_OF_TURN_ALL, Operation.DESTROY_ALL,
+            Operation.BURY_ALL, Operation.TAP_ALL, Operation.UNTAP_ALL, Operation.DAMAGE_ALL, Operation.DAMAGE_ALL_AND_PLAYERS);
+
+    boolean targeted() { return !targetFilter.isEmpty() && !targetFilter.equals(ENCHANTED) && !WITHOUT_TARGET.contains(operation); }
 
     boolean dividesDamage() { return operation == Operation.DIVIDED_DAMAGE; }
 
