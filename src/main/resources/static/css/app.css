@@ -122,3 +122,13 @@ body { min-height: 100%; }
 /* Live decisions add a second interaction row; allow vertical scrolling on short screens. */
 .app-shell:has(#game:not([hidden])){height:auto;min-height:100dvh;overflow:visible}
 .game-view{min-height:0}
+
+/* Old School live table: reserve vertical room for both battlefields and keep controls explicit. */
+.game-view .table{min-height:520px;display:grid;grid-template-rows:minmax(190px,1fr) auto minmax(190px,1fr);gap:10px;padding:14px 18px}
+.game-view .player-zone{min-height:190px;display:flex;flex-direction:column}
+.game-view .player-zone .card-row{height:auto;min-height:130px;flex:1 1 auto;align-items:center;overflow-x:auto;overflow-y:visible;padding:12px 8px 16px;gap:12px}
+.game-view .middle-rail{margin:0;padding:10px 0}
+.game-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#full-control-button[aria-pressed="true"]{border-color:#b99b5d;color:#f2d99a;background:#554326}
+@media(max-width:900px){.game-view .table{min-height:560px;grid-template-rows:minmax(205px,1fr) auto minmax(205px,1fr);padding:10px;gap:8px}.game-view .player-zone{min-height:205px}.game-view .player-zone .card-row{min-height:145px;justify-content:flex-start}}
+@media(max-width:520px){.game-view .table{min-height:590px;grid-template-rows:minmax(215px,1fr) auto minmax(215px,1fr)}.game-view .player-zone{min-height:215px}.game-controls{gap:5px}.game-controls .decision-button{padding:7px 8px;font-size:10px}}
