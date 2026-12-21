@@ -34,7 +34,7 @@ The engine targets the current Magic Comprehensive Rules, not the historical rul
 - A creature with toughness 0 or less is put into its owner's graveyard (CR 704.5f).
 - A creature with lethal marked damage is destroyed (CR 704.5g), with a replacement-state hook.
 - The legend rule requests a controller choice and puts the other same-name legendary permanents into their owners' graveyards (CR 704.5j).
-- The world rule uses battlefield timestamps and handles ties for oldest timestamp (CR 704.5k).
+- The world rule uses battlefield timestamps and keeps only the newest world permanent; if the newest are tied, none survive (CR 704.5k).
 - An Aura with no current battlefield attachment is put into its owner's graveyard (CR 704.5m).
 - +1/+1 and -1/-1 counters annihilate in equal quantities (CR 704.5q).
 

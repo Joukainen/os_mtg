@@ -29,10 +29,21 @@ public class GameEngine {
         if (state.priority().isOpen()) throw new GameRuleViolation("The normal turn draw occurs before priority is given");
         if (state.normalDrawPerformedThisTurn()) throw new GameRuleViolation("The normal turn draw was already performed");
 
+        return moveTopCardToHand(state, actor, true);
+    }
+
+    /** Draws one card because an effect says so; independent of the normal draw for turn. */
+    public EngineResult drawCard(GameState state, PlayerId actor) {
+        if (state.status() != GameStatus.ACTIVE) throw new GameRuleViolation("The game is not active");
+        return moveTopCardToHand(state, actor, false);
+    }
+
+    private EngineResult moveTopCardToHand(GameState state, PlayerId actor, boolean normalDraw) {
         PlayerState player = requirePlayer(state, actor);
         if (player.library().isEmpty()) {
             EngineEvent event = EngineEvent.of(EngineEvent.EventType.DRAW_FAILED_FROM_EMPTY_LIBRARY, actor.value(), null);
-            return new EngineResult(state.afterNormalDraw(state.players(), state.cardInstances()), List.of(event));
+            return new EngineResult(normalDraw ? state.afterNormalDraw(state.players(), state.cardInstances()) : state,
+                    List.of(event));
         }
 
         UUID cardId = player.library().getFirst();
@@ -49,7 +60,8 @@ public class GameEngine {
                 player.exile(), player.landPlaysThisTurn()));
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
         cards.put(cardId, card.moveTo(Zone.HAND, actor));
-        GameState next = state.afterNormalDraw(players, cards);
+        GameState next = normalDraw ? state.afterNormalDraw(players, cards)
+                : state.next(players, cards, state.stack(), state.step(), state.priority());
         EngineEvent event = EngineEvent.of(EngineEvent.EventType.CARD_DRAWN, actor.value(), cardId);
         return new EngineResult(next, List.of(event));
     }

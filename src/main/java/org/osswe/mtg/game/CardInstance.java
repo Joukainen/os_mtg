@@ -34,6 +34,10 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   if(tapped==newTapped)return this;
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,newTapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token);
  }
+ public CardInstance withMarkedDamage(int newMarkedDamage){
+  if(markedDamage==newMarkedDamage)return this;
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,newMarkedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token);
+ }
  public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
  public CardInstance attachTo(CardObjectReference target,long timestamp){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be attached");

@@ -10,5 +10,6 @@ public record EngineEvent(EventType type, UUID playerId, UUID cardInstanceId) {
     public static EngineEvent of(EventType type, UUID playerId, UUID cardInstanceId) {
         return new EngineEvent(type, playerId, cardInstanceId);
     }
-    public enum EventType { CARD_DRAWN, DRAW_FAILED_FROM_EMPTY_LIBRARY, LAND_PLAYED }
+    public enum EventType { CARD_DRAWN, DRAW_FAILED_FROM_EMPTY_LIBRARY, LAND_PLAYED,
+        STEP_BEGAN, ABILITY_ACTIVATED, ABILITY_TRIGGERED, ABILITY_RESOLVED, CARD_DISCARDED, PLAYER_LOST }
 }

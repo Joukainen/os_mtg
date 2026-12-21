@@ -45,16 +45,29 @@ class ArtifactRulesEngineTest {
         assertEquals(1, engine.howlingMineTriggersAtDrawStep(f.state, f.one));
     }
 
-    @Test void relicBarrierTapsItselfAndTargetArtifact() {
+    @Test void relicBarrierTapsItselfAsCostAndPutsItsAbilityOnTheStack() {
         Fixture f = fixture(GameStep.PRECOMBAT_MAIN, false, false, false, false, false);
-        EngineResult result = engine.activateRelicBarrier(f.state, f.one, f.barrier, f.orb);
+        EngineResult result = engine.activateRelicBarrier(withPriority(f.state, f.one), f.one, f.barrier, f.orb);
         assertTrue(result.state().cardInstances().get(f.barrier).tapped());
-        assertTrue(result.state().cardInstances().get(f.orb).tapped());
+        assertFalse(result.state().cardInstances().get(f.orb).tapped());
+        assertEquals(1, result.state().stack().size());
+        GameState resolved = engine.resolveTapArtifact(result.state(), result.state().stack().getLast());
+        assertTrue(resolved.cardInstances().get(f.orb).tapped());
+    }
+
+    @Test void relicBarrierRequiresPriority() {
+        Fixture f = fixture(GameStep.PRECOMBAT_MAIN, false, false, false, false, false);
+        assertThrows(GameRuleViolation.class, () -> engine.activateRelicBarrier(f.state, f.one, f.barrier, f.orb));
+        assertThrows(GameRuleViolation.class, () -> engine.activateRelicBarrier(withPriority(f.state, f.two), f.one, f.barrier, f.orb));
     }
 
     @Test void relicBarrierRejectsNonArtifactTarget() {
         Fixture f = fixture(GameStep.PRECOMBAT_MAIN, false, false, false, false, false);
-        assertThrows(GameRuleViolation.class, () -> engine.activateRelicBarrier(f.state, f.one, f.barrier, f.landA));
+        assertThrows(GameRuleViolation.class, () -> engine.activateRelicBarrier(withPriority(f.state, f.one), f.one, f.barrier, f.landA));
+    }
+
+    private GameState withPriority(GameState s, PlayerId player) {
+        return s.next(s.players(), s.cardInstances(), s.stack(), s.step(), PriorityState.forPlayer(player));
     }
 
     private GameState replaceTapped(GameState s, UUID id, boolean tapped) {

@@ -12,7 +12,7 @@ The UI supports optional manual stops for each player's own and opponent's steps
 
 The normal draw for turn is a turn-based action, not a spell and not a stack object. The draw happens before the active player receives priority in the draw step. Triggers caused by that draw are collected and put on the stack at the correct checkpoint before priority is given. An opponent cannot remove a draw-trigger source in a priority window between the start of the draw step and the normal draw.
 
-The current foundation records whether the normal draw action has already been performed this turn, but the full trigger checkpoint and turn advancement/reset are future work.
+The current foundation records whether the normal draw action has already been performed this turn, and `RulesSequencer` advances and resets turns. Only Howling Mine triggers are collected so far; general trigger collection is future work.
 
 ## Land play and casting
 

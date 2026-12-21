@@ -1,0 +1,332 @@
+package org.osswe.mtg.engine;
+
+import org.osswe.mtg.game.*;
+
+import java.util.*;
+import java.util.function.Function;
+
+/**
+ * Drives a two-player game from one player decision to the next.
+ *
+ * <p>Every command returns a state in which exactly one of these holds: a player has priority,
+ * {@link #pendingChoice} names a required choice, or the game is over. Pending choices are derived
+ * from the state itself, so a saved state can always be resumed.
+ *
+ * <p>Not supported yet: casting and resolving spells, mana abilities, and declaring attackers. The
+ * declare attackers step therefore always proceeds as if no attackers were declared (CR 508.8).
+ */
+public final class RulesSequencer {
+    public static final int MAXIMUM_HAND_SIZE = 7;
+
+    public enum ChoiceKind { UNTAP_ONE_LAND, DISCARD_TO_HAND_SIZE, LEGEND_RULE }
+
+    /** A choice the player must make before the game continues: pick {@code count} of {@code options}. */
+    public record PendingChoice(ChoiceKind kind, PlayerId playerId, List<UUID> options, int count) {
+        public PendingChoice { options = List.copyOf(options); }
+    }
+
+    private final GameEngine actions = new GameEngine();
+    private final ArtifactRulesEngine artifacts = new ArtifactRulesEngine();
+    private final PriorityRulesEngine priority = new PriorityRulesEngine();
+    private final ContinuousEffectEngine layers = new ContinuousEffectEngine();
+    private final StateBasedActionEngine sbas = new StateBasedActionEngine();
+    private final GameSettler settler = new GameSettler(layers, sbas);
+    private final Function<GameState, List<ContinuousEffect>> effects;
+
+    public RulesSequencer() {
+        this(state -> List.of());
+    }
+
+    public RulesSequencer(Function<GameState, List<ContinuousEffect>> effects) {
+        this.effects = Objects.requireNonNull(effects, "effects are required");
+    }
+
+    /** Starts the turn sequence of a game that is waiting at the beginning of an untap step. */
+    public EngineResult start(GameState state) {
+        requireActive(state);
+        if (state.step() != GameStep.UNTAP || state.priority().isOpen() || !state.stack().isEmpty()) {
+            throw new GameRuleViolation("The sequence starts in an untap step with an empty stack and no priority");
+        }
+        List<EngineEvent> events = new ArrayList<>();
+        return result(beginStep(state, GameStep.UNTAP, events), events);
+    }
+
+    public EngineResult pass(GameState state, PlayerId actor) {
+        PriorityRulesEngine.PassResult passed = priority.pass(state, actor);
+        List<EngineEvent> events = new ArrayList<>();
+        GameState next = switch (passed.outcome()) {
+            case OPPONENT_RECEIVES_PRIORITY -> passed.state();
+            case RESOLVE_TOP_OF_STACK -> resolveTop(passed.state(), events);
+            case ADVANCE_TURN_SEQUENCE -> endStep(passed.state(), events);
+        };
+        return result(next, events);
+    }
+
+    public EngineResult playLand(GameState state, PlayerId actor, UUID cardId) {
+        return afterAction(actions.playLand(state, actor, cardId), actor);
+    }
+
+    public EngineResult activateRelicBarrier(GameState state, PlayerId actor, UUID barrierId, UUID targetId) {
+        return afterAction(artifacts.activateRelicBarrier(state, actor, barrierId, targetId), actor);
+    }
+
+    /** The choice blocking the game, if any. */
+    public Optional<PendingChoice> pendingChoice(GameState state) {
+        if (state.status() != GameStatus.ACTIVE || state.priority().isOpen()) return Optional.empty();
+        PlayerId active = state.activePlayerId();
+        if (state.step() == GameStep.UNTAP) {
+            List<UUID> lands = artifacts.tappedLands(state, active);
+            return artifacts.winterOrbRestricts(state) && lands.size() > 1
+                    ? Optional.of(new PendingChoice(ChoiceKind.UNTAP_ONE_LAND, active, lands, 1))
+                    : Optional.empty();
+        }
+        List<UUID> hand = state.players().get(active).hand();
+        if (state.step() == GameStep.CLEANUP && hand.size() > MAXIMUM_HAND_SIZE) {
+            return Optional.of(new PendingChoice(ChoiceKind.DISCARD_TO_HAND_SIZE, active, hand,
+                    hand.size() - MAXIMUM_HAND_SIZE));
+        }
+        // The active player chooses first when both players have a legend-rule choice (CR 101.4).
+        return legendChoices(state).stream()
+                .min(Comparator.comparing((StateBasedAction.LegendRuleChoiceRequired c) -> !c.controllerId().equals(active))
+                        .thenComparing(StateBasedAction.LegendRuleChoiceRequired::name))
+                .map(c -> new PendingChoice(ChoiceKind.LEGEND_RULE, c.controllerId(),
+                        c.permanents().stream().map(CardObjectReference::instanceId).toList(), 1));
+    }
+
+    /** Answers the pending choice: the land to untap, the cards to discard, or the legend to keep. */
+    public EngineResult choose(GameState state, PlayerId actor, List<UUID> chosen) {
+        PendingChoice choice = pendingChoice(state)
+                .orElseThrow(() -> new GameRuleViolation("No choice is pending"));
+        if (!choice.playerId().equals(actor)) throw new GameRuleViolation("Another player must make this choice");
+        if (chosen == null || chosen.size() != choice.count() || new HashSet<>(chosen).size() != chosen.size()
+                || !choice.options().containsAll(chosen)) {
+            throw new GameRuleViolation("Choose exactly " + choice.count() + " of the listed objects");
+        }
+        List<EngineEvent> events = new ArrayList<>();
+        GameState next = switch (choice.kind()) {
+            case UNTAP_ONE_LAND -> beginStep(artifacts.performUntapStep(state, actor, chosen.getFirst()),
+                    GameStep.UPKEEP, events);
+            case DISCARD_TO_HAND_SIZE -> finishCleanup(discard(state, actor, chosen, events), events);
+            case LEGEND_RULE -> givePriority(keepLegend(state, choice, chosen.getFirst()),
+                    state.activePlayerId(), List.of(), Set.of(), events);
+        };
+        return result(next, events);
+    }
+
+    private EngineResult afterAction(EngineResult action, PlayerId actor) {
+        List<EngineEvent> events = new ArrayList<>(action.events());
+        return result(givePriority(action.state(), actor, List.of(), Set.of(), events), events);
+    }
+
+    /** Enters a step, performs its turn-based actions, and stops at the next player decision. */
+    private GameState beginStep(GameState previous, GameStep step, List<EngineEvent> events) {
+        GameState state = previous.next(previous.players(), previous.cardInstances(), previous.stack(), step,
+                PriorityState.closed());
+        PlayerId active = state.activePlayerId();
+        events.add(EngineEvent.of(EngineEvent.EventType.STEP_BEGAN, active.value(), null));
+        switch (step) {
+            case UNTAP -> {
+                if (pendingChoice(state).isPresent()) return state;
+                List<UUID> lands = artifacts.tappedLands(state, active);
+                UUID onlyLand = artifacts.winterOrbRestricts(state) && !lands.isEmpty() ? lands.getFirst() : null;
+                return beginStep(artifacts.performUntapStep(state, active, onlyLand), GameStep.UPKEEP, events);
+            }
+            case DRAW -> {
+                // The trigger condition is checked as the step begins; the turn draw still happens first (CR 504.1).
+                List<StackObject> triggers = artifacts.howlingMineTriggers(state, active);
+                EngineResult draw = actions.drawForTurn(state, active);
+                events.addAll(draw.events());
+                return givePriority(draw.state(), active, triggers, failedDraws(draw), events);
+            }
+            case CLEANUP -> {
+                return pendingChoice(state).isPresent() ? state : finishCleanup(state, events);
+            }
+            default -> {
+                return givePriority(state, active, List.of(), Set.of(), events);
+            }
+        }
+    }
+
+    private GameState endStep(GameState state, List<EngineEvent> events) {
+        GameState ended = emptyManaPools(state);
+        // After a cleanup step in which players had priority, another cleanup step begins (CR 514.3a).
+        if (state.step() == GameStep.CLEANUP) return beginStep(ended, GameStep.CLEANUP, events);
+        return beginStep(ended, stepAfter(state), events);
+    }
+
+    private static GameStep stepAfter(GameState state) {
+        // CR 103.8a: the player who plays first skips the draw step of their first turn.
+        if (state.step() == GameStep.UPKEEP && state.turnNumber() == 1) return GameStep.PRECOMBAT_MAIN;
+        // CR 508.8: with no attackers, the declare blockers and combat damage steps are skipped.
+        if (state.step() == GameStep.DECLARE_ATTACKERS) return GameStep.END_COMBAT;
+        return GameStep.values()[state.step().ordinal() + 1];
+    }
+
+    /** CR 514.2-514.3a. Players only get priority if a state-based action was performed or is awaiting a choice. */
+    private GameState finishCleanup(GameState state, List<EngineEvent> events) {
+        GameState healed = removeDamage(state);
+        Settlement settlement = settle(healed, List.of(), Set.of());
+        if (settlement.awaitingChoice() || settlement.state() != healed) {
+            return openPriority(settlement, state.activePlayerId(), Set.of(), events);
+        }
+        GameState ended = emptyManaPools(healed);
+        Map<PlayerId, PlayerState> players = new HashMap<>();
+        ended.players().forEach((id, player) -> players.put(id, player.withLandPlays(0)));
+        return beginStep(ended.startNextTurn(opponentOf(ended, ended.activePlayerId()), players), GameStep.UNTAP, events);
+    }
+
+    private GameState resolveTop(GameState state, List<EngineEvent> events) {
+        StackObject top = state.stack().getLast();
+        GameState popped = state.next(state.players(), state.cardInstances(),
+                state.stack().subList(0, state.stack().size() - 1), state.step(), state.priority());
+        PlayerId active = state.activePlayerId();
+        Set<PlayerId> failedDraws = Set.of();
+        GameState resolved;
+        if (ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT.equals(top.abilityKey())) {
+            resolved = artifacts.resolveTapArtifact(popped, top);
+        } else if (ArtifactRulesEngine.HOWLING_MINE.equals(top.abilityKey()) && top.source() != null) {
+            resolved = popped;
+            if (artifacts.howlingMineStillDraws(popped, top)) {
+                // "That player" is the player whose draw step it is.
+                EngineResult draw = actions.drawCard(popped, active);
+                events.addAll(draw.events());
+                failedDraws = failedDraws(draw);
+                resolved = draw.state();
+            }
+        } else {
+            throw new GameRuleViolation("Resolving this stack object is not supported yet: " + top.kind());
+        }
+        events.add(EngineEvent.of(EngineEvent.EventType.ABILITY_RESOLVED, top.controllerId().value(), top.sourceCardInstanceId()));
+        return givePriority(resolved, active, List.of(), failedDraws, events);
+    }
+
+    private record Settlement(GameState state, boolean awaitingChoice) {}
+
+    /** Unwinds settlement when the legend rule needs an answer; it never leaves this class. */
+    private static final class LegendChoicePending extends RuntimeException {
+        LegendChoicePending() { super(null, null, false, false); }
+    }
+
+    /** CR 117.5: state-based actions until stable, then waiting triggers, repeated. */
+    private Settlement settle(GameState state, List<StackObject> waitingTriggers, Set<PlayerId> failedDraws) {
+        Deque<StackObject> waiting = new ArrayDeque<>(waitingTriggers);
+        try {
+            GameState settled = settler.settle(state, effects, new StateBasedActionContext(failedDraws), null,
+                    choice -> { throw new LegendChoicePending(); },
+                    current -> {
+                        if (waiting.isEmpty()) return current;
+                        List<StackObject> stack = new ArrayList<>(current.stack());
+                        stack.addAll(waiting);
+                        waiting.clear();
+                        return current.next(current.players(), current.cardInstances(), stack, current.step(), current.priority());
+                    });
+            return new Settlement(settled, false);
+        } catch (LegendChoicePending pending) {
+            // Triggers only come from the draw step, which cannot itself create a legend-rule conflict.
+            if (!waitingTriggers.isEmpty()) throw new IllegalStateException("Legend-rule choice would lose waiting triggers");
+            return new Settlement(state, true);
+        }
+    }
+
+    private GameState givePriority(GameState state, PlayerId receiver, List<StackObject> triggers,
+                                   Set<PlayerId> failedDraws, List<EngineEvent> events) {
+        Settlement settlement = settle(rememberSources(state), triggers, failedDraws);
+        if (settlement.state().status() == GameStatus.ACTIVE) {
+            triggers.forEach(t -> events.add(EngineEvent.of(EngineEvent.EventType.ABILITY_TRIGGERED,
+                    t.controllerId().value(), t.sourceCardInstanceId())));
+        }
+        return openPriority(settlement, receiver, failedDraws, events);
+    }
+
+    private GameState openPriority(Settlement settlement, PlayerId receiver, Set<PlayerId> failedDraws,
+                                   List<EngineEvent> events) {
+        GameState state = settlement.state();
+        boolean over = state.status() != GameStatus.ACTIVE;
+        if (over) {
+            state.players().values().stream()
+                    .filter(p -> p.lifeTotal() <= 0 || p.poisonCounters() >= 10 || failedDraws.contains(p.id()))
+                    .forEach(p -> events.add(EngineEvent.of(EngineEvent.EventType.PLAYER_LOST, p.id().value(), null)));
+        }
+        return state.next(state.players(), state.cardInstances(), state.stack(), state.step(),
+                over || settlement.awaitingChoice() ? PriorityState.closed() : PriorityState.forPlayer(receiver));
+    }
+
+    /** Records each source's current state so it survives as last known information (CR 608.2h). */
+    private static GameState rememberSources(GameState state) {
+        List<StackObject> stack = state.stack().stream().map(object -> {
+            if (object.source() == null) return object;
+            CardInstance source = state.cardInstances().get(object.source().object().instanceId());
+            boolean present = source != null && source.matches(object.source().object());
+            return !present || source.tapped() == object.source().tapped() ? object
+                    : object.withSource(new StackObject.SourceSnapshot(source.objectReference(), source.tapped()));
+        }).toList();
+        return stack.equals(state.stack()) ? state
+                : state.next(state.players(), state.cardInstances(), stack, state.step(), state.priority());
+    }
+
+    private List<StateBasedAction.LegendRuleChoiceRequired> legendChoices(GameState state) {
+        return sbas.evaluate(state, layers.project(state, effects.apply(state)), StateBasedActionContext.empty()).stream()
+                .filter(StateBasedAction.LegendRuleChoiceRequired.class::isInstance)
+                .map(StateBasedAction.LegendRuleChoiceRequired.class::cast)
+                .toList();
+    }
+
+    private GameState keepLegend(GameState state, PendingChoice choice, UUID kept) {
+        List<StateBasedAction> batch = choice.options().stream()
+                .filter(id -> !id.equals(kept))
+                .<StateBasedAction>map(id -> new StateBasedAction.PutPermanentIntoGraveyard(
+                        state.cardInstances().get(id).objectReference(), "704.5j"))
+                .toList();
+        return sbas.apply(state, batch, null);
+    }
+
+    private static GameState discard(GameState state, PlayerId actor, List<UUID> chosen, List<EngineEvent> events) {
+        PlayerState player = state.players().get(actor);
+        List<UUID> hand = new ArrayList<>(player.hand());
+        List<UUID> graveyard = new ArrayList<>(player.graveyard());
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        for (UUID id : chosen) {
+            hand.remove(id);
+            graveyard.add(id);
+            cards.put(id, cards.get(id).moveTo(Zone.GRAVEYARD, actor));
+            events.add(EngineEvent.of(EngineEvent.EventType.CARD_DISCARDED, actor.value(), id));
+        }
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        players.put(actor, player.withZones(player.library(), hand, player.battlefield(), graveyard,
+                player.exile(), player.landPlaysThisTurn()));
+        return state.next(players, cards, state.stack(), state.step(), state.priority());
+    }
+
+    private static GameState removeDamage(GameState state) {
+        if (state.cardInstances().values().stream().allMatch(c -> c.markedDamage() == 0)) return state;
+        Map<UUID, CardInstance> cards = new HashMap<>();
+        state.cardInstances().forEach((id, card) -> cards.put(id, card.withMarkedDamage(0)));
+        return state.next(state.players(), cards, state.stack(), state.step(), state.priority());
+    }
+
+    private static GameState emptyManaPools(GameState state) {
+        Map<PlayerId, PlayerState> players = new HashMap<>();
+        state.players().forEach((id, player) -> players.put(id, player.withManaPool(ManaPool.empty())));
+        return state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
+    }
+
+    private static Set<PlayerId> failedDraws(EngineResult draw) {
+        Set<PlayerId> failed = new HashSet<>();
+        for (EngineEvent event : draw.events()) {
+            if (event.type() == EngineEvent.EventType.DRAW_FAILED_FROM_EMPTY_LIBRARY) failed.add(new PlayerId(event.playerId()));
+        }
+        return failed;
+    }
+
+    private static PlayerId opponentOf(GameState state, PlayerId player) {
+        return state.players().keySet().stream().filter(id -> !id.equals(player)).findFirst().orElseThrow();
+    }
+
+    private static void requireActive(GameState state) {
+        if (state.status() != GameStatus.ACTIVE) throw new GameRuleViolation("The game is not active");
+    }
+
+    private static EngineResult result(GameState state, List<EngineEvent> events) {
+        return new EngineResult(state, events);
+    }
+}
