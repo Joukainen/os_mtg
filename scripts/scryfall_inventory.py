@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Build an Alpha–The Dark printing inventory from Scryfall's official bulk data.
+
+Only metadata and Scryfall image URIs are written to the repository resource tree.
+Downloaded bulk data and optional image cache remain under ignored data/scryfall/.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import sys
+import time
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SETS = {"lea", "leb", "2ed", "arn", "atq", "3ed", "leg", "drk"}
+BULK_META = "https://api.scryfall.com/bulk-data"
+USER_AGENT = "OS-SWE-MTG-CardInventory/1.0 (local metadata importer)"
+EXCLUDED_LAYOUTS = {"token", "double_faced_token", "emblem", "planar", "scheme", "vanguard", "art_series"}
+
+
+def get_json(url: str):
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return json.load(response)
+
+
+def download_bulk(destination: Path, force: bool) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists() and not force:
+        return destination
+    metadata = get_json(BULK_META)
+    item = next((x for x in metadata.get("data", []) if x.get("type") == "default_cards"), None)
+    if not item:
+        raise RuntimeError("Scryfall bulk-data response has no default_cards entry")
+    uri = item.get("jsonl_download_uri") or item.get("download_uri")
+    if not uri:
+        raise RuntimeError("default_cards entry has no download URI")
+    req = urllib.request.Request(uri, headers={"User-Agent": USER_AGENT, "Accept": "application/gzip, application/json"})
+    with urllib.request.urlopen(req, timeout=180) as response, destination.open("wb") as output:
+        while chunk := response.read(1024 * 1024):
+            output.write(chunk)
+    return destination
+
+
+def iter_cards(path: Path):
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as stream:
+        first = stream.read(1)
+        stream.seek(0)
+        # Scryfall's current JSONL bulk is gzip-compressed; retain compatibility
+        # with an older plain JSON array download.
+        if first == "[":
+            yield from json.load(stream)
+        else:
+            for line_no, line in enumerate(stream, 1):
+                if line.strip():
+                    try:
+                        yield json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise RuntimeError(f"Invalid JSONL at line {line_no}: {exc}") from exc
+
+
+def image_uri(card):
+    images = card.get("image_uris") or {}
+    if images.get("normal"):
+        return images["normal"]
+    for face in card.get("card_faces") or []:
+        uri = (face.get("image_uris") or {}).get("normal")
+        if uri:
+            return uri
+    return None
+
+
+def load_catalog(path: Path):
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = data.get("cards", data if isinstance(data, list) else [])
+    return {row["name"]: row for row in rows}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bulk", type=Path, help="Use an existing Scryfall bulk file instead of downloading")
+    parser.add_argument("--refresh", action="store_true", help="Download a fresh bulk file even if cached")
+    parser.add_argument("--check-images", action="store_true", help="HEAD-check image URLs with a 100 ms delay")
+    args = parser.parse_args()
+
+    raw_dir = ROOT / "data/scryfall/raw"
+    bulk = args.bulk or raw_dir / "default-cards.jsonl.gz"
+    if not args.bulk:
+        download_bulk(bulk, args.refresh)
+    if not bulk.exists():
+        raise SystemExit(f"Bulk file not found: {bulk}")
+
+    counts = Counter()
+    selected = []
+    excluded_layouts = Counter()
+    for card in iter_cards(bulk):
+        set_code = (card.get("set") or "").lower()
+        if set_code not in SETS or card.get("lang") != "en" or "paper" not in (card.get("games") or []):
+            continue
+        layout = card.get("layout") or "unknown"
+        if layout in EXCLUDED_LAYOUTS:
+            excluded_layouts[layout] += 1
+            continue
+        counts[set_code] += 1
+        selected.append({
+            "scryfallId": card.get("id"),
+            "oracleId": card.get("oracle_id"),
+            "name": card.get("name"),
+            "setCode": set_code,
+            "setName": card.get("set_name"),
+            "collectorNumber": card.get("collector_number"),
+            "releasedAt": card.get("released_at"),
+            "language": card.get("lang"),
+            "layout": layout,
+            "manaCost": card.get("mana_cost"),
+            "typeLine": card.get("type_line"),
+            "printedTypeLine": card.get("printed_type_line"),
+            "oracleText": card.get("oracle_text"),
+            "printedText": card.get("printed_text"),
+            "colors": card.get("colors") or [],
+            "power": card.get("power"),
+            "toughness": card.get("toughness"),
+            "artist": card.get("artist"),
+            "imageUri": image_uri(card),
+        })
+
+    selected.sort(key=lambda x: (x["setCode"], x["collectorNumber"] or "", x["name"] or ""))
+    names = {x["name"] for x in selected}
+    oracle_ids = {x["oracleId"] for x in selected if x["oracleId"]}
+    catalog_path = ROOT / "src/main/resources/static/data/card-catalog-preview.json"
+    catalog = load_catalog(catalog_path)
+    catalog_names = set(catalog)
+    missing_in_catalog = sorted(names - catalog_names)
+    catalog_not_in_pool = sorted(catalog_names - names)
+    no_image = [x for x in selected if not x["imageUri"]]
+    report = {
+        "source": "Scryfall default_cards bulk data",
+        "scope": {"sets": sorted(SETS), "language": "en", "game": "paper",
+                  "excludedLayouts": sorted(EXCLUDED_LAYOUTS)},
+        "bulkFile": str(bulk),
+        "countsBySet": {code: counts[code] for code in sorted(SETS)},
+        "printingCount": len(selected),
+        "uniqueNameCount": len(names),
+        "uniqueOracleIdCount": len(oracle_ids),
+        "excludedSpecialLayoutsByType": dict(sorted(excluded_layouts.items())),
+        "missingImageCount": len(no_image),
+        "missingImagePrintings": [{"name": x["name"], "setCode": x["setCode"],
+                                   "collectorNumber": x["collectorNumber"]} for x in no_image],
+        "previewCatalogCount": len(catalog),
+        "inPoolButMissingFromPreviewCatalog": missing_in_catalog,
+        "previewCatalogNotFoundInPool": catalog_not_in_pool,
+        "imageUrlChecks": "not requested",
+    }
+
+    if args.check_images:
+        import urllib.error
+        failures = []
+        checked = 0
+        for row in selected:
+            uri = row["imageUri"]
+            if not uri:
+                continue
+            req = urllib.request.Request(uri, method="HEAD", headers={"User-Agent": USER_AGENT})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as response:
+                    if response.status < 200 or response.status >= 400:
+                        failures.append({"name": row["name"], "setCode": row["setCode"],
+                                         "collectorNumber": row["collectorNumber"], "status": response.status})
+            except (urllib.error.URLError, TimeoutError) as exc:
+                failures.append({"name": row["name"], "setCode": row["setCode"],
+                                 "collectorNumber": row["collectorNumber"], "error": str(exc)})
+            checked += 1
+            time.sleep(0.1)
+        report["imageUrlChecks"] = {"checked": checked, "failures": failures}
+
+    output_dir = ROOT / "src/main/resources/cards"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "printings-alpha-the-dark.json").write_text(
+        json.dumps({"schemaVersion": 1, "printings": selected}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    report_path = ROOT / "docs/card-inventory-report.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(f"\nWrote metadata: {output_dir / 'printings-alpha-the-dark.json'}")
+    print(f"Wrote report:   {report_path}")
+    print("No card image files were downloaded or added to Git.")
+    if no_image or missing_in_catalog or catalog_not_in_pool:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(1)
