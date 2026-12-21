@@ -28,6 +28,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Compile agent and run unit tests
+        run: |
+          python -m py_compile scripts/arena_agent.py
+          python -m unittest discover -s tests -v
+
       - name: Inspect open PRs and CI status
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
