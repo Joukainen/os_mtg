@@ -25,6 +25,7 @@ import java.util.stream.Stream;
  * <li>{@code enters}, {@code leaves}, {@code dies}, {@code to_graveyard}, {@code tapped}, {@code cast}, {@code attacks},
  *     {@code unblocked}, {@code becomes_blocked}, {@code tapped_for_mana} and {@code activated_without_tap} with a filter as in
  *     {@link Targets}
+ * <li>{@code you_cast this}, when the spell itself is cast
  * <li>{@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
  * <li>{@code damages <source> > <recipient>}, {@code blocks <blocker> > <attacker>} and {@code fights <one> > <other>}, where
  *     {@code fights} is blocking or being blocked. A recipient can also be {@code you}, {@code opponent} or {@code player}
@@ -127,7 +128,7 @@ final class TriggeredAbilities {
     /** The condition is checked again when the ability resolves, except for one that triggers on the state of the game. */
     static String conditionWhenResolving(String key) {
         When when = when(key);
-        return when == null || when.event().equals("state") ? "" : when.condition();
+        return when == null || when.event().equals("state") || when.condition().startsWith("~") ? "" : when.condition();
     }
 
     // Noticing what happened
@@ -224,11 +225,19 @@ final class TriggeredAbilities {
                 }
                 case DRAW_FAILED_FROM_EMPTY_LIBRARY -> facts.add(new Fact("failed_draw", player, null, null, 1));
                 case CARD_DISCARDED -> fire("discards", null, null, player, 0);
-                case LAND_PLAYED -> fire("plays_land", card, null, player, 0);
+                case LAND_PLAYED -> {
+                    facts.add(new Fact("played_land", player, reference(card), null, 1));
+                    fire("plays_land", card, null, player, 0);
+                }
                 case SPELL_CAST -> {
                     facts.add(new Fact("cast", player, reference(card), null, 1));
-                    state.stack().stream().filter(object -> card.equals(object.cardInstanceId())).findFirst()
-                            .ifPresent(spell -> fire("cast", card, spell.objectId(), player, derived.characteristics(card).manaCost().manaValueOnStack(spell.chosenX())));
+                    derived.characteristics(card).cardTypes().forEach(type -> facts.add(new Fact("cast_" + type.toLowerCase(Locale.ROOT), player, reference(card), null, 1)));
+                    state.stack().stream().filter(object -> card.equals(object.cardInstanceId())).findFirst().ifPresent(spell -> {
+                        int value = derived.characteristics(card).manaCost().manaValueOnStack(spell.chosenX());
+                        fire("cast", card, spell.objectId(), player, value);
+                        // "When you cast this spell" is the only kind of ability here that works on the stack.
+                        fire(Map.of(card, new LastSeen(state.cardInstances().get(card), derived.characteristics(card))), "you_cast", card, spell.objectId(), player, value);
+                    });
                 }
                 case ATTACKER_DECLARED -> {
                     facts.add(new Fact("attacked", player, reference(card), null, 1));
@@ -306,17 +315,29 @@ final class TriggeredAbilities {
                     PlayerId controller = source.characteristics().controllerId();
                     CardObjectReference aboutCard = reference(about);
                     // A spell or ability on the stack is what the event is about, and not the card.
-                    boolean stackObject = event.equals("cast") || event.startsWith("activated");
+                    boolean stackObject = event.endsWith("cast") || event.startsWith("activated");
                     TargetReference subject = stackObject ? new TargetReference("spell", second)
                             : about == null ? null : aboutCard == null ? new TargetReference("player", about)
                             : new TargetReference("permanent", about, aboutCard.zoneChangeCount());
                     PlayerId concerned = player != null ? player : about == null ? null : Amounts.characteristics(state, derived, about).controllerId();
-                    Memory memory = new Memory(Map.of("amount", amount), second == null || stackObject ? List.of() : List.of(second), subject, concerned);
+                    UUID other = stackObject ? about : second;
+                    Memory memory = new Memory(Map.of("amount", amount), other == null ? List.of() : List.of(other), subject, concerned);
                     StackObject trigger = StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, controller, source.card(), key, List.of()).withMemory(memory);
                     UUID object = about != null ? about : null;
-                    if (Amounts.holds(when.condition(), state, derived, trigger, object, concerned)) triggers.add(trigger);
+                    if (Amounts.holds(when.condition(), state, derived, trigger, object, concerned) && !(when.about().equals("anything") && joined(trigger))) triggers.add(trigger);
                 }
             }
+        }
+
+        /** Damage from several sources at once is one event for "whenever this is dealt damage". */
+        private boolean joined(StackObject trigger) {
+            for (int i = 0; i < triggers.size(); i++) {
+                StackObject one = triggers.get(i);
+                if (!trigger.abilityKey().equals(one.abilityKey()) || !trigger.source().equals(one.source()) || !Objects.equals(trigger.memory().event(), one.memory().event())) continue;
+                triggers.set(i, one.withMemory(one.memory().with("amount", one.memory().numbers().get("amount") + trigger.memory().numbers().get("amount"))));
+                return true;
+            }
+            return false;
         }
 
         /** With two objects, the first filter is for the second argument: {@code damages <source> > <recipient>}. */

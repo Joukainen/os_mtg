@@ -83,7 +83,8 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
     /**
      * @param source   the permanent the effect depends on; null if it does not depend on one
      * @param duration {@code source} while the source is on the battlefield, {@code source_tapped} while it is also tapped,
-     *                 {@code upkeep} until the player's next upkeep, or {@code forever}
+     *                 {@code upkeep} until the player's next upkeep, {@code next_upkeep_end} until the end of it, which becomes
+     *                 {@code upkeep_end} when the present upkeep ends, {@code combat} until end of combat, or {@code forever}
      */
     public record Lasting(ContinuousEffect effect, CardObjectReference source, String duration, PlayerId player) {}
 

@@ -99,7 +99,8 @@ final class Effects {
 
     private GameState answered(GameState state, SpellAbility step, List<UUID> chosen) {
         GameState next = remember(state, memory -> memory.with("yes", chosen.isEmpty() ? 0 : 1));
-        if (step.operation() == SpellAbility.Operation.MAY) return next;
+        if (step.operation() == SpellAbility.Operation.LOOK) return state;
+        if (step.operation() == SpellAbility.Operation.MAY || step.operation() == SpellAbility.Operation.PAY) return next;
         if (step.operation() == SpellAbility.Operation.CHOOSE_OPTION) {
             List<String> labels = List.of(step.amount().split("\\|"));
             int option = 0;
@@ -120,10 +121,11 @@ final class Effects {
                     : state.withScheduled(state.scheduled().pause(PauseReason.STEP, payer, index));
         }
         Question question = question(state, derived, object, step);
-        if (question.options().size() <= question.minimum() && step.operation() != SpellAbility.Operation.CHOOSE_TOP) {
+        boolean shows = step.operation() == SpellAbility.Operation.CHOOSE_TOP || step.operation() == SpellAbility.Operation.LOOK;
+        if (question.options().isEmpty() || question.options().size() <= question.minimum() && !shows) {
             return answered(state, step, question.options());
         }
-        if (question.maximum() == 0) return answered(state, step, List.of());
+        if (question.maximum() == 0 && !shows) return answered(state, step, List.of());
         return state.withScheduled(state.scheduled().pause(PauseReason.STEP, question.player(), index));
     }
 
@@ -142,10 +144,16 @@ final class Effects {
         String filter = step.targetFilter(), whoWord = filter.startsWith("@") ? SpellAbility.words(filter).getFirst() : "";
         String rest = filter.substring(whoWord.length()).trim();
         PlayerId player = whoWord.isEmpty() ? object.controllerId()
-                : who(state, derived, object, new SpellAbility(step.operation(), "", whoWord)).stream().map(PlayerId::new).findFirst().orElse(object.controllerId());
+                : who(state, derived, object, new SpellAbility(SpellAbility.Operation.DRAW, "", whoWord)).stream().map(PlayerId::new).findFirst().orElse(object.controllerId());
         PlayerState chooser = state.players().get(player);
         if (step.operation() == SpellAbility.Operation.MAY) {
             return new Question(player, List.of(Amounts.source(object)), 0, 1, Map.of());
+        }
+        if (step.operation() == SpellAbility.Operation.LOOK) {
+            UUID target = firstTarget(object);
+            PlayerState shown = target != null && state.players().containsKey(new PlayerId(target)) ? state.players().get(new PlayerId(target)) : chooser;
+            return new Question(player, step.amount().equals("hand") ? shown.hand()
+                    : shown.library().subList(0, Math.min(shown.library().size(), amount(step.amount(), state, derived, object, player))), 0, 0, Map.of());
         }
         if (step.operation() == SpellAbility.Operation.CHOOSE_OPTION) {
             Map<UUID, String> labels = new LinkedHashMap<>();
@@ -155,7 +163,11 @@ final class Effects {
         UUID source = Amounts.source(object);
         String described = fill(rest, state, derived, object);
         List<UUID> options = switch (step.operation()) {
-            case CHOOSE -> Targets.all(described, player, source, state, derived).stream().map(CardObjectReference::instanceId).sorted().toList();
+            case CHOOSE -> {
+                List<UUID> found = new ArrayList<>(Targets.all(described, player, source, state, derived).stream().map(CardObjectReference::instanceId).sorted().toList());
+                if (described.equals("any")) turnOrder(state).forEach(id -> found.add(id.value()));
+                yield found;
+            }
             case CHOOSE_HAND -> matching(state, derived, player, source, chooser.hand(), described);
             case CHOOSE_GRAVEYARD -> matching(state, derived, player, source, chooser.graveyard(), described);
             // Sorted, so that the order of the library stays unknown.
@@ -189,13 +201,22 @@ final class Effects {
 
     static UUID firstTarget(StackObject object) { return object.targets().isEmpty() ? null : object.targets().getFirst().targetId(); }
 
-    /** Replaces numbers that a filter gets from the object, such as {@code mv=X} and {@code power<=this_power}. */
-    static String fill(String filter, GameState state, DerivedGameState derived, StackObject object) {
-        if (!filter.matches(".*[<>=](X|this_[a-z]+|remembered)\\b.*")) return filter;
+    /**
+     * Replaces what a filter gets from the object, such as {@code mv=X} and {@code power<=this_power}, and {@code target_id} and
+     * {@code target_controller} in words like {@code blocking=target_id}.
+     */
+    static String fill(String text, GameState state, DerivedGameState derived, StackObject object) {
+        String filter = text;
+        if (filter.contains("target_")) {
+            UUID target = firstTarget(object);
+            filter = filter.replace("target_id", String.valueOf(target))
+                    .replace("target_controller", target == null ? "null" : controllerOf(state, derived, target).value().toString());
+        }
+        if (!filter.matches(".*[<>=](X|this_[a-z]+|least_power)\\b.*")) return filter;
         return Arrays.stream(filter.split(" ")).map(word -> {
             int at = word.lastIndexOf('=');
             String number = at < 0 ? "" : word.substring(at + 1);
-            return !number.matches("X|this_[a-z]+|remembered") ? word
+            return !number.matches("(X|this_[a-z]+|least_power)(-\\d+)?") ? word
                     : word.substring(0, at + 1) + Amounts.value(number, state, derived, object, null, object.controllerId());
         }).collect(Collectors.joining(" "));
     }
@@ -205,6 +226,10 @@ final class Effects {
         String word = step.targetFilter();
         if (step.targeted() || word.equals("@target")) return object.targets().stream().filter(target -> unchanged(state, target)).map(TargetReference::targetId).toList();
         PlayerId you = object.controllerId(), opponent = opponentOf(state, you);
+        if (word.startsWith("@target ")) {
+            return object.targets().stream().filter(target -> unchanged(state, target)).map(TargetReference::targetId).filter(state.cardInstances()::containsKey)
+                    .filter(id -> Targets.matches(fill(word.substring(8), state, derived, object), you, Amounts.source(object), state, id, derived.characteristics(id))).toList();
+        }
         if (step.affectsAll()) {
             return Targets.all(fill(step.filter(), state, derived, object), you, Amounts.source(object), state, derived).stream()
                     .map(CardObjectReference::instanceId).sorted().toList();
@@ -212,6 +237,11 @@ final class Effects {
         return switch (word) {
             case "" -> aboutPlayers(step) ? List.of(you.value()) : itself(state, object);
             case "@this" -> itself(state, object);
+            case "@this_card" -> {
+                CardInstance card = state.cardInstances().get(Amounts.source(object));
+                yield card != null && card.zone() == Zone.GRAVEYARD && card.zoneChangeCount() == object.source().object().zoneChangeCount() + 1
+                        ? List.of(card.instanceId()) : List.of();
+            }
             case "@chosen" -> object.memory().chosen().stream().filter(id -> state.cardInstances().containsKey(id) || state.players().containsKey(new PlayerId(id))).toList();
             case "@enchanted" -> enchanted(state, object);
             case "@event" -> object.memory().event() == null || !unchanged(state, object.memory().event()) ? List.of() : List.of(object.memory().event().targetId());
@@ -264,7 +294,7 @@ final class Effects {
     private static boolean aboutPlayers(SpellAbility step) {
         return switch (step.operation()) {
             case DAMAGE, DRAW, GAIN_LIFE, LOSE_LIFE, ADD_MANA, DISCARD_AT_RANDOM, DISCARD_HAND, MILL, EXILE_GRAVEYARD, SHUFFLE, POISON, EMPTY_MANA_POOL,
-                 REVEAL_HAND, LOSE_GAME, WHEEL_HAND, PAY, PREVENT_DAMAGE_FROM, SHIELD_FROM_CHOSEN, CREATE_TOKEN, EXTRA_TURN -> true;
+                 REVEAL_HAND, LOSE_GAME, WHEEL_HAND, PAY, PREVENT_DAMAGE_FROM, SHIELD_FROM_CHOSEN, CREATE_TOKEN, EXTRA_TURN, FACT -> true;
             default -> false;
         };
     }
@@ -308,8 +338,13 @@ final class Effects {
                 next = Damage.deal(next, derived, source, you, opponentOf(state, you).value(), amount, false, events);
                 next = gainLife(next, derived, you, amount, events);
             }
-            case DESTROY, DESTROY_ALL -> next = Destruction.destroyAll(next, derived, permanents, true);
-            case BURY, BURY_ALL -> next = Destruction.destroyAll(next, derived, permanents, false);
+            case DESTROY, DESTROY_ALL, BURY, BURY_ALL -> {
+                boolean regenerate = Set.of(SpellAbility.Operation.DESTROY, SpellAbility.Operation.DESTROY_ALL).contains(step.operation());
+                GameState after = Destruction.destroyAll(next, derived, permanents, regenerate);
+                int destroyed = (int) permanents.stream().filter(one -> !after.cardInstances().containsKey(one.instanceId())
+                        || !after.cardInstances().get(one.instanceId()).matches(one)).count();
+                next = remember(after, memory -> memory.with("destroyed", destroyed));
+            }
             case DESTROY_AND_GAIN_MANA_VALUE, BURY_CONTROLLER_GAINS_MANA_VALUE -> {
                 boolean bury = step.operation() == SpellAbility.Operation.BURY_CONTROLLER_GAINS_MANA_VALUE;
                 for (CardObjectReference one : permanents) {
@@ -327,6 +362,7 @@ final class Effects {
             case EXILE_IF_DIES -> next = next.withScheduled(next.scheduled().with(edit -> edit.exileIfDies.addAll(permanents)));
             case RETURN_TO_HAND -> {
                 for (UUID id : about) next = Zones.move(next, id, Zone.HAND, null, next.stack());
+                next = remember(next, memory -> memory.with("moved", about.size()));
             }
             case PUT_ON_TOP -> {
                 // The first one that was chosen ends up on top.
@@ -388,18 +424,27 @@ final class Effects {
             case UNTIL_END_OF_TURN, UNTIL_END_OF_TURN_ALL -> next = change(next, derived, object, step.amount(), permanents, null, null);
             case LASTING -> {
                 String[] parts = step.amount().split(" ", 2);
-                next = change(next, derived, object, parts[1], permanents, object.source() == null ? null : object.source().object(), parts[0]);
+                Set<CardObjectReference> changed = new LinkedHashSet<>(permanents);
+                // An effect on a spell continues to apply to the permanent it becomes (CR 400.7a).
+                state.stack().stream().filter(one -> about.contains(one.objectId()) && one.cardInstanceId() != null).forEach(one -> {
+                    CardObjectReference card = reference(state, one.cardInstanceId());
+                    changed.add(card);
+                    changed.add(new CardObjectReference(card.instanceId(), card.zoneChangeCount() + 1));
+                });
+                next = change(next, derived, object, parts[1], changed, object.source() == null ? null : object.source().object(), parts[0]);
             }
             case BECOME_CREATURE -> {
                 for (CardObjectReference one : permanents) next = TemporaryEffects.becomeCreature(next, step.amount(), one);
             }
             case ADD_COUNTERS, REMOVE_COUNTERS -> {
-                String[] parts = step.amount().split(" ", 2);
+                // "max=" is how many counters of the kind there can be.
+                String[] parts = step.amount().split(" (max=)?");
                 for (CardObjectReference one : permanents) {
                     CardInstance card = next.cardInstances().get(one.instanceId());
-                    int count = Amounts.value(parts[0], state, derived, object, one.instanceId(), you);
-                    next = Zones.withCard(next, card.withCounters(parts[1], card.counters(parts[1])
-                            + (step.operation() == SpellAbility.Operation.ADD_COUNTERS ? count : -count)));
+                    int count = Amounts.value(parts[0], state, derived, object, one.instanceId(), you), now = card.counters(parts[1]);
+                    int after = step.operation() == SpellAbility.Operation.ADD_COUNTERS ? now + Math.max(0, count) : now - count;
+                    if (parts.length > 2) after = Math.max(now, Math.min(after, Integer.parseInt(parts[2])));
+                    next = Zones.withCard(next, card.withCounters(parts[1], after));
                 }
             }
             case GAIN_CONTROL -> {
@@ -438,7 +483,13 @@ final class Effects {
                 }
             }
             case ADD_MANA -> {
-                String mana = mana(step.amount(), state, derived, object);
+                // What comes after ">" says which spells the mana can be spent on.
+                String[] parts = step.amount().split(">");
+                String mana = mana(parts[0], state, derived, object);
+                if (parts.length > 1 && !mana.isEmpty()) {
+                    next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(
+                            new Scheduled.Fact("restricted:" + mana + ":" + parts[1], you, null, null, 1))));
+                }
                 for (UUID id : about) {
                     PlayerState player = next.players().get(new PlayerId(id));
                     next = Zones.withPlayer(next, player.withManaPool(player.manaPool().plus(ManaPool.of(mana))));
@@ -455,14 +506,16 @@ final class Effects {
                 for (UUID id : about) next = Zones.discard(next, next.cardInstances().get(id).ownerId(), List.of(id), events);
             }
             case DISCARD_HAND -> {
-                for (UUID id : about) next = Zones.discard(next, new PlayerId(id), next.players().get(new PlayerId(id)).hand(), events);
+                // The amount is a filter if only some of the cards are discarded.
+                for (UUID id : about) next = Zones.discard(next, new PlayerId(id), matching(state, derived, new PlayerId(id), source, next.players().get(new PlayerId(id)).hand(), step.amount()), events);
             }
             case DISCARD_AT_RANDOM -> {
                 for (UUID id : about) {
                     PlayerId player = new PlayerId(id);
-                    List<UUID> hand = new ArrayList<>(next.players().get(player).hand());
+                    String[] parts = step.amount().split(" ", 2);
+                    List<UUID> hand = new ArrayList<>(matching(state, derived, player, source, next.players().get(player).hand(), parts.length > 1 ? parts[1] : ""));
                     Collections.shuffle(hand, random);
-                    next = Zones.discard(next, player, hand.subList(0, Math.min(hand.size(), amount(step.amount(), state, derived, object, player))), events);
+                    next = Zones.discard(next, player, hand.subList(0, Math.min(hand.size(), amount(parts[0], state, derived, object, player))), events);
                 }
             }
             case WHEEL_HAND -> {
@@ -550,6 +603,24 @@ final class Effects {
                 } else {
                     int number = amount(step.amount(), state, derived, object, you);
                     next = remember(next, memory -> memory.with(step.targetFilter(), number));
+                }
+            }
+            case TARGET -> { }
+            case FACT -> {
+                for (UUID id : about) {
+                    PlayerId player = state.players().containsKey(new PlayerId(id)) ? new PlayerId(id) : you;
+                    next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(step.amount(), player, reference(state, id), id, 1))));
+                }
+            }
+            case REVEAL -> about.forEach(id -> events.add(event(EventType.CARD_REVEALED, state.cardInstances().get(id).ownerId(), id)));
+            case DRAIN -> {
+                for (UUID id : about) {
+                    int before = events.size();
+                    PlayerState player = state.players().get(new PlayerId(id));
+                    Integer most = player != null ? Integer.valueOf(player.lifeTotal()) : derived.characteristics(id).toughness();
+                    next = Damage.deal(next, derived, source, you, id, amount(step.amount(), state, derived, object, you), false, events);
+                    int dealt = events.subList(before, events.size()).stream().filter(event -> event.type() == EventType.DAMAGE_DEALT).mapToInt(EngineEvent::amount).sum();
+                    next = gainLife(next, derived, you, Math.min(dealt, most == null ? 0 : most), events);
                 }
             }
             case FLIP_COIN -> {

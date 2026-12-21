@@ -20,10 +20,13 @@ import java.util.function.Supplier;
  * <li>{@code count_pt:<power>/<toughness>:<filter>}: this has that size, where {@code n} is how many permanents match.
  *     Example: Gaea's Avenger {@code count_pt:1+n/1+n:artifact opponent_controls}
  * </ul>
+ * {@code lingers} on the same card means that these effects continue until end of turn when it leaves the battlefield.
  */
 final class StaticEffects {
     private static final ContinuousEffectEngine LAYERS = new ContinuousEffectEngine();
     private static final Set<String> PREFIXES = Set.of("static", "enchanted_pt", "enchanted_ability", "all_pt", "all_ability", "all_lose", "pt_while", "count_pt");
+
+    private static final String LINGERS = "lingers";
 
     private StaticEffects() {}
 
@@ -45,6 +48,16 @@ final class StaticEffects {
             int index = 0;
             for (String key : state.cardDefinitions().get(card.cardDefinitionId()).abilities()) {
                 if (PREFIXES.contains(key.substring(0, Math.max(0, key.indexOf(':'))))) all.add(read(card, key, 16 * index++));
+            }
+        }
+        // "If this leaves the battlefield, this effect continues until end of turn."
+        if (state.scheduled().seen() != null) {
+            for (Scheduled.LastSeen last : state.scheduled().seen().gone().values()) {
+                if (!last.characteristics().abilities().contains(LINGERS)) continue;
+                int index = 0;
+                for (String key : state.cardDefinitions().get(last.card().cardDefinitionId()).abilities()) {
+                    if (PREFIXES.contains(key.substring(0, Math.max(0, key.indexOf(':'))))) all.add(read(last.card(), key, 16 * index++));
+                }
             }
         }
         // What an effect applies to is settled in the first layer that it has a change in (CR 613.6).
@@ -117,7 +130,14 @@ final class StaticEffects {
         long most = card.instanceId().getMostSignificantBits(), least = card.instanceId().getLeastSignificantBits() + one.index();
         int[] used = {0};
         Supplier<UUID> ids = () -> new UUID(most, least + used[0]++);
-        String change = one.change().replace("chosen_land", note(card, "note:land=")).replace("chosen_color", note(card, "note:color="));
+        String change = one.change();
+        for (String chosen : new String[] {"land", "color", "number"}) {
+            if (!change.contains("chosen_" + chosen)) continue;
+            String note = note(card, "note:" + chosen + "=");
+            // The choice is made as it enters, so there is only a moment without one.
+            if (note.isEmpty()) return;
+            change = change.replace("chosen_" + chosen, note);
+        }
         if (Changes.dependsOnTheAffected(change)) {
             for (CardObjectReference each : affected) {
                 Supplier<UUID> perObject = () -> new UUID(each.instanceId().getMostSignificantBits() ^ most, each.instanceId().getLeastSignificantBits() ^ least + used[0]++);

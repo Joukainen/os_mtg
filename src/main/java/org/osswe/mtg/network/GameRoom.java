@@ -328,7 +328,7 @@ final class GameRoom {
     /** Without what the engine only uses to remember something about a permanent. */
     private static Map<String, Integer> visibleCounters(CardInstance card) {
         Map<String, Integer> counters = new TreeMap<>(card.counters());
-        counters.keySet().removeIf(kind -> kind.startsWith("note:"));
+        counters.keySet().removeIf(kind -> kind.startsWith("note"));
         return counters;
     }
 

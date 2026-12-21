@@ -31,6 +31,7 @@ final class Damage {
         int left = amount;
         boolean certain = state.scheduled().facts("certain_damage").stream().anyMatch(fact -> recipient.equals(fact.target()));
         if (!certain) {
+            if (state.scheduled().facts("deals_no_damage").stream().anyMatch(fact -> source.equals(fact.target()) && state.cardInstances().get(source).matches(fact.card()))) return state;
             if (combat && (state.scheduled().noCombat() || from.abilities().contains("no_combat_damage_by")
                     || contains(state, state.scheduled().noCombatDamage(), source) || contains(state, state.scheduled().noCombatDamage(), recipient)
                     || contains(state, state.scheduled().noDamageBy(), source))) return state;

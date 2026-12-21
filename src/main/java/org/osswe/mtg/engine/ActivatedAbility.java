@@ -77,7 +77,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
 
     /** An ability that only makes mana does not use the stack (CR 605.1a). */
     boolean makesMana() {
-        return steps.getFirst().operation() == SpellAbility.Operation.ADD_MANA && steps.stream().noneMatch(SpellAbility::targeted);
+        return steps.stream().anyMatch(step -> step.operation() == SpellAbility.Operation.ADD_MANA) && steps.stream().noneMatch(SpellAbility::targeted);
     }
 
     boolean anyPlayer() { return Arrays.asList(condition.split(",")).contains("any_player"); }
@@ -140,11 +140,16 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
     }
 
     /** The line of the card's rules text that describes this ability, for showing it to a player. */
-    String text(String oracleText) {
-        String start = mana + (!mana.isEmpty() && tap ? ", " : "") + (tap ? "{T}" : "")
-                + (sacrifice ? ", Sacrifice" : life > 0 ? ", Pay" : ":");
-        return oracleText.lines().filter(line -> line.startsWith(start) && !line.contains(": Add ")).findFirst()
-                .or(() -> oracleText.lines().filter(line -> line.startsWith(mana) && line.contains(": ")
-                        && line.substring(0, line.indexOf(": ")).contains("{T}") == tap).findFirst()).orElse(null);
+    String text(String oracleText, Set<String> abilities) {
+        List<String> lines = oracleText.lines().filter(line -> line.startsWith(mana) && line.contains(": ")
+                && line.substring(0, line.indexOf(": ")).contains("{T}") == tap && line.contains("Add ") == makesMana()).toList();
+        if (lines.isEmpty()) return null;
+        // Abilities with the same mana cost are written in the same order as their keys.
+        List<ActivatedAbility> alike = all(abilities).stream()
+                .filter(other -> other.mana.equals(mana) && other.tap == tap && other.makesMana() == makesMana()).toList();
+        int index = Math.max(0, alike.indexOf(this));
+        String line = lines.get(Math.min(index, lines.size() - 1));
+        List<String> bullets = oracleText.lines().filter(one -> one.startsWith("•")).toList();
+        return line.contains("Choose one") && index < bullets.size() ? line.substring(0, line.indexOf(": ") + 2) + bullets.get(index).substring(1).trim() : line;
     }
 }

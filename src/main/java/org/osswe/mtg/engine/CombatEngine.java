@@ -18,7 +18,8 @@ import java.util.stream.Stream;
  * all matching creatures, and {@code landwalk_can_be_blocked_<land type>} on one that makes landwalk useless.
  * {@code cannot_attack}, {@code cannot_block}, {@code must_attack} and {@code no_attack_tap} need no filter, and
  * {@code lure=<filter>} is on an attacker that all matching creatures must block if they can.
- * Banding, and costs to attack or block, are not supported.
+ * {@code attack_limit=} and {@code block_limit=} say how many creatures can attack or block, and {@code attacks_with_haste} is
+ * haste only for attacking. Banding, and costs to attack or block, are not supported.
  */
 final class CombatEngine {
     static final String FLYING = "flying";
@@ -34,13 +35,13 @@ final class CombatEngine {
         return creaturesOf(state, derived, state.activePlayerId())
                 .filter(card -> !card.tapped() && (!has(derived, card, DEFENDER) || has(derived, card, "attacks_despite_defender")))
                 .filter(card -> mayAttack(state, derived, card))
-                .filter(card -> has(derived, card, HASTE) || state.presentSinceControllersTurnBegan(card))
+                .filter(card -> has(derived, card, HASTE) || has(derived, card, "attacks_with_haste") || state.presentSinceControllersTurnBegan(card))
                 .map(CardInstance::instanceId).toList();
     }
 
     private static boolean mayAttack(GameState state, DerivedGameState derived, CardInstance creature) {
         DerivedCharacteristics c = derived.characteristics(creature.instanceId());
-        if (c.abilities().contains("cannot_attack") || state.scheduled().facts("no_attacks").size() > 0) return false;
+        if (c.abilities().contains("cannot_attack") || creature.counters("note:held") > 0 || state.scheduled().facts("no_attacks").size() > 0) return false;
         return arguments(c, "attack_needs=").allMatch(land -> controls(state, derived, defender(state), land))
                 && onBattlefield(state).noneMatch(other -> arguments(derived.characteristics(other.instanceId()), "cannot_attack=")
                         .anyMatch(filter -> Targets.matches(filter, other.controllerId(), other.instanceId(), state, creature.instanceId(), c)));
@@ -62,17 +63,29 @@ final class CombatEngine {
 
     EngineResult declareAttackers(GameState state, DerivedGameState derived, List<UUID> chosen) {
         if (!possibleAttackers(state, derived).containsAll(chosen)) throw new GameRuleViolation("A chosen creature cannot attack");
-        if (!chosen.containsAll(mustAttack(state, derived))) throw new GameRuleViolation("A creature that must attack was not chosen");
+        int limit = attackLimit(state, derived);
+        if (chosen.size() > limit) throw new GameRuleViolation("No more than " + limit + " creatures can attack");
+        List<UUID> required = mustAttack(state, derived);
+        if (chosen.stream().filter(required::contains).count() < Math.min(limit, required.size())) throw new GameRuleViolation("A creature that must attack was not chosen");
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
         List<EngineEvent> events = new ArrayList<>();
         for (UUID id : chosen) {
             CardInstance attacker = cards.get(id);
-            if (!has(derived, attacker, VIGILANCE) && !has(derived, attacker, "no_attack_tap")) cards.put(id, attacker.withTapped(true));
+            boolean taps = !has(derived, attacker, VIGILANCE) && !has(derived, attacker, "no_attack_tap");
+            cards.put(id, attacker.withTapped(taps).withCounters("note:attacked", 1));
             events.add(EngineEvent.of(EventType.ATTACKER_DECLARED, state.activePlayerId().value(), id));
         }
         CombatState combat = CombatState.attack(chosen.stream().map(id -> cards.get(id).objectReference()).toList());
         return new EngineResult(state.next(state.players(), cards, state.stack(), state.step(), state.priority())
                 .withCombat(combat), events);
+    }
+
+    static int attackLimit(GameState state, DerivedGameState derived) { return limit(state, derived, "attack_limit="); }
+
+    static int blockLimit(GameState state, DerivedGameState derived) { return limit(state, derived, "block_limit="); }
+
+    private static int limit(GameState state, DerivedGameState derived, String key) {
+        return onBattlefield(state).flatMap(card -> arguments(derived.characteristics(card.instanceId()), key)).mapToInt(Integer::parseInt).min().orElse(Integer.MAX_VALUE);
     }
 
     /** Creatures that attack this combat if able (CR 508.1d). */
@@ -103,9 +116,12 @@ final class CombatEngine {
 
     EngineResult declareBlockers(GameState state, DerivedGameState derived, Map<UUID, UUID> attackerByBlocker) {
         List<UUID> possible = possibleBlockers(state, derived);
-        mustBlock(state, derived).forEach((blocker, lures) -> {
-            if (!lures.contains(attackerByBlocker.get(blocker))) throw new GameRuleViolation("A creature that must block was not chosen, or blocks another creature");
-        });
+        int limit = blockLimit(state, derived);
+        if (attackerByBlocker.size() > limit) throw new GameRuleViolation("No more than " + limit + " creatures can block");
+        Map<UUID, List<UUID>> required = mustBlock(state, derived);
+        if (required.entrySet().stream().filter(entry -> entry.getValue().contains(attackerByBlocker.get(entry.getKey()))).count() < Math.min(limit, required.size())) {
+            throw new GameRuleViolation("A creature that must block was not chosen, or blocks another creature");
+        }
         Map<CardObjectReference, CardObjectReference> blocks = new HashMap<>();
         List<EngineEvent> events = new ArrayList<>();
         attackerByBlocker.forEach((blockerId, attackerId) -> {

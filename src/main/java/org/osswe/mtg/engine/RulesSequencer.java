@@ -51,6 +51,8 @@ public final class RulesSequencer {
         CHOOSE_PERMANENTS, CHOOSE_CARDS,
         /** All the cards, with the one that ends up on top first. */
         ORDER_CARDS,
+        /** Cards that are shown to you. There is nothing to choose; answer with none to go on. */
+        LOOK_AT_CARDS,
         /** One of the labels. */
         CHOOSE_OPTION,
         /** A source of damage: a permanent, or a card on the stack. */
@@ -250,11 +252,11 @@ public final class RulesSequencer {
         }
         if (state.step() == GameStep.DECLARE_ATTACKERS && state.combat() == null) {
             List<UUID> attackers = combat.possibleAttackers(state, project(state));
-            return Optional.of(new PendingChoice(ChoiceKind.DECLARE_ATTACKERS, active, attackers, 0, attackers.size()));
+            return Optional.of(new PendingChoice(ChoiceKind.DECLARE_ATTACKERS, active, attackers, 0, Math.min(attackers.size(), CombatEngine.attackLimit(state, project(state)))));
         }
         if (state.step() == GameStep.DECLARE_BLOCKERS && !state.combat().blockersDeclared()) {
             List<UUID> blockers = combat.possibleBlockers(state, project(state));
-            return Optional.of(new PendingChoice(ChoiceKind.DECLARE_BLOCKERS, opponentOf(state, active), blockers, 0, blockers.size()));
+            return Optional.of(new PendingChoice(ChoiceKind.DECLARE_BLOCKERS, opponentOf(state, active), blockers, 0, Math.min(blockers.size(), CombatEngine.blockLimit(state, project(state)))));
         }
         if (state.step() == GameStep.COMBAT_DAMAGE && !state.combat().damageDealt()) {
             List<UUID> attackers = combat.attackersNeedingDivision(state, project(state));
@@ -310,8 +312,9 @@ public final class RulesSequencer {
         EventLog events = new EventLog();
         GameState next = switch (choice.kind()) {
             case SEARCH_LIBRARY, PAY_COST, COPY_ARTIFACT, SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES, RETURN_TO_HAND,
-                 ORB_GENTLEMAN, ORB_DRAW, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, CHOOSE_OPTION, CHOOSE_SOURCE ->
-                    unlessPaused(pausedEffects.answer(state, chosen, events), state.activePlayerId(), events);
+                 ORB_GENTLEMAN, ORB_DRAW, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, CHOOSE_SOURCE ->
+                    // Whoever makes mana keeps priority.
+                    unlessPaused(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
             case CHOOSE_COST -> {
                 GameState paid = spells.answerCost(state, project(state), chosen, events);
                 if (paid.scheduled().paused() == null && isManaAbility(paid.stack().getLast())) paid = pausedEffects.resolve(paid, events);
@@ -416,7 +419,8 @@ public final class RulesSequencer {
     }
 
     /** Enters a step, performs its turn-based actions, and stops at the next player decision. */
-    private GameState beginStep(GameState previous, GameStep step, EventLog events) {
+    private GameState beginStep(GameState before, GameStep step, EventLog events) {
+        GameState previous = step == GameStep.UNTAP ? turnBegins(before) : before;
         if (step == GameStep.UNTAP && skipsUntapSteps(previous)) return beginStep(previous, GameStep.UPKEEP, events);
         GameState state = previous.next(previous.players(), previous.cardInstances(), previous.stack(), step,
                 PriorityState.closed());
@@ -427,9 +431,7 @@ public final class RulesSequencer {
                 return untap(state, 0, events);
             }
             case UPKEEP -> {
-                if (state.scheduled().lasting().stream().anyMatch(effect -> endsNow(effect, active))) {
-                    state = state.withScheduled(state.scheduled().with(edit -> edit.lasting.removeIf(effect -> endsNow(effect, active))));
-                }
+                state = without(state, "upkeep", active);
                 List<UUID> targets = TriggeredAbilities.upkeepTargets(state, project(state));
                 return targets.size() > 1
                         ? state.withScheduled(state.scheduled().pause(Scheduled.PauseReason.CHOOSE_UPKEEP_TARGET, active, 0))
@@ -471,8 +473,33 @@ public final class RulesSequencer {
         }
     }
 
-    private static boolean endsNow(Scheduled.Lasting effect, PlayerId active) {
-        return effect.duration().equals("upkeep") && active.equals(effect.player());
+    /** Ends effects with this duration; {@code player} is null if it does not matter whose they are. */
+    private static GameState without(GameState state, String duration, PlayerId player) {
+        java.util.function.Predicate<Scheduled.Lasting> ends = effect -> effect.duration().equals(duration) && (player == null || player.equals(effect.player()));
+        return state.scheduled().lasting().stream().noneMatch(ends) ? state
+                : state.withScheduled(state.scheduled().with(edit -> edit.lasting.removeIf(ends)));
+    }
+
+    /** Remembers what cards ask about later: which creatures attacked last turn, and what was untapped as the turn began. */
+    private GameState turnBegins(GameState state) {
+        PlayerId active = state.activePlayerId();
+        DerivedGameState derived = project(state);
+        GameState next = state;
+        List<Scheduled.Fact> facts = new ArrayList<>();
+        int untappedLands = 0;
+        for (UUID id : state.players().get(active).battlefield()) {
+            CardInstance card = state.cardInstances().get(id);
+            CardInstance shifted = card.withCounters("note:attacked_last_turn", card.counters("note:attacked")).withCounters("note:attacked", 0)
+                    .withCounters("note:held", card.counters("note:held_next_turn")).withCounters("note:held_next_turn", 0);
+            if (!shifted.equals(card)) next = Zones.withCard(next, shifted);
+            if (card.tapped()) continue;
+            if (derived.characteristics(id).isLand()) untappedLands++;
+            if (derived.characteristics(id).abilities().stream().anyMatch(key -> key.contains("started_untapped"))) {
+                facts.add(new Scheduled.Fact("started_untapped", active, card.objectReference(), null, 1));
+            }
+        }
+        if (untappedLands > 0) facts.add(new Scheduled.Fact("untapped_lands", active, null, null, untappedLands));
+        return facts.isEmpty() ? next : next.withScheduled(next.scheduled().with(edit -> edit.facts.addAll(facts)));
     }
 
     private static boolean skipsUntapSteps(GameState state) {
@@ -484,7 +511,15 @@ public final class RulesSequencer {
         GameState ended = emptyManaPools(state);
         // After a cleanup step in which players had priority, another cleanup step begins (CR 514.3a).
         if (state.step() == GameStep.CLEANUP) return beginStep(ended, GameStep.CLEANUP, events);
-        if (state.step() == GameStep.END_COMBAT) ended = ended.withCombat(null);
+        if (state.step() == GameStep.END_COMBAT) ended = without(ended.withCombat(null), "combat", null);
+        if (state.step() == GameStep.UPKEEP) {
+            PlayerId active = state.activePlayerId();
+            ended = without(ended, "upkeep_end", active);
+            if (ended.scheduled().lasting().stream().anyMatch(effect -> effect.duration().equals("next_upkeep_end") && active.equals(effect.player()))) {
+                ended = ended.withScheduled(ended.scheduled().with(edit -> edit.lasting.replaceAll(effect -> !effect.duration().equals("next_upkeep_end")
+                        || !active.equals(effect.player()) ? effect : new Scheduled.Lasting(effect.effect(), effect.source(), "upkeep_end", active))));
+            }
+        }
         return beginStep(ended, stepAfter(state), events);
     }
 

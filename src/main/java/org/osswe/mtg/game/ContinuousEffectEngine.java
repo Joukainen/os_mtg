@@ -87,8 +87,11 @@ public final class ContinuousEffectEngine {
   for(CardInstance card:state.cardInstances().values()){
    if(card.zone()!=Zone.BATTLEFIELD)continue;
    DerivedCharacteristics c=out.get(card.instanceId());if(c==null||c.power()==null||c.toughness()==null)continue;
-   int delta=card.counters().getOrDefault("+1/+1",0)-card.counters().getOrDefault("-1/-1",0);
-   if(delta!=0)out.put(card.instanceId(),new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),Math.addExact(c.power(),delta),Math.addExact(c.toughness(),delta),c.oracleText()));
+   int power=0,toughness=0;
+   for(var counter:card.counters().entrySet())if(counter.getKey().matches("[+-]\\d+/[+-]\\d+")){
+    String[] size=counter.getKey().split("/");power+=counter.getValue()*Integer.parseInt(size[0]);toughness+=counter.getValue()*Integer.parseInt(size[1]);
+   }
+   if(power!=0||toughness!=0)out.put(card.instanceId(),new DerivedCharacteristics(c.controllerId(),c.name(),c.manaCost(),c.supertypes(),c.cardTypes(),c.subtypes(),c.colors(),c.abilities(),Math.addExact(c.power(),power),Math.addExact(c.toughness(),toughness),c.oracleText()));
   }
  }
  private static Integer plus(Integer n,int d){return n==null?null:Math.addExact(n,d);}

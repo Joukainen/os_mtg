@@ -37,7 +37,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(380, CATALOG.all().size());
+        assertEquals(771, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -67,19 +67,45 @@ class CardCatalogTest {
         }
     }
 
+    private static final Set<String> MORE_KEYS_WITHOUT_ARGUMENTS = Set.of("stays_tapped", "may_stay_tapped", "no_maximum_hand_size", "enters_tapped",
+            "cannot_attack", "cannot_block", "must_attack", "no_attack_tap", "attacks_with_haste", "no_wall_targets", "cannot_be_stolen", "control_enchanted",
+            "indestructible", "always_regenerates", "shroud", "no_spell_targets", "no_aura_targets", "no_other_auras", "cannot_be_enchanted",
+            "no_combat_damage_to", "no_combat_damage_by", "damage_removes_counters", "damage_leaves_one_life", "draws_instead_of_life", "no_loss_without_life",
+            "any_number_of_lands", "white_as_red", "lingers", "enters_as_copy_of_creature");
+    private static final String FILTER = "[a-zA-Z_=<>0-9 |'+-]+", MANA = "[WUBRGC]+";
+
     private static boolean isKnown(String key) {
-        String filter = "[a-zA-Z_=<>0-9 |]+", size = "[+-]\\d+/[+-]\\d+";
+        String size = "[+-]\\d+/[+-]\\d+";
         String word = key.split("[:=]")[0], rest = key.substring(Math.min(key.length(), word.length() + 1));
+        int last = rest.lastIndexOf(':');
         return switch (word) {
+            case "static" -> Stream.of(rest.substring(rest.indexOf(':') + 1, last).split(";")).allMatch(CardCatalogTest::isKnownChange)
+                    && (Set.of("@this", "@enchanted").contains(rest.substring(last + 1)) || rest.substring(last + 1).matches(FILTER));
             case "enchanted_ability" -> isKnown(rest);
-            case "all_ability", "all_lose" -> isKnown(rest.substring(0, rest.lastIndexOf(':'))) && rest.substring(rest.lastIndexOf(':') + 1).matches(filter);
-            case "all_pt", "pt_while" -> rest.matches(size + ":" + filter);
-            case "count_pt" -> rest.matches("(\\d+\\+)?[n0-9]/(\\d+\\+)?n:" + filter);
-            case "upkeep" -> rest.matches("(you|opponent|each|enchanted):(damage|gain):(\\d+|(above|below)\\d+|count=" + filter + ")");
+            case "all_ability", "all_lose" -> isKnown(rest.substring(0, last)) && rest.substring(last + 1).matches(FILTER);
+            case "all_pt", "pt_while" -> rest.matches(size + ":" + FILTER);
+            case "count_pt" -> rest.matches("(\\d+\\+)?[n0-9]/(\\d+\\+)?n:" + FILTER);
+            case "upkeep" -> rest.matches("(you|opponent|each|enchanted):(damage|gain):(\\d+|(above|below)\\d+|count=" + FILTER + ")");
             case "sacrifice_with", "sacrifice_without", "attack_needs", "cannot_attack", "cannot_block", "blocked_only_by", "not_blocked_by",
-                 "no_damage_from" -> rest.matches(filter);
+                 "no_damage_from", "lure", "no_combat_damage_from", "redirect_to_this", "redirect_combat_to_this", "caps_damage_from",
+                 "no_ability_targets_from", "untap_limit", "untap_forbidden", "others_enter_tapped" -> KEYS_WITHOUT_ARGUMENTS.contains(key)
+                         || MORE_KEYS_WITHOUT_ARGUMENTS.contains(key) || rest.matches(FILTER);
+            case "attack_limit", "block_limit", "opponents_hand_size" -> rest.matches("\\d");
+            case "enters_with" -> rest.matches("(\\d+|X) [a-z_/+0-9-]+");
+            case "spell_cost", "ability_cost" -> rest.matches("-?\\d:" + FILTER);
+            case "cast_only" -> Stream.of(rest.split(",")).allMatch(condition -> unmetCanRead(condition));
+            case "cast_cost" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
+            case "x_only" -> rest.matches("[WUBRG]");
+            case "mana_tap_hurts" -> rest.matches(MANA + ":\\d");
+            case "mana_tap_only" -> rest.matches(MANA + ":" + FILTER);
+            case "mana_tap_counters" -> rest.matches(MANA + ":[a-z]+");
+            case "mana_instead" -> rest.matches(".+:" + MANA);
+            case "mana_bonus" -> rest.matches(FILTER + ":(same|" + MANA + ")");
+            case "mana_type" -> rest.matches("[WUBRGC]>[WUBRGC]");
+            case "as_enters" -> !SpellAbility.steps(rest).isEmpty();
+            case "spell" -> !SpellAbility.steps(rest).isEmpty();
             default -> key.matches("rampage_\\d|protection_[WUBRG]|landwalk_(can_be_blocked_)?(plains|island|swamp|mountain|forest|desert|legendary)")
-                        || KEYS_WITHOUT_ARGUMENTS.contains(key) || SpellAbility.of(Set.of(key)).isPresent()
+                        || KEYS_WITHOUT_ARGUMENTS.contains(key) || MORE_KEYS_WITHOUT_ARGUMENTS.contains(key)
                         || key.matches("mana_tap(_sacrifice)?:[WUBRGC]+(\\|[WUBRGC]+)*")
                         || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key) != null
                         || TriggeredAbilities.isKey(key)
@@ -87,71 +113,125 @@ class CardCatalogTest {
         };
     }
 
+    private static boolean isKnownChange(String change) {
+        return change.matches("switch|lose_all|type[+-][A-Z][a-z]+|subtype[+][A-Z][a-z]+|land=(chosen_land|[A-Z][a-z]+)|color=(chosen_color|[WUBRG]+)|(size)?=[^/]+/[^/]+|[+-][^/]+/[+-][^/]+")
+                || isKnown(change.startsWith("-") ? change.substring(1) : change);
+    }
+
+    private static boolean unmetCanRead(String condition) {
+        TestTable t = new TestTable();
+        ActivatedAbility.unmet(condition, t.state(1, GameStep.UPKEEP), t.one);
+        return true;
+    }
+
     @ParameterizedTest
     @MethodSource("spells")
     void everySpellCanBeCastAndResolves(String name) {
         CardDefinition card = CATALOG.find(name).orElseThrow();
         assertTrue(SpellEngine.isSupported(card));
-        int cast = castAtEveryTarget(card, null);
-        // Some spells need a certain spell on the stack.
-        for (String other : List.of("Hill Giant", "Air Elemental", "Terror", "Giant Growth", "Mox Pearl")) {
-            if (cast == 0 && card.typeLine().startsWith("Instant")) cast = castAtEveryTarget(card, other);
+        if (NEEDS_ITS_OWN_TEST.contains(name)) return;
+        boolean instant = card.typeLine().startsWith("Instant");
+        boolean onOpponentsTurn = card.abilities().stream().anyMatch(key -> key.startsWith("cast_only=opponents"));
+        int cast = 0;
+        if (!instant) {
+            cast = castInEveryWay(card, null, GameStep.PRECOMBAT_MAIN, false);
+        } else {
+            for (GameStep step : List.of(GameStep.DECLARE_BLOCKERS, GameStep.DECLARE_ATTACKERS, GameStep.PRECOMBAT_MAIN, GameStep.UPKEEP)) {
+                if (cast == 0) cast = castInEveryWay(card, null, step, onOpponentsTurn);
+            }
+            // Some spells need a certain spell on the stack.
+            for (String other : List.of("Hill Giant", "Air Elemental", "Terror", "Giant Growth", "Mox Pearl")) {
+                if (cast == 0) cast = castInEveryWay(card, other, GameStep.PRECOMBAT_MAIN, false);
+            }
         }
         assertTrue(cast > 0, "No legal way to cast " + name);
     }
 
-    /** @param other a spell to cast first in the main phase; null for the declare blockers step, or an empty stack for a sorcery */
-    private int castAtEveryTarget(CardDefinition card, String other) {
+    /** Spells with a target that this table does not have. {@link AllCardsRulesTest} casts them. */
+    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust");
+
+    /**
+     * Casts the spell with every effect it has and at every target, and lets it resolve.
+     *
+     * @param other a spell to cast first; null for a Lightning Bolt in combat, or an empty stack for a sorcery
+     * @param second whether the player whose turn it is not casts it
+     */
+    private int castInEveryWay(CardDefinition card, String other, GameStep step, boolean second) {
         String name = card.name();
         TestTable t = new TestTable();
-        for (String permanent : List.of("Wall of Swords", "Drudge Skeletons", "Prodigal Sorcerer", "Bad Moon", "Island")) {
+        PlayerId caster = second ? t.two : t.one;
+        for (String permanent : List.of("Wall of Swords", "Drudge Skeletons", "Prodigal Sorcerer", "Bad Moon", "Island", "Mountain", "Sol Ring", "Savannah Lions")) {
             t.card(t.two, Zone.BATTLEFIELD, CATALOG.find(permanent).orElseThrow());
         }
         for (String dead : List.of("Mox Pearl", "Hill Giant")) t.card(t.one, Zone.GRAVEYARD, CATALOG.find(dead).orElseThrow());
         UUID first = other == null ? null : t.card(t.one, Zone.HAND, CATALOG.find(other).orElseThrow());
         UUID attacker = t.card(t.one, Zone.BATTLEFIELD, CATALOG.find("Grizzly Bears").orElseThrow());
         UUID blocker = t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Hill Giant").orElseThrow());
+        t.card(t.one, Zone.BATTLEFIELD, CATALOG.find("Swamp").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Winter Orb").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Forest").orElseThrow());
         t.card(t.one, Zone.GRAVEYARD, CATALOG.find("Terror").orElseThrow());
         UUID bolt = t.card(t.one, Zone.HAND, CATALOG.find("Lightning Bolt").orElseThrow());
-        UUID spell = t.card(t.one, Zone.HAND, card);
+        UUID spell = t.card(caster, Zone.HAND, card);
         t.library(t.one, 10);
         t.library(t.two, 10);
-        GameState state = pass(pass(sequencer.start(t.state(1, GameStep.UNTAP)).state()));
+        GameState state = sequencer.start(t.state(1, GameStep.UNTAP)).state();
+        while (state.step() != step) {
+            if (state.priority().isOpen()) state = pass(state);
+            else if (state.step() == GameStep.DECLARE_ATTACKERS) state = sequencer.choose(state, t.one, List.of(attacker)).state();
+        }
         if (first != null) {
             state = withMana(state, t.one);
             var definition = CATALOG.find(other).orElseThrow();
             ManaPool cost = state.players().get(t.one).manaPool().suggestPayment(definition.manaCost(), 0).orElseThrow();
             UUID target = definition.typeLine().startsWith("Instant") ? attacker : null;
             state = sequencer.castSpell(state, t.one, new CastRequest(first, target, 0, cost)).state();
-        } else if (card.typeLine().startsWith("Instant")) {
+        } else if (step == GameStep.DECLARE_ATTACKERS) {
+            state = sequencer.choose(state, t.one, List.of(attacker)).state();
+        } else if (step == GameStep.DECLARE_BLOCKERS) {
             // During combat every kind of target exists: attacking, blocking, and a spell on the stack.
-            state = pass(pass(pass(pass(state))));
-            state = pass(pass(sequencer.choose(state, t.one, List.of(attacker)).state()));
             state = withMana(sequencer.declareBlockers(state, t.two, Map.of(blocker, attacker)).state(), t.one);
             state = sequencer.castSpell(state, t.one, new CastRequest(bolt, t.two.value(), 0, ManaPool.of("R"))).state();
         }
-        state = withMana(state, t.one);
-        int x = card.manaCost().xSymbols() > 0 ? 2 : 0;
-        ManaPool payment = state.players().get(t.one).manaPool().suggestPayment(card.manaCost(), x).orElseThrow();
+        if (second) state = pass(state);
+        state = withMana(state, caster);
         int cast = 0;
-        for (UUID target : RandomPlayer.possibleTargets(state)) {
-            GameState onStack;
-            try {
-                onStack = sequencer.castSpell(state, t.one, new CastRequest(spell, target, x, payment)).state();
-            } catch (GameRuleViolation illegalTarget) {
-                continue;
+        for (LegalChoices.LegalAction way : new LegalChoices(sequencer).actions(state, caster)) {
+            if (way.kind() != LegalChoices.ActionKind.CAST || !way.cardId().equals(spell)) continue;
+            for (int i = 0; i < Math.max(1, way.targets().size()); i++) {
+                List<UUID> targets = new ArrayList<>(way.targets());
+                Collections.rotate(targets, -i);
+                targets = targets.subList(0, way.minimumTargets());
+                var implied = sequencer.impliedX(state, spell, way.ability(), targets);
+                int x = implied.isPresent() ? implied.getAsInt() : way.maximumX() == null ? 0 : Math.min(2, way.maximumX());
+                ManaPool payment = sequencer.suggestPayment(state, caster, spell, way.ability(), targets.size(), x).orElseThrow();
+                EngineResult result;
+                try {
+                    result = sequencer.castSpell(state, caster, new CastRequest(spell, targets.isEmpty() ? null : targets.getFirst(), x, payment,
+                            targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), way.ability()));
+                } catch (GameRuleViolation illegal) {
+                    // Not all targets go together with this one.
+                    continue;
+                }
+                cast++;
+                assertResolves(result, spell, name);
             }
-            cast++;
-            EngineResult resolved = sequencer.pass(pass(onStack), t.two);
-            for (var choice = sequencer.pendingChoice(resolved.state()); choice.isPresent(); choice = sequencer.pendingChoice(resolved.state())) {
-                resolved = sequencer.choose(resolved.state(), choice.get().playerId(),
-                        choice.get().options().subList(0, Math.max(1, choice.get().minimum())));
-            }
-            assertTrue(resolved.events().stream().anyMatch(e -> e.type() == EventType.SPELL_RESOLVED), name);
         }
         return cast;
+    }
+
+    /** Passes and answers every question until the spell has left the stack. */
+    private void assertResolves(EngineResult cast, UUID spell, String name) {
+        EngineResult result = cast;
+        for (int i = 0; i < 100; i++) {
+            if (result.events().stream().anyMatch(event -> event.type() == EventType.SPELL_RESOLVED && spell.equals(event.cardInstanceId()))) return;
+            GameState state = result.state();
+            var choice = sequencer.pendingChoice(state);
+            result = choice.isPresent() ? sequencer.choose(state, choice.get().playerId(),
+                    choice.get().options().subList(0, Math.max(choice.get().minimum(), Math.min(1, choice.get().maximum()))))
+                    : sequencer.pass(state, state.priority().playerWithPriority().orElseThrow());
+        }
+        fail(name + " never resolved");
     }
 
     @Test
@@ -162,11 +242,15 @@ class CardCatalogTest {
         assertThrows(GameRuleViolation.class, () -> sequencer.activateRelicBarrier(state, t.one, barrier, null));
     }
 
-    /** Whole games between random two-color decks built only from the card files. */
+    /**
+     * Whole games between random two-color decks built only from the card files. More games can be played with
+     * {@code -Dosswe.games=<count> -Dosswe.firstSeed=<seed>}.
+     */
     @Test
     void randomGamesWithRealCardsReachALegalEnd() {
         Set<String> resolved = new TreeSet<>();
-        for (int seed = 0; seed < 12; seed++) {
+        int first = Integer.getInteger("osswe.firstSeed", 0);
+        for (int seed = first; seed < first + Integer.getInteger("osswe.games", 12); seed++) {
             Random random = new Random(seed);
             TestTable table = new TestTable();
             fillDeck(table, table.one, random);
@@ -178,10 +262,17 @@ class CardCatalogTest {
                 assertTrue(commands < 20_000, "Game did not end, seed " + seed);
                 assertNotEquals(state.priority().isOpen(), sequencer.pendingChoice(state).isPresent(), "seed " + seed);
                 if (commands % 25 == 0 && state.priority().isOpen()) assertCanActAgreesWithTryingEveryPool(state);
-                EngineResult result = player.act(state);
+                EngineResult result;
+                try {
+                    result = player.act(state);
+                } catch (RuntimeException broken) {
+                    throw new AssertionError("Seed " + seed + ", command " + commands + ", stack " + state.stack().stream().map(StackObject::abilityKey).toList(), broken);
+                }
                 assertTrue(result.state().revision() > state.revision(), "Every change needs a new revision, seed " + seed);
                 state = result.state();
-                assertEquals(cards, state.cardInstances().keySet());
+                Set<UUID> without = new HashSet<>(state.cardInstances().keySet());
+                without.removeAll(state.cardInstances().values().stream().filter(CardInstance::token).map(CardInstance::instanceId).toList());
+                assertEquals(cards, without);
                 for (EngineEvent event : result.events()) {
                     if (event.type() == EventType.SPELL_RESOLVED) {
                         UUID definition = state.cardInstances().get(event.cardInstanceId()).cardDefinitionId();

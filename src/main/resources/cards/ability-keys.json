@@ -411,11 +411,69 @@
     ]
   },
   {
+    "name": "Active Volcano",
+    "oracleText": "Choose one —\n• Destroy target blue permanent.\n• Return target Island to its owner's hand.",
+    "abilities": [
+      "spell:destroy::permanent blue",
+      "spell:return_to_hand::island"
+    ]
+  },
+  {
+    "name": "Al-abara's Carpet",
+    "oracleText": "{5}, {T}: Prevent all damage that would be dealt to you this turn by attacking creatures without flying.",
+    "abilities": [
+      "activated:5_tap::prevent_damage_from:creature attacking nonflying:"
+    ]
+  },
+  {
+    "name": "Alabaster Potion",
+    "oracleText": "Choose one —\n• Target player gains X life.\n• Prevent the next X damage that would be dealt to any target this turn.",
+    "abilities": [
+      "spell:gain_life:X:player",
+      "spell:prevent_damage:X:any"
+    ]
+  },
+  {
     "name": "Aladdin's Ring",
     "oracleText": "{8}, {T}: This artifact deals 4 damage to any target.",
     "abilities": [
       "activated:8_tap::damage:4:any",
       "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Alchor's Tomb",
+    "oracleText": "{2}, {T}: Target permanent you control becomes the color of your choice. (This effect lasts indefinitely.)",
+    "abilities": [
+      "activated:2_tap::choose_option:white|blue|black|red|green:&lasting:forever color=<W|U|B|R|G>:permanent you_control"
+    ]
+  },
+  {
+    "name": "Amnesia",
+    "oracleText": "Target player reveals their hand and discards all nonland cards.",
+    "abilities": [
+      "spell:reveal_hand::player&discard_hand:nonland:@target"
+    ]
+  },
+  {
+    "name": "Amulet of Kroog",
+    "oracleText": "{2}, {T}: Prevent the next 1 damage that would be dealt to any target this turn.",
+    "abilities": [
+      "activated:2_tap::prevent_damage:1:any"
+    ]
+  },
+  {
+    "name": "Angelic Voices",
+    "oracleText": "Creatures you control get +1/+1 as long as you control no nonartifact, nonwhite creatures.",
+    "abilities": [
+      "static:none=creature nonartifact nonwhite you_control:+1/+1:creature you_control"
+    ]
+  },
+  {
+    "name": "Animate Artifact",
+    "oracleText": "Enchant artifact\nAs long as enchanted artifact isn't a creature, it's an artifact creature with power and toughness each equal to its mana value.",
+    "abilities": [
+      "static:enchanted=noncreature:type+Creature;=mv/mv:@enchanted"
     ]
   },
   {
@@ -426,10 +484,42 @@
     ]
   },
   {
+    "name": "Ankh of Mishra",
+    "oracleText": "Whenever a land enters, this artifact deals 2 damage to that land's controller.",
+    "abilities": [
+      "when:enters land::damage:2:@controller"
+    ]
+  },
+  {
+    "name": "Anti-Magic Aura",
+    "oracleText": "Enchant creature\nEnchanted creature can't be the target of spells and can't be enchanted by other Auras.",
+    "abilities": [
+      "enchanted_ability:no_spell_targets",
+      "enchanted_ability:no_other_auras"
+    ]
+  },
+  {
+    "name": "Arena of the Ancients",
+    "oracleText": "Legendary creatures don't untap during their controllers' untap steps.\nWhen this artifact enters, tap all legendary creatures.",
+    "abilities": [
+      "untap_forbidden=creature legendary",
+      "when:enters this::tap_all::creature legendary"
+    ]
+  },
+  {
     "name": "Armageddon",
     "oracleText": "Destroy all lands.",
     "abilities": [
       "spell:destroy_all::land"
+    ]
+  },
+  {
+    "name": "Armageddon Clock",
+    "oracleText": "At the beginning of your upkeep, put a doom counter on this artifact.\nAt the beginning of your draw step, this artifact deals damage equal to the number of doom counters on it to each player.\n{4}: Remove a doom counter from this artifact. Any player may activate this ability but only during any upkeep step.",
+    "abilities": [
+      "when:upkeep you::add_counters:1 doom:@this",
+      "when:draw_step you::damage:counters=doom:@each",
+      "activated:4:any_player,upkeep:remove_counters:1 doom:"
     ]
   },
   {
@@ -440,10 +530,109 @@
     ]
   },
   {
+    "name": "Artifact Possession",
+    "oracleText": "Enchant artifact\nWhenever enchanted artifact becomes tapped or a player activates an ability of enchanted artifact without {T} in its activation cost, this Aura deals 2 damage to that artifact's controller.",
+    "abilities": [
+      "when:tapped enchanted_by_this::damage:2:@controller",
+      "when:activated_without_tap enchanted_by_this::damage:2:@chosen_controller"
+    ]
+  },
+  {
+    "name": "Artifact Ward",
+    "oracleText": "Enchant creature\nEnchanted creature can't be blocked by artifact creatures.\nPrevent all damage that would be dealt to enchanted creature by artifact sources.\nEnchanted creature can't be the target of abilities from artifact sources.",
+    "abilities": [
+      "enchanted_ability:not_blocked_by=creature artifact",
+      "enchanted_ability:no_damage_from=artifact",
+      "enchanted_ability:no_ability_targets_from=artifact"
+    ]
+  },
+  {
+    "name": "Ashes to Ashes",
+    "oracleText": "Exile two target nonartifact creatures. Ashes to Ashes deals 5 damage to you.",
+    "abilities": [
+      "spell:exile::2*creature nonartifact&damage:5:@you"
+    ]
+  },
+  {
+    "name": "Ashnod's Altar",
+    "oracleText": "Sacrifice a creature: Add {C}{C}.",
+    "abilities": [
+      "activated:sac(creature)::add_mana:CC:"
+    ]
+  },
+  {
+    "name": "Ashnod's Battle Gear",
+    "oracleText": "You may choose not to untap this artifact during your untap step.\n{2}, {T}: Target creature you control gets +2/-2 for as long as this artifact remains tapped.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:2_tap::lasting:source_tapped +2/-2:creature you_control"
+    ]
+  },
+  {
+    "name": "Ashnod's Transmogrant",
+    "oracleText": "{T}, Sacrifice this artifact: Put a +1/+1 counter on target nonartifact creature. That creature becomes an artifact in addition to its other types.",
+    "abilities": [
+      "activated:tap_sacrifice::add_counters:1 +1/+1:creature nonartifact&lasting:forever type+Artifact:@target"
+    ]
+  },
+  {
+    "name": "Aspect of Wolf",
+    "oracleText": "Enchant creature\nEnchanted creature gets +X/+Y, where X is half the number of Forests you control, rounded down, and Y is half the number of Forests you control, rounded up.",
+    "abilities": [
+      "static::+count=forest you_control%2/+count=forest you_control%2up:@enchanted"
+    ]
+  },
+  {
+    "name": "Avoid Fate",
+    "oracleText": "Counter target instant or Aura spell that targets a permanent you control.",
+    "abilities": [
+      "spell:counter::spell instant targets_your_permanent|spell aura targets_your_permanent"
+    ]
+  },
+  {
+    "name": "Backfire",
+    "oracleText": "Enchant creature\nWhenever enchanted creature deals damage to you, this Aura deals that much damage to that creature's controller.",
+    "abilities": [
+      "when:damages enchanted_by_this > you::damage:amount:@chosen_controller"
+    ]
+  },
+  {
     "name": "Bad Moon",
     "oracleText": "Black creatures get +1/+1.",
     "abilities": [
       "all_pt:+1/+1:creature black"
+    ]
+  },
+  {
+    "name": "Barl's Cage",
+    "oracleText": "{3}: Target creature doesn't untap during its controller's next untap step.",
+    "abilities": [
+      "activated:3::add_counters:1 note:misses_untap max=1:creature"
+    ]
+  },
+  {
+    "name": "Basalt Monolith",
+    "oracleText": "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{3}: Untap this artifact.",
+    "abilities": [
+      "stays_tapped",
+      "mana_tap:CCC",
+      "activated:3::untap::"
+    ]
+  },
+  {
+    "name": "Bazaar of Baghdad",
+    "oracleText": "{T}: Draw two cards, then discard three cards.",
+    "abilities": [
+      "activated:tap::draw:2:&choose_hand:3:&discard::@chosen",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Black Mana Battery",
+    "oracleText": "{2}, {T}: Put a charge counter on this artifact.\n{T}, Remove any number of charge counters from this artifact: Add {B}, then add an additional {B} for each charge counter removed this way.",
+    "abilities": [
+      "activated:2_tap::add_counters:1 charge:",
+      "activated:tap_remove(X charge)::add_mana:1+X*B:"
     ]
   },
   {
@@ -461,10 +650,39 @@
     ]
   },
   {
+    "name": "Blight",
+    "oracleText": "Enchant land\nWhen enchanted land becomes tapped, destroy it.",
+    "abilities": [
+      "when:tapped enchanted_by_this::destroy::@event"
+    ]
+  },
+  {
+    "name": "Blood Lust",
+    "oracleText": "If target creature has toughness 5 or greater, it gets +4/-4 until end of turn. Otherwise, it gets +4/-X until end of turn, where X is its toughness minus 1.",
+    "abilities": [
+      "spell:[!target=toughness>=5]until_end_of_turn:+4/-toughness-1:creature&[target=toughness>=5]until_end_of_turn:+4/-4:@target"
+    ]
+  },
+  {
+    "name": "Blood Moon",
+    "oracleText": "Nonbasic lands are Mountains.",
+    "abilities": [
+      "static::land=Mountain:land nonbasic"
+    ]
+  },
+  {
     "name": "Blue Elemental Blast",
     "oracleText": "Choose one —\n• Counter target red spell.\n• Destroy target red permanent.",
     "abilities": [
       "spell:counter_or_destroy::spell red|permanent red"
+    ]
+  },
+  {
+    "name": "Blue Mana Battery",
+    "oracleText": "{2}, {T}: Put a charge counter on this artifact.\n{T}, Remove any number of charge counters from this artifact: Add {U}, then add an additional {U} for each charge counter removed this way.",
+    "abilities": [
+      "activated:2_tap::add_counters:1 charge:",
+      "activated:tap_remove(X charge)::add_mana:1+X*U:"
     ]
   },
   {
@@ -489,10 +707,25 @@
     ]
   },
   {
+    "name": "Bottle of Suleiman",
+    "oracleText": "{1}, Sacrifice this artifact: Flip a coin. If you win the flip, create a 5/5 colorless Djinn artifact creature token with flying. If you lose the flip, this artifact deals 5 damage to you.",
+    "abilities": [
+      "activated:1_sacrifice::flip_coin::&[yes]create_token:Djinn:&[no]damage:5:@you",
+      "originally_arabian_nights"
+    ]
+  },
+  {
     "name": "Burrowing",
     "oracleText": "Enchant creature\nEnchanted creature has mountainwalk. (It can't be blocked as long as defending player controls a Mountain.)",
     "abilities": [
       "enchanted_ability:landwalk_mountain"
+    ]
+  },
+  {
+    "name": "Candelabra of Tawnos",
+    "oracleText": "{X}, {T}: Untap X target lands.",
+    "abilities": [
+      "activated:{X}_tap::untap::X*land"
     ]
   },
   {
@@ -503,10 +736,91 @@
     ]
   },
   {
+    "name": "Caverns of Despair",
+    "oracleText": "No more than two creatures can attack each combat.\nNo more than two creatures can block each combat.",
+    "abilities": [
+      "attack_limit=2",
+      "block_limit=2"
+    ]
+  },
+  {
+    "name": "Celestial Prism",
+    "oracleText": "{2}, {T}: Add one mana of any color.",
+    "abilities": [
+      "activated:2_tap::choose_option:white|blue|black|red|green:&add_mana:chosen:"
+    ]
+  },
+  {
+    "name": "Chaoslace",
+    "oracleText": "Target spell or permanent becomes red. (Its mana symbols remain unchanged.)",
+    "abilities": [
+      "spell:lasting:forever color=R:spell|permanent"
+    ]
+  },
+  {
+    "name": "Circle of Protection: Artifacts",
+    "oracleText": "{2}: The next time an artifact source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:2::choose_source:1:artifact&shield_from_chosen::"
+    ]
+  },
+  {
+    "name": "Circle of Protection: Black",
+    "oracleText": "{1}: The next time a black source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:1::choose_source:1:black&shield_from_chosen::"
+    ]
+  },
+  {
+    "name": "Circle of Protection: Blue",
+    "oracleText": "{1}: The next time a blue source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:1::choose_source:1:blue&shield_from_chosen::"
+    ]
+  },
+  {
+    "name": "Circle of Protection: Green",
+    "oracleText": "{1}: The next time a green source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:1::choose_source:1:green&shield_from_chosen::"
+    ]
+  },
+  {
+    "name": "Circle of Protection: Red",
+    "oracleText": "{1}: The next time a red source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:1::choose_source:1:red&shield_from_chosen::"
+    ]
+  },
+  {
+    "name": "Circle of Protection: White",
+    "oracleText": "{1}: The next time a white source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:1::choose_source:1:white&shield_from_chosen::"
+    ]
+  },
+  {
+    "name": "City of Shadows",
+    "oracleText": "{T}, Exile a creature you control: Put a storage counter on this land.\n{T}: Add {C} for each storage counter on this land.",
+    "abilities": [
+      "activated:tap_exile(creature)::add_counters:1 storage:",
+      "mana_tap_counters:C:storage"
+    ]
+  },
+  {
     "name": "Cleanse",
     "oracleText": "Destroy all black creatures.",
     "abilities": [
       "spell:destroy_all::creature black"
+    ]
+  },
+  {
+    "name": "Cocoon",
+    "oracleText": "Enchant creature you control\nWhen this Aura enters, tap enchanted creature and put three pupa counters on this Aura.\nEnchanted creature doesn't untap during your untap step if this Aura has a pupa counter on it.\nAt the beginning of your upkeep, remove a pupa counter from this Aura. If you can't, sacrifice it, put a +1/+1 counter on enchanted creature, and that creature gains flying.",
+    "abilities": [
+      "when:enters this::tap::@enchanted&add_counters:3 pupa:@this",
+      "static:counters=pupa>0:stays_tapped:@enchanted",
+      "when:upkeep you::remember:counters=pupa:before&[before>0]remove_counters:1 pupa:@this&[before<1]add_counters:1 +1/+1:@enchanted&[before<1]lasting:forever flying:@enchanted&[before<1]sacrifice::@this"
     ]
   },
   {
@@ -517,10 +831,54 @@
     ]
   },
   {
+    "name": "Consecrate Land",
+    "oracleText": "Enchant land\nEnchanted land has indestructible and can't be enchanted by other Auras.",
+    "abilities": [
+      "enchanted_ability:indestructible",
+      "enchanted_ability:no_other_auras"
+    ]
+  },
+  {
+    "name": "Conservator",
+    "oracleText": "{3}, {T}: Prevent the next 2 damage that would be dealt to you this turn.",
+    "abilities": [
+      "activated:3_tap::prevent_damage:2:@you"
+    ]
+  },
+  {
+    "name": "Control Magic",
+    "oracleText": "Enchant creature\nYou control enchanted creature.",
+    "abilities": [
+      "control_enchanted"
+    ]
+  },
+  {
+    "name": "Conversion",
+    "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {W}{W}.\nAll Mountains are Plains.",
+    "abilities": [
+      "upkeep_pay_or_sacrifice:{W}{W}",
+      "static::land=Plains:mountain"
+    ]
+  },
+  {
     "name": "Copper Tablet",
     "oracleText": "At the beginning of each player's upkeep, this artifact deals 1 damage to that player.",
     "abilities": [
       "upkeep:each:damage:1"
+    ]
+  },
+  {
+    "name": "Coral Helm",
+    "oracleText": "{3}, Discard a card at random: Target creature gets +2/+2 until end of turn.",
+    "abilities": [
+      "activated:3_discard(random)::until_end_of_turn:+2/+2:creature"
+    ]
+  },
+  {
+    "name": "Creature Bond",
+    "oracleText": "Enchant creature\nWhen enchanted creature dies, this Aura deals damage equal to that creature's toughness to the creature's controller.",
+    "abilities": [
+      "when:dies enchanted_by_this::damage:toughness:@controller"
     ]
   },
   {
@@ -545,10 +903,60 @@
     ]
   },
   {
+    "name": "Crystal Rod",
+    "oracleText": "Whenever a player casts a blue spell, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:cast blue::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Curse Artifact",
+    "oracleText": "Enchant artifact\nAt the beginning of the upkeep of enchanted artifact's controller, this Aura deals 2 damage to that player unless they sacrifice that artifact.",
+    "abilities": [
+      "when:upkeep enchanted::may::@enchanted_controller&[yes]sacrifice::@enchanted&[no]damage:2:@active"
+    ]
+  },
+  {
     "name": "Cursed Land",
     "oracleText": "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, this Aura deals 1 damage to that player.",
     "abilities": [
       "upkeep:enchanted:damage:1"
+    ]
+  },
+  {
+    "name": "Cursed Rack",
+    "oracleText": "As this artifact enters, choose an opponent.\nThe chosen player's maximum hand size is four.",
+    "abilities": [
+      "opponents_hand_size=4"
+    ]
+  },
+  {
+    "name": "Cyclone",
+    "oracleText": "At the beginning of your upkeep, put a wind counter on this enchantment, then sacrifice this enchantment unless you pay {G} for each wind counter on it. If you pay, this enchantment deals damage equal to the number of wind counters on it to each creature and each player.",
+    "abilities": [
+      "when:upkeep you::add_counters:1 wind:@this&[present]pay:counters=wind*{G}:@you&[no]sacrifice::@this&[yes]damage_all_and_players:counters=wind:creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Damping Field",
+    "oracleText": "Players can't untap more than one artifact during their untap steps.",
+    "abilities": [
+      "untap_limit=artifact"
+    ]
+  },
+  {
+    "name": "Dark Heart of the Wood",
+    "oracleText": "Sacrifice a Forest: You gain 3 life.",
+    "abilities": [
+      "activated:sac(forest)::gain_life:3:"
+    ]
+  },
+  {
+    "name": "Dark Sphere",
+    "oracleText": "{T}, Sacrifice this artifact: The next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down.",
+    "abilities": [
+      "activated:tap_sacrifice::choose_source:1:&shield_from_chosen:half:"
     ]
   },
   {
@@ -580,6 +988,89 @@
     ]
   },
   {
+    "name": "Deathlace",
+    "oracleText": "Target spell or permanent becomes black. (Mana symbols on that permanent remain unchanged.)",
+    "abilities": [
+      "spell:lasting:forever color=B:spell|permanent"
+    ]
+  },
+  {
+    "name": "Deep Water",
+    "oracleText": "{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.",
+    "abilities": [
+      "activated:{U}::fact:lands_make_blue:"
+    ]
+  },
+  {
+    "name": "Demonic Torment",
+    "oracleText": "Enchant creature\nEnchanted creature can't attack.\nPrevent all combat damage that would be dealt by enchanted creature.",
+    "abilities": [
+      "enchanted_ability:cannot_attack",
+      "enchanted_ability:no_combat_damage_by"
+    ]
+  },
+  {
+    "name": "Desert",
+    "oracleText": "{T}: Add {C}.\n{T}: This land deals 1 damage to target attacking creature. Activate only during the end of combat step.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:tap:end_of_combat:damage:1:creature attacking",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Detonate",
+    "oracleText": "Destroy target artifact with mana value X. It can't be regenerated. Detonate deals X damage to that artifact's controller.",
+    "abilities": [
+      "spell:bury::artifact mv=X&damage:X:@controller"
+    ]
+  },
+  {
+    "name": "Diamond Valley",
+    "oracleText": "{T}, Sacrifice a creature: You gain life equal to the sacrificed creature's toughness.",
+    "abilities": [
+      "activated:tap_sac(creature)::gain_life:paid_toughness:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Dingus Egg",
+    "oracleText": "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that land's controller.",
+    "abilities": [
+      "when:to_graveyard land::damage:2:@controller"
+    ]
+  },
+  {
+    "name": "Disharmony",
+    "oracleText": "Cast this spell only during combat before blockers are declared.\nUntap target attacking creature and remove it from combat. Gain control of that creature until end of turn.",
+    "abilities": [
+      "cast_only=combat_before_blockers",
+      "spell:untap::creature attacking&remove_from_combat::@target&gain_control:turn:@target"
+    ]
+  },
+  {
+    "name": "Disintegrate",
+    "oracleText": "Disintegrate deals X damage to any target. If it's a creature, it can't be regenerated this turn, and if it would die this turn, exile it instead.",
+    "abilities": [
+      "spell:damage:X:any&forbid_regeneration::@target&exile_if_dies::@target"
+    ]
+  },
+  {
+    "name": "Disrupting Scepter",
+    "oracleText": "{3}, {T}: Target player discards a card. Activate only during your turn.",
+    "abilities": [
+      "activated:3_tap:your_turn:target::player&choose_hand:1:@target&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Divine Intervention",
+    "oracleText": "This enchantment enters with two intervention counters on it.\nAt the beginning of your upkeep, remove an intervention counter from this enchantment.\nWhen you remove the last intervention counter from this enchantment, the game is a draw.",
+    "abilities": [
+      "enters_with:2 intervention",
+      "when:upkeep you::remember:counters=intervention:before&remove_counters:1 intervention:@this&[before>0,counters=intervention<1]game_is_a_draw::"
+    ]
+  },
+  {
     "name": "Divine Offering",
     "oracleText": "Destroy target artifact. You gain life equal to its mana value.",
     "abilities": [
@@ -587,10 +1078,57 @@
     ]
   },
   {
+    "name": "Drain Life",
+    "oracleText": "Spend only black mana on X.\nDrain Life deals X damage to any target. You gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt, the planeswalker's loyalty before the damage was dealt, or the creature's toughness.",
+    "abilities": [
+      "x_only:B",
+      "spell:drain:X:any"
+    ]
+  },
+  {
+    "name": "Dream Coat",
+    "oracleText": "Enchant creature\n{0}: Enchanted creature becomes the color or colors of your choice. Activate only once each turn.",
+    "abilities": [
+      "activated:0:once:choose_option:white|blue|black|red|green|white and blue|white and black|white and red|white and green|blue and black|blue and red|blue and green|black and red|black and green|red and green|white and blue and black|white and blue and red|white and blue and green|white and black and red|white and black and green|white and red and green|blue and black and red|blue and black and green|blue and red and green|black and red and green|white and blue and black and red|white and blue and black and green|white and blue and red and green|white and black and red and green|blue and black and red and green|white and blue and black and red and green:&lasting:forever color=<W|U|B|R|G|WU|WB|WR|WG|UB|UR|UG|BR|BG|RG|WUB|WUR|WUG|WBR|WBG|WRG|UBR|UBG|URG|BRG|WUBR|WUBG|WURG|WBRG|UBRG|WUBRG>:@enchanted"
+    ]
+  },
+  {
+    "name": "Drop of Honey",
+    "oracleText": "At the beginning of your upkeep, destroy the creature with the least power. It can't be regenerated. If two or more creatures are tied for least power, you choose one of them.\nWhen there are no creatures on the battlefield, sacrifice this enchantment.",
+    "abilities": [
+      "when:upkeep you::choose:1:creature power<=least_power&bury::@chosen",
+      "when:state:none=creature:sacrifice::@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Dust to Dust",
+    "oracleText": "Exile two target artifacts.",
+    "abilities": [
+      "spell:exile::2*artifact"
+    ]
+  },
+  {
+    "name": "Earthbind",
+    "oracleText": "Enchant creature\nWhen this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature and this Aura gains \"Enchanted creature loses flying.\"",
+    "abilities": [
+      "when:enters this:enchanted=flying:damage:2:@enchanted&add_counters:1 note_grounded:@this",
+      "static:counters=note_grounded>0:-flying:@enchanted"
+    ]
+  },
+  {
     "name": "Earthquake",
     "oracleText": "Earthquake deals X damage to each creature without flying and each player.",
     "abilities": [
       "spell:damage_all_and_players:X:creature nonflying"
+    ]
+  },
+  {
+    "name": "Ebony Horse",
+    "oracleText": "{2}, {T}: Untap target attacking creature you control. Prevent all combat damage that would be dealt to and dealt by that creature this turn.",
+    "abilities": [
+      "activated:2_tap::untap_and_prevent_combat_damage::creature attacking you_control",
+      "originally_arabian_nights"
     ]
   },
   {
@@ -603,10 +1141,68 @@
     ]
   },
   {
+    "name": "Energy Flux",
+    "oracleText": "All artifacts have \"At the beginning of your upkeep, sacrifice this artifact unless you pay {2}.\"",
+    "abilities": [
+      "all_ability:upkeep_pay_or_sacrifice:{2}:artifact"
+    ]
+  },
+  {
+    "name": "Energy Tap",
+    "oracleText": "Tap target untapped creature you control. If you do, add an amount of {C} equal to that creature's mana value.",
+    "abilities": [
+      "spell:tap::creature untapped you_control&add_mana:mv*C:"
+    ]
+  },
+  {
+    "name": "Erosion",
+    "oracleText": "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, destroy that land unless that player pays {1} or 1 life.",
+    "abilities": [
+      "when:upkeep enchanted::remember:0:paid&choose_option:Pay {1}|Pay 1 life|Do not pay:@active&[option<1]pay:{1}:@active&[option<1,yes]remember:1:paid&[option>0,option<2]lose_life:1:@active&[option>0,option<2]remember:1:paid&[paid<1]destroy::@enchanted"
+    ]
+  },
+  {
+    "name": "Eternal Flame",
+    "oracleText": "Eternal Flame deals X damage to target opponent or planeswalker and half X damage, rounded up, to you, where X is the number of Mountains you control.",
+    "abilities": [
+      "spell:damage:count=mountain you_control:opponent&damage:count=mountain you_control%2up:@you"
+    ]
+  },
+  {
     "name": "Eternal Warrior",
     "oracleText": "Enchant creature\nEnchanted creature has vigilance.",
     "abilities": [
       "enchanted_ability:vigilance"
+    ]
+  },
+  {
+    "name": "Evil Presence",
+    "oracleText": "Enchant land\nEnchanted land is a Swamp.",
+    "abilities": [
+      "static::land=Swamp:@enchanted"
+    ]
+  },
+  {
+    "name": "Eye for an Eye",
+    "oracleText": "The next time a source of your choice would deal damage to you this turn, instead that source deals that much damage to you and Eye for an Eye deals that much damage to that source's controller.",
+    "abilities": [
+      "spell:choose_source:1:&shield_from_chosen:reflect:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Farmstead",
+    "oracleText": "Enchant land\nEnchanted land has \"At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.\"",
+    "abilities": [
+      "enchanted_ability:when:upkeep you::pay:{W}{W}:@you&[yes]gain_life:1:@you"
+    ]
+  },
+  {
+    "name": "Fastbond",
+    "oracleText": "You may play any number of lands on each of your turns.\nWhenever you play a land, if it wasn't the first land you played this turn, this enchantment deals 1 damage to you.",
+    "abilities": [
+      "any_number_of_lands",
+      "when:plays_land you:~fact=played_land>0:damage:1:@you"
     ]
   },
   {
@@ -621,6 +1217,35 @@
     "oracleText": "Enchant enchantment\nAt the beginning of the upkeep of enchanted enchantment's controller, this Aura deals 1 damage to that player.",
     "abilities": [
       "upkeep:enchanted:damage:1"
+    ]
+  },
+  {
+    "name": "Feint",
+    "oracleText": "Tap all creatures blocking target attacking creature. Prevent all combat damage that would be dealt this turn by that creature and each creature blocking it.",
+    "abilities": [
+      "spell:tap_all::creature blocking=target_id&prevent_combat_damage_by::creature attacking&prevent_combat_damage_by::@all creature blocking=target_id"
+    ]
+  },
+  {
+    "name": "Feldon's Cane",
+    "oracleText": "{T}, Exile this artifact: Shuffle your graveyard into your library.",
+    "abilities": [
+      "activated:tap_exile(self)::shuffle:graveyard:"
+    ]
+  },
+  {
+    "name": "Festival",
+    "oracleText": "Cast this spell only during an opponent's upkeep.\nCreatures can't attack this turn.",
+    "abilities": [
+      "cast_only=opponents_upkeep",
+      "spell:fact:no_attacks:"
+    ]
+  },
+  {
+    "name": "Fire and Brimstone",
+    "oracleText": "Fire and Brimstone deals 4 damage to target player who attacked this turn and 4 damage to you.",
+    "abilities": [
+      "spell:damage_and_you:4/4:player_who_attacked"
     ]
   },
   {
@@ -650,6 +1275,14 @@
     "oracleText": "Counter target instant spell.",
     "abilities": [
       "spell:counter::spell instant"
+    ]
+  },
+  {
+    "name": "Flash Flood",
+    "oracleText": "Choose one —\n• Destroy target red permanent.\n• Return target Mountain to its owner's hand.",
+    "abilities": [
+      "spell:destroy::permanent red",
+      "spell:return_to_hand::mountain"
     ]
   },
   {
@@ -689,6 +1322,28 @@
     ]
   },
   {
+    "name": "Force Spike",
+    "oracleText": "Counter target spell unless its controller pays {1}.",
+    "abilities": [
+      "spell:pay:{1}:@controller&[no]counter::spell"
+    ]
+  },
+  {
+    "name": "Forcefield",
+    "oracleText": "{1}: The next time an unblocked creature of your choice would deal combat damage to you this turn, prevent all but 1 of that damage.",
+    "abilities": [
+      "activated:1::choose_source:1:creature unblocked&shield_from_chosen:all_but_1:"
+    ]
+  },
+  {
+    "name": "Forethought Amulet",
+    "oracleText": "At the beginning of your upkeep, sacrifice this artifact unless you pay {3}.\nIf an instant or sorcery source would deal 3 or more damage to you, it deals 2 damage to you instead.",
+    "abilities": [
+      "upkeep_pay_or_sacrifice:{3}",
+      "caps_damage_from=instant|sorcery"
+    ]
+  },
+  {
     "name": "Fountain of Youth",
     "oracleText": "{2}, {T}: You gain 1 life.",
     "abilities": [
@@ -696,10 +1351,85 @@
     ]
   },
   {
+    "name": "Gaea's Touch",
+    "oracleText": "{0}: You may put a basic Forest card from your hand onto the battlefield. Activate only as a sorcery and only once each turn.\nSacrifice this enchantment: Add {G}{G}.",
+    "abilities": [
+      "activated:0:sorcery,once:choose_hand:0-1:basic forest&put_onto_battlefield::@chosen",
+      "activated:sacrifice::add_mana:GG:"
+    ]
+  },
+  {
+    "name": "Gaseous Form",
+    "oracleText": "Enchant creature\nPrevent all combat damage that would be dealt to and dealt by enchanted creature.",
+    "abilities": [
+      "enchanted_ability:no_combat_damage_to",
+      "enchanted_ability:no_combat_damage_by"
+    ]
+  },
+  {
+    "name": "Gate to Phyrexia",
+    "oracleText": "Sacrifice a creature: Destroy target artifact. Activate only during your upkeep and only once each turn.",
+    "abilities": [
+      "activated:sac(creature):your_upkeep,once:destroy::artifact"
+    ]
+  },
+  {
+    "name": "Gauntlet of Might",
+    "oracleText": "Red creatures get +1/+1.\nWhenever a Mountain is tapped for mana, its controller adds an additional {R}.",
+    "abilities": [
+      "all_pt:+1/+1:creature red",
+      "mana_bonus:mountain:R"
+    ]
+  },
+  {
     "name": "Giant Strength",
     "oracleText": "Enchant creature\nEnchanted creature gets +2/+2.",
     "abilities": [
       "enchanted_pt:+2/+2"
+    ]
+  },
+  {
+    "name": "Glasses of Urza",
+    "oracleText": "{T}: Look at target player's hand.",
+    "abilities": [
+      "activated:tap::target::player&look:hand:"
+    ]
+  },
+  {
+    "name": "Gloom",
+    "oracleText": "White spells cost {3} more to cast.\nActivated abilities of white enchantments cost {3} more to activate.",
+    "abilities": [
+      "spell_cost:3:white",
+      "ability_cost:3:enchantment white"
+    ]
+  },
+  {
+    "name": "Glyph of Destruction",
+    "oracleText": "Target blocking Wall you control gets +10/+0 until end of combat. Prevent all damage that would be dealt to it this turn. Destroy it at the beginning of the next end step.",
+    "abilities": [
+      "spell:lasting:combat +10/+0:wall blocking you_control&prevent_damage:all:@target&later:end_step:destroy::@target"
+    ]
+  },
+  {
+    "name": "Glyph of Doom",
+    "oracleText": "Choose target Wall creature. At this turn's next end of combat, destroy all creatures that were blocked by that creature this turn.",
+    "abilities": [
+      "spell:target::wall&later:end_of_combat:destroy_all::creature blocked_this_turn_by=target_id"
+    ]
+  },
+  {
+    "name": "Goblin Caves",
+    "oracleText": "Enchant land\nAs long as enchanted land is a basic Mountain, Goblin creatures get +0/+2.",
+    "abilities": [
+      "static:enchanted=mountain basic:+0/+2:creature goblin"
+    ]
+  },
+  {
+    "name": "Goblin Shrine",
+    "oracleText": "Enchant land\nAs long as enchanted land is a basic Mountain, Goblin creatures get +1/+0.\nWhen this Aura leaves the battlefield, it deals 1 damage to each Goblin creature.",
+    "abilities": [
+      "static:enchanted=mountain basic:+1/+0:creature goblin",
+      "when:leaves this::damage_all:1:creature goblin"
     ]
   },
   {
@@ -717,6 +1447,13 @@
     ]
   },
   {
+    "name": "Greater Realm of Preservation",
+    "oracleText": "{1}{W}: The next time a black or red source of your choice would deal damage to you this turn, prevent that damage.",
+    "abilities": [
+      "activated:{1}{W}::choose_source:1:black|red&shield_from_chosen::"
+    ]
+  },
+  {
     "name": "Greed",
     "oracleText": "{B}, Pay 2 life: Draw a card.",
     "abilities": [
@@ -724,10 +1461,49 @@
     ]
   },
   {
+    "name": "Green Mana Battery",
+    "oracleText": "{2}, {T}: Put a charge counter on this artifact.\n{T}, Remove any number of charge counters from this artifact: Add {G}, then add an additional {G} for each charge counter removed this way.",
+    "abilities": [
+      "activated:2_tap::add_counters:1 charge:",
+      "activated:tap_remove(X charge)::add_mana:1+X*G:"
+    ]
+  },
+  {
     "name": "Green Ward",
     "oracleText": "Enchant creature\nEnchanted creature has protection from green. This effect doesn't remove this Aura.",
     "abilities": [
       "enchanted_ability:protection_G"
+    ]
+  },
+  {
+    "name": "Hammerheim",
+    "oracleText": "{T}: Add {R}.\n{T}: Target creature loses all landwalk abilities until end of turn.",
+    "abilities": [
+      "mana_tap:R",
+      "activated:tap::until_end_of_turn:-landwalk_*:creature"
+    ]
+  },
+  {
+    "name": "Haunting Wind",
+    "oracleText": "Whenever an artifact becomes tapped or a player activates an artifact's ability without {T} in its activation cost, this enchantment deals 1 damage to that artifact's controller.",
+    "abilities": [
+      "when:tapped artifact::damage:1:@controller",
+      "when:activated_without_tap artifact::damage:1:@chosen_controller"
+    ]
+  },
+  {
+    "name": "Healing Salve",
+    "oracleText": "Choose one —\n• Target player gains 3 life.\n• Prevent the next 3 damage that would be dealt to any target this turn.",
+    "abilities": [
+      "spell:gain_life:3:player",
+      "spell:prevent_damage:3:any"
+    ]
+  },
+  {
+    "name": "Hellfire",
+    "oracleText": "Destroy all nonblack creatures. Hellfire deals X plus 3 damage to you, where X is the number of creatures that died this way.",
+    "abilities": [
+      "spell:destroy_all::creature nonblack&damage:3+destroyed:@you"
     ]
   },
   {
@@ -753,6 +1529,27 @@
     ]
   },
   {
+    "name": "Horn of Deafening",
+    "oracleText": "{2}, {T}: Prevent all combat damage that would be dealt by target creature this turn.",
+    "abilities": [
+      "activated:2_tap::prevent_combat_damage_by::creature"
+    ]
+  },
+  {
+    "name": "Horror of Horrors",
+    "oracleText": "Sacrifice a Swamp: Regenerate target black creature. (The next time that creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "abilities": [
+      "activated:sac(swamp)::regenerate::creature black"
+    ]
+  },
+  {
+    "name": "Hurkyl's Recall",
+    "oracleText": "Return all artifacts target player owns to their hand.",
+    "abilities": [
+      "spell:target::player&return_to_hand::@all artifact owned_by=target_id"
+    ]
+  },
+  {
     "name": "Hurricane",
     "oracleText": "Hurricane deals X damage to each creature with flying and each player.",
     "abilities": [
@@ -767,10 +1564,46 @@
     ]
   },
   {
+    "name": "In the Eye of Chaos",
+    "oracleText": "Whenever a player casts an instant spell, counter it unless that player pays {X}, where X is its mana value.",
+    "abilities": [
+      "when:cast instant::pay:{mv}:@that_player&[no]counter::@event"
+    ]
+  },
+  {
+    "name": "Indestructible Aura",
+    "oracleText": "Prevent all damage that would be dealt to target creature this turn.",
+    "abilities": [
+      "spell:prevent_damage:all:creature"
+    ]
+  },
+  {
     "name": "Inferno",
     "oracleText": "Inferno deals 6 damage to each creature and each player.",
     "abilities": [
       "spell:damage_all_and_players:6:creature"
+    ]
+  },
+  {
+    "name": "Infinite Authority",
+    "oracleText": "Enchant creature\nWhenever enchanted creature blocks or becomes blocked by a creature with toughness 3 or less, destroy the other creature at end of combat. At the beginning of the next end step, if that creature was destroyed this way, put a +1/+1 counter on the first creature.",
+    "abilities": [
+      "when:fights enchanted_by_this > creature toughness<=3::later:end_of_combat:destroy::@event+++[destroyed>0]later:end_step:add_counters:1 +1/+1:@chosen"
+    ]
+  },
+  {
+    "name": "Inquisition",
+    "oracleText": "Target player reveals their hand. Inquisition deals damage to that player equal to the number of white cards in their hand.",
+    "abilities": [
+      "spell:reveal_hand::player&damage:hand=white:@target"
+    ]
+  },
+  {
+    "name": "Instill Energy",
+    "oracleText": "Enchant creature\nEnchanted creature can attack as though it had haste.\n{0}: Untap enchanted creature. Activate only during your turn and only once each turn.",
+    "abilities": [
+      "enchanted_ability:attacks_with_haste",
+      "activated:0:your_turn,once:untap::@enchanted"
     ]
   },
   {
@@ -781,10 +1614,68 @@
     ]
   },
   {
+    "name": "Invoke Prejudice",
+    "oracleText": "Whenever an opponent casts a creature spell that doesn't share a color with a creature you control, counter that spell unless that player pays {X}, where X is its mana value.",
+    "abilities": [
+      "when:cast creature opponent_controls:~!shares_color:pay:{mv}:@that_player&[no]counter::@event"
+    ]
+  },
+  {
+    "name": "Iron Star",
+    "oracleText": "Whenever a player casts a red spell, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:cast red::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Island of Wak-Wak",
+    "oracleText": "{T}: Target creature with flying has base power 0 until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:=0/_:creature flying",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Ivory Cup",
+    "oracleText": "Whenever a player casts a white spell, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:cast white::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
     "name": "Ivory Tower",
     "oracleText": "At the beginning of your upkeep, you gain X life, where X is the number of cards in your hand minus 4.",
     "abilities": [
       "upkeep:you:gain:above4"
+    ]
+  },
+  {
+    "name": "Jade Monolith",
+    "oracleText": "{1}: The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead.",
+    "abilities": [
+      "activated:1::target::creature&choose_source:1:&shield_from_chosen:redirect:"
+    ]
+  },
+  {
+    "name": "Jade Statue",
+    "oracleText": "{2}: This artifact becomes a 3/6 Golem artifact creature until end of combat. Activate only during combat.",
+    "abilities": [
+      "activated:2:combat:lasting:combat type+Creature;subtype+Golem;=3/6:"
+    ]
+  },
+  {
+    "name": "Jalum Tome",
+    "oracleText": "{2}, {T}: Draw a card, then discard a card.",
+    "abilities": [
+      "activated:2_tap::draw:1:&choose_hand:1:&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Jandor's Ring",
+    "oracleText": "{2}, {T}, Discard the last card you drew this turn: Draw a card.",
+    "abilities": [
+      "activated:2_tap_discard(last_drawn)::draw:1:",
+      "originally_arabian_nights"
     ]
   },
   {
@@ -793,6 +1684,23 @@
     "abilities": [
       "activated:3_tap::untap::creature",
       "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Jihad",
+    "oracleText": "As this enchantment enters, choose a color and an opponent.\nWhite creatures get +2/+1 as long as the chosen player controls a nontoken permanent of the chosen color.\nWhen the chosen player controls no nontoken permanents of the chosen color, sacrifice this enchantment.",
+    "abilities": [
+      "as_enters:choose_option:white|blue|black|red|green:&remember:white|blue|black|red|green:note:color=",
+      "static:any=permanent nontoken chosen_color opponent_controls:+2/+1:creature white",
+      "when:state:none=permanent nontoken chosen_color opponent_controls:sacrifice::@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Jovial Evil",
+    "oracleText": "Jovial Evil deals X damage to target opponent, where X is twice the number of white creatures that player controls.",
+    "abilities": [
+      "spell:damage:2*theirs=creature white you_control:opponent"
     ]
   },
   {
@@ -811,6 +1719,27 @@
     ]
   },
   {
+    "name": "Kismet",
+    "oracleText": "Artifacts, creatures, and lands your opponents control enter tapped.",
+    "abilities": [
+      "others_enter_tapped=artifact|creature|land"
+    ]
+  },
+  {
+    "name": "Kormus Bell",
+    "oracleText": "All Swamps are 1/1 black creatures that are still lands.",
+    "abilities": [
+      "static::type+Creature;color=B;=1/1:swamp"
+    ]
+  },
+  {
+    "name": "Kry Shield",
+    "oracleText": "{2}, {T}: Prevent all damage that would be dealt this turn by target creature you control. That creature gets +0/+X until end of turn, where X is its mana value.",
+    "abilities": [
+      "activated:2_tap::fact:deals_no_damage:creature you_control&until_end_of_turn:+0/+mv:@target"
+    ]
+  },
+  {
     "name": "Lance",
     "oracleText": "Enchant creature\nEnchanted creature has first strike.",
     "abilities": [
@@ -818,10 +1747,185 @@
     ]
   },
   {
+    "name": "Land Tax",
+    "oracleText": "At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle.",
+    "abilities": [
+      "when:upkeep you:count=land opponent_controls>count=land you_control:remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-3:basic land&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
+    ]
+  },
+  {
+    "name": "Land's Edge",
+    "oracleText": "Discard a card: If the discarded card was a land card, this enchantment deals 2 damage to target player or planeswalker. Any player may activate this ability.",
+    "abilities": [
+      "activated:discard():any_player:[paid_land>0]damage:2:player"
+    ]
+  },
+  {
+    "name": "Lich",
+    "oracleText": "As this enchantment enters, you lose life equal to your life total.\nYou don't lose the game for having 0 or less life.\nIf you would gain life, draw that many cards instead.\nWhenever you're dealt damage, sacrifice that many nontoken permanents. If you can't, you lose the game.\nWhen this enchantment is put into a graveyard from the battlefield, you lose the game.",
+    "abilities": [
+      "as_enters:lose_life:life:",
+      "no_loss_without_life",
+      "draws_instead_of_life",
+      "when:damages anything > you::choose:amount:permanent nontoken you_control&sacrifice::@chosen&[chosen<amount]lose_game::",
+      "when:to_graveyard this::lose_game::"
+    ]
+  },
+  {
+    "name": "Life Chisel",
+    "oracleText": "Sacrifice a creature: You gain life equal to the sacrificed creature's toughness. Activate only during your upkeep.",
+    "abilities": [
+      "activated:sac(creature):your_upkeep:gain_life:paid_toughness:"
+    ]
+  },
+  {
+    "name": "Life Matrix",
+    "oracleText": "{4}, {T}: Put a matrix counter on target creature and that creature gains \"Remove a matrix counter from this creature: Regenerate this creature.\" Activate only during your upkeep.",
+    "abilities": [
+      "activated:4_tap:your_upkeep:add_counters:1 matrix:creature&lasting:forever activated:remove(1 matrix)::regenerate:::@target"
+    ]
+  },
+  {
+    "name": "Lifeblood",
+    "oracleText": "Whenever a Mountain an opponent controls becomes tapped, you gain 1 life.",
+    "abilities": [
+      "when:tapped mountain opponent_controls::gain_life:1:"
+    ]
+  },
+  {
     "name": "Lifeforce",
     "oracleText": "{G}{G}: Counter target black spell.",
     "abilities": [
       "activated:{G}{G}::counter::spell black"
+    ]
+  },
+  {
+    "name": "Lifelace",
+    "oracleText": "Target spell or permanent becomes green. (Mana symbols on that permanent remain unchanged.)",
+    "abilities": [
+      "spell:lasting:forever color=G:spell|permanent"
+    ]
+  },
+  {
+    "name": "Lifetap",
+    "oracleText": "Whenever a Forest an opponent controls becomes tapped, you gain 1 life.",
+    "abilities": [
+      "when:tapped forest opponent_controls::gain_life:1:"
+    ]
+  },
+  {
+    "name": "Living Armor",
+    "oracleText": "{T}, Sacrifice this artifact: Put X +0/+1 counters on target creature, where X is that creature's mana value.",
+    "abilities": [
+      "activated:tap_sacrifice::add_counters:mv +0/+1:creature"
+    ]
+  },
+  {
+    "name": "Living Artifact",
+    "oracleText": "Enchant artifact\nWhenever you're dealt damage, put that many vitality counters on this Aura.\nAt the beginning of your upkeep, you may remove a vitality counter from this Aura. If you do, you gain 1 life.",
+    "abilities": [
+      "when:damages anything > you::add_counters:amount vitality:@this",
+      "when:upkeep you:counters=vitality>0:may::&[yes]remove_counters:1 vitality:@this&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Living Lands",
+    "oracleText": "All Forests are 1/1 creatures that are still lands.",
+    "abilities": [
+      "static::type+Creature;=1/1:forest"
+    ]
+  },
+  {
+    "name": "Living Plane",
+    "oracleText": "All lands are 1/1 creatures that are still lands.",
+    "abilities": [
+      "static::type+Creature;=1/1:land"
+    ]
+  },
+  {
+    "name": "Lure",
+    "oracleText": "Enchant creature\nAll creatures able to block enchanted creature do so.",
+    "abilities": [
+      "enchanted_ability:lure=creature"
+    ]
+  },
+  {
+    "name": "Magnetic Mountain",
+    "oracleText": "Blue creatures don't untap during their controllers' untap steps.\nAt the beginning of each player's upkeep, that player may choose any number of tapped blue creatures they control and pay {4} for each creature chosen this way. If the player does, untap those creatures.",
+    "abilities": [
+      "untap_forbidden=creature blue",
+      "when:upkeep each::choose:0-*:@active creature blue tapped you_control&[chosen>0]pay:{4*chosen}:@active&[chosen>0,yes]untap::@chosen",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Mana Flare",
+    "oracleText": "Whenever a player taps a land for mana, that player adds one mana of any type that land produced.",
+    "abilities": [
+      "mana_bonus:land:same"
+    ]
+  },
+  {
+    "name": "Mana Matrix",
+    "oracleText": "Instant and enchantment spells you cast cost {2} less to cast.",
+    "abilities": [
+      "spell_cost:-2:instant you_control|enchantment you_control"
+    ]
+  },
+  {
+    "name": "Mana Short",
+    "oracleText": "Tap all lands target player controls and that player loses all unspent mana.",
+    "abilities": [
+      "spell:tap_all::land controlled_by=target_id&empty_mana_pool::player"
+    ]
+  },
+  {
+    "name": "Mana Vault",
+    "oracleText": "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}.",
+    "abilities": [
+      "stays_tapped",
+      "mana_tap:CCC",
+      "when:upkeep you::pay:{4}:&[yes]untap::@this",
+      "when:draw_step you:this=tapped:damage:1:@you"
+    ]
+  },
+  {
+    "name": "Mana Vortex",
+    "oracleText": "When you cast this spell, counter it unless you sacrifice a land.\nAt the beginning of each player's upkeep, that player sacrifices a land of their choice.\nWhen there are no lands on the battlefield, sacrifice this enchantment.",
+    "abilities": [
+      "when:you_cast this::choose:0-1:land you_control&sacrifice::@chosen&[chosen<1]counter::@event",
+      "when:upkeep each::choose:1:@active land you_control&sacrifice::@chosen",
+      "when:state:none=land:sacrifice::@this"
+    ]
+  },
+  {
+    "name": "Manabarbs",
+    "oracleText": "Whenever a player taps a land for mana, this enchantment deals 1 damage to that player.",
+    "abilities": [
+      "when:tapped_for_mana land::damage:1:@that_player"
+    ]
+  },
+  {
+    "name": "Martyr's Cry",
+    "oracleText": "Exile all white creatures. For each creature exiled this way, its controller draws a card.",
+    "abilities": [
+      "spell:unique:exile_white_creatures:"
+    ]
+  },
+  {
+    "name": "Meekstone",
+    "oracleText": "Creatures with power 3 or greater don't untap during their controllers' untap steps.",
+    "abilities": [
+      "untap_forbidden=creature power>=3"
+    ]
+  },
+  {
+    "name": "Metamorphosis",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nAdd X mana of any one color, where X is 1 plus the sacrificed creature's mana value. Spend this mana only to cast creature spells.",
+    "abilities": [
+      "cast_cost:sac(creature)",
+      "spell:choose_option:white|blue|black|red|green:&add_mana:1+paid_mv*chosen>creature:",
+      "originally_arabian_nights"
     ]
   },
   {
@@ -839,10 +1943,31 @@
     ]
   },
   {
+    "name": "Mind Bomb",
+    "oracleText": "Each player may discard up to three cards. Mind Bomb deals damage to each player equal to 3 minus the number of cards they discarded this way.",
+    "abilities": [
+      "spell:choose_hand:0-3:@active&discard::@chosen&remember:3-chosen:first&choose_hand:0-3:@nonactive&discard::@chosen&remember:3-chosen:second&damage:first:@active&damage:second:@nonactive"
+    ]
+  },
+  {
     "name": "Mind Twist",
     "oracleText": "Target player discards X cards at random.",
     "abilities": [
       "spell:discard_at_random:X:player"
+    ]
+  },
+  {
+    "name": "Mirror Universe",
+    "oracleText": "{T}, Sacrifice this artifact: Exchange life totals with target opponent. Activate only during your upkeep.",
+    "abilities": [
+      "activated:tap_sacrifice:your_upkeep:unique:exchange_life:opponent"
+    ]
+  },
+  {
+    "name": "Mishra's Workshop",
+    "oracleText": "{T}: Add {C}{C}{C}. Spend this mana only to cast artifact spells.",
+    "abilities": [
+      "mana_tap_only:CCC:artifact"
     ]
   },
   {
@@ -853,6 +1978,50 @@
     ]
   },
   {
+    "name": "Natural Selection",
+    "oracleText": "Look at the top three cards of target player's library, then put them back in any order. You may have that player shuffle.",
+    "abilities": [
+      "spell:choose_top:3:&put_on_top::@chosen&may::&[yes]shuffle::player"
+    ]
+  },
+  {
+    "name": "Nether Void",
+    "oracleText": "Whenever a player casts a spell, counter it unless that player pays {3}.",
+    "abilities": [
+      "when:cast anything::pay:{3}:@that_player&[no]counter::@event"
+    ]
+  },
+  {
+    "name": "Nevinyrral's Disk",
+    "oracleText": "This artifact enters tapped.\n{1}, {T}: Destroy all artifacts, creatures, and enchantments.",
+    "abilities": [
+      "enters_tapped",
+      "activated:1_tap::destroy_all::artifact|creature|enchantment"
+    ]
+  },
+  {
+    "name": "North Star",
+    "oracleText": "{4}, {T}: For one spell this turn, you may spend mana as though it were mana of any type to pay that spell's mana cost. (Additional costs are still paid normally.)",
+    "abilities": [
+      "activated:4_tap::fact:any_type_mana:"
+    ]
+  },
+  {
+    "name": "Oasis",
+    "oracleText": "{T}: Prevent the next 1 damage that would be dealt to target creature this turn.",
+    "abilities": [
+      "activated:tap::prevent_damage:1:creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Obelisk of Undoing",
+    "oracleText": "{6}, {T}: Return target permanent you both own and control to your hand.",
+    "abilities": [
+      "activated:6_tap::return_to_hand::permanent you_own you_control"
+    ]
+  },
+  {
     "name": "Orcish Oriflamme",
     "oracleText": "Attacking creatures you control get +1/+0.",
     "abilities": [
@@ -860,10 +2029,123 @@
     ]
   },
   {
+    "name": "Pendelhaven",
+    "oracleText": "{T}: Add {G}.\n{T}: Target 1/1 creature gets +1/+2 until end of turn.",
+    "abilities": [
+      "mana_tap:G",
+      "activated:tap::until_end_of_turn:+1/+2:creature power=1 toughness=1"
+    ]
+  },
+  {
+    "name": "Pestilence",
+    "oracleText": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.\n{B}: This enchantment deals 1 damage to each creature and each player.",
+    "abilities": [
+      "when:end_step each:none=creature:sacrifice::@this",
+      "activated:{B}::damage_all_and_players:1:creature"
+    ]
+  },
+  {
+    "name": "Phantasmal Terrain",
+    "oracleText": "Enchant land\nAs this Aura enters, choose a basic land type.\nEnchanted land is the chosen type.",
+    "abilities": [
+      "as_enters:choose_option:Plains|Island|Swamp|Mountain|Forest:&remember:Plains|Island|Swamp|Mountain|Forest:note:land=",
+      "static::land=chosen_land:@enchanted"
+    ]
+  },
+  {
+    "name": "Planar Gate",
+    "oracleText": "Creature spells you cast cost {2} less to cast.",
+    "abilities": [
+      "spell_cost:-2:creature you_control"
+    ]
+  },
+  {
+    "name": "Power Artifact",
+    "oracleText": "Enchant artifact\nEnchanted artifact's activated abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.",
+    "abilities": [
+      "ability_cost:-2:enchanted_by_this"
+    ]
+  },
+  {
+    "name": "Power Leak",
+    "oracleText": "Enchant enchantment\nAt the beginning of the upkeep of enchanted enchantment's controller, that player may pay any amount of mana. This Aura deals 2 damage to that player. Prevent X of that damage, where X is the amount of mana that player paid this way.",
+    "abilities": [
+      "when:upkeep enchanted::remember:2:hurt&pay:{1}:@active&[yes]remember:1:hurt&[yes]pay:{1}:@active&[yes,hurt<2]remember:0:hurt&damage:hurt:@active"
+    ]
+  },
+  {
+    "name": "Power Sink",
+    "oracleText": "Counter target spell unless its controller pays {X}. If that player doesn't, they tap all lands with mana abilities they control and lose all unspent mana.",
+    "abilities": [
+      "spell:pay:{X}:@controller&[no]tap_all::land has_mana controlled_by=target_controller&[no]empty_mana_pool::@controller&[no]counter::spell"
+    ]
+  },
+  {
+    "name": "Power Surge",
+    "oracleText": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is the number of untapped lands they controlled at the beginning of this turn.",
+    "abilities": [
+      "when:upkeep each::damage:fact=untapped_lands:@active"
+    ]
+  },
+  {
+    "name": "Powerleech",
+    "oracleText": "Whenever an artifact an opponent controls becomes tapped or an opponent activates an artifact's ability without {T} in its activation cost, you gain 1 life.",
+    "abilities": [
+      "when:tapped artifact opponent_controls::gain_life:1:",
+      "when:activated_without_tap artifact:by_opponent:gain_life:1:"
+    ]
+  },
+  {
+    "name": "Presence of the Master",
+    "oracleText": "Whenever a player casts an enchantment spell, counter it.",
+    "abilities": [
+      "when:cast enchantment::counter::@event"
+    ]
+  },
+  {
     "name": "Psionic Blast",
     "oracleText": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
     "abilities": [
       "spell:damage_and_you:4/2:any"
+    ]
+  },
+  {
+    "name": "Psychic Allergy",
+    "oracleText": "As this enchantment enters, choose a color.\nAt the beginning of each opponent's upkeep, this enchantment deals X damage to that player, where X is the number of nontoken permanents of the chosen color they control.\nAt the beginning of your upkeep, destroy this enchantment unless you sacrifice two Islands.",
+    "abilities": [
+      "as_enters:choose_option:white|blue|black|red|green:&remember:white|blue|black|red|green:note:color=",
+      "when:upkeep opponent::damage:theirs=permanent nontoken chosen_color you_control:@active",
+      "when:upkeep you::[count=island you_control>1]may::&[no]destroy::@this&[yes]choose:2:island you_control&[yes]sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Psychic Venom",
+    "oracleText": "Enchant land\nWhenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller.",
+    "abilities": [
+      "when:tapped enchanted_by_this::damage:2:@controller"
+    ]
+  },
+  {
+    "name": "Puppet Master",
+    "oracleText": "Enchant creature\nWhen enchanted creature dies, return that card to its owner's hand. If that card is returned to its owner's hand this way, you may pay {U}{U}{U}. If you do, return this card to its owner's hand.",
+    "abilities": [
+      "when:dies enchanted_by_this::return_to_hand::@event&[moved>0]pay:{U}{U}{U}:&[yes]return_to_hand::@this_card"
+    ]
+  },
+  {
+    "name": "Purelace",
+    "oracleText": "Target spell or permanent becomes white. (Mana symbols on that permanent remain unchanged.)",
+    "abilities": [
+      "spell:lasting:forever color=W:spell|permanent"
+    ]
+  },
+  {
+    "name": "Pyramids",
+    "oracleText": "{2}: Choose one —\n• Destroy target Aura attached to a land.\n• The next time target land would be destroyed this turn, remove all damage marked on it instead.",
+    "abilities": [
+      "activated:2::destroy::aura attached_to=land",
+      "activated:2::fact:land_shield:land",
+      "originally_arabian_nights"
     ]
   },
   {
@@ -881,6 +2163,13 @@
     ]
   },
   {
+    "name": "Rakalite",
+    "oracleText": "{2}: Prevent the next 1 damage that would be dealt to any target this turn. Return this artifact to its owner's hand at the beginning of the next end step.",
+    "abilities": [
+      "activated:2::prevent_damage:1:any&later:end_step:return_to_hand::@this"
+    ]
+  },
+  {
     "name": "Reconstruction",
     "oracleText": "Return target artifact card from your graveyard to your hand.",
     "abilities": [
@@ -892,6 +2181,14 @@
     "oracleText": "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent.",
     "abilities": [
       "spell:counter_or_destroy::spell blue|permanent blue"
+    ]
+  },
+  {
+    "name": "Red Mana Battery",
+    "oracleText": "{2}, {T}: Put a charge counter on this artifact.\n{T}, Remove any number of charge counters from this artifact: Add {R}, then add an additional {R} for each charge counter removed this way.",
+    "abilities": [
+      "activated:2_tap::add_counters:1 charge:",
+      "activated:tap_remove(X charge)::add_mana:1+X*R:"
     ]
   },
   {
@@ -916,10 +2213,39 @@
     ]
   },
   {
+    "name": "Reset",
+    "oracleText": "Cast this spell only during an opponent's turn after their upkeep step.\nUntap all lands you control.",
+    "abilities": [
+      "cast_only=opponents_turn_after_upkeep",
+      "spell:untap_all::land you_control"
+    ]
+  },
+  {
     "name": "Resurrection",
     "oracleText": "Return target creature card from your graveyard to the battlefield.",
     "abilities": [
       "spell:put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Reverse Damage",
+    "oracleText": "The next time a source of your choice would deal damage to you this turn, prevent that damage. You gain life equal to the damage prevented this way.",
+    "abilities": [
+      "spell:choose_source:1:&shield_from_chosen:gain:"
+    ]
+  },
+  {
+    "name": "Reverse Polarity",
+    "oracleText": "You gain X life, where X is twice the damage dealt to you so far this turn by artifacts.",
+    "abilities": [
+      "spell:gain_life:2*fact=damaged_by_artifacts:"
+    ]
+  },
+  {
+    "name": "Ring of Immortals",
+    "oracleText": "{3}, {T}: Counter target instant or Aura spell that targets a permanent you control.",
+    "abilities": [
+      "activated:3_tap::counter::spell instant targets_your_permanent|spell aura targets_your_permanent"
     ]
   },
   {
@@ -930,10 +2256,32 @@
     ]
   },
   {
+    "name": "Rocket Launcher",
+    "oracleText": "{2}: This artifact deals 1 damage to any target. Destroy this artifact at the beginning of the next end step. Activate only if you've controlled this artifact continuously since the beginning of your most recent turn.",
+    "abilities": [
+      "activated:2:since_your_turn:damage:1:any&later:end_step:destroy::@this"
+    ]
+  },
+  {
     "name": "Rod of Ruin",
     "oracleText": "{3}, {T}: This artifact deals 1 damage to any target.",
     "abilities": [
       "activated:3_tap::damage:1:any"
+    ]
+  },
+  {
+    "name": "Rust",
+    "oracleText": "Counter target activated ability from an artifact source. (Mana abilities can't be targeted.)",
+    "abilities": [
+      "spell:counter::ability artifact"
+    ]
+  },
+  {
+    "name": "Sacrifice",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nAdd an amount of {B} equal to the sacrificed creature's mana value.",
+    "abilities": [
+      "cast_cost:sac(creature)",
+      "spell:add_mana:paid_mv*B:"
     ]
   },
   {
@@ -952,10 +2300,24 @@
     ]
   },
   {
+    "name": "Serpent Generator",
+    "oracleText": "{4}, {T}: Create a 1/1 colorless Snake artifact creature token. It has \"Whenever this creature deals damage to a player, that player gets a poison counter.\" (A player with ten or more poison counters loses the game.)",
+    "abilities": [
+      "activated:4_tap::create_token:Snake:"
+    ]
+  },
+  {
     "name": "Shatterstorm",
     "oracleText": "Destroy all artifacts. They can't be regenerated.",
     "abilities": [
       "spell:bury_all::artifact"
+    ]
+  },
+  {
+    "name": "Simulacrum",
+    "oracleText": "You gain life equal to the damage dealt to you this turn. Simulacrum deals damage to target creature you control equal to the damage dealt to you this turn.",
+    "abilities": [
+      "spell:gain_life:fact=damaged:&damage:fact=damaged:creature you_control"
     ]
   },
   {
@@ -966,6 +2328,55 @@
     ]
   },
   {
+    "name": "Smoke",
+    "oracleText": "Players can't untap more than one creature during their untap steps.",
+    "abilities": [
+      "untap_limit=creature"
+    ]
+  },
+  {
+    "name": "Soul Net",
+    "oracleText": "Whenever a creature dies, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:dies creature::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Spectral Cloak",
+    "oracleText": "Enchant creature\nEnchanted creature has shroud as long as it's untapped. (It can't be the target of spells or abilities.)",
+    "abilities": [
+      "static:enchanted=untapped:shroud:@enchanted"
+    ]
+  },
+  {
+    "name": "Spell Blast",
+    "oracleText": "Counter target spell with mana value X. (For example, if that spell's mana cost is {3}{U}{U}, X is 5.)",
+    "abilities": [
+      "spell:counter::spell mv=X"
+    ]
+  },
+  {
+    "name": "Spirit Link",
+    "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nWhenever enchanted creature deals damage, you gain that much life.",
+    "abilities": [
+      "when:damages enchanted_by_this > anything::gain_life:amount:"
+    ]
+  },
+  {
+    "name": "Spirit Shackle",
+    "oracleText": "Enchant creature\nWhenever enchanted creature becomes tapped, put a -0/-2 counter on it.",
+    "abilities": [
+      "when:tapped enchanted_by_this::add_counters:1 -0/-2:@event"
+    ]
+  },
+  {
+    "name": "Spiritual Sanctuary",
+    "oracleText": "At the beginning of each player's upkeep, if that player controls a Plains, they gain 1 life.",
+    "abilities": [
+      "when:upkeep each:theirs=plains you_control>0:gain_life:1:@active"
+    ]
+  },
+  {
     "name": "Staff of Zegon",
     "oracleText": "{3}, {T}: Target creature gets -2/-0 until end of turn.",
     "abilities": [
@@ -973,10 +2384,52 @@
     ]
   },
   {
+    "name": "Standing Stones",
+    "oracleText": "{1}, {T}, Pay 1 life: Add one mana of any color.",
+    "abilities": [
+      "activated:1_tap_life1::choose_option:white|blue|black|red|green:&add_mana:chosen:"
+    ]
+  },
+  {
+    "name": "Steal Artifact",
+    "oracleText": "Enchant artifact\nYou control enchanted artifact.",
+    "abilities": [
+      "control_enchanted"
+    ]
+  },
+  {
+    "name": "Stone Calendar",
+    "oracleText": "Spells you cast cost {1} less to cast.",
+    "abilities": [
+      "spell_cost:-1:permanent you_control"
+    ]
+  },
+  {
+    "name": "Storm Seeker",
+    "oracleText": "Storm Seeker deals damage to target player equal to the number of cards in that player's hand.",
+    "abilities": [
+      "spell:damage:hand:player"
+    ]
+  },
+  {
     "name": "Storm World",
     "oracleText": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is 4 minus the number of cards in their hand.",
     "abilities": [
       "upkeep:each:damage:below4"
+    ]
+  },
+  {
+    "name": "Subdue",
+    "oracleText": "Prevent all combat damage that would be dealt by target creature this turn. That creature gets +0/+X until end of turn, where X is its mana value.",
+    "abilities": [
+      "spell:prevent_combat_damage_by::creature&until_end_of_turn:+0/+mv:@target"
+    ]
+  },
+  {
+    "name": "Sunglasses of Urza",
+    "oracleText": "You may spend white mana as though it were red mana.",
+    "abilities": [
+      "white_as_red"
     ]
   },
   {
@@ -995,11 +2448,55 @@
     ]
   },
   {
+    "name": "Tablet of Epityr",
+    "oracleText": "Whenever an artifact you control is put into a graveyard from the battlefield, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:to_graveyard artifact you_control::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Tangle Kelp",
+    "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step if it attacked during its controller's last turn.",
+    "abilities": [
+      "enters_tap_enchanted",
+      "static:enchanted=attacked_last_turn:stays_tapped:@enchanted"
+    ]
+  },
+  {
+    "name": "Tawnos's Wand",
+    "oracleText": "{2}, {T}: Target creature with power 2 or less can't be blocked this turn.",
+    "abilities": [
+      "activated:2_tap::until_end_of_turn:unblockable:creature power<=2"
+    ]
+  },
+  {
+    "name": "Tawnos's Weaponry",
+    "oracleText": "You may choose not to untap this artifact during your untap step.\n{2}, {T}: Target creature gets +1/+1 for as long as this artifact remains tapped.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:2_tap::lasting:source_tapped +1/+1:creature"
+    ]
+  },
+  {
+    "name": "Telekinesis",
+    "oracleText": "Tap target creature. Prevent all combat damage that would be dealt by that creature this turn. It doesn't untap during its controller's next two untap steps.",
+    "abilities": [
+      "spell:tap::creature&prevent_combat_damage_by::@target&add_counters:2 note:misses_untap:@target"
+    ]
+  },
+  {
     "name": "The Brute",
     "oracleText": "Enchant creature\nEnchanted creature gets +1/+0.\n{R}{R}{R}: Regenerate enchanted creature.",
     "abilities": [
       "enchanted_pt:+1/+0",
       "activated:{R}{R}{R}::regenerate::@enchanted"
+    ]
+  },
+  {
+    "name": "The Hive",
+    "oracleText": "{5}, {T}: Create a 1/1 colorless Insect artifact creature token with flying named Wasp. (It can't be blocked except by creatures with flying or reach.)",
+    "abilities": [
+      "activated:5_tap::create_token:Wasp:"
     ]
   },
   {
@@ -1010,10 +2507,47 @@
     ]
   },
   {
+    "name": "The Tabernacle at Pendrell Vale",
+    "oracleText": "All creatures have \"At the beginning of your upkeep, destroy this creature unless you pay {1}.\"",
+    "abilities": [
+      "all_ability:when:upkeep you::[present]pay:{1}:@you&[no]destroy::@this:creature"
+    ]
+  },
+  {
+    "name": "Thoughtlace",
+    "oracleText": "Target spell or permanent becomes blue. (Mana symbols on that permanent remain unchanged.)",
+    "abilities": [
+      "spell:lasting:forever color=U:spell|permanent"
+    ]
+  },
+  {
+    "name": "Throne of Bone",
+    "oracleText": "Whenever a player casts a black spell, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:cast black::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Titania's Song",
+    "oracleText": "Each noncreature artifact loses all abilities and becomes an artifact creature with power and toughness each equal to its mana value. If this enchantment leaves the battlefield, this effect continues until end of turn.",
+    "abilities": [
+      "static::lose_all;type+Creature;=mv/mv:artifact noncreature",
+      "lingers"
+    ]
+  },
+  {
     "name": "Tivadar's Crusade",
     "oracleText": "Destroy all Goblins.",
     "abilities": [
       "spell:destroy_all::goblin"
+    ]
+  },
+  {
+    "name": "Tolaria",
+    "oracleText": "{T}: Add {U}.\n{T}: Target creature loses banding and all \"bands with other\" abilities until end of turn. Activate only during any upkeep step.",
+    "abilities": [
+      "mana_tap:U",
+      "activated:tap:upkeep:until_end_of_turn:-banding;-bands_with*:creature"
     ]
   },
   {
@@ -1024,10 +2558,26 @@
     ]
   },
   {
+    "name": "Tower of Coireall",
+    "oracleText": "{T}: Target creature can't be blocked by Walls this turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:not_blocked_by=wall:creature"
+    ]
+  },
+  {
     "name": "Tranquility",
     "oracleText": "Destroy all enchantments.",
     "abilities": [
       "spell:destroy_all::enchantment"
+    ]
+  },
+  {
+    "name": "Triassic Egg",
+    "oracleText": "{3}, {T}: Put a hatchling counter on this artifact.\nSacrifice this artifact: Choose one. Activate only if there are two or more hatchling counters on this artifact.\n• You may put a creature card from your hand onto the battlefield.\n• Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "activated:3_tap::add_counters:1 hatchling:",
+      "activated:sacrifice:counters=hatchling>1:choose_hand:0-1:creature&put_onto_battlefield::@chosen",
+      "activated:sacrifice:counters=hatchling>1:put_onto_battlefield::card_in_your_graveyard creature"
     ]
   },
   {
@@ -1045,10 +2595,117 @@
     ]
   },
   {
+    "name": "Twiddle",
+    "oracleText": "You may tap or untap target artifact, creature, or land.",
+    "abilities": [
+      "spell:tap_or_untap::artifact|creature|land"
+    ]
+  },
+  {
+    "name": "Typhoon",
+    "oracleText": "Typhoon deals damage to each opponent equal to the number of Islands that player controls.",
+    "abilities": [
+      "spell:damage:theirs=island you_control:@opponent"
+    ]
+  },
+  {
     "name": "Undertow",
     "oracleText": "Creatures with islandwalk can be blocked as though they didn't have islandwalk.",
     "abilities": [
       "landwalk_can_be_blocked_island"
+    ]
+  },
+  {
+    "name": "Unstable Mutation",
+    "oracleText": "Enchant creature\nEnchanted creature gets +3/+3.\nAt the beginning of the upkeep of enchanted creature's controller, put a -1/-1 counter on that creature.",
+    "abilities": [
+      "enchanted_pt:+3/+3",
+      "when:upkeep enchanted::add_counters:1 -1/-1:@enchanted",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Untamed Wilds",
+    "oracleText": "Search your library for a basic land card, put that card onto the battlefield, then shuffle.",
+    "abilities": [
+      "spell:choose_library:0-1:basic land&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Urborg",
+    "oracleText": "{T}: Add {B}.\n{T}: Target creature loses first strike or swampwalk until end of turn.",
+    "abilities": [
+      "mana_tap:B",
+      "activated:tap::choose_option:first strike|swampwalk:&until_end_of_turn:-<first_strike|landwalk_swamp>:creature"
+    ]
+  },
+  {
+    "name": "Urza's Chalice",
+    "oracleText": "Whenever a player casts an artifact spell, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:cast artifact::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Urza's Mine",
+    "oracleText": "{T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead.",
+    "abilities": [
+      "mana_tap:C",
+      "mana_instead:any=urza's power-plant you_control,any=urza's tower you_control:CC"
+    ]
+  },
+  {
+    "name": "Urza's Miter",
+    "oracleText": "Whenever an artifact you control is put into a graveyard from the battlefield, if it wasn't sacrificed, you may pay {3}. If you do, draw a card.",
+    "abilities": [
+      "when:to_graveyard artifact you_control:!target=sacrificed:pay:{3}:&[yes]draw:1:"
+    ]
+  },
+  {
+    "name": "Urza's Power Plant",
+    "oracleText": "{T}: Add {C}. If you control an Urza's Mine and an Urza's Tower, add {C}{C} instead.",
+    "abilities": [
+      "mana_tap:C",
+      "mana_instead:any=urza's mine you_control,any=urza's tower you_control:CC"
+    ]
+  },
+  {
+    "name": "Urza's Tower",
+    "oracleText": "{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead.",
+    "abilities": [
+      "mana_tap:C",
+      "mana_instead:any=urza's mine you_control,any=urza's power-plant you_control:CCC"
+    ]
+  },
+  {
+    "name": "Venarian Gold",
+    "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature and put X sleep counters on it.\nEnchanted creature doesn't untap during its controller's untap step if it has a sleep counter on it.\nAt the beginning of the upkeep of enchanted creature's controller, remove a sleep counter from that creature.",
+    "abilities": [
+      "enters_with:X note_x",
+      "when:enters this::tap::@enchanted&add_counters:counters=note_x sleep:@enchanted",
+      "static:target_counters=sleep>0:stays_tapped:@enchanted",
+      "when:upkeep enchanted::remove_counters:1 sleep:@enchanted"
+    ]
+  },
+  {
+    "name": "Venom",
+    "oracleText": "Enchant creature\nWhenever enchanted creature blocks or becomes blocked by a non-Wall creature, destroy the other creature at end of combat.",
+    "abilities": [
+      "when:fights enchanted_by_this > creature nonwall::later:end_of_combat:destroy::@event"
+    ]
+  },
+  {
+    "name": "Visions",
+    "oracleText": "Look at the top five cards of target player's library. You may then have that player shuffle that library.",
+    "abilities": [
+      "spell:look:5:&may::&[yes]shuffle::player"
+    ]
+  },
+  {
+    "name": "Volcanic Eruption",
+    "oracleText": "Destroy X target Mountains. Volcanic Eruption deals damage to each creature and each player equal to the number of Mountains put into a graveyard this way.",
+    "abilities": [
+      "spell:destroy::X*mountain&damage_all_and_players:destroyed:creature"
     ]
   },
   {
@@ -1081,10 +2738,53 @@
     ]
   },
   {
+    "name": "White Mana Battery",
+    "oracleText": "{2}, {T}: Put a charge counter on this artifact.\n{T}, Remove any number of charge counters from this artifact: Add {W}, then add an additional {W} for each charge counter removed this way.",
+    "abilities": [
+      "activated:2_tap::add_counters:1 charge:",
+      "activated:tap_remove(X charge)::add_mana:1+X*W:"
+    ]
+  },
+  {
     "name": "White Ward",
     "oracleText": "Enchant creature\nEnchanted creature has protection from white. This effect doesn't remove this Aura.",
     "abilities": [
       "enchanted_ability:protection_W"
+    ]
+  },
+  {
+    "name": "Wild Growth",
+    "oracleText": "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}.",
+    "abilities": [
+      "mana_bonus:enchanted_by_this:G"
+    ]
+  },
+  {
+    "name": "Winds of Change",
+    "oracleText": "Each player shuffles the cards from their hand into their library, then draws that many cards.",
+    "abilities": [
+      "spell:wheel_hand::@each"
+    ]
+  },
+  {
+    "name": "Winter Blast",
+    "oracleText": "Tap X target creatures. Winter Blast deals 2 damage to each of those creatures with flying.",
+    "abilities": [
+      "spell:tap::X*creature&damage:2:@target flying"
+    ]
+  },
+  {
+    "name": "Wooden Sphere",
+    "oracleText": "Whenever a player casts a green spell, you may pay {1}. If you do, you gain 1 life.",
+    "abilities": [
+      "when:cast green::pay:{1}:&[yes]gain_life:1:"
+    ]
+  },
+  {
+    "name": "Word of Binding",
+    "oracleText": "Tap X target creatures.",
+    "abilities": [
+      "spell:tap::X*creature"
     ]
   },
   {

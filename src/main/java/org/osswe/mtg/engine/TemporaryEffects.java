@@ -31,7 +31,7 @@ final class TemporaryEffects {
 
     /** Whether an effect that depends on something else than the turn still lasts. */
     static boolean lasts(GameState state, Scheduled.Lasting effect) {
-        if (effect.source() == null || effect.duration().equals("forever") || effect.duration().equals("upkeep")) return true;
+        if (effect.source() == null || !effect.duration().startsWith("source")) return true;
         CardInstance source = state.cardInstances().get(effect.source().instanceId());
         return source != null && source.matches(effect.source()) && source.zone() == Zone.BATTLEFIELD
                 && (!effect.duration().equals("source_tapped") || source.tapped());

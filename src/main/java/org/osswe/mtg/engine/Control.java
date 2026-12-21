@@ -12,6 +12,7 @@ import java.util.function.Function;
  */
 final class Control {
     static final String CONTROL_ENCHANTED = "control_enchanted";
+    private static final String CANNOT_BE_STOLEN = "cannot_be_stolen";
 
     private Control() {}
 
@@ -48,6 +49,12 @@ final class Control {
                 wanted.put(ref, player);
             }
         });
+        // Guardian Beast keeps other players from gaining control of some artifacts.
+        boolean guarded = state.cardInstances().values().stream().anyMatch(card -> card.zone() == Zone.BATTLEFIELD
+                && state.cardDefinitions().get(card.cardDefinitionId()).abilities().stream().anyMatch(key -> key.contains(CANNOT_BE_STOLEN)));
+        DerivedGameState derived = guarded ? project.apply(state) : null;
+        if (guarded) effects.removeIf(effect -> present(state, effect.permanent()) && derived.characteristics(effect.permanent().instanceId()).abilities().contains(CANNOT_BE_STOLEN)
+                && !state.cardInstances().get(effect.permanent().instanceId()).controllerId().equals(effect.controller()));
         for (ControlEffect effect : effects) {
             CardObjectReference ref = effect.permanent();
             if (!present(state, ref)) continue;

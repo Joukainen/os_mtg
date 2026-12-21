@@ -205,6 +205,9 @@ public final class SpellEngine {
             return Targets.findEnchantable(definition(state, source).oracleText(), object.controllerId(), source, state, derived, id);
         }
         SpellAbility step = SpellAbility.target(Effects.steps(state, object));
+        // Wall of Shadows cannot be the target of what can only target Walls.
+        if (state.cardInstances().containsKey(id) && derived.characteristics(id).abilities().contains("no_wall_targets")
+                && Arrays.stream(step.filter().split("\\|")).allMatch(option -> Arrays.asList(option.split(" ")).contains("wall"))) return Optional.empty();
         return !step.targeted() ? Optional.empty()
                 : Targets.find(Effects.fill(step.filter(), state, derived, object), object.controllerId(), source, state, derived, id);
     }

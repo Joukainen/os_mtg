@@ -106,7 +106,8 @@ final class RandomPlayer {
                 try {
                     yield sequencer.choose(state, choice.playerId(), options.subList(0, random.nextInt(options.size() + 1)));
                 } catch (GameRuleViolation mustAttack) {
-                    yield sequencer.choose(state, choice.playerId(), options);
+                    List<UUID> required = new LegalChoices(sequencer).mustAttack(state);
+                    yield sequencer.choose(state, choice.playerId(), required.subList(0, Math.min(required.size(), choice.maximum())));
                 }
             }
             default -> sequencer.choose(state, choice.playerId(),

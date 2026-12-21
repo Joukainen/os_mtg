@@ -20,11 +20,14 @@ import java.util.stream.Collectors;
  * The words {@code attacking}, {@code blocking}, {@code tapped}, {@code untapped}, {@code enchanted}, {@code token},
  * {@code nontoken}, {@code you_control}, {@code opponent_controls} and {@code you_own} describe the current situation.
  * {@code attacked_this_turn}, {@code blocked_this_turn}, {@code damaged_this_turn} and {@code damaged_by_this} ask what has
- * happened, {@code unblocked}, {@code blocked_by_this}, {@code blocking_this} and {@code fighting_this} about combat now, and
+ * happened, {@code unblocked}, {@code blocked_by_this}, {@code blocking_this} and {@code fighting_this} about combat now, {@code fought_this} about this turn, and
  * {@code enchanted_by_this} and {@code attached_to=<type>} about Auras. {@code chosen_color} is what the source remembers. {@code this} and
  * {@code another} compare with the source. {@code power<=2} and {@code power>=3} limit the power, and {@code toughness} and {@code mv} are used
  * in the same way, also with {@code this_power} instead of the number. {@code mv=2} asks for a mana value, {@code name=Plague_Rats}
  * asks for a name, and the name of a keyword, such as {@code flying}, for that ability.
+ *
+ * <p>Words with the id of an object or player are filled in while an ability resolves: {@code controlled_by=}, {@code owned_by=},
+ * {@code blocking=} and {@code blocked_this_turn_by=}. {@code attached_to_yours=<type>} is about Auras on a permanent you control.
  *
  * <p>{@code spell}, {@code card_in_your_graveyard}, {@code card_in_graveyard} and {@code ability} can have words after them that
  * describe the card. An {@code ability} is an activated one on the stack. {@code opponent} is a player.
@@ -47,8 +50,7 @@ final class Targets {
         }
         if (filter.startsWith(SPELL)) {
             return state.stack().stream().filter(o -> o.objectId().equals(id) && isSpell(o))
-                    .filter(o -> filter.equals(SPELL) || o.cardInstanceId() != null && matches(filter.substring(SPELL.length() + 1),
-                            controller, source, state, o.cardInstanceId(), derived.characteristics(o.cardInstanceId())))
+                    .filter(o -> filter.equals(SPELL) || o.cardInstanceId() != null && isSuch(o, filter.substring(SPELL.length() + 1), controller, source, state, derived))
                     .findFirst().map(o -> new TargetReference("spell", id));
         }
         if (filter.startsWith(IN_GRAVEYARD)) {
@@ -79,6 +81,13 @@ final class Targets {
         }
         return permanent(state, derived, id, c -> matches(filter, controller, source, state, id, c)
                 && Protection.canBeTargeted(state, c, id, source, Amounts.characteristics(state, derived, source)));
+    }
+
+    /** The mana value of a spell includes the chosen X (CR 202.3e). */
+    private static boolean isSuch(StackObject spell, String filter, PlayerId controller, UUID source, GameState state, DerivedGameState derived) {
+        DerivedCharacteristics c = derived.characteristics(spell.cardInstanceId());
+        return Arrays.stream(filter.split(" ")).allMatch(word -> word.matches("mv[<>]?=\\d+") ? compare(c.manaCost().manaValueOnStack(spell.chosenX()), word.substring(2))
+                : matches(word, controller, source, state, spell.cardInstanceId(), c));
     }
 
     private static boolean isNotForPermanents(String option) { return option.startsWith(SPELL) || option.startsWith(IN_GRAVEYARD) || option.startsWith(ABILITY); }
@@ -149,15 +158,47 @@ final class Targets {
                     case "blocked_by_this" -> blocks(state, source, id);
                     case "blocking_this" -> blocks(state, id, source);
                     case "fighting_this" -> blocks(state, source, id) || blocks(state, id, source);
+                    // The creature it blocked or was blocked by may have left combat, or the source may have.
+                    case "fought_this" -> state.scheduled().facts("blocked").stream().anyMatch(fact -> state.cardInstances().get(id).matches(fact.card()) && source.equals(fact.target())
+                            || id.equals(fact.target()) && fact.card().instanceId().equals(source));
                     case "targets_your_permanent" -> state.stack().stream().filter(object -> id.equals(object.cardInstanceId())).flatMap(object -> object.targets().stream())
                             .map(target -> state.cardInstances().get(target.targetId()))
                             .anyMatch(card -> card != null && card.zone() == Zone.BATTLEFIELD && card.controllerId().equals(controller));
                     case "dealt_damage_to_opponent" -> state.scheduled().facts("damaged").stream().anyMatch(fact -> state.cardInstances().get(id).matches(fact.card())
                             && !fact.player().equals(controller));
                     case "since_turn_began" -> state.presentSinceControllersTurnBegan(state.cardInstances().get(id));
+                    case "attacked_last_turn" -> state.cardInstances().get(id).counters("note:attacked_last_turn") > 0;
+                    case "started_untapped" -> happened(state, "started_untapped", id);
+                    case "sacrificed" -> state.scheduled().facts("sacrificed").stream().anyMatch(fact -> fact.card().instanceId().equals(id));
+                    case "damaged_this" -> state.scheduled().facts("damage").stream().anyMatch(fact -> source.equals(fact.target())
+                            && state.cardInstances().get(id).matches(fact.card()));
+                    case "attached_to_this" -> state.cardInstances().get(id).attachedTo() != null
+                            && state.cardInstances().get(id).attachedTo().instanceId().equals(source);
+                    case "has_mana" -> hasManaAbility(c);
+                    case "has_rampage" -> c.abilities().stream().anyMatch(key -> key.startsWith("rampage_"));
                     case "chosen_by_this" -> state.cardInstances().get(source).counters().containsKey("note:" + id);
-                    default -> word.startsWith("attached_to=") ? attachedTo(state, id, word.substring(12)) : matchesWord(word, c);
+                    default -> {
+                        int equals = word.indexOf('=');
+                        String rest = word.substring(equals + 1);
+                        yield switch (equals < 0 ? "" : word.substring(0, equals)) {
+                            case "attached_to" -> attachedTo(state, id, rest);
+                            case "attached_to_yours" -> attachedTo(state, id, rest)
+                                    && state.cardInstances().get(state.cardInstances().get(id).attachedTo().instanceId()).controllerId().equals(controller);
+                            case "controlled_by" -> c.controllerId().value().toString().equals(rest);
+                            case "owned_by" -> state.cardInstances().get(id).ownerId().value().toString().equals(rest);
+                            case "blocking" -> state.combat() != null && state.combat().blocks().entrySet().stream()
+                                    .anyMatch(block -> block.getKey().instanceId().equals(id) && block.getValue().instanceId().toString().equals(rest));
+                            case "blocked_this_turn_by" -> state.scheduled().facts("blocked").stream()
+                                    .anyMatch(fact -> id.equals(fact.target()) && fact.card().instanceId().toString().equals(rest));
+                            default -> matchesWord(word, c);
+                        };
+                    }
                 }));
+    }
+
+    private static boolean hasManaAbility(DerivedCharacteristics c) {
+        return !ManaAbility.of(c).isEmpty() || c.abilities().stream().anyMatch(key -> key.startsWith("mana_tap") || key.startsWith("mana_instead")
+                || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key).makesMana());
     }
 
     private static boolean happened(GameState state, String key, UUID id) {

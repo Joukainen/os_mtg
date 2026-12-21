@@ -196,7 +196,7 @@ public final class LegalChoices {
                 (targets, x) -> spells.activateAbility(state, derived, player.id(), permanent, ability.key(), targets, x, TRIAL),
                 counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total())
                 .map(found -> new LegalAction(ActionKind.USE_ABILITY, permanent, found.targets(), found.maximumX(), null, ability.sacrifice(),
-                        found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText()), found.minimum()));
+                        found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText(), derived.characteristics(permanent).abilities()), found.minimum()));
     }
 
     /** Trying an action must not use up random numbers of the game. */

@@ -137,6 +137,7 @@ final class PausedEffects {
                     case MAY -> ChoiceKind.MAY;
                     case CHOOSE -> ChoiceKind.CHOOSE_PERMANENTS;
                     case CHOOSE_TOP -> ChoiceKind.ORDER_CARDS;
+                    case LOOK -> ChoiceKind.LOOK_AT_CARDS;
                     case CHOOSE_OPTION -> ChoiceKind.CHOOSE_OPTION;
                     case CHOOSE_SOURCE -> ChoiceKind.CHOOSE_SOURCE;
                     default -> ChoiceKind.CHOOSE_CARDS;
@@ -182,7 +183,7 @@ final class PausedEffects {
                     ? payWith(state, player, chosen.getFirst(), events) : afterSteps(effects.resume(state, chosen, events), events);
             case COPY_ARTIFACT -> {
                 GameState entered = finishSpell(state, Zone.BATTLEFIELD, events);
-                yield asEnters(chosen.isEmpty() ? entered : copy(entered, top.cardInstanceId(), chosen.getFirst()), top, events);
+                yield asEnters(chosen.isEmpty() ? entered : copy(entered, top.cardInstanceId(), chosen.getFirst(), true), top, events);
             }
             case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET -> throw new IllegalStateException("Nothing is resolving");
             case BALANCE -> advance(lose(state, player, paused.number(), chosen, events)
@@ -314,9 +315,9 @@ final class PausedEffects {
 
     /**
      * Gives the permanent the copiable values of the other one. Effects that change the original, or being tapped, are
-     * not copied (CR 707.2). Copy Artifact is an enchantment in addition, and Vesuvan Doppelganger keeps its color and ability.
+     * not copied (CR 707.2). With {@code entering}, it also enters the way the original would. Copy Artifact is an enchantment in addition, and Vesuvan Doppelganger keeps its color and ability.
      */
-    static GameState copy(GameState state, UUID copyId, UUID originalId) {
+    static GameState copy(GameState state, UUID copyId, UUID originalId, boolean entering) {
         CardInstance permanent = state.cardInstances().get(copyId);
         CardDefinition own = state.cardDefinitions().get(permanent.ownDefinitionId() == null ? permanent.cardDefinitionId() : permanent.ownDefinitionId());
         CardDefinition original = Effects.definition(state, originalId);
@@ -331,7 +332,7 @@ final class PausedEffects {
         CardDefinition copied = new CardDefinition(id, original.name(), original.manaCost(), type, original.oracleText(),
                 again.isPresent() ? own.colors() : original.colors(), original.power(), original.toughness(), abilities);
         GameState next = state.withCopy(copyId, copied);
-        return Zones.withCard(next, Zones.entering(next, next.cardInstances().get(copyId)));
+        return entering ? Zones.withCard(next, Zones.entering(next, next.cardInstances().get(copyId))) : next;
     }
 
     // Payments
