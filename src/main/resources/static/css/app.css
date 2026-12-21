@@ -226,3 +226,6 @@ button.stack-item { display: block; width: 100%; background: none; color: inheri
 .game-view .player-zone #own-board.has-raised { padding-top: calc(12px + 1cm); }
 .game-view .player-zone #opponent-board.has-raised { padding-bottom: calc(16px + 1cm); }
 @media (prefers-reduced-motion: reduce) { .game-card { transition: none; } }
+
+/* The card inspector stays in place on the screen, so a long text or pile scrolls inside it. */
+.inspector { max-height: calc(100dvh / var(--zoom) - 100px); overflow-y: auto; overscroll-behavior: contain; }
