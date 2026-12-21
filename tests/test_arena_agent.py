@@ -53,7 +53,7 @@ class SuggestedActionsTests(unittest.TestCase):
     def test_project_map_labels_missing_prs(self):
         lines = agent.render_project_map([{"number": 15, "head": "network"}])
         rendered = "\n".join(lines)
-        self.assertIn("PR #15 (`network`)", rendered)
+        self.assertIn("PR #15 (network)", rendered)
         self.assertIn("PR #16 (not in current open-PR response)", rendered)
         self.assertIn("not a substitute for reading", rendered)
 
