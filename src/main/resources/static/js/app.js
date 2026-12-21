@@ -43,7 +43,7 @@ function connect() {
   if (state.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.socket.readyState)) return;
   state.manuallyClosed = false;
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(\`\${scheme}//\${location.host}/ws/games\`);
+  const socket = new WebSocket(`${scheme}//${location.host}/ws/games`);
   state.socket = socket;
   setStatus("Connecting…", "connecting");
   socket.addEventListener("open", () => {
@@ -69,7 +69,7 @@ function connect() {
 function handleMessage(message) {
   if (message.type === "PONG") return;
   if (message.type === "ERROR") {
-    showError(\`\${message.code || "ERROR"}: \${message.message || "Request rejected"}\`);
+    showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
     if (message.code === "STALE_REVISION") send("SYNC");
     return;
   }
@@ -91,7 +91,7 @@ function handleMessage(message) {
   }
   if (message.type === "GAME_SNAPSHOT" || message.type === "GAME_UPDATE") {
     const view = message.payload?.view;
-    if (!view) { showError(\`\${message.type} did not contain payload.view\`); return; }
+    if (!view) { showError(`${message.type} did not contain payload.view`); return; }
     if (state.gameId && view.gameId !== state.gameId) {
       if (message.type !== "GAME_SNAPSHOT") return;
       state.revision = -1;
@@ -116,7 +116,7 @@ function deckPayload() {
     throw new Error("Every deck entry needs a card name and a positive whole-number count.");
   }
   const total = entries.reduce((sum, [, count]) => sum + count, 0);
-  if (total < 60) throw new Error(\`Deck has \${total} cards. The server requires at least 60.\`);
+  if (total < 60) throw new Error(`Deck has ${total} cards. The server requires at least 60.`);
   return { deck };
 }
 
@@ -161,7 +161,7 @@ function makeCard(card, zone) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "game-card" + (card.tapped ? " tapped" : "");
-  button.id = \`card-\${card.id}\`;
+  button.id = `card-${card.id}`;
   button.dataset.cardId = card.id;
   button.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
   const data = cardData(card);
@@ -182,7 +182,7 @@ function makeCard(card, zone) {
   if (card.power != null && card.toughness != null) {
     const stats = document.createElement("span");
     stats.className = "card-stats";
-    stats.textContent = \`\${card.power}/\${card.toughness}\`;
+    stats.textContent = `${card.power}/${card.toughness}`;
     button.append(stats);
   }
   state.cards.set(card.id, button);
@@ -201,7 +201,7 @@ function inspectCard(card, zone) {
   text.textContent = card.rulesText || cardData(card).oracleText || "No rules text.";
   const location = document.createElement("div");
   location.className = "detail-meta";
-  location.textContent = \`\${zone} · \${card.id}\`;
+  location.textContent = `${zone} · ${card.id}`;
   detail.append(title, meta, text, location);
   $("inspector").hidden = false;
   $("inspector-toggle").setAttribute("aria-expanded", "true");
@@ -219,11 +219,11 @@ function renderCards(root, cards, zone, previousElements) {
     };
     const stats = element.querySelector(".card-stats");
     if (card.power != null && card.toughness != null) {
-      if (stats) stats.textContent = \`\${card.power}/\${card.toughness}\`;
+      if (stats) stats.textContent = `${card.power}/${card.toughness}`;
       else {
         const badge = document.createElement("span");
         badge.className = "card-stats";
-        badge.textContent = \`\${card.power}/\${card.toughness}\`;
+        badge.textContent = `${card.power}/${card.toughness}`;
         element.append(badge);
       }
     } else if (stats) stats.remove();
@@ -246,7 +246,7 @@ function animateMoves(events, beforeRects) {
     const dy = from.top - to.top;
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) continue;
     element.animate([
-      { transform: \`translate(\${dx}px, \${dy}px) scale(.96)\`, opacity: .72 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.96)`, opacity: .72 },
       { transform: "translate(0, 0) scale(1)", opacity: 1 }
     ], { duration: 330, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
@@ -257,7 +257,7 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
   $("game").hidden = false;
-  $("match-meta").textContent = \`GAME \${view.gameId.slice(0, 8)} · REV \${view.revision}\`;
+  $("match-meta").textContent = `GAME ${view.gameId.slice(0, 8)} · REV ${view.revision}`;
   $("turn-value").textContent = view.turn;
   $("step-value").textContent = view.step || "—";
   $("phase-value").textContent = view.phase;
@@ -283,17 +283,17 @@ function renderGame(view, events = [], previous = null) {
 }
 
 function renderPlayer(player, prefix) {
-  $(\`\${prefix}-name\`).textContent = player.name || (prefix === "own" ? "You" : "Opponent");
-  $(\`\${prefix}-life\`).textContent = player.life;
-  $(\`\${prefix}-hand-count\`).textContent = player.handSize;
-  $(\`\${prefix}-library-count\`).textContent = player.librarySize;
-  $(\`\${prefix}-graveyard-count\`).textContent = (player.graveyard || []).length;
+  $(`${prefix}-name`).textContent = player.name || (prefix === "own" ? "You" : "Opponent");
+  $(`${prefix}-life`).textContent = player.life;
+  $(`${prefix}-hand-count`).textContent = player.handSize;
+  $(`${prefix}-library-count`).textContent = player.librarySize;
+  $(`${prefix}-graveyard-count`).textContent = (player.graveyard || []).length;
   if (prefix === "own") {
     const mana = player.mana || {};
     for (const color of ["white", "blue", "black", "red", "green", "colorless"]) {
       const key = { white: "white", blue: "blue", black: "black", red: "red", green: "green", colorless: "colorless" }[color];
       const value = mana[key] ?? mana[color[0]] ?? 0;
-      $(\`mana-\${color}\`).textContent = \`\${color[0].toUpperCase()} \${value}\`;
+      $(`mana-${color}`).textContent = `${color[0].toUpperCase()} ${value}`;
     }
   }
 }
@@ -362,13 +362,13 @@ function renderDecision(decision, view) {
     renderDamageChoice(root, decision);
     return;
   }
-  showError(\`Unsupported decision kind: \${decision.kind}\`);
+  showError(`Unsupported decision kind: ${decision.kind}`);
 }
 
 function addActionButton(root, label, handler, style = "") {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = \`decision-button \${style}\`;
+  button.className = `decision-button ${style}`;
   button.textContent = label;
   button.addEventListener("click", handler);
   root.append(button);
@@ -376,10 +376,10 @@ function addActionButton(root, label, handler, style = "") {
 
 function renderLegalAction(root, action) {
   const card = findVisibleCard(action.cardId);
-  const label = action.kind === "PLAY_LAND" ? \`Play \${card?.name || "land"}\`
-    : action.kind === "ADD_MANA" ? \`Tap \${card?.name || "source"} for \${action.mana}\`
-    : action.kind === "USE_ABILITY" ? \`Activate \${card?.name || "ability"}\`
-    : \`Cast \${card?.name || "spell"}\`;
+  const label = action.kind === "PLAY_LAND" ? `Play ${card?.name || "land"}`
+    : action.kind === "ADD_MANA" ? `Tap ${card?.name || "source"} for ${action.mana}`
+    : action.kind === "USE_ABILITY" ? `Activate ${card?.name || "ability"}`
+    : `Cast ${card?.name || "spell"}`;
   addActionButton(root, label, () => {
     if (action.targets?.length) {
       chooseTarget(action, label);
@@ -404,7 +404,7 @@ function findVisibleCard(id) {
 
 function chooseTarget(action, label) {
   state.pendingAction = { action, label };
-  showError(\`Choose a target for \${label} by clicking a highlighted target card or player.\`);
+  showError(`Choose a target for ${label} by clicking a highlighted target card or player.`);
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
     const id = element.dataset.cardId || element.dataset.stackId;
     if (action.targets.includes(id)) element.classList.add("target-available");
@@ -453,15 +453,15 @@ function clearTargets() {
 
 function addSelectionPrompt(root, options, minimum, maximum, view) {
   const hint = document.createElement("p");
-  hint.textContent = \`Select \${minimum === maximum ? minimum : \`\${minimum}–\${maximum}\`} card(s), then confirm.\`;
+  hint.textContent = `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`} card(s), then confirm.`;
   root.append(hint);
   const available = options.map(id => findVisibleCard(id)).filter(Boolean);
   for (const card of available) {
-    addActionButton(root, \`Select: \${card.name}\`, () => toggleSelected(card.id), "secondary");
+    addActionButton(root, `Select: ${card.name}`, () => toggleSelected(card.id), "secondary");
   }
   addActionButton(root, "Confirm selection", () => {
     if (state.selected.size < minimum || state.selected.size > maximum) {
-      showError(\`Select between \${minimum} and \${maximum} cards.\`);
+      showError(`Select between ${minimum} and ${maximum} cards.`);
       return;
     }
     decide({ action: view.decision.kind === "PUT_ON_BOTTOM" ? "PUT_ON_BOTTOM" : "CHOOSE", cards: [...state.selected] });
@@ -508,7 +508,7 @@ function renderDamageChoice(root, decision) {
   for (const division of decision.divisions || []) {
     const attacker = findVisibleCard(division.attackerId);
     const heading = document.createElement("p");
-    heading.textContent = \`Assign \${division.power} damage from \${attacker?.name || "attacker"}\`;
+    heading.textContent = `Assign ${division.power} damage from ${attacker?.name || "attacker"}`;
     root.append(heading);
     const recipients = [...Object.keys(division.lethal || {}), ...(division.tramplesOver ? [division.tramplesOver] : [])];
     const fields = document.createElement("div");
@@ -544,7 +544,7 @@ function decide(payload) {
 async function initialize() {
   $("deck-list").value = JSON.stringify(defaultDeck, null, 2);
   const response = await fetch("/data/card-catalog-preview.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error(\`Card catalog request failed: HTTP \${response.status}\`);
+  if (!response.ok) throw new Error(`Card catalog request failed: HTTP ${response.status}`);
   const payload = await response.json();
   if (payload.schemaVersion !== 1 || !Array.isArray(payload.cards) || payload.cards.length !== payload.cardCount) {
     throw new Error("Card catalog failed schema/count validation.");
