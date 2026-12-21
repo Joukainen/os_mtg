@@ -47,7 +47,8 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     /** The colors, power, toughness, abilities and controller of a permanent include all current effects. */
     public record CardView(UUID id, UUID oracleId, String name, String manaCost, String typeLine, String rulesText,
                            Set<String> colors, String power, String toughness, Set<String> abilities, UUID ownerId,
-                           UUID controllerId, boolean tapped, int damage, UUID attachedTo, boolean summoningSick) {}
+                           UUID controllerId, boolean tapped, int damage, UUID attachedTo, boolean summoningSick,
+                           Map<String, Integer> counters) {}
 
     /** @param card the spell, or the source of an ability; null if the source is hidden or gone */
     public record StackView(UUID id, StackObjectKind kind, UUID controllerId, CardView card, List<UUID> targets, int x) {}
@@ -66,12 +67,20 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param kind      {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
      * @param actions   for {@code PRIORITY}, everything you may do besides passing
      * @param options   the objects to choose from
-     * @param cards     for {@code SEARCH_LIBRARY}, the cards in {@code options}, which are not shown anywhere else
+     * @param cards     the cards in {@code options} that are not shown anywhere else, for example when a library is searched
      * @param minimum   how many options you must choose at least
      * @param maximum   how many options you may choose at most
      * @param blocks    for {@code DECLARE_BLOCKERS}, the attackers each creature may block
      * @param divisions for {@code ASSIGN_COMBAT_DAMAGE}, the damage to divide
+     * @param labels    what an option means when it is not a card, for example a color
+     * @param prompt    the rules text of the card that asks; null if it does not come from a card
+     * @param required  for {@code DECLARE_ATTACKERS}, creatures that must attack
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
-                               Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions) {}
+                               Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions, Map<UUID, String> labels,
+                               String prompt, List<UUID> required) {
+        DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum) {
+            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of());
+        }
+    }
 }

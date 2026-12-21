@@ -125,6 +125,22 @@ public record GameState(
                 untilEndOfTurn, scheduled);
     }
 
+    /** Puts a new token on the battlefield of its controller. */
+    public GameState withToken(CardDefinition definition, CardInstance token) {
+        Map<UUID, CardDefinition> definitions = new HashMap<>(cardDefinitions);
+        definitions.put(definition.oracleId(), definition);
+        Map<UUID, CardInstance> cards = new HashMap<>(cardInstances);
+        cards.put(token.instanceId(), token);
+        Map<PlayerId, PlayerState> owners = new HashMap<>(players);
+        PlayerState p = players.get(token.controllerId());
+        List<UUID> battlefield = new ArrayList<>(p.battlefield());
+        battlefield.add(token.instanceId());
+        owners.put(p.id(), p.withZones(p.library(), p.hand(), battlefield, p.graveyard(), p.exile(), p.landPlaysThisTurn()));
+        return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, owners,
+                definitions, cards, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
+                untilEndOfTurn, scheduled);
+    }
+
     /** Replaces what spells have set up for later. */
     public GameState withScheduled(Scheduled newScheduled) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,

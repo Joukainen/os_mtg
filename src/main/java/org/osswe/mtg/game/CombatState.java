@@ -55,6 +55,13 @@ public record CombatState(List<CardObjectReference> attackers, boolean attackDec
                 remainingBlocks, blocked, damageStep, damageDealt, firstStrikers);
     }
 
+    /** Attackers that lost all their blockers since {@code before} are unblocked again, which only some old cards say. */
+    public CombatState withoutEmptyBlocks(CombatState before) {
+        Set<CardObjectReference> stillBlocked = new java.util.HashSet<>(blocked);
+        stillBlocked.removeIf(attacker -> !before.blockersOf(attacker).isEmpty() && blockersOf(attacker).isEmpty());
+        return new CombatState(attackers, attackDeclared, blockersDeclared, blocks, stillBlocked, damageStep, damageDealt, firstStrikers);
+    }
+
     public List<CardObjectReference> blockersOf(CardObjectReference attacker) {
         return blocks.entrySet().stream().filter(e -> e.getValue().equals(attacker)).map(Map.Entry::getKey).toList();
     }

@@ -1,19 +1,16 @@
 package org.osswe.mtg.engine;
 
 import org.osswe.mtg.game.*;
-import org.osswe.mtg.game.ContinuousEffect.Layer;
-import org.osswe.mtg.game.ContinuousEffect.Operation;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * Turns static abilities of permanents into continuous effects.
  *
- * <p>Ability keys, with filters as in {@link Targets}:
+ * <p>The general ability key is {@code static:<condition>:<change>:<whom>}. The condition is as in {@link Amounts#holds}
+ * and often empty, the change as in {@link Changes}, and whom is {@code @this}, {@code @enchanted} or a filter as in
+ * {@link Targets}. There are shorter keys for the most common ones:
  * <ul>
  * <li>{@code enchanted_pt:<power>/<toughness>}, for example Holy Strength {@code enchanted_pt:+1/+2}
  * <li>{@code enchanted_ability:<key>}, for example Flight {@code enchanted_ability:flying}
@@ -26,81 +23,115 @@ import java.util.UUID;
  */
 final class StaticEffects {
     private static final ContinuousEffectEngine LAYERS = new ContinuousEffectEngine();
+    private static final Set<String> PREFIXES = Set.of("static", "enchanted_pt", "enchanted_ability", "all_pt", "all_ability", "all_lose", "pt_while", "count_pt");
 
     private StaticEffects() {}
 
+    /** @param stage as in {@link Changes#stage} */
+    private record Static(CardInstance card, String key, int index, int stage, String condition, String change, String whom) {
+        boolean needsTheTable() {
+            return !condition.isEmpty() || !whom.startsWith("@") || change.matches(".*(count=|theirs=|grave=|counters|mv|power|toughness|hand|life).*");
+        }
+    }
+
     static List<ContinuousEffect> collect(GameState state) {
         List<ContinuousEffect> effects = new ArrayList<>();
-        List<Filtered> filtered = new ArrayList<>();
+        for (Scheduled.Lasting lasting : state.scheduled().lasting()) {
+            if (TemporaryEffects.lasts(state, lasting)) effects.add(lasting.effect());
+        }
+        List<Static> all = new ArrayList<>();
         for (CardInstance card : state.cardInstances().values()) {
             if (card.zone() != Zone.BATTLEFIELD) continue;
             int index = 0;
             for (String key : state.cardDefinitions().get(card.cardDefinitionId()).abilities()) {
-                String[] parts = key.split(":", 3);
-                UUID id = new UUID(card.instanceId().getMostSignificantBits(), card.instanceId().getLeastSignificantBits() + index++);
-                switch (parts[0]) {
-                    case "enchanted_pt" -> {
-                        if (card.attachedTo() != null) effects.add(size(id, card, parts[1], Set.of(card.attachedTo())));
-                    }
-                    case "enchanted_ability" -> {
-                        if (card.attachedTo() != null) effects.add(ability(id, card, Operation.ADD_ABILITY, parts[1], Set.of(card.attachedTo())));
-                    }
-                    case "all_pt", "all_ability", "all_lose", "pt_while", "count_pt" -> {
-                        // The filter is what follows the last colon, because an ability key can have colons too.
-                        int last = key.lastIndexOf(':');
-                        filtered.add(new Filtered(id, card, new String[] {parts[0], key.substring(parts[0].length() + 1, last), key.substring(last + 1)}));
-                    }
-                    default -> { }
-                }
+                if (PREFIXES.contains(key.substring(0, Math.max(0, key.indexOf(':'))))) all.add(read(card, key, 16 * index++));
             }
         }
-        if (filtered.isEmpty()) return effects;
-
-        // What the filters ask for, types and colors, is settled in earlier layers than what these effects change (CR 613.1).
-        List<ContinuousEffect> earlier = new ArrayList<>(effects);
-        earlier.addAll(state.untilEndOfTurn());
-        DerivedGameState derived = LAYERS.project(state, earlier);
-        for (Filtered effect : filtered) {
-            CardInstance card = effect.card();
-            Set<CardObjectReference> matching = Targets.all(effect.parts()[2], card.controllerId(), card.instanceId(), state, derived);
-            Set<CardObjectReference> self = Set.of(card.objectReference());
-            String change = effect.parts()[1];
-            if (effect.parts()[0].equals("count_pt")) {
-                effects.add(counted(effect.id(), change, matching.size(), self));
-            } else if (!matching.isEmpty()) {
-                effects.add(switch (effect.parts()[0]) {
-                    case "all_pt" -> size(effect.id(), card, change, matching);
-                    case "pt_while" -> size(effect.id(), card, change, self);
-                    case "all_lose" -> ability(effect.id(), card, Operation.REMOVE_ABILITY, change, matching);
-                    default -> ability(effect.id(), card, Operation.ADD_ABILITY, change, matching);
-                });
+        // What an effect applies to is settled in the first layer that it has a change in (CR 613.6).
+        for (int stage = 0; stage < 4; stage++) {
+            int current = stage;
+            List<Static> now = all.stream().filter(one -> one.stage() == current)
+                    .sorted(Comparator.comparingLong(one -> one.card().battlefieldTimestamp())).toList();
+            if (now.isEmpty()) continue;
+            boolean silenced = effects.stream().anyMatch(effect -> effect.operation() == ContinuousEffect.Operation.REMOVE_ALL_ABILITIES
+                    || effect.operation() == ContinuousEffect.Operation.SET_LAND_TYPE);
+            DerivedGameState derived = null;
+            if (silenced || now.stream().anyMatch(Static::needsTheTable)) {
+                List<ContinuousEffect> earlier = new ArrayList<>(effects);
+                earlier.addAll(state.untilEndOfTurn());
+                derived = LAYERS.project(state, earlier);
             }
+            List<ContinuousEffect> added = new ArrayList<>();
+            for (Static one : now) {
+                if (silenced && !derived.characteristics(one.card().instanceId()).abilities().contains(one.key())) continue;
+                apply(state, derived, one, added);
+            }
+            effects.addAll(added);
         }
         return effects;
     }
 
-    private record Filtered(UUID id, CardInstance card, String[] parts) {}
-
-    private static ContinuousEffect size(UUID id, CardInstance source, String change, Set<CardObjectReference> affected) {
-        String[] numbers = change.split("/");
-        return new ContinuousEffect(id, source.battlefieldTimestamp(), Layer.POWER_TOUGHNESS, 3, affected, Set.of(),
-                Operation.MODIFY_POWER_TOUGHNESS, Map.of(), Integer.parseInt(numbers[0]), Integer.parseInt(numbers[1]), null);
+    private static Static read(CardInstance card, String key, int index) {
+        String prefix = key.substring(0, key.indexOf(':')), rest = key.substring(prefix.length() + 1);
+        // The filter is what follows the last colon, because an ability key can have colons too.
+        int last = rest.lastIndexOf(':');
+        String before = last < 0 ? rest : rest.substring(0, last), filter = last < 0 ? "" : rest.substring(last + 1);
+        String condition = "", change = before, whom = filter;
+        switch (prefix) {
+            case "static" -> {
+                condition = before.substring(0, before.indexOf(':'));
+                change = before.substring(before.indexOf(':') + 1);
+            }
+            case "enchanted_pt", "enchanted_ability" -> {
+                change = rest;
+                whom = SpellAbility.ENCHANTED;
+            }
+            case "all_lose" -> change = "-" + before;
+            case "pt_while" -> {
+                condition = "any=" + filter;
+                whom = "@this";
+            }
+            case "count_pt" -> {
+                change = "size=" + before.replace("n", "count=" + filter);
+                whom = "@this";
+            }
+            default -> { }
+        }
+        return new Static(card, key, index, Changes.stage(change), condition, change, whom);
     }
 
-    private static ContinuousEffect ability(UUID id, CardInstance source, Operation operation, String key, Set<CardObjectReference> affected) {
-        return new ContinuousEffect(id, source.battlefieldTimestamp(), Layer.ABILITY, 0, affected, Set.of(), operation,
-                Map.of("value", key), 0, 0, null);
+    private static void apply(GameState state, DerivedGameState derived, Static one, List<ContinuousEffect> effects) {
+        CardInstance card = one.card();
+        if (one.whom().equals(SpellAbility.ENCHANTED) && card.attachedTo() == null) return;
+        StackObject source = new StackObject(card.instanceId(), StackObjectKind.TRIGGERED_ABILITY, card.controllerId(), null, card.instanceId(),
+                one.key(), List.of(), null, new StackObject.SourceSnapshot(card.objectReference(), card.tapped()), 0);
+        UUID enchanted = card.attachedTo() == null ? null : card.attachedTo().instanceId();
+        if (enchanted != null && !state.cardInstances().containsKey(enchanted)) return;
+        if (!one.condition().isEmpty() && !Amounts.holds(one.condition(), state, derived, source, enchanted, card.controllerId())) return;
+        Set<CardObjectReference> affected = switch (one.whom()) {
+            case "@this" -> Set.of(card.objectReference());
+            case SpellAbility.ENCHANTED -> Set.of(card.attachedTo());
+            default -> Targets.all(one.whom(), card.controllerId(), card.instanceId(), state, derived);
+        };
+        if (affected.isEmpty()) return;
+        long most = card.instanceId().getMostSignificantBits(), least = card.instanceId().getLeastSignificantBits() + one.index();
+        int[] used = {0};
+        Supplier<UUID> ids = () -> new UUID(most, least + used[0]++);
+        String change = one.change().replace("chosen_land", note(card, "note:land=")).replace("chosen_color", note(card, "note:color="));
+        if (Changes.dependsOnTheAffected(change)) {
+            for (CardObjectReference each : affected) {
+                Supplier<UUID> perObject = () -> new UUID(each.instanceId().getMostSignificantBits() ^ most, each.instanceId().getLeastSignificantBits() ^ least + used[0]++);
+                effects.addAll(Changes.of(change, Set.of(each), card.battlefieldTimestamp(),
+                        text -> Amounts.value(text, state, derived, source, each.instanceId(), card.controllerId()), perObject));
+            }
+            return;
+        }
+        effects.addAll(Changes.of(change, affected, card.battlefieldTimestamp(),
+                text -> Amounts.value(text, state, derived, source, enchanted, card.controllerId()), ids));
     }
 
-    /** The timestamp is zero because a characteristic-defining ability applies before other effects (CR 613.3). */
-    private static ContinuousEffect counted(UUID id, String change, int count, Set<CardObjectReference> self) {
-        String[] size = change.split("/");
-        return new ContinuousEffect(id, 0, Layer.POWER_TOUGHNESS, 2, self, Set.of(), Operation.SET_POWER_TOUGHNESS,
-                Map.of("power", number(size[0], count), "toughness", number(size[1], count)), 0, 0, null);
-    }
-
-    private static String number(String text, int count) {
-        if (!text.endsWith("n")) return text;
-        return Integer.toString(count + (text.equals("n") ? 0 : Integer.parseInt(text.substring(0, text.length() - 2))));
+    /** What a permanent remembers, such as a color that was chosen as it entered. */
+    static String note(CardInstance card, String prefix) {
+        return card.counters().keySet().stream().filter(kind -> kind.startsWith(prefix)).findFirst().map(kind -> kind.substring(prefix.length())).orElse("");
     }
 }

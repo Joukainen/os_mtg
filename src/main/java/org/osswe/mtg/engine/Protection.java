@@ -22,9 +22,23 @@ final class Protection {
         return colors.stream().anyMatch(color -> object.abilities().contains(PROTECTION + color));
     }
 
+    /**
+     * Whether something may target the object. Ability keys: {@code shroud}, {@code no_spell_targets}, {@code no_aura_targets}
+     * for Aura spells, and {@code no_ability_targets_from=<filter>} for abilities of matching sources.
+     */
+    static boolean canBeTargeted(GameState state, DerivedCharacteristics object, UUID id, UUID source, DerivedCharacteristics from) {
+        if (isProtected(object, from.colors()) || object.abilities().contains("shroud")) return false;
+        Zone zone = state.cardInstances().get(source).zone();
+        if (zone == Zone.HAND || zone == Zone.STACK) {
+            return !object.abilities().contains("no_spell_targets") && !(object.abilities().contains("no_aura_targets") && from.subtypes().contains("Aura"));
+        }
+        return object.abilities().stream().filter(key -> key.startsWith("no_ability_targets_from="))
+                .noneMatch(key -> Targets.matches(key.substring("no_ability_targets_from=".length()), object.controllerId(), id, state, source, from));
+    }
+
     /** Whether all damage from this source to this permanent is prevented. */
     static boolean preventsDamage(GameState state, DerivedGameState derived, UUID source, UUID permanent) {
-        DerivedCharacteristics from = derived.characteristics(source), to = derived.characteristics(permanent);
+        DerivedCharacteristics from = Amounts.characteristics(state, derived, source), to = derived.characteristics(permanent);
         return isProtected(to, from.colors()) || to.abilities().stream().filter(key -> key.startsWith(NO_DAMAGE_FROM))
                 .anyMatch(key -> Targets.matches(key.substring(NO_DAMAGE_FROM.length()), to.controllerId(), permanent, state, source, from));
     }

@@ -11,23 +11,33 @@ import java.util.stream.Stream;
 final class Destruction {
     private Destruction() {}
 
-    static GameState destroy(GameState state, UUID permanentId) {
+    /** Destroys a permanent, unless it is {@code indestructible} or regenerates. */
+    static GameState destroy(GameState state, DerivedGameState derived, UUID permanentId) {
         CardInstance permanent = state.cardInstances().get(permanentId);
-        if (!canRegenerate(state, permanent.objectReference(), 0)) return bury(state, permanentId);
+        DerivedCharacteristics c = derived.characteristics(permanentId);
+        if (c.abilities().contains("indestructible")) return state;
+        if (state.scheduled().facts("land_shield").stream().anyMatch(fact -> permanent.matches(fact.card()))) {
+            return Zones.withCard(state.withScheduled(state.scheduled().with(edit -> edit.facts.remove(edit.facts.stream()
+                    .filter(fact -> fact.key().equals("land_shield") && permanent.matches(fact.card())).findFirst().orElseThrow()))), permanent.withMarkedDamage(0));
+        }
+        if (always(state, permanent, c)) {
+            return used(Zones.withCard(state, healed(permanent)), List.of(permanent.objectReference()));
+        }
+        if (!canRegenerate(state, permanent.objectReference(), 0)) return bury(state, derived, permanentId);
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
         cards.put(permanentId, healed(permanent));
         return used(state.next(state.players(), cards, state.stack(), state.step(), state.priority()), List.of(permanent.objectReference()));
     }
 
     /** Destroys a permanent that cannot be regenerated. */
-    static GameState bury(GameState state, UUID permanentId) {
-        return Zones.move(state, permanentId, Zone.GRAVEYARD, null, state.stack());
+    static GameState bury(GameState state, DerivedGameState derived, UUID permanentId) {
+        return derived.characteristics(permanentId).abilities().contains("indestructible") ? state : Zones.bury(state, derived, permanentId);
     }
 
-    static GameState destroyAll(GameState state, Collection<CardObjectReference> permanents, boolean regenerate) {
+    static GameState destroyAll(GameState state, DerivedGameState derived, Collection<CardObjectReference> permanents, boolean regenerate) {
         GameState next = state;
         for (CardObjectReference permanent : permanents) {
-            next = regenerate ? destroy(next, permanent.instanceId()) : bury(next, permanent.instanceId());
+            next = regenerate ? destroy(next, derived, permanent.instanceId()) : bury(next, derived, permanent.instanceId());
         }
         return next;
     }
@@ -40,7 +50,9 @@ final class Destruction {
     static BiFunction<GameState, CardInstance, CardInstance> replacement(List<CardObjectReference> regenerated) {
         return (state, creature) -> {
             CardObjectReference reference = creature.objectReference();
-            if (!canRegenerate(state, reference, Collections.frequency(regenerated, reference))) return null;
+            DerivedCharacteristics c = new ContinuousEffectEngine().project(state, StaticEffects.collect(state)).characteristics(creature.instanceId());
+            if (c.abilities().contains("indestructible")) return creature.withMarkedDamage(0);
+            if (!always(state, creature, c) && !canRegenerate(state, reference, Collections.frequency(regenerated, reference))) return null;
             regenerated.add(reference);
             return healed(creature);
         };
@@ -55,6 +67,11 @@ final class Destruction {
         Set<CardObjectReference> remaining = Stream.concat(combat.attackers().stream(), combat.blocks().keySet().stream())
                 .filter(fighter -> !regenerated.contains(fighter)).collect(Collectors.toSet());
         return next.withCombat(combat.retain(remaining));
+    }
+
+    /** "If this creature would be destroyed, regenerate it." */
+    private static boolean always(GameState state, CardInstance permanent, DerivedCharacteristics c) {
+        return c.abilities().contains("always_regenerates") && !state.scheduled().noRegeneration().contains(permanent.objectReference());
     }
 
     private static boolean canRegenerate(GameState state, CardObjectReference permanent, int alreadyUsed) {

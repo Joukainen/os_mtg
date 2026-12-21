@@ -19,9 +19,10 @@ final class Zones {
         PlayerId holder = controlled ? controller : card.ownerId();
 
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
-        cards.put(cardId, destination == Zone.BATTLEFIELD
+        CardInstance arrived = destination == Zone.BATTLEFIELD
                 ? card.moveTo(destination, holder, state.revision() + 1)
-                : card.moveTo(destination, holder));
+                : card.moveTo(destination, holder);
+        cards.put(cardId, destination == Zone.BATTLEFIELD && card.zone() != Zone.BATTLEFIELD ? entering(state, arrived) : arrived);
 
         Map<PlayerId, PlayerState> players = new HashMap<>();
         for (PlayerState p : state.players().values()) {
@@ -35,6 +36,41 @@ final class Zones {
                     p.landPlaysThisTurn()));
         }
         return state.next(players, cards, rememberSource(newStack, card), state.step(), state.priority());
+    }
+
+    static GameState withPlayer(GameState state, PlayerState player) {
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        players.put(player.id(), player);
+        return state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
+    }
+
+    static GameState withCard(GameState state, CardInstance card) {
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        cards.put(card.instanceId(), card);
+        return state.next(state.players(), cards, state.stack(), state.step(), state.priority());
+    }
+
+    static GameState withStack(GameState state, List<StackObject> stack) {
+        return state.next(state.players(), state.cardInstances(), stack, state.step(), state.priority());
+    }
+
+    /** Puts a permanent into its owner's graveyard, or where something else says it goes instead. */
+    static GameState bury(GameState state, DerivedGameState derived, UUID permanentId) {
+        CardInstance permanent = state.cardInstances().get(permanentId);
+        return move(state, permanentId, permanent.zone() != Zone.BATTLEFIELD ? Zone.GRAVEYARD
+                : StateBasedActionEngine.graveyardOrInstead(state, permanent, derived.characteristics(permanentId)), null, state.stack());
+    }
+
+    /** Puts a card at the top or the bottom of its owner's library. */
+    static GameState toLibrary(GameState state, UUID card, boolean top) {
+        // It goes to the bottom first, because that is where a moved card ends up.
+        GameState moved = state.cardInstances().get(card).zone() == Zone.LIBRARY ? state : move(state, card, Zone.LIBRARY, null, state.stack());
+        PlayerState owner = moved.players().get(moved.cardInstances().get(card).ownerId());
+        List<UUID> library = new ArrayList<>(owner.library());
+        library.remove(card);
+        if (top) library.addFirst(card);
+        else library.addLast(card);
+        return withPlayer(moved, owner.withZones(library, owner.hand(), owner.battlefield(), owner.graveyard(), owner.exile(), owner.landPlaysThisTurn()));
     }
 
     /** Puts cards from a player's hand or graveyard into their library, and shuffles it. */
@@ -68,6 +104,32 @@ final class Zones {
         players.put(actor, player.withZones(player.library(), hand, player.battlefield(), graveyard,
                 player.exile(), player.landPlaysThisTurn()));
         return state.next(players, cards, state.stack(), state.step(), state.priority());
+    }
+
+    /**
+     * How a permanent enters: {@code enters_tapped}, {@code enters_with:<number> <kind of counter>}, and
+     * {@code others_enter_tapped=<filter>} on a permanent an opponent controls.
+     */
+    static CardInstance entering(GameState state, CardInstance card) {
+        CardInstance entered = card;
+        DerivedCharacteristics c = new ContinuousEffectEngine().project(state, List.of()).characteristics(card.instanceId());
+        for (String key : state.cardDefinitions().get(card.cardDefinitionId()).abilities()) {
+            if (key.equals("enters_tapped")) entered = entered.withTapped(true);
+            if (key.startsWith("enters_with:")) {
+                String[] parts = key.substring("enters_with:".length()).split(" ", 2);
+                int count = !parts[0].equals("X") ? Integer.parseInt(parts[0]) : state.stack().stream()
+                        .filter(object -> card.instanceId().equals(object.cardInstanceId())).mapToInt(StackObject::chosenX).findFirst().orElse(0);
+                entered = entered.withCounters(parts[1], count);
+            }
+        }
+        for (CardInstance other : state.cardInstances().values()) {
+            if (other.zone() != Zone.BATTLEFIELD || other.controllerId().equals(card.controllerId()) || entered.tapped()) continue;
+            for (String key : state.cardDefinitions().get(other.cardDefinitionId()).abilities()) {
+                if (key.startsWith("others_enter_tapped=") && Targets.matches(key.substring("others_enter_tapped=".length()), card.controllerId(),
+                        other.instanceId(), state, card.instanceId(), c)) entered = entered.withTapped(true);
+            }
+        }
+        return entered;
     }
 
     /** Last known information is the source's state right before it leaves its zone (CR 113.7a, 608.2h). */

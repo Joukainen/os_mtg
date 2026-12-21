@@ -45,6 +45,18 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   if(markedDamage==newMarkedDamage)return this;
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,newMarkedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
  }
+ /** Zero removes the counters of that kind. A kind that begins with "note:" is something the permanent remembers. */
+ public CardInstance withCounters(String kind,int amount){
+  Map<String,Integer> all=new java.util.HashMap<>(counters);
+  if(amount<=0)all.remove(kind);else all.put(kind,amount);
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,all,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
+ }
+ public int counters(String kind){return counters.getOrDefault(kind,0);}
+ /** The timestamp is new, because the new controller has not controlled it since their turn began (CR 302.6). */
+ public CardInstance withController(PlayerId newController,long timestamp){
+  if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can change controller");
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,newController,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,timestamp,token,ownDefinitionId);
+ }
  public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
  public CardInstance attachTo(CardObjectReference target,long timestamp){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be attached");

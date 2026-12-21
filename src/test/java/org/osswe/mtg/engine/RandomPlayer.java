@@ -65,11 +65,13 @@ final class RandomPlayer {
             return Optional.empty();
         }
         int x = definition.manaCost().xSymbols() > 0 ? random.nextInt(3) : 0;
-        var payment = player.manaPool().suggestPayment(definition.manaCost(), x);
+        List<String> modes = SpellAbility.keys(definition.abilities());
+        String mode = modes.size() < 2 ? null : pick(modes);
+        var payment = sequencer.suggestPayment(state, player.id(), card, mode, 1, x);
         // Without enough mana, tap one more source and decide again.
         if (payment.isEmpty()) return player.battlefield().isEmpty() ? Optional.empty() : tapForMana(state, player);
         return withSomeTarget(state, target -> sequencer.castSpell(state, player.id(),
-                new CastRequest(card, target, x, payment.get())));
+                new CastRequest(card, target, x, payment.get(), List.of(), mode)));
     }
 
     private Optional<EngineResult> tapForMana(GameState state, PlayerState player) {
@@ -100,6 +102,13 @@ final class RandomPlayer {
         return switch (choice.kind()) {
             case DECLARE_BLOCKERS -> block(state, choice.playerId(), options);
             case ASSIGN_COMBAT_DAMAGE -> sequencer.assignCombatDamage(state, choice.playerId(), divide(state, options));
+            case DECLARE_ATTACKERS -> {
+                try {
+                    yield sequencer.choose(state, choice.playerId(), options.subList(0, random.nextInt(options.size() + 1)));
+                } catch (GameRuleViolation mustAttack) {
+                    yield sequencer.choose(state, choice.playerId(), options);
+                }
+            }
             default -> sequencer.choose(state, choice.playerId(),
                     options.subList(0, random.nextInt(choice.minimum(), choice.maximum() + 1)));
         };
@@ -113,7 +122,9 @@ final class RandomPlayer {
         try {
             return sequencer.declareBlockers(state, chooser, blocks);
         } catch (GameRuleViolation illegal) {
-            return sequencer.declareBlockers(state, chooser, Map.of());
+            Map<UUID, UUID> required = new HashMap<>();
+            new CombatEngine().mustBlock(state, sequencer.project(state)).forEach((blocker, attackers) -> required.put(blocker, attackers.getFirst()));
+            return sequencer.declareBlockers(state, chooser, required);
         }
     }
 

@@ -23,11 +23,18 @@ public final class LegalChoices {
      * @param mana     for {@code ADD_MANA}, the mana this adds, one letter per mana; otherwise null
      * @param sacrifice whether the permanent is sacrificed as a cost
      * @param maximumTargets how many of the targets may be chosen. Each target after the first makes X one lower at most
-     * @param ability  for {@code USE_ABILITY}, which of the permanent's abilities this is
-     * @param text     for {@code USE_ABILITY}, the rules text of that ability
+     * @param ability  for {@code USE_ABILITY}, which of the permanent's abilities this is; for {@code CAST}, which of the
+     *                 effects of a "choose one" spell
+     * @param text     the rules text of that ability or effect
+     * @param minimumTargets how many targets must be chosen at least
      */
     public record LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
-                              int maximumTargets, String ability, String text) {
+                              int maximumTargets, String ability, String text, int minimumTargets) {
+        LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
+                    int maximumTargets, String ability, String text) {
+            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets));
+        }
+
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice) {
             this(kind, cardId, targets, maximumX, mana, sacrifice, targets.isEmpty() ? 0 : 1, null, null);
         }
@@ -60,7 +67,7 @@ public final class LegalChoices {
             if (isLegal(() -> lands.playLand(state, actor, card))) {
                 result.add(new LegalAction(ActionKind.PLAY_LAND, card, List.of(), null, null, false));
             }
-            cast(state, derived, player, card).ifPresent(result::add);
+            result.addAll(casts(state, derived, player, card));
         }
         for (UUID permanent : player.battlefield()) {
             for (ManaAbility ability : spells.manaAbilities(state, derived, permanent)) {
@@ -69,17 +76,14 @@ public final class LegalChoices {
                 }
             }
             if (definition(state, permanent).abilities().contains(ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT)) {
-                List<UUID> targets = targetsOnTable(state).stream()
+                List<UUID> targets = SpellEngine.targetsOnTable(state).stream()
                         .filter(target -> isLegal(() -> artifacts.activateRelicBarrier(state, derived, actor, permanent, target))).toList();
                 if (!targets.isEmpty()) result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, false));
             }
+        }
+        for (UUID permanent : onBattlefield(state, actor)) {
             for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(permanent).abilities())) {
-                List<UUID> targets = !ability.effect().targeted() ? List.of() : targetsOnTable(state).stream()
-                        .filter(target -> isLegal(() -> spells.activateAbility(state, derived, actor, permanent, ability.key(), target))).toList();
-                if (!targets.isEmpty() || isLegal(() -> spells.activateAbility(state, derived, actor, permanent, ability.key(), null))) {
-                    result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, ability.sacrifice(),
-                            targets.isEmpty() ? 0 : 1, ability.key(), ability.text(definition(state, permanent).oracleText())));
-                }
+                if (SpellEngine.mayUse(derived, actor, permanent, ability)) ability(state, derived, player, permanent, ability).ifPresent(result::add);
             }
         }
         return result;
@@ -95,9 +99,11 @@ public final class LegalChoices {
         useful.add(pools.iterator().next());
         DerivedGameState derived = sequencer.project(state);
         PlayerState player = state.players().get(actor);
-        Stream.concat(player.hand().stream().map(card -> definition(state, card)).filter(card -> !card.isLand()).map(CardDefinition::manaCost),
-                        player.battlefield().stream().flatMap(id -> ActivatedAbility.all(derived.characteristics(id).abilities()).stream())
-                                .map(ActivatedAbility::manaCost)).distinct()
+        Stream.concat(player.hand().stream().filter(card -> !definition(state, card).isLand())
+                                .flatMap(card -> SpellEngine.spellCosts(state, derived, actor, card, null, 1, 0).stream()),
+                        onBattlefield(state, actor).stream().flatMap(id -> ActivatedAbility.all(derived.characteristics(id).abilities()).stream()
+                                .filter(ability -> SpellEngine.mayUse(derived, actor, id, ability))
+                                .flatMap(ability -> SpellEngine.abilityCosts(state, derived, actor, id, ability, 0).stream()))).distinct()
                 .forEach(cost -> pools.stream().filter(pool -> pool.suggestPayment(cost, 0).isPresent()).findFirst().ifPresent(useful::add));
         return useful.stream().anyMatch(pool -> {
             Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
@@ -114,7 +120,7 @@ public final class LegalChoices {
         for (UUID permanent : state.players().get(actor).battlefield()) {
             List<ManaPool> added = spells.manaAbilities(state, derived, permanent).stream()
                     .filter(ability -> isLegal(() -> spells.activateManaAbility(state, derived, actor, permanent, ability)))
-                    .map(ability -> ManaPool.of(ability.mana())).toList();
+                    .map(ability -> spells.producedMana(state, derived, permanent, ability)).toList();
             if (added.isEmpty()) continue;
             Set<ManaPool> next = new HashSet<>();
             for (ManaPool pool : pools) added.forEach(mana -> next.add(pool.plus(mana)));
@@ -135,6 +141,9 @@ public final class LegalChoices {
         return result;
     }
 
+    /** Attackers that must be declared, while attackers are being declared. */
+    public List<UUID> mustAttack(GameState state) { return combat.mustAttack(state, sequencer.project(state)); }
+
     /** The divisions to make while combat damage is being assigned. */
     public List<DamageDivision> divisions(GameState state) {
         DerivedGameState derived = sequencer.project(state);
@@ -149,39 +158,97 @@ public final class LegalChoices {
         }).toList();
     }
 
-    private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card) {
+    /** The player's own permanents first, and then those of the opponent, because anyone can use some abilities. */
+    private static List<UUID> onBattlefield(GameState state, PlayerId actor) {
+        return Stream.concat(state.players().get(actor).battlefield().stream(),
+                state.players().get(Effects.opponentOf(state, actor)).battlefield().stream()).toList();
+    }
+
+    private List<LegalAction> casts(GameState state, DerivedGameState derived, PlayerState player, UUID card) {
         CardDefinition definition = definition(state, card);
-        Optional<ManaPool> payment = player.manaPool().suggestPayment(definition.manaCost(), 0);
-        if (payment.isEmpty()) return Optional.empty();
-        Integer maximumX = null;
-        if (definition.manaCost().xSymbols() > 0) {
-            maximumX = 0;
-            while (player.manaPool().suggestPayment(definition.manaCost(), maximumX + 1).isPresent()) maximumX++;
+        if (definition.isLand() || !SpellEngine.isSupported(definition)) return List.of();
+        List<String> modes = SpellEngine.isInstantOrSorcery(definition) ? SpellAbility.keys(definition.abilities()) : List.of();
+        List<LegalAction> result = new ArrayList<>();
+        for (String mode : modes.size() < 2 ? java.util.Collections.<String>singletonList(null) : modes) cast(state, derived, player, card, mode).ifPresent(result::add);
+        return result;
+    }
+
+    private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card, String mode) {
+        CardDefinition definition = definition(state, card);
+        SpellAbility step = SpellEngine.targetStep(definition, mode);
+        String text = mode == null ? null : SpellAbility.text(definition.oracleText(), mode, definition.abilities());
+        return action(state, derived, step, SpellEngine.isAura(definition), definition.manaCost().xSymbols() > 0,
+                x -> StackObject.spell(player.id(), card, mode, List.of(), x),
+                (targets, x) -> {
+                    ManaPool payment = SpellEngine.suggest(SpellEngine.available(state, player.id(), card, derived),
+                            SpellEngine.spellCosts(state, derived, player.id(), card, mode, targets.size(), x)).orElseThrow(() -> new GameRuleViolation("Not enough mana"));
+                    spells.cast(state, derived, player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
+                            targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
+                }, player.manaPool().total())
+                .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum()));
+    }
+
+    private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability) {
+        CardInstance card = state.cardInstances().get(permanent);
+        boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
+        return action(state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0,
+                x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
+                (targets, x) -> spells.activateAbility(state, derived, player.id(), permanent, ability.key(), targets, x, TRIAL),
+                counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total())
+                .map(found -> new LegalAction(ActionKind.USE_ABILITY, permanent, found.targets(), found.maximumX(), null, ability.sacrifice(),
+                        found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText()), found.minimum()));
+    }
+
+    /** Trying an action must not use up random numbers of the game. */
+    private static final java.util.Random TRIAL = new java.util.Random(0);
+
+    private record Found(List<UUID> targets, Integer maximumX, int minimum, int maximum) {}
+
+    private interface Trial { void perform(List<UUID> targets, int x); }
+
+    /** Which targets and values of X there are. Every target that fits is as good as another, so only one combination is tried. */
+    private Optional<Found> action(GameState state, DerivedGameState derived, SpellAbility step, boolean aura, boolean choosesX,
+                                   java.util.function.IntFunction<StackObject> object, Trial trial, int highestX) {
+        boolean targeted = step != null || aura;
+        if (!targeted) {
+            if (!isLegal(() -> trial.perform(List.of(), 0))) return Optional.empty();
+            return Optional.of(new Found(List.of(), choosesX ? highestX(x -> trial.perform(List.of(), x), highestX) : null, 0, 0));
         }
-        LegalAction withoutTarget = new LegalAction(ActionKind.CAST, card, List.of(), maximumX, null, false);
-        if (canCast(state, derived, player, card, null, payment.get())) return Optional.of(withoutTarget);
-        List<UUID> targets = targetsOnTable(state).stream()
-                .filter(target -> canCast(state, derived, player, card, target, payment.get())).toList();
-        return targets.isEmpty() ? Optional.empty()
-                : Optional.of(new LegalAction(ActionKind.CAST, card, targets, maximumX, null, false,
-                        !SpellEngine.dividesDamage(definition) ? 1
-                                : Math.min(targets.size(), 1 + player.manaPool().total() - definition.manaCost().manaValue()), null, null));
+        boolean perX = !aura && step.targetCount().equals("X"), decided = !aura && step.targetFilter().contains("mv=X");
+        List<UUID> targets = SpellEngine.targetsOnTable(state).stream().filter(id -> {
+            Integer x = decided ? SpellEngine.impliedX(state, derived, step, List.of(id)) : Integer.valueOf(0);
+            return x != null && spells.findTarget(state, derived, object.apply(x), id).isPresent()
+                    && (!decided || isLegal(() -> trial.perform(List.of(id), x)));
+        }).toList();
+        if (perX) {
+            int most = 0;
+            while (most < targets.size() && isLegal(most + 1, trial, targets)) most++;
+            return most == 0 ? Optional.empty() : Optional.of(new Found(targets, null, 1, most));
+        }
+        boolean any = !aura && (step.dividesDamage() || step.targetCount().equals("+"));
+        int minimum = aura || any ? 1 : Integer.parseInt(step.targetCount());
+        if (targets.size() < minimum) return Optional.empty();
+        List<UUID> first = targets.subList(0, minimum);
+        if (!decided && !isLegal(() -> trial.perform(first, 0))) return Optional.empty();
+        int maximum = minimum;
+        while (any && maximum < targets.size()) {
+            List<UUID> more = targets.subList(0, maximum + 1);
+            if (!isLegal(() -> trial.perform(more, 0))) break;
+            maximum++;
+        }
+        return Optional.of(new Found(targets, choosesX && !decided ? highestX(x -> trial.perform(first, x), highestX) : null, minimum, maximum));
     }
 
-    private boolean canCast(GameState state, DerivedGameState derived, PlayerState player, UUID card, UUID target, ManaPool payment) {
-        return isLegal(() -> spells.cast(state, derived, player.id(), new SpellEngine.CastRequest(card, target, 0, payment)));
-    }
+    private static boolean isLegal(int x, Trial trial, List<UUID> targets) { return isLegal(() -> trial.perform(targets.subList(0, x), x)); }
 
-    /** Everything that can be a target at all: stack objects, players, permanents and cards in graveyards. */
-    private static List<UUID> targetsOnTable(GameState state) {
-        List<UUID> targets = new ArrayList<>();
-        state.stack().forEach(object -> targets.add(object.objectId()));
-        state.players().values().forEach(player -> {
-            targets.add(player.id().value());
-            targets.addAll(player.battlefield());
-            targets.addAll(player.graveyard());
-        });
-        return targets;
+    private static int highestX(java.util.function.IntConsumer trial, int highest) {
+        int x = 0;
+        while (x < highest) {
+            int next = x + 1;
+            if (!isLegal(() -> trial.accept(next))) break;
+            x = next;
+        }
+        return x;
     }
 
     private static CardDefinition definition(GameState state, UUID card) {

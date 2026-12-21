@@ -142,7 +142,8 @@ final class GameRoom {
         PassingTurn passing = passingTurn.get(player);
         boolean passesTurn = passing != null && passing.turn() == state.turnNumber();
         if (!state.priority().isOpen()) {
-            return passesTurn && sequencer.pendingChoice(state).orElseThrow().kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS;
+            return passesTurn && sequencer.pendingChoice(state).orElseThrow().kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS
+                    && choices.mustAttack(state).isEmpty();
         }
         if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);
         Automation settings = automation.get(player);
@@ -180,7 +181,12 @@ final class GameRoom {
                     sequencer.manaAbilities(state, decision.cardId()).stream()
                             .filter(ability -> ability.mana().equals(decision.mana())).findFirst()
                             .orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana")));
-            case USE_ABILITY -> sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), decision.targetId());
+            case USE_ABILITY -> {
+                List<UUID> targets = targets(decision);
+                int x = decision.x() != null ? decision.x() : decision.ability() == null || !state.cardInstances().containsKey(decision.cardId()) ? 0
+                        : sequencer.impliedX(state, decision.cardId(), decision.ability(), targets).orElse(0);
+                yield sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x);
+            }
             case CHOOSE -> sequencer.choose(state, actor, decision.cards());
             case BLOCK -> sequencer.declareBlockers(state, actor, decision.blocks());
             case ASSIGN_DAMAGE -> sequencer.assignCombatDamage(state, actor, decision.damage());
@@ -191,11 +197,19 @@ final class GameRoom {
         PlayerState player = state.players().get(actor);
         // Checked first, so that an error message never says anything about a hidden card.
         if (!player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
-        int x = decision.x() == null ? 0 : decision.x();
+        List<UUID> targets = targets(decision);
+        String mode = decision.ability();
+        int x = decision.x() != null ? decision.x() : sequencer.impliedX(state, decision.cardId(), mode, targets).orElse(0);
         ManaPool payment = decision.mana() != null ? ManaPool.of(decision.mana())
-                : player.manaPool().suggestPayment(SpellEngine.totalCost(definition(decision.cardId()), 1 + decision.moreTargets().size()), x)
+                : sequencer.suggestPayment(state, actor, decision.cardId(), mode, targets.size(), x)
                         .orElseThrow(() -> new GameRuleViolation("There is not enough mana in the mana pool"));
-        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, payment, decision.moreTargets()));
+        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, payment, decision.moreTargets(), mode));
+    }
+
+    private static List<UUID> targets(PlayerDecision decision) {
+        List<UUID> targets = new ArrayList<>(decision.moreTargets());
+        if (decision.targetId() != null) targets.addFirst(decision.targetId());
+        return targets;
     }
 
     private GameView viewOf(PlayerId viewer) {
@@ -227,17 +241,34 @@ final class GameRoom {
             GameOpening.Decision decision = setup.pendingDecision(opening).orElseThrow();
             boolean bottom = decision.kind() == DecisionKind.PUT_ON_BOTTOM;
             return new DecisionView(decision.kind().name(), List.of(), bottom ? state.players().get(viewer).hand() : List.of(),
-                    List.of(), decision.cardsToPutBack(), decision.cardsToPutBack(), Map.of(), List.of());
+                    decision.cardsToPutBack(), decision.cardsToPutBack());
         }
         if (state.priority().isOpen()) {
-            return new DecisionView("PRIORITY", choices.actions(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of());
+            return new DecisionView("PRIORITY", choices.actions(state, viewer), List.of(), 0, 0);
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),
-                choice.kind() == RulesSequencer.ChoiceKind.SEARCH_LIBRARY ? cards(choice.options(), sequencer.project(state)) : List.of(),
+                cards(choice.options().stream().filter(id -> isHiddenFrom(viewer, id)).toList(), sequencer.project(state)),
                 choice.minimum(), choice.maximum(),
                 choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocks(state) : Map.of(),
-                choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of());
+                choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of(),
+                choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state) : List.of());
+    }
+
+    /** Cards in a library, or in the opponent's hand, are only shown to the player who may choose among them. */
+    private boolean isHiddenFrom(PlayerId viewer, UUID id) {
+        CardInstance card = state.cardInstances().get(id);
+        return card != null && (card.zone() == Zone.LIBRARY || card.zone() == Zone.HAND && !card.ownerId().equals(viewer));
+    }
+
+    /** The rules text of the object that asks. Its source can be hidden again, and then nothing is said. */
+    private String prompt(RulesSequencer.PendingChoice choice) {
+        if (state.scheduled().paused() == null) return null;
+        StackObject asking = state.scheduled().paused().reason() == Scheduled.PauseReason.TRIGGER_TARGET ? state.scheduled().waiting().getFirst()
+                : state.stack().isEmpty() ? null : state.stack().getLast();
+        UUID card = asking == null ? null : asking.cardInstanceId() != null ? asking.cardInstanceId() : asking.sourceCardInstanceId();
+        if (card == null || state.cardInstances().get(card).zone() == Zone.HAND || state.cardInstances().get(card).zone() == Zone.LIBRARY) return null;
+        return definition(card).name() + ": " + definition(card).oracleText();
     }
 
     private PlayerInfo player(PlayerId id, DerivedGameState derived) {
@@ -290,7 +321,15 @@ final class GameRoom {
                 permanent ? now.abilities() : printed.abilities(), card.ownerId().value(),
                 (permanent ? now.controllerId() : card.controllerId()).value(), card.tapped(), card.markedDamage(),
                 card.attachedTo() == null ? null : card.attachedTo().instanceId(),
-                permanent && now.isCreature() && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card));
+                permanent && now.isCreature() && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card),
+                visibleCounters(card));
+    }
+
+    /** Without what the engine only uses to remember something about a permanent. */
+    private static Map<String, Integer> visibleCounters(CardInstance card) {
+        Map<String, Integer> counters = new TreeMap<>(card.counters());
+        counters.keySet().removeIf(kind -> kind.startsWith("note:"));
+        return counters;
     }
 
     /** The printed type line, with the types a permanent has gained, such as "Artifact Creature Land — Assembly-Worker". */

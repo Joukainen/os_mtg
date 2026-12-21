@@ -33,5 +33,8 @@ public record EngineEvent(EventType type, UUID playerId, UUID cardInstanceId, UU
         ATTACKER_DECLARED, BLOCKER_DECLARED, COMBAT_DAMAGE_DEALT, DAMAGE_DEALT,
         /** All cards in the player's hand and graveyard went into their library. */
         HAND_AND_GRAVEYARD_SHUFFLED,
-        LIBRARY_SHUFFLED, MULLIGAN_DECLARED, CARD_PUT_ON_BOTTOM, HAND_KEPT }
+        LIBRARY_SHUFFLED, CARD_REVEALED,
+        /** The amount is 1 for heads, which is also winning the flip. */
+        COIN_FLIPPED,
+        MULLIGAN_DECLARED, CARD_PUT_ON_BOTTOM, HAND_KEPT }
 }

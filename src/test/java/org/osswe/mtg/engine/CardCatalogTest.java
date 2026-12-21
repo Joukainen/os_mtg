@@ -82,7 +82,7 @@ class CardCatalogTest {
                         || KEYS_WITHOUT_ARGUMENTS.contains(key) || SpellAbility.of(Set.of(key)).isPresent()
                         || key.matches("mana_tap(_sacrifice)?:[WUBRGC]+(\\|[WUBRGC]+)*")
                         || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key) != null
-                        || TriggeredAbilities.asksForPayment(key) && !ManaCost.parse(key.split(":")[1]).equals(ManaCost.zero())
+                        || TriggeredAbilities.isKey(key)
                         || key.matches("enchanted_pt:" + size);
         };
     }

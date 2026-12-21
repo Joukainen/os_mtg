@@ -28,7 +28,13 @@ public final class CardCatalog {
     private record CardData(String name, UUID oracleId, String manaCost, String typeLine, Set<String> colors,
                             String power, String toughness) {}
 
+    private record Token(String name, String typeLine, String oracleText, Set<String> colors, String power, String toughness,
+                         Set<String> abilities) {}
+
     private record CardKeys(String name, String oracleText, Set<String> abilities) {}
+
+    /** Loaded once, because every game uses the same tokens. */
+    private static final Map<String, CardDefinition> TOKENS = tokens();
 
     private final Map<String, CardDefinition> cards;
 
@@ -57,6 +63,24 @@ public final class CardCatalog {
         }
         if (!keys.isEmpty()) throw new IllegalStateException("No card data for " + keys.keySet());
         return new CardCatalog(cards);
+    }
+
+    /** The token with this name, from {@code tokens.json}. */
+    public static CardDefinition token(String name) {
+        CardDefinition token = TOKENS.get(name);
+        if (token == null) throw new IllegalStateException("Unknown token: " + name);
+        return token;
+    }
+
+    private static Map<String, CardDefinition> tokens() {
+        JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        Map<String, CardDefinition> tokens = new TreeMap<>();
+        for (Token token : read(mapper, "tokens.json", Token[].class)) {
+            UUID id = UUID.nameUUIDFromBytes(("token " + token.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            tokens.put(token.name(), new CardDefinition(id, token.name(), ManaCost.zero(), token.typeLine(), token.oracleText(),
+                    token.colors(), token.power(), token.toughness(), token.abilities()));
+        }
+        return Map.copyOf(tokens);
     }
 
     /** All cards, ordered by name. */

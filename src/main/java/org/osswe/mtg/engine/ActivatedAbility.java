@@ -1,26 +1,38 @@
 package org.osswe.mtg.engine;
 
 import org.osswe.mtg.card.ManaCost;
-import org.osswe.mtg.game.GameState;
-import org.osswe.mtg.game.GameStep;
-import org.osswe.mtg.game.PlayerId;
+import org.osswe.mtg.game.*;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * An activated ability that uses the stack.
+ * An activated ability that uses the stack, or one that makes mana but needs a choice.
  *
- * <p>Ability key: {@code activated:<cost>:<condition>:<operation>:<amount>:<target filter>}. The cost has one or more
- * parts with {@code _} between them: mana, which is a number or symbols such as {@code {1}{W}}, {@code tap},
- * {@code sacrifice} and {@code life} with an amount of life to pay. The condition is empty, {@code seven_cards_in_hand},
- * {@code your_turn} or {@code your_upkeep}. The rest is as in {@link SpellAbility}. Examples: Strip Mine
- * {@code activated:tap_sacrifice::destroy::land}, Jayemdae Tome {@code activated:4_tap::draw:1:}.
+ * <p>Ability key: {@code activated:<cost>:<condition>:<steps>}. The cost has one or more parts with {@code _} between
+ * them: mana, which is a number or symbols such as {@code {1}{W}} or {@code {X}}, {@code tap}, {@code sacrifice} and
+ * {@code life} with an amount of life to pay. Parts with something in parentheses need a choice of the player, unless there
+ * is only one way to pay: {@code sac(<filter>)}, {@code exile(<filter>)}, {@code discard(<filter>)} and {@code grave(<filter>)}
+ * for exiling a card from your graveyard, all with a count and {@code *} in front if it is not one. {@code discard(random)},
+ * {@code exile(self)} and {@code remove(<number> <kind of counter>)} need none. The steps are as in {@link SpellAbility}.
+ *
+ * <p>Conditions have {@code ,} between them, and are explained in {@link #unmet}. Examples: Strip Mine
+ * {@code activated:tap_sacrifice::destroy::land}, Atog {@code activated:sac(artifact)::until_end_of_turn:+2/+2:}.
  */
-record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap, boolean sacrifice, int life, String condition,
-                        SpellAbility effect) {
+record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap, boolean sacrifice, int life, List<Choice> choices,
+                        String counters, boolean exileSelf, boolean discardRandom, String condition, List<SpellAbility> steps) {
     private static final String PREFIX = "activated:";
+    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|remove)\\(([^)]*)\\))(_|$)");
+    private static final Map<String, ActivatedAbility> PARSED = new ConcurrentHashMap<>();
+
+    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard} or {@code grave}. */
+    record Choice(String how, int count, String filter) {}
 
     static boolean isKey(String key) { return key.startsWith(PREFIX); }
 
@@ -29,29 +41,101 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         return abilities.stream().filter(ActivatedAbility::isKey).sorted().map(ActivatedAbility::parse).toList();
     }
 
-    static ActivatedAbility parse(String key) {
+    static ActivatedAbility parse(String key) { return PARSED.computeIfAbsent(key, ActivatedAbility::read); }
+
+    private static ActivatedAbility read(String key) {
         String[] parts = key.substring(PREFIX.length()).split(":", 3);
-        if (parts.length != 3 || !parts[0].matches("(\\d+|(\\{[0-9WUBRGC]+})+|tap|sacrifice|life\\d+)(_(tap|sacrifice|life\\d+))*")
-                || !Set.of("", "seven_cards_in_hand", "your_turn", "your_upkeep").contains(parts[1])) {
-            throw new IllegalStateException("Malformed activated ability key: " + key);
+        if (parts.length != 3) throw new IllegalStateException("Malformed activated ability key: " + key);
+        String mana = "", counters = null;
+        boolean tap = false, sacrifice = false, exileSelf = false, discardRandom = false;
+        int life = 0, end = 0;
+        List<Choice> choices = new ArrayList<>();
+        Matcher cost = PART.matcher(parts[0]);
+        while (cost.find() && cost.start() == end) {
+            end = cost.end();
+            String part = cost.group(1), argument = cost.group(3);
+            if (part.matches("\\d+")) mana = "{" + part + "}";
+            else if (part.startsWith("{")) mana = part;
+            else if (part.equals("tap")) tap = true;
+            else if (part.equals("sacrifice")) sacrifice = true;
+            else if (part.startsWith("life")) life = Integer.parseInt(part.substring(4));
+            else if (cost.group(2).equals("remove")) counters = argument;
+            else if (part.equals("exile(self)")) exileSelf = true;
+            else if (part.equals("discard(random)")) discardRandom = true;
+            else {
+                int star = argument.indexOf('*');
+                choices.add(new Choice(cost.group(2), star < 0 ? 1 : Integer.parseInt(argument.substring(0, star)), argument.substring(star + 1)));
+            }
         }
-        List<String> cost = Arrays.asList(parts[0].split("_"));
-        String first = cost.getFirst(), mana = first.matches("\\d+") ? "{" + first + "}" : first.startsWith("{") ? first : "";
-        int life = cost.stream().filter(part -> part.startsWith("life")).mapToInt(part -> Integer.parseInt(part.substring(4))).sum();
-        return new ActivatedAbility(key, ManaCost.parse(mana), mana, cost.contains("tap"), cost.contains("sacrifice"), life,
-                parts[1], SpellAbility.parse(parts[2]));
+        if (end != parts[0].length() || end == 0) throw new IllegalStateException("Malformed cost: " + key);
+        return new ActivatedAbility(key, ManaCost.parse(mana), mana, tap, sacrifice, life, List.copyOf(choices), counters, exileSelf, discardRandom,
+                parts[1], SpellAbility.steps(parts[2]));
     }
 
-    /** Why the ability cannot be used right now, or null if its condition is met. */
-    String unmetCondition(GameState state, PlayerId actor) {
+    /** The step that has the target. */
+    SpellAbility effect() { return SpellAbility.target(steps); }
+
+    /** An ability that only makes mana does not use the stack (CR 605.1a). */
+    boolean makesMana() {
+        return steps.getFirst().operation() == SpellAbility.Operation.ADD_MANA && steps.stream().noneMatch(SpellAbility::targeted);
+    }
+
+    boolean anyPlayer() { return Arrays.asList(condition.split(",")).contains("any_player"); }
+
+    boolean onlyOpponents() { return Arrays.asList(condition.split(",")).contains("opponents_only"); }
+
+    /** Why the ability cannot be used right now, or null if its conditions are met. */
+    String unmetCondition(GameState state, DerivedGameState derived, PlayerId actor, CardInstance permanent) {
+        for (String one : condition.split(",")) {
+            String unmet = switch (one) {
+                case "", "any_player", "opponents_only" -> null;
+                case "once", "twice" -> used(state, permanent) < (one.equals("once") ? 1 : 2) ? null
+                        : "This ability cannot be activated again this turn";
+                case "since_your_turn" -> state.presentSinceControllersTurnBegan(permanent) ? null
+                        : "You must have controlled this permanent since your turn began";
+                default -> {
+                    if (one.matches("[a-z_]+")) yield unmet(one, state, actor);
+                    StackObject object = StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, actor, permanent, key, List.of());
+                    yield Amounts.holds(one, state, derived, object, null, actor) ? null : "This ability cannot be activated now";
+                }
+            };
+            if (unmet != null) return unmet;
+        }
+        return null;
+    }
+
+    int used(GameState state, CardInstance permanent) {
+        return (int) state.scheduled().facts("activated " + key).stream().filter(fact -> permanent.matches(fact.card())).count();
+    }
+
+    /** Conditions about the time, for abilities and for spells with {@code cast_only=<condition>}. Null if it is met. */
+    static String unmet(String condition, GameState state, PlayerId actor) {
         boolean yourTurn = state.activePlayerId().equals(actor);
-        return switch (condition) {
-            case "seven_cards_in_hand" -> state.players().get(actor).hand().size() == 7 ? null
-                    : "This ability can only be activated with exactly seven cards in hand";
-            case "your_turn" -> yourTurn ? null : "This ability can only be activated during your turn";
-            case "your_upkeep" -> yourTurn && state.step() == GameStep.UPKEEP ? null
-                    : "This ability can only be activated during your upkeep";
-            default -> null;
+        GameStep step = state.step();
+        boolean main = step == GameStep.PRECOMBAT_MAIN || step == GameStep.POSTCOMBAT_MAIN;
+        boolean met = switch (condition) {
+            case "seven_cards_in_hand" -> state.players().get(actor).hand().size() == 7;
+            case "your_turn" -> yourTurn;
+            case "your_upkeep" -> yourTurn && step == GameStep.UPKEEP;
+            case "opponents_upkeep" -> !yourTurn && step == GameStep.UPKEEP;
+            case "upkeep" -> step == GameStep.UPKEEP;
+            case "sorcery" -> yourTurn && main && state.stack().isEmpty();
+            case "combat" -> step.ordinal() >= GameStep.BEGIN_COMBAT.ordinal() && step.ordinal() <= GameStep.END_COMBAT.ordinal();
+            case "end_of_combat" -> step == GameStep.END_COMBAT;
+            case "attackers_declared" -> step == GameStep.DECLARE_ATTACKERS;
+            case "blockers_declared" -> step == GameStep.DECLARE_BLOCKERS;
+            case "before_blockers" -> step.ordinal() < GameStep.DECLARE_BLOCKERS.ordinal();
+            case "combat_before_blockers" -> step == GameStep.BEGIN_COMBAT || step == GameStep.DECLARE_ATTACKERS;
+            case "before_combat_damage" -> step.ordinal() < GameStep.COMBAT_DAMAGE.ordinal();
+            case "after_combat" -> step.ordinal() > GameStep.END_COMBAT.ordinal();
+            case "opponents_turn_before_attack" -> !yourTurn && step.ordinal() < GameStep.DECLARE_ATTACKERS.ordinal();
+            case "opponents_turn_after_upkeep" -> !yourTurn && step.ordinal() > GameStep.UPKEEP.ordinal();
+            default -> throw new IllegalStateException("Unknown condition: " + condition);
+        };
+        return met ? null : "This can only be used " + switch (condition) {
+            case "seven_cards_in_hand" -> "with exactly seven cards in hand";
+            case "sorcery" -> "in your main phase while the stack is empty";
+            default -> "at this time: " + condition.replace('_', ' ');
         };
     }
 
@@ -59,6 +143,8 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
     String text(String oracleText) {
         String start = mana + (!mana.isEmpty() && tap ? ", " : "") + (tap ? "{T}" : "")
                 + (sacrifice ? ", Sacrifice" : life > 0 ? ", Pay" : ":");
-        return oracleText.lines().filter(line -> line.startsWith(start) && !line.contains(": Add ")).findFirst().orElse(null);
+        return oracleText.lines().filter(line -> line.startsWith(start) && !line.contains(": Add ")).findFirst()
+                .or(() -> oracleText.lines().filter(line -> line.startsWith(mana) && line.contains(": ")
+                        && line.substring(0, line.indexOf(": ")).contains("{T}") == tap).findFirst()).orElse(null);
     }
 }

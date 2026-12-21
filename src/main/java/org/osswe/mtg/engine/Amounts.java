@@ -1,0 +1,157 @@
+package org.osswe.mtg.engine;
+
+import org.osswe.mtg.card.ManaCost;
+import org.osswe.mtg.game.*;
+
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Numbers that a spell or ability works out while it resolves.
+ *
+ * <p>An amount is a number or one of these:
+ * <ul>
+ * <li>{@code X}, the chosen value
+ * <li>{@code mv}, {@code power} and {@code toughness} of the target, or of the event if there is no target, with
+ *     {@code this_} in front for the source
+ * <li>{@code hand} or {@code library}, the cards of the player the step is about; {@code life} for their life
+ * <li>{@code count=<filter>}, the permanents that match, where "you" is the controller
+ * <li>{@code theirs=<filter>}, the same where "you" is the player the step is about
+ * <li>{@code grave=<filter>}, matching cards in the controller's graveyard
+ * <li>{@code counters=<kind>} on the source, or {@code target_counters=<kind>} on the target
+ * <li>{@code fact=<key>}, the total of what the player the step is about has had happen this turn
+ * <li>any other word is a number that the object remembers
+ * </ul>
+ * They can be combined as {@code 3+<amount>}, {@code 2*<amount>}, {@code 4-<amount>}, {@code <amount>-1}, {@code <amount>%2} for
+ * half of it rounded down, and {@code <amount>%2up}.
+ */
+final class Amounts {
+    private Amounts() {}
+
+    /** @param target what the step is about; may be null  @param player the player the step is about */
+    static int value(String text, GameState state, DerivedGameState derived, StackObject object, UUID target, PlayerId player) {
+        if (text.isEmpty()) return 1;
+        if (text.matches("-?\\d+")) return Integer.parseInt(text);
+        if (text.endsWith("%2up")) return Math.ceilDiv(value(text.substring(0, text.length() - 4), state, derived, object, target, player), 2);
+        if (text.endsWith("%2")) return Math.floorDiv(value(text.substring(0, text.length() - 2), state, derived, object, target, player), 2);
+        if (text.matches("[a-zX_]+-\\d+")) {
+            int minus = text.indexOf('-');
+            return value(text.substring(0, minus), state, derived, object, target, player) - Integer.parseInt(text.substring(minus + 1));
+        }
+        if (text.matches("\\d+[-+*].+")) {
+            int at = text.replaceAll("^(\\d+).*", "$1").length();
+            int first = Integer.parseInt(text.substring(0, at));
+            int second = value(text.substring(at + 1), state, derived, object, target, player);
+            return switch (text.charAt(at)) {
+                case '+' -> first + second;
+                case '-' -> first - second;
+                default -> first * second;
+            };
+        }
+        int equals = text.indexOf('=');
+        String word = equals < 0 ? text : text.substring(0, equals), rest = equals < 0 ? "" : text.substring(equals + 1);
+        UUID source = source(object);
+        UUID subject = target != null ? target : object.memory().event() != null ? object.memory().event().targetId() : null;
+        return switch (word) {
+            case "X" -> object.chosenX();
+            case "mv" -> manaValue(state, derived, subject);
+            case "power" -> number(characteristics(state, derived, subject).power());
+            case "toughness" -> number(characteristics(state, derived, subject).toughness());
+            case "this_mv" -> manaValue(state, derived, source);
+            case "this_power" -> number(characteristics(state, derived, source).power());
+            case "this_toughness" -> number(characteristics(state, derived, source).toughness());
+            case "hand" -> state.players().get(player).hand().size();
+            case "library" -> state.players().get(player).library().size();
+            case "life" -> state.players().get(player).lifeTotal();
+            case "count" -> Targets.all(rest, object.controllerId(), source, state, derived).size();
+            case "theirs" -> Targets.all(rest, player, source, state, derived).size();
+            case "grave" -> (int) state.players().get(object.controllerId()).graveyard().stream()
+                    .filter(id -> Targets.matches(rest, object.controllerId(), source, state, id, derived.characteristics(id))).count();
+            case "counters" -> counters(state, source, rest);
+            case "target_counters" -> counters(state, subject, rest);
+            case "fact" -> state.scheduled().facts(rest).stream().filter(fact -> fact.player().equals(player)).mapToInt(Scheduled.Fact::amount).sum();
+            default -> {
+                Integer remembered = object.memory().numbers().get(word);
+                if (remembered == null) throw new IllegalStateException("Unknown amount: " + text);
+                yield remembered;
+            }
+        };
+    }
+
+    /**
+     * Whether a condition holds: {@code yes}, {@code no}, {@code any=<filter>} or {@code none=<filter>} for the battlefield,
+     * {@code this=<filter>} for the source, {@code target=<filter>} for the target, or a comparison of two amounts
+     * such as {@code hand>4}. {@code !} in front negates it, and all parts with a comma between them must hold.
+     * {@code your_turn} asks whose turn it is, and {@code present} whether the source is still there.
+     */
+    static boolean holds(String condition, GameState state, DerivedGameState derived, StackObject object, UUID target, PlayerId player) {
+        if (condition.isEmpty()) return true;
+        if (condition.contains(",")) {
+            for (String part : condition.split(",")) if (!holds(part, state, derived, object, target, player)) return false;
+            return true;
+        }
+        if (condition.startsWith("!")) return !holds(condition.substring(1), state, derived, object, target, player);
+        if (condition.equals("yes") || condition.equals("no")) {
+            return object.memory().numbers().getOrDefault("yes", 0) == (condition.equals("yes") ? 1 : 0);
+        }
+        if (condition.equals("your_turn")) return state.activePlayerId().equals(object.controllerId());
+        UUID source = source(object);
+        if (condition.equals("present")) return state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
+        for (String word : new String[] {"any=", "none=", "this=", "target="}) {
+            if (!condition.startsWith(word)) continue;
+            String filter = condition.substring(word.length());
+            if (word.equals("any=")) return !Targets.all(filter, object.controllerId(), source, state, derived).isEmpty();
+            if (word.equals("none=")) return Targets.all(filter, object.controllerId(), source, state, derived).isEmpty();
+            UUID id = word.equals("this=") ? source : target != null ? target : object.memory().event() == null ? null : object.memory().event().targetId();
+            if (id == null) return false;
+            CardInstance card = state.cardInstances().get(id);
+            if (card == null || word.equals("this=") && !card.matches(object.source().object())) return false;
+            return Targets.matches(filter, object.controllerId(), source, state, id, derived.characteristics(id));
+        }
+        String[] sides = condition.split("[<>]=?", 2);
+        if (sides.length != 2) throw new IllegalStateException("Unknown condition: " + condition);
+        int left = value(sides[0], state, derived, object, target, player), right = value(sides[1], state, derived, object, target, player);
+        boolean equal = condition.contains(">=") || condition.contains("<=");
+        return left == right ? equal : condition.contains(">") == left > right;
+    }
+
+    /** A mana cost, where {@code {<amount>}} is replaced by that much generic mana and {@code <n>*{G}} repeats a symbol. */
+    static ManaCost cost(String text, GameState state, DerivedGameState derived, StackObject object, UUID target, PlayerId player) {
+        if (text.contains("*{")) {
+            int at = text.indexOf("*{");
+            return ManaCost.parse(text.substring(at + 1).repeat(Math.max(0, value(text.substring(0, at), state, derived, object, target, player))));
+        }
+        if (text.startsWith("{") && text.indexOf('}') == text.length() - 1 && !text.matches("\\{(\\d+|[WUBRGC])}")) {
+            return new ManaCost(Math.max(0, value(text.substring(1, text.length() - 1), state, derived, object, target, player)), 0, 0, 0, 0, 0, 0, 0);
+        }
+        return ManaCost.parse(text);
+    }
+
+    /** The characteristics now, or as they were last seen if the object has left the battlefield (CR 608.2h). */
+    static DerivedCharacteristics characteristics(GameState state, DerivedGameState derived, UUID id) {
+        CardInstance card = state.cardInstances().get(id);
+        Scheduled.LastSeen seen = state.scheduled().lastSeen(id);
+        if (seen != null && (card == null || card.zone() != Zone.BATTLEFIELD && card.zone() != Zone.STACK)) return seen.characteristics();
+        return derived.characteristics(id);
+    }
+
+    /** The card that a spell is, or whose ability it is. */
+    static UUID source(StackObject object) {
+        return object.cardInstanceId() != null ? object.cardInstanceId() : object.sourceCardInstanceId();
+    }
+
+    private static int manaValue(GameState state, DerivedGameState derived, UUID id) {
+        StackObject spell = state.stack().stream().filter(object -> object.objectId().equals(id)).findFirst().orElse(null);
+        if (spell == null) return characteristics(state, derived, id).manaCost().manaValue();
+        return derived.characteristics(source(spell)).manaCost().manaValueOnStack(spell.chosenX());
+    }
+
+    private static int counters(GameState state, UUID id, String kind) {
+        CardInstance card = state.cardInstances().get(id);
+        if (card != null && card.zone() == Zone.BATTLEFIELD) return card.counters().getOrDefault(kind, 0);
+        Scheduled.LastSeen seen = state.scheduled().lastSeen(id);
+        return (seen == null ? Map.<String, Integer>of() : seen.card().counters()).getOrDefault(kind, 0);
+    }
+
+    private static int number(Integer value) { return value == null ? 0 : value; }
+}
