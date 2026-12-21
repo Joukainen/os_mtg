@@ -303,6 +303,7 @@ function renderStack(stack) {
 }
 
 function renderDecision(decision, view) {
+  clearTargets();
   const root = $("decision-panel");
   root.replaceChildren();
   state.pendingAction = null;
