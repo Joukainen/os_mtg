@@ -6,16 +6,22 @@ import org.osswe.mtg.card.Deck;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/** The decks each player has saved. Only the owner can see or change them. */
+/** The decks each player has saved, which only the owner can see or change, and the shared decks that every player can use. */
 @Service
 public class DeckLibrary {
     static final int MAXIMUM_NAME_LENGTH = 60;
@@ -28,13 +34,39 @@ public class DeckLibrary {
      */
     public record SavedDeck(UUID id, String name, Map<String, Integer> main, Map<String, Integer> sideboard, String problem) {}
 
+    /** A deck that every player can use. The creator is null if it is not known. */
+    public record SharedDeck(UUID id, String name, String creator, Map<String, Integer> main, Map<String, Integer> sideboard) {}
+
+    private record DeckInFile(String name, String creator, Map<String, Integer> main, Map<String, Integer> sideboard) {}
+
     private final JdbcClient database;
     private final JsonMapper json;
     private final CardCatalog catalog = CardCatalog.load();
+    private final List<SharedDeck> shared = readShared();
 
     public DeckLibrary(JdbcClient database, JsonMapper json) {
         this.database = database;
         this.json = json;
+    }
+
+    /** The decks from {@code /decks/shared-decks.json}, in the order of the file. Nobody can change them in the game. */
+    public List<SharedDeck> sharedDecks() { return shared; }
+
+    private List<SharedDeck> readShared() {
+        // A mistake in the file must stop the start of the server, not a player who wants to use the deck.
+        JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        try (InputStream input = DeckLibrary.class.getResourceAsStream("/decks/shared-decks.json")) {
+            if (input == null) throw new IllegalStateException("Missing file: shared-decks.json");
+            return Arrays.stream(mapper.readValue(input, DeckInFile[].class)).map(deck -> {
+                Map<String, Integer> main = checked(deck.main()), sideboard = checked(deck.sideboard());
+                String problem = problem(main, sideboard);
+                if (problem != null) throw new IllegalStateException("The shared deck " + deck.name() + " cannot be played: " + problem);
+                UUID id = UUID.nameUUIDFromBytes(("shared deck " + deck.name()).getBytes(StandardCharsets.UTF_8));
+                return new SharedDeck(id, deck.name(), deck.creator(), main, sideboard);
+            }).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read shared-decks.json", e);
+        }
     }
 
     public List<SavedDeck> decksOf(String player) {

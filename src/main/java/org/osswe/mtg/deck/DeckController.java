@@ -1,6 +1,7 @@
 package org.osswe.mtg.deck;
 
 import org.osswe.mtg.deck.DeckLibrary.SavedDeck;
+import org.osswe.mtg.deck.DeckLibrary.SharedDeck;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The logged-in player's own decks. The player always comes from the login, never from the request. */
+/** The logged-in player's own decks, and the decks that are shared with everyone. The player always comes from the login, never from the request. */
 @RestController
 @RequestMapping("/api/decks")
 public class DeckController {
@@ -30,6 +31,9 @@ public class DeckController {
 
     @GetMapping
     List<SavedDeck> all(Principal player) { return decks.decksOf(player.getName()); }
+
+    @GetMapping("/shared")
+    List<SharedDeck> shared() { return decks.sharedDecks(); }
 
     @PostMapping
     SavedDeck save(Principal player, @RequestBody DeckToSave deck) {

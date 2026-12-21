@@ -621,6 +621,47 @@ class NetworkGameTest {
         assertTrue(seen && events.contains("TURNED_FACE_UP"), events.toString());
     }
 
+    /** Knowledge Vault exiles cards face down. Nobody may recognize them, not even from their ids, and their owner only when they reach the hand. */
+    @Test
+    void cardsExiledFaceDownAreSecretOverTheNetwork() {
+        Map<String, Integer> deck = Map.of("Island", 24, "Knowledge Vault", 4, "Sol Ring", 4, "Mox Sapphire", 4, "Air Elemental", 4, "Timetwister", 4,
+                "Merfolk of the Pearl Trident", 4, "Flying Men", 4, "Phantom Monster", 4, "Unsummon", 4);
+        int piled = 0, taken = 0;
+        for (int seed = 0; seed < 25 && (piled < 20 || taken < 3); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && (piled < 20 || taken < 3); commands++) {
+                assertTrue(commands < 5_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                org.osswe.mtg.game.GameState state = SavedGame.fromJson(saved.get(UUID.fromString(gameId))).state();
+                Set<String> shown = new HashSet<>();
+                for (JsonNode one : view("anna").get("players")) for (JsonNode card : one.get("exile")) {
+                    if (card.get("name").asString().equals("Face-down card")) assertTrue(shown.add(card.get("id").asString()), "Each card has its own id");
+                }
+                int hidden = 0;
+                for (org.osswe.mtg.game.CardInstance card : state.cardInstances().values()) {
+                    if (card.zone() != org.osswe.mtg.game.Zone.EXILE || card.counters("note:face_down") == 0) continue;
+                    hidden++;
+                    for (String each : List.of("anna", "bo")) {
+                        assertFalse(latest.get(each).toString().contains(card.instanceId().toString()), "A face-down card can be recognized by " + each);
+                    }
+                }
+                assertEquals(hidden, shown.size());
+                piled += hidden;
+                for (JsonNode message : received.get("anna")) for (JsonNode event : message.get("payload").get("events")) {
+                    if (event.get("from").asString("").equals("EXILE") && event.get("to").asString("").equals("HAND")) taken++;
+                }
+            }
+        }
+        assertTrue(piled >= 20 && taken >= 3, piled + " and " + taken);
+    }
+
     /** Word of Command shows a hand to the other player, but only while they choose from it, and lets them answer for its owner. */
     @Test
     void anotherPlayersHandIsOnlyShownWhileAWordOfCommandIsAnswered() {
@@ -1067,8 +1108,11 @@ class NetworkGameTest {
                         .filter(event -> Set.of("GRAVEYARD", "BATTLEFIELD").contains(event.get("from").asString(""))
                                 && event.get("to").asString("").equals("HAND") || event.get("type").asString().equals("CARD_REVEALED"))
                         .map(event -> event.get("cardId").asString()).collect(Collectors.toSet());
+                // So is one that another spell still targets, such as the second of two Unsummons on the same creature.
+                Set<String> targeted = new HashSet<>();
+                seen.get(i).get("payload").get("view").get("stack").forEach(object -> targeted.addAll(texts(object.get("targets"))));
                 for (String card : ids(others.get(i).get("payload").get("view").get("hand"))) {
-                    if (known.contains(card)) continue;
+                    if (known.contains(card) || targeted.contains(card)) continue;
                     // Timetwister shows which cards leave the graveyard, but not that one of them was drawn again.
                     String leftGraveyard = events == null ? null : StreamSupport.stream(events.spliterator(), false)
                             .filter(event -> event.get("from").asString("").equals("GRAVEYARD") && event.get("to").asString("").equals("LIBRARY")

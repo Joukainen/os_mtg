@@ -462,8 +462,11 @@ final class GameRoom {
     private CardView card(UUID id, DerivedGameState derived, PlayerId viewer) {
         CardInstance card = state.cardInstances().get(id);
         CardDefinition printed = definition(id);
-        if (card.zone() == Zone.EXILE && card.counters("note:face_down") > 0) {
-            return new CardView(id, null, "Face-down card", "", "", "", Set.of(), null, null, Set.of(), card.ownerId().value(), card.controllerId().value(), false, 0, null, false, Map.of());
+        if (EventView.isExiledFaceDown(card)) {
+            // Its own id would tell who it is, if it was seen before it went to the library. The place in the pile is enough for the client.
+            List<UUID> pile = state.players().get(card.ownerId()).exile().stream().filter(other -> EventView.isExiledFaceDown(state.cardInstances().get(other))).toList();
+            UUID place = UUID.nameUUIDFromBytes((card.ownerId().value() + " face down " + pile.indexOf(id)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return new CardView(place, null, "Face-down card", "", "", "", Set.of(), null, null, Set.of(), card.ownerId().value(), card.controllerId().value(), false, 0, null, false, Map.of());
         }
         boolean permanent = card.zone() == Zone.BATTLEFIELD;
         DerivedCharacteristics now = permanent ? derived.characteristics(id) : null;

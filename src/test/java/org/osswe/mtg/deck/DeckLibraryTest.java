@@ -87,6 +87,27 @@ class DeckLibraryTest {
     }
 
     @Test
+    void everyPlayerGetsTheSharedDecksButNobodyCanChangeThem() throws Exception {
+        JsonNode shared = body(send("Anna", get("/api/decks/shared")));
+        assertEquals(shared, body(send("Bo", get("/api/decks/shared"))));
+        assertEquals(java.util.List.of("Robs 2.0 by Baronen", "Weenie Special by LeifisLeif", "Angels in Stasis arguing by Joukainen",
+                "Autumn is coming Grixis Flying-Tempobolt by Joukainen", "UWb Midrange by Monomachos"),
+                shared.valueStream().map(deck -> deck.get("name").asString() + " by " + deck.get("creator").asString()).toList());
+        JsonNode robs = shared.get(0);
+        assertEquals("Robs 2.0", robs.get("name").asString());
+        assertEquals(61, robs.get("main").valueStream().mapToInt(JsonNode::asInt).sum());
+        assertEquals(15, robs.get("sideboard").valueStream().mapToInt(JsonNode::asInt).sum());
+        assertEquals("Baronen", robs.get("creator").asString());
+        assertTrue(decks("Anna").isEmpty(), "They are not among the player's own decks");
+
+        assertEquals(404, send("Anna", delete("/api/decks/" + robs.get("id").asString())).getStatus());
+        JsonNode copy = body(save("Anna", "Robs 2.0", MAIN, Map.of()));
+        assertNotEquals(robs.get("id"), copy.get("id"));
+        assertEquals(shared, body(send("Anna", get("/api/decks/shared"))));
+        assertEquals(401, mvc.perform(get("/api/decks/shared")).andReturn().getResponse().getStatus());
+    }
+
+    @Test
     void anUnfinishedDeckIsSavedWithWhatIsWrong() throws Exception {
         String problem = body(save("Anna", "Draft", Map.of("Mountain", 10, "Lightning Bolt", 3),
                 Map.of("Lightning Bolt", 2, "Plains", 14))).get("problem").asString();

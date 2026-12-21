@@ -73,10 +73,13 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 | Request | Answer |
 |---|---|
 | `GET /api/decks` | all decks of the player, ordered by name |
+| `GET /api/decks/shared` | the decks that every player can use, as `{"id": ..., "name": ..., "creator": "...", "main": {...}, "sideboard": {...}}`. `creator` can be null |
 | `POST /api/decks` with `{"name": "Burn", "main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}}` | the saved deck; it replaces the player's deck with the same name |
 | `DELETE /api/decks/<id>` | 204, or 404 if the player has no such deck |
 
 - A deck is `{"id": ..., "name": ..., "main": {...}, "sideboard": {...}, "problem": null}`. `problem` says why it cannot be played yet, such as too few cards.
+- The shared decks are in `src/main/resources/decks/shared-decks.json`. They cannot be changed or deleted by a request. A player who saves one
+  gets an own copy. The server does not start if one of them cannot be played.
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
 - Games do not use the sideboard yet. `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` take the main deck only.
 
@@ -89,7 +92,8 @@ The exact fields are in `GameView.java`. The most important ones:
 - `waitingFor`: the player who must act. `decision` is null when that is not you. Both are null while the server passes for a player; the next update follows at once.
 - `blackjack`: the latest flip of Chaos Orb or Falling Star of this turn, or null. Cards can be hidden from the other player while they are drawn. See "Chaos Orb and Falling Star".
 - `automation`: your settings for automatic passing. The opponent never sees them.
-- Cards have a stable `id` for the whole game. Use it as the key of the card element.
+- Cards have a stable `id` for the whole game. Use it as the key of the card element. A card that is exiled face down has another `id`, which
+  only stands for its place in the pile, and `cardId` is null when it goes there.
 - Cards in the opponent's hand and in libraries are never sent, only their number. The exceptions are `decision.cards`, when a card lets you search or look at them, and `revealed` and `topCard` of a player, which a card says that both players may see.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
 - `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.

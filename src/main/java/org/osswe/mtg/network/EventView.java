@@ -70,7 +70,10 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
             // A face-down creature is shown to everybody when it is turned up, and also when it leaves (CR 708.9).
             if (old.isFaceDown() && !card.isFaceDown()) result.add(shown(card.zone() == Zone.BATTLEFIELD ? "TURNED_FACE_UP" : "CARD_REVEALED", after, card.ownerId(), id));
             if (old.zone() != card.zone()) {
-                moves.add(moved(card.ownerId(), id, old.zone(), card.zone(), viewer));
+                // Not even its owner may look at a card that is exiled face down.
+                moves.add(isExiledFaceDown(card) || isHidden(old) && isHidden(card) && !viewer.equals(card.ownerId())
+                        ? new EventView("CARD_MOVED", card.ownerId().value(), null, null, 0, null, old.zone(), card.zone())
+                        : new EventView("CARD_MOVED", card.ownerId().value(), id, null, 0, null, old.zone(), card.zone()));
             } else if (old.tapped() != card.tapped()) {
                 result.add(new EventView(card.tapped() ? "TAPPED" : "UNTAPPED", card.controllerId().value(), id, null, 0, null, null, null));
             }
@@ -87,7 +90,7 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
     /** An ability can come from a card that has gone back to a hand or library, and then only its owner may know which card it is. */
     private static EventView hidden(EventView event, GameState before, GameState after, PlayerId viewer) {
         CardInstance old = event.cardId() == null ? null : before.cardInstances().get(event.cardId()), now = old == null ? null : after.cardInstances().get(event.cardId());
-        return now == null || !isHidden(old.zone()) || !isHidden(now.zone()) || now.ownerId().equals(viewer) ? event
+        return now == null || !isHidden(old) || !isHidden(now) || now.ownerId().equals(viewer) ? event
                 : new EventView(event.type(), event.playerId(), null, event.targetId(), event.amount(), event.step(), event.from(), event.to());
     }
 
@@ -101,6 +104,11 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
         boolean secret = isHidden(from) && isHidden(to) && !viewer.equals(owner);
         return new EventView("CARD_MOVED", owner.value(), secret ? null : card, null, 0, null, from, to);
     }
+
+    /** A card that Knowledge Vault has put away. */
+    static boolean isExiledFaceDown(CardInstance card) { return card.zone() == Zone.EXILE && card.counters("note:face_down") > 0; }
+
+    private static boolean isHidden(CardInstance card) { return isHidden(card.zone()) || isExiledFaceDown(card); }
 
     private static boolean isHidden(Zone zone) { return zone == Zone.LIBRARY || zone == Zone.HAND; }
 }
