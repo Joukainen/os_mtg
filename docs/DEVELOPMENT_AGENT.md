@@ -20,7 +20,7 @@ or change repository settings.
 
 ## Security boundary
 
-The workflow grants only `contents: read` and `pull-requests: read`.
+The workflow grants only `contents: read`, `pull-requests: read`, and `checks: read`.
 The automatically provided `GITHUB_TOKEN` is not persisted or printed.
 No API key or personal access token is required.
 
