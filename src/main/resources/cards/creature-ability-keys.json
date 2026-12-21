@@ -1,0 +1,237 @@
+[
+  {
+    "name": "Air Elemental",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Craw Wurm",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Earth Elemental",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Fire Elemental",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Giant Spider",
+    "oracleText": "Reach (This creature can block creatures with flying.)",
+    "abilities": [
+      "reach"
+    ]
+  },
+  {
+    "name": "Gray Ogre",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Grizzly Bears",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Hill Giant",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Mons's Goblin Raiders",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Pearled Unicorn",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Savannah Lions",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Scathe Zombies",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Scryb Sprites",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Wall of Air",
+    "oracleText": "Defender, flying (This creature can't attack, and it can block creatures with flying.)",
+    "abilities": [
+      "defender",
+      "flying"
+    ]
+  },
+  {
+    "name": "Wall of Ice",
+    "oracleText": "Defender (This creature can't attack.)",
+    "abilities": [
+      "defender"
+    ]
+  },
+  {
+    "name": "Wall of Stone",
+    "oracleText": "Defender (This creature can't attack.)",
+    "abilities": [
+      "defender"
+    ]
+  },
+  {
+    "name": "Wall of Swords",
+    "oracleText": "Defender (This creature can't attack.)\nFlying",
+    "abilities": [
+      "defender",
+      "flying"
+    ]
+  },
+  {
+    "name": "Wall of Wood",
+    "oracleText": "Defender (This creature can't attack.)",
+    "abilities": [
+      "defender"
+    ]
+  },
+  {
+    "name": "War Mammoth",
+    "oracleText": "Trample",
+    "abilities": [
+      "trample"
+    ]
+  },
+  {
+    "name": "Water Elemental",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Moorish Cavalry",
+    "oracleText": "Trample",
+    "abilities": [
+      "trample"
+    ]
+  },
+  {
+    "name": "Stone-Throwing Devils",
+    "oracleText": "First strike",
+    "abilities": [
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Ornithopter",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Wall of Spears",
+    "oracleText": "Defender (This creature can't attack.)\nFirst strike",
+    "abilities": [
+      "defender",
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Yotian Soldier",
+    "oracleText": "Vigilance",
+    "abilities": [
+      "vigilance"
+    ]
+  },
+  {
+    "name": "Barbary Apes",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Barktooth Warbeard",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Durkwood Boars",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Jasmine Boreal",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Jerrard of the Closed Fist",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Keepers of the Faith",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Lady Orca",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Moss Monster",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Raging Bull",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Sivitri Scarzam",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "The Lady of the Mountain",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Bog Imp",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Goblin Hero",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Sisters of the Flame",
+    "oracleText": "{T}: Add {R}.",
+    "abilities": [
+      "mana_tap:R"
+    ]
+  },
+  {
+    "name": "Squire",
+    "oracleText": "",
+    "abilities": []
+  }
+]

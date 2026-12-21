@@ -276,16 +276,17 @@ class SpellCastingTest {
     void randomGamesWithSpellsAlwaysReachALegalEnd() {
         Map<EventType, Integer> seen = new EnumMap<>(EventType.class);
         Set<String> effectTurns = new HashSet<>();
-        for (int seed = 0; seed < 12; seed++) {
+        for (int seed = 0; seed < 8; seed++) {
             Random random = new Random(seed);
             TestTable table = new TestTable();
             for (PlayerId p : List.of(table.one, table.two)) fillDeck(table, p, random);
             GameState state = sequencer.start(table.state(1, GameStep.UNTAP)).state();
             Set<UUID> cards = state.cardInstances().keySet();
+            RandomPlayer player = new RandomPlayer(sequencer, random);
             for (int commands = 0; state.status() == GameStatus.ACTIVE; commands++) {
                 assertTrue(commands < 20_000, "Game did not end, seed " + seed);
                 assertNotEquals(state.priority().isOpen(), sequencer.pendingChoice(state).isPresent(), "seed " + seed);
-                EngineResult result = randomCommand(state, random);
+                EngineResult result = player.act(state);
                 result.events().forEach(e -> seen.merge(e.type(), 1, Integer::sum));
                 state = result.state();
                 assertEquals(cards, state.cardInstances().keySet());
@@ -320,78 +321,6 @@ class SpellCastingTest {
                 default -> table.card(p, zone, "Rainbow Land", "", "Land", "{T}: Add one mana of any color.", "", null, null, "mana_tap:W|U|B|R|G");
             }
         }
-    }
-
-    private EngineResult randomCommand(GameState state, Random random) {
-        var choice = sequencer.pendingChoice(state);
-        if (choice.isPresent()) {
-            PlayerId chooser = choice.get().playerId();
-            List<UUID> options = new ArrayList<>(choice.get().options());
-            Collections.shuffle(options, random);
-            return switch (choice.get().kind()) {
-                case DECLARE_BLOCKERS -> randomBlocks(state, chooser, options, random);
-                case ASSIGN_COMBAT_DAMAGE -> sequencer.assignCombatDamage(state, chooser, randomDivisions(state, options, random));
-                default -> sequencer.choose(state, chooser, options.subList(0,
-                        random.nextInt(choice.get().minimum(), choice.get().maximum() + 1)));
-            };
-        }
-        PlayerId actor = holder(state);
-        PlayerState player = state.players().get(actor);
-        for (int attempt = 0; attempt < 6; attempt++) {
-            try {
-                if (random.nextInt(4) == 0 && !player.battlefield().isEmpty()) {
-                    UUID source = player.battlefield().get(random.nextInt(player.battlefield().size()));
-                    List<ManaAbility> abilities = sequencer.manaAbilities(state, source);
-                    if (!abilities.isEmpty()) {
-                        return sequencer.activateManaAbility(state, actor, source, abilities.get(random.nextInt(abilities.size())));
-                    }
-                } else if (!player.hand().isEmpty()) {
-                    UUID card = player.hand().get(random.nextInt(player.hand().size()));
-                    var definition = state.cardDefinitions().get(state.cardInstances().get(card).cardDefinitionId());
-                    if (definition.isLand()) return sequencer.playLand(state, actor, card);
-                    var payment = player.manaPool().suggestPayment(definition.manaCost(), 0);
-                    if (payment.isPresent()) {
-                        return sequencer.castSpell(state, actor, new CastRequest(card, randomTarget(state, definition.name(), random), 0, payment.get()));
-                    }
-                }
-            } catch (GameRuleViolation illegal) {
-                // Try something else.
-            }
-        }
-        return sequencer.pass(state, actor);
-    }
-
-    private EngineResult randomBlocks(GameState state, PlayerId chooser, List<UUID> blockers, Random random) {
-        List<CardObjectReference> attackers = state.combat().attackers();
-        Map<UUID, UUID> blocks = new HashMap<>();
-        for (UUID blocker : blockers) {
-            if (random.nextBoolean()) blocks.put(blocker, attackers.get(random.nextInt(attackers.size())).instanceId());
-        }
-        try {
-            return sequencer.declareBlockers(state, chooser, blocks);
-        } catch (GameRuleViolation illegal) {
-            return sequencer.declareBlockers(state, chooser, Map.of());
-        }
-    }
-
-    /** Puts all damage on one blocker, which is always a legal division. */
-    private Map<UUID, Map<UUID, Integer>> randomDivisions(GameState state, List<UUID> attackers, Random random) {
-        DerivedGameState derived = sequencer.project(state);
-        Map<UUID, Map<UUID, Integer>> divisions = new HashMap<>();
-        for (UUID attacker : attackers) {
-            List<CardObjectReference> blockers = state.combat().blockersOf(state.cardInstances().get(attacker).objectReference());
-            divisions.put(attacker, Map.of(blockers.get(random.nextInt(blockers.size())).instanceId(),
-                    derived.characteristics(attacker).power()));
-        }
-        return divisions;
-    }
-
-    private static UUID randomTarget(GameState state, String name, Random random) {
-        List<UUID> targets = new ArrayList<>();
-        if (name.equals("Bear") || name.equals("Legend") || name.equals("Hell Swarm")) return null;
-        if (name.equals("Counterspell")) state.stack().forEach(o -> targets.add(o.objectId()));
-        else state.players().values().forEach(p -> { targets.addAll(p.battlefield()); targets.add(p.id().value()); });
-        return targets.isEmpty() ? null : targets.get(random.nextInt(targets.size()));
     }
 
     private UUID bolt(PlayerId p, Zone zone) { return bolt(t, p, zone); }

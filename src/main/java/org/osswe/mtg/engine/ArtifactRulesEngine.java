@@ -131,7 +131,7 @@ public final class ArtifactRulesEngine {
     }
 
     private static CardInstance requireBattlefield(GameState state, UUID id) {
-        CardInstance card = state.cardInstances().get(id);
+        CardInstance card = id == null ? null : state.cardInstances().get(id);
         if (card == null || card.zone() != Zone.BATTLEFIELD) throw new GameRuleViolation("Target permanent is not on the battlefield");
         return card;
     }
