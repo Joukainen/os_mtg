@@ -83,7 +83,7 @@ def main() -> int:
         f"- Open pull requests: **{len(rows)}**",
         f"- CI failures: **{counts['failure']}**",
         f"- CI pending: **{counts['pending']}**",
-        f"- CI success: **{counts['success']}****",
+        f"- CI success: **{counts['success']}**",
         f"- CI unknown (no reported checks): **{counts['unknown']}**", "",
         "| PR | CI | Draft | Branch → base | Title |",
         "|---:|---|:---:|---|---|",
@@ -98,11 +98,31 @@ def main() -> int:
 
     for pr in rows:
         failed = [c for c in pr["check_runs"] if c["conclusion"] in {"failure", "timed_out", "action_required"}]
-        failed += [c for c in pr["contexts"] if c["state"] == "failure"]
+        failed += [c for c in pr["contexts"] if c["state"] in {"failure", "error"}]
         if failed:
             lines += ["", f"## CI failures — PR #{pr['number']}"]
             for item in failed:
                 lines.append(f"- {item.get('name')}: {item.get('url') or 'no details URL'}")
+
+    # Direct dependency detection: a PR whose base equals another open PR's head.
+    head_to_pr = {pr["head"]: pr for pr in rows}
+    actions = []
+    for pr in rows:
+        if pr["ci_state"] == "failure":
+            actions.append(("HIGH", f"PR #{pr['number']}: inspect failed checks and fix the first reproducible failure."))
+        elif pr["ci_state"] == "pending":
+            actions.append(("WAIT", f"PR #{pr['number']}: wait for checks; do not treat this branch as verified."))
+        elif pr["ci_state"] == "unknown":
+            actions.append(("VERIFY", f"PR #{pr['number']}: no CI result is visible; run verification before review."))
+        if pr["base"] in head_to_pr:
+            parent = head_to_pr[pr["base"]]
+            actions.append(("DEPENDENCY", f"PR #{pr['number']} depends directly on PR #{parent['number']} ({pr['base']}); validate the parent first."))
+    lines += ["", "## Suggested next actions", ""]
+    lines += [f"- **{priority}** — {action}" for priority, action in actions]
+    if not actions:
+        lines.append("- No action inferred from current PR and CI metadata.")
+    lines.append("")
+    lines.append("> Advisory and read-only: no repository files, branches, issues or PRs are modified.")
 
     summary = "\n".join(lines) + "\n"
     print(summary)
