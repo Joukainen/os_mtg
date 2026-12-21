@@ -168,13 +168,6 @@ function makeCard(card, zone) {
     stats.textContent = \`\${card.power}/\${card.toughness}\`;
     button.append(stats);
   }
-  button.addEventListener("click", () => {
-    if (state.pendingAction) {
-      chooseCardForAction(card.id);
-      return;
-    }
-    inspectCard(card, zone);
-  });
   state.cards.set(card.id, button);
   return button;
 }
@@ -203,6 +196,10 @@ function renderCards(root, cards, zone, previousElements) {
     if (!element) element = makeCard(card, zone);
     element.classList.toggle("tapped", Boolean(card.tapped));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
+    element.onclick = () => {
+      if (state.pendingAction) chooseCardForAction(card.id);
+      else inspectCard(card, zone);
+    };
     const stats = element.querySelector(".card-stats");
     if (card.power != null && card.toughness != null) {
       if (stats) stats.textContent = \`\${card.power}/\${card.toughness}\`;
