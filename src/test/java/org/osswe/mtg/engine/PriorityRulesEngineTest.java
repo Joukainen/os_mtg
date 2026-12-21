@@ -54,11 +54,11 @@ class PriorityRulesEngineTest {
     }
 
     @Test
-    void stackActionPassesPriorityToOpponent() {
+    void stackActionReturnsPriorityToActingPlayer() {
         Fixture f = fixture(List.of());
         GameState opened = engine.openCheckpoint(f.state);
         GameState after = engine.afterStackAction(opened, f.active);
-        assertEquals(f.nonActive, after.priority().playerWithPriority().orElseThrow());
+        assertEquals(f.active, after.priority().playerWithPriority().orElseThrow());
         assertEquals(0, after.priority().consecutivePasses());
     }
 
