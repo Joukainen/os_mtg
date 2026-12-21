@@ -161,3 +161,25 @@ body { min-height: 100%; }
 #own-board.drop-ready{outline:2px dashed #e2c67d;outline-offset:-5px;background:linear-gradient(135deg,#d4b56b12,#d4b56b05);border-radius:8px}
 #own-board.drop-ready:after{content:"DROP TO PLAY";position:absolute;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 12px;border:1px solid #d7bd7d;border-radius:5px;background:#111a16e8;color:#f1d99d;font:11px Georgia,serif;letter-spacing:.12em}
 #own-board{position:relative}
+
+
+/* Tactile Old School card drag: lifted card follows the pointer above the table. */
+.hand-row .game-card { cursor: grab; touch-action: none; }
+.hand-row .game-card.dragging-card { opacity: .32; transform: scale(.97); }
+.drag-ghost {
+  border-color: #e7ce91 !important;
+  box-shadow: 0 22px 48px #000c, 0 0 0 2px #d8bd7a, inset 0 0 0 1px #fff4 !important;
+  filter: saturate(1.08) brightness(1.08);
+  transform: rotate(-2deg) scale(1.035);
+  transition: box-shadow 120ms ease, filter 120ms ease;
+}
+#own-board.drop-ready {
+  outline: 2px solid #d7bd7d;
+  outline-offset: -5px;
+  background: radial-gradient(ellipse at center, #d7bd7d18, transparent 72%);
+}
+#own-board.drop-ready:after {
+  content: "RELEASE TO PLAY";
+  letter-spacing: .16em;
+  text-shadow: 0 2px 8px #000;
+}
