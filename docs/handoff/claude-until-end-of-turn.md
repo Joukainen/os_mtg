@@ -4,7 +4,7 @@
 - Branch: `feat/claude-until-end-of-turn`
 - Base branch: `feat/claude-combat` (PR 9). This branch depends on it.
 - Rules source: Comprehensive Rules of November 6, 2026
-- Tests: `mvn verify` PASS locally (Java 21, Windows), 127 tests
+- Tests: `mvn verify` PASS locally (Java 21, Windows), 128 tests
 
 ## What works now
 

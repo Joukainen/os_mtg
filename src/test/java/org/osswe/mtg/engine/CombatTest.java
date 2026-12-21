@@ -146,6 +146,23 @@ class CombatTest {
         assertEquals(20, life(sequencer.assignCombatDamage(state, t.one, Map.of(mammoth, Map.of(damaged, 3))).state(), t.two));
     }
 
+    /** Suggested in the review of PR 9. */
+    @Test
+    void trampleNeedsLethalDamageToEveryBlocker() {
+        UUID attacker = creature(t.one, 5, 5, "trample");
+        UUID a = creature(t.two, 2, 2);
+        UUID b = creature(t.two, 1, 1);
+        GameState state = passBoth(block(attack(attacker), Map.of(a, attacker, b, attacker)));
+        UUID player = t.two.value();
+        assertThrows(GameRuleViolation.class,
+                () -> sequencer.assignCombatDamage(state, t.one, Map.of(attacker, Map.of(a, 2, player, 3))));
+        GameState after = sequencer.assignCombatDamage(state, t.one, Map.of(attacker, Map.of(a, 2, b, 1, player, 2))).state();
+        assertEquals(18, life(after, t.two));
+        assertEquals(Zone.GRAVEYARD, zone(after, a));
+        assertEquals(Zone.GRAVEYARD, zone(after, b));
+        assertEquals(Zone.BATTLEFIELD, zone(after, attacker));
+    }
+
     @Test
     void firstStrikeKillsBeforeTheOtherCreatureDealsDamage() {
         UUID knight = creature(t.one, 2, 2, "first_strike");
