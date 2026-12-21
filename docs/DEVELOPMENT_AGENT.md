@@ -14,7 +14,7 @@ or change repository settings.
 
 - Runs daily and on manual dispatch.
 - Lists open pull requests and their head/base branches.
-- Reads commit status checks and highlights failures or pending checks.
+- Reads both commit statuses and GitHub Actions check runs, highlighting failures and pending checks.
 - Publishes a Markdown report in the GitHub Actions job summary.
 - Uses only Python's standard library.
 
