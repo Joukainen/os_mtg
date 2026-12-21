@@ -240,12 +240,18 @@ function inspectCard(card, zone) {
   $("inspector-toggle").setAttribute("aria-expanded", "true");
 }
 
+/** Lands, and artifacts that are tapped for mana, are only turned halfway. An artifact that is a creature is turned like other creatures. */
+function isManaSource(card) {
+  const type = card.typeLine || "";
+  return /\bLand\b/.test(type) || /\bArtifact\b/.test(type) && !/\bCreature\b/.test(type) && /\{T\}[^\n:]*: Add /.test(card.rulesText || cardData(card).oracleText || "");
+}
+
 function renderCards(root, cards, zone, previousElements) {
   const nodes = cards.map(card => {
     let element = state.cards.get(card.id);
     if (!element) element = makeCard(card, zone);
     element.classList.toggle("tapped", Boolean(card.tapped));
-    element.classList.toggle("land", /\bLand\b/.test(card.typeLine || ""));
+    element.classList.toggle("half-turn", isManaSource(card));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
     element.onclick = () => {
       if (state.pendingAction) chooseCardForAction(card.id);
