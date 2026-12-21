@@ -304,8 +304,10 @@ function animateMoves(events, beforeRects) {
     const from = beforeRects.get(event.cardId);
     const to = element.getBoundingClientRect();
     if (!from || !from.width || !to.width || matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
+    // The rectangles are measured on the screen, but a transform is enlarged together with the page.
+    const zoom = element.currentCSSZoom || 1;
+    const dx = (from.left - to.left) / zoom;
+    const dy = (from.top - to.top) / zoom;
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) continue;
     element.animate([
       { transform: `translate(${dx}px, ${dy}px) scale(.96)`, opacity: .72 },
