@@ -2,57 +2,63 @@
 
 ## Purpose
 
-This repository contains the first safe milestone of the OS SWE Arena
-Development Agent. It runs independently in GitHub Actions and produces a
-scheduled repository-health report.
-
-The agent is intentionally **read-only** in this milestone. It must not push
-commits, create or edit issues, approve/review/merge pull requests, close PRs,
-or change repository settings.
+The Development Agent lives in this repository. Its first stage runs in GitHub
+Actions and builds an evidence-based view of repository health and PR
+dependencies. Later stages may delegate bounded implementation work to an
+isolated worker.
 
 ## Current capabilities
 
 - Runs daily and on manual dispatch.
-- Lists open pull requests and their head/base branches.
-- Reads both commit statuses and GitHub Actions check runs, highlighting failures and pending checks.
-- Publishes a Markdown report in the GitHub Actions job summary.
-- Uses only Python's standard library.
+- Lists open pull requests, source/target branches and draft state.
+- Reads GitHub commit statuses and Actions check runs.
+- Distinguishes failure, pending, success and unknown.
+- Detects direct PR dependencies from branch/base metadata.
+- Produces advisory next-action suggestions in the Actions job summary.
+- Uses Python's standard library and remains read-only.
 
-## Security boundary
+## Safety boundary
 
-The workflow grants only `contents: read`, `pull-requests: read`, and `checks: read`.
-The automatically provided `GITHUB_TOKEN` is not persisted or printed.
-No API key or personal access token is required.
+The workflow grants only `contents: read`, `pull-requests: read`, and
+`checks: read`. The automatically provided `GITHUB_TOKEN` is not printed
+or persisted. The agent does not write files, issues, branches or PRs.
 
 Do not expand permissions to write without a separate security review and
 explicit project-owner approval. Never allow an agent to merge or force-push.
 Do not modify Claude-owned backend files or the user's local working tree.
+Any future code worker must use a separately provisioned isolated checkout
+and a dedicated branch/worktree.
 
 ## Run
 
 - GitHub Actions: **Arena Agent — Repository Watch**
 - Manual execution: Actions → Arena Agent — Repository Watch → Run workflow.
-- Local read-only run (requires a token with read access):
+- Local read-only run (requires a token with repository read access):
 
 ```powershell
 $env:GITHUB_TOKEN = "YOUR_READ_ONLY_TOKEN"
 python scripts/arena_agent.py
 ```
 
-## Planned phases
+## Roadmap
 
-1. **Repository watch (implemented):** scheduled read-only PR and CI report.
-2. **Task triage:** identify actionable failures and propose narrowly scoped
-   tasks; no automatic code changes.
-3. **Isolated implementation:** use a dedicated worktree/branch and run
-   project tests. Requires a separately provisioned execution environment
-   and explicit credentials; never use the user's active working tree.
-4. **Pull request preparation:** create draft PRs with evidence and test
-   results. No automatic merge.
+1. **Repository watch and triage (implemented):** CI inventory, direct
+   dependency detection and evidence-based next-action suggestions.
+2. **Project understanding:** index architecture, protocol, rules and
+   contributor handoff documents; tie recommendations to exact files and
+   tests rather than guessing from PR titles.
+3. **Isolated implementation worker:** run one approved task in a disposable
+   worktree/branch, execute focused tests and full verification, and retain
+   logs/artifacts. No access to the user's active working tree.
+4. **Draft PR preparation:** publish only changes with reproducible test
+   evidence. No automatic merge.
 
-## Known limitation
+## Limitations
 
-This monitor reads GitHub commit statuses. Some modern GitHub Actions checks
-may be exposed only through the Checks API rather than commit statuses. A
-future milestone should add check-run retrieval before treating a commit as
-fully green. A missing status is reported as unknown, never as success.
+- Only the first 100 open PRs and first 100 check runs per commit are read.
+- Dependency detection is direct branch/base matching; it does not infer
+  undocumented semantic dependencies.
+- A green check suite does not prove correctness or rules compliance.
+- A missing check is reported as unknown, never as success.
+- GitHub Actions runtime validation is required after this workflow is
+  available on the repository's default branch.
