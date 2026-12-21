@@ -271,7 +271,7 @@ public final class RulesSequencer {
         if (abilities.size() != 1 || AutoTap.isLeftToThePlayer(abilities.getFirst())) return AutoTap.Plan.NONE;
         ActivatedAbility ability = abilities.getFirst();
         int paidX = ability.fixedX() ? state.cardInstances().get(cardId).counters("pin") : x;
-        return tapper.plan(SpellEngine.abilityCosts(state, derived, actor, cardId, ability, paidX), null, ability.tap() ? cardId : null, targets).orElse(AutoTap.Plan.NONE);
+        return tapper.plan(SpellEngine.abilityCosts(state, derived, actor, cardId, ability, paidX), null, cardId, targets).orElse(AutoTap.Plan.NONE);
     }
 
     /** Uses mana abilities and casts a spell with the mana. Abilities that trigger go on the stack above the spell (CR 601.2g, 603.3). */

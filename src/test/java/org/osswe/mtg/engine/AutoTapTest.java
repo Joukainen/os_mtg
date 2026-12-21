@@ -157,6 +157,23 @@ class AutoTapTest extends CardRulesTest {
     }
 
     @Test
+    void mishrasFactoryIsNotTappedToBecomeACreature() {
+        UUID factory = mine("Mishra's Factory"), ring = mine("Sol Ring");
+        GameState state = dry();
+        LegalAction action = offered(state, factory).orElseThrow();
+        assertEquals(List.of(ring), action.taps());
+        Plan plan = sequencer.planPayment(state, t.one, factory, action.ability(), List.of(), 0);
+        assertEquals(Set.of(ring), tapped(plan));
+        assertTrue(plan.sources().stream().noneMatch(source -> source.cardId().equals(factory)));
+
+        // Alone, it is only used if the player taps it first.
+        GameState alone = Zones.withCard(state, state.cardInstances().get(ring).withTapped(true));
+        assertTrue(offered(alone, factory).isEmpty());
+        GameState tapped = Zones.withCard(pools(alone, new ManaPool(0, 0, 0, 0, 0, 1), t.one), alone.cardInstances().get(factory).withTapped(true));
+        assertEquals(List.of(), offered(tapped, factory).orElseThrow().taps());
+    }
+
+    @Test
     void theHighestXCountsEverythingThatCanBeTapped() {
         for (int i = 0; i < 4; i++) mine("Mountain");
         mine("Sol Ring");

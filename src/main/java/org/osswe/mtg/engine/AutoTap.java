@@ -102,7 +102,8 @@ public final class AutoTap {
      * What to tap for a spell or an ability, or empty if the cost cannot be paid.
      *
      * @param card  the spell, or null for an ability; some mana can only be spent on certain spells
-     * @param never a permanent that cannot be used, because its own ability taps it; may be null
+     * @param never the permanent whose ability is paid for, or null for a spell. Often it is needed untapped, such as Mishra's Factory, which
+     *              could not attack or block. The player can still tap it first.
      * @param avoid permanents that are targets
      */
     Optional<List<Tap>> taps(List<ManaCost> ways, UUID card, UUID never, Collection<UUID> avoid) {

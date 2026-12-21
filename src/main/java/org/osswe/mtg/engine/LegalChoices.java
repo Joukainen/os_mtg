@@ -229,7 +229,7 @@ public final class LegalChoices {
         CardInstance card = state.cardInstances().get(permanent);
         AutoTap tapper = AutoTap.isLeftToThePlayer(ability) ? null : given;
         boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
-        UUID never = ability.tap() ? permanent : null;
+        UUID never = permanent;
         return action(spells, state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
                 x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
                 (targets, x) -> {
