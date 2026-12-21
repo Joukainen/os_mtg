@@ -64,6 +64,13 @@ public final class LegalChoices {
                         .filter(target -> isLegal(() -> artifacts.activateRelicBarrier(state, actor, permanent, target))).toList();
                 if (!targets.isEmpty()) result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, false));
             }
+            ActivatedAbility.of(derived.characteristics(permanent).abilities()).ifPresent(ability -> {
+                List<UUID> targets = !ability.effect().targeted() ? List.of() : targetsOnTable(state).stream()
+                        .filter(target -> isLegal(() -> spells.activateAbility(state, derived, actor, permanent, target))).toList();
+                if (!targets.isEmpty() || isLegal(() -> spells.activateAbility(state, derived, actor, permanent, null))) {
+                    result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, ability.sacrifice()));
+                }
+            });
         }
         return result;
     }
@@ -144,13 +151,14 @@ public final class LegalChoices {
         return isLegal(() -> spells.cast(state, derived, player.id(), new SpellEngine.CastRequest(card, target, 0, payment)));
     }
 
-    /** Everything that can be a target at all: stack objects, players and permanents. */
+    /** Everything that can be a target at all: stack objects, players, permanents and cards in graveyards. */
     private static List<UUID> targetsOnTable(GameState state) {
         List<UUID> targets = new ArrayList<>();
         state.stack().forEach(object -> targets.add(object.objectId()));
         state.players().values().forEach(player -> {
             targets.add(player.id().value());
             targets.addAll(player.battlefield());
+            targets.addAll(player.graveyard());
         });
         return targets;
     }

@@ -57,11 +57,12 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param kind      {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
      * @param actions   for {@code PRIORITY}, everything you may do besides passing
      * @param options   the objects to choose from
+     * @param cards     for {@code SEARCH_LIBRARY}, the cards in {@code options}, which are not shown anywhere else
      * @param minimum   how many options you must choose at least
      * @param maximum   how many options you may choose at most
      * @param blocks    for {@code DECLARE_BLOCKERS}, the attackers each creature may block
      * @param divisions for {@code ASSIGN_COMBAT_DAMAGE}, the damage to divide
      */
-    public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum,
+    public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
                                Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions) {}
 }

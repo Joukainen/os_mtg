@@ -369,6 +369,10 @@ function renderDecision(decision, view) {
     addSelectionPrompt(root, decision.options || [], min, max, view);
     return;
   }
+  if (decision.kind === "SEARCH_LIBRARY") {
+    renderSearch(root, decision);
+    return;
+  }
   if (decision.kind === "DECLARE_BLOCKERS") {
     renderBlockChoice(root, decision);
     return;
@@ -378,6 +382,15 @@ function renderDecision(decision, view) {
     return;
   }
   showError(`Unsupported decision kind: ${decision.kind}`);
+}
+
+/** One button per card name; which copy is taken makes no difference. */
+function renderSearch(root, decision) {
+  const byName = new Map();
+  for (const card of decision.cards || []) byName.set(card.name, [...(byName.get(card.name) || []), card.id]);
+  for (const [name, ids] of byName) {
+    addActionButton(root, `Find: ${name}${ids.length > 1 ? ` (${ids.length})` : ""}`, () => decide({ action: "CHOOSE", cards: [ids[0]] }), "secondary");
+  }
 }
 
 function addActionButton(root, label, handler, style = "") {
@@ -414,7 +427,7 @@ function renderLegalAction(root, action) {
 function findVisibleCard(id) {
   if (!id) return null;
   const view = state.view;
-  return [...(view?.hand || []), ...(view?.players || []).flatMap(player => player.battlefield || [])].find(card => card.id === id);
+  return [...(view?.hand || []), ...(view?.players || []).flatMap(player => [...(player.battlefield || []), ...(player.graveyard || [])])].find(card => card.id === id);
 }
 
 function chooseTarget(action, label) {
@@ -424,6 +437,14 @@ function chooseTarget(action, label) {
     const id = element.dataset.cardId || element.dataset.stackId;
     if (action.targets.includes(id)) element.classList.add("target-available");
   });
+  // Cards in a graveyard are not drawn on the table, so they get buttons instead.
+  const buried = state.view.players.flatMap(player => player.graveyard || []).filter(card => action.targets.includes(card.id));
+  if (buried.length) {
+    const root = $("decision-panel");
+    root.replaceChildren();
+    for (const card of buried) addActionButton(root, `Target: ${card.name}`, () => submitTarget(card.id), "secondary");
+    addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view));
+  }
   for (const id of action.targets) {
     const player = state.view.players.find(item => item.id === id);
     if (player) {

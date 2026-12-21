@@ -23,7 +23,7 @@ Two players can log in, paste a deck list, play a whole game in the browser, and
 
 ## Known limitations
 
-- Only the 89 cards in `card-data.json` can be played.
+- Only the cards in `card-data.json` can be played.
 - Banned and restricted lists are not checked.
 - `/js/deck-list.js` has no automated test, because the project has no JavaScript test setup. It was checked in the browser.
 - Apart from that, the look is unchanged and belongs to the client's owner.

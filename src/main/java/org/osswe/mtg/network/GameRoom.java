@@ -31,9 +31,9 @@ final class GameRoom {
     private final UUID gameId;
     private final Map<String, PlayerId> seats = new LinkedHashMap<>();
     private final GameSetup setup;
-    private final RulesSequencer sequencer = new RulesSequencer();
-    private final LegalChoices choices = new LegalChoices(sequencer);
-    private final AutoPass autoPass = new AutoPass(choices);
+    private final RulesSequencer sequencer;
+    private final LegalChoices choices;
+    private final AutoPass autoPass;
     private final Map<PlayerId, Automation> automation = new HashMap<>();
     private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
     private final List<EngineEvent> firstDeal;
@@ -55,6 +55,9 @@ final class GameRoom {
         seats.put(two, second);
         seats.values().forEach(id -> automation.put(id, new Automation(PlayerStopPreferences.none(), false)));
         setup = new GameSetup(random);
+        sequencer = new RulesSequencer(random);
+        choices = new LegalChoices(sequencer);
+        autoPass = new AutoPass(choices);
         opening = setup.deal(new GameSetup.Seat(first, one, deckOne), new GameSetup.Seat(second, two, deckTwo),
                 setup.flipCoin(first, second));
         firstDeal = opening.events();
@@ -115,7 +118,7 @@ final class GameRoom {
         GameState over = new GameState(now.gameId(), now.revision() + 1, now.turnNumber(), now.activePlayerId(),
                 now.step(), GameStatus.COMPLETED, now.players(), now.cardDefinitions(), now.cardInstances(),
                 now.stack(), PriorityState.closed(), now.normalDrawPerformedThisTurn(), now.turnStartRevisions(),
-                now.combat(), now.untilEndOfTurn());
+                now.combat(), now.untilEndOfTurn(), now.scheduled());
         opening = null;
         EngineEvent lost = EngineEvent.of(EventType.PLAYER_LOST, seats.get(player).value(), null);
         finish(now, List.of(), new EngineResult(over, List.of(lost)), publish);
@@ -177,7 +180,7 @@ final class GameRoom {
                     sequencer.manaAbilities(state, decision.cardId()).stream()
                             .filter(ability -> ability.mana().equals(decision.mana())).findFirst()
                             .orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana")));
-            case USE_ABILITY -> sequencer.activateRelicBarrier(state, actor, decision.cardId(), decision.targetId());
+            case USE_ABILITY -> sequencer.activateAbility(state, actor, decision.cardId(), decision.targetId());
             case CHOOSE -> sequencer.choose(state, actor, decision.cards());
             case BLOCK -> sequencer.declareBlockers(state, actor, decision.blocks());
             case ASSIGN_DAMAGE -> sequencer.assignCombatDamage(state, actor, decision.damage());
@@ -224,13 +227,15 @@ final class GameRoom {
             GameOpening.Decision decision = setup.pendingDecision(opening).orElseThrow();
             boolean bottom = decision.kind() == DecisionKind.PUT_ON_BOTTOM;
             return new DecisionView(decision.kind().name(), List.of(), bottom ? state.players().get(viewer).hand() : List.of(),
-                    decision.cardsToPutBack(), decision.cardsToPutBack(), Map.of(), List.of());
+                    List.of(), decision.cardsToPutBack(), decision.cardsToPutBack(), Map.of(), List.of());
         }
         if (state.priority().isOpen()) {
-            return new DecisionView("PRIORITY", choices.actions(state, viewer), List.of(), 0, 0, Map.of(), List.of());
+            return new DecisionView("PRIORITY", choices.actions(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of());
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
-        return new DecisionView(choice.kind().name(), List.of(), choice.options(), choice.minimum(), choice.maximum(),
+        return new DecisionView(choice.kind().name(), List.of(), choice.options(),
+                choice.kind() == RulesSequencer.ChoiceKind.SEARCH_LIBRARY ? cards(choice.options(), sequencer.project(state)) : List.of(),
+                choice.minimum(), choice.maximum(),
                 choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocks(state) : Map.of(),
                 choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of());
     }

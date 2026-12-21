@@ -70,7 +70,7 @@ final class TestTable {
         for (PlayerId p : List.of(one, two)) {
             Map<Zone, List<UUID>> z = zones.getOrDefault(p, Map.of());
             players.put(p, new PlayerState(p, p.equals(one) ? "A" : "B", 20, mana.get(p),
-                    z.get(Zone.LIBRARY), z.get(Zone.HAND), z.get(Zone.BATTLEFIELD), List.of(), List.of(), 0));
+                    z.get(Zone.LIBRARY), z.get(Zone.HAND), z.get(Zone.BATTLEFIELD), z.get(Zone.GRAVEYARD), List.of(), 0));
         }
         return new GameState(UUID.randomUUID(), 1000, turn, one, step, GameStatus.ACTIVE, players,
                 definitions, cards, List.of(), PriorityState.closed());

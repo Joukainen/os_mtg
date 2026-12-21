@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
-  "cardCount": 89,
+  "cardCount": 98,
   "cards": [
     {
       "name": "Air Elemental",
@@ -160,6 +160,19 @@
       "oracleText": "Add {B}{B}{B}.",
       "abilities": [
         "spell:add_mana:BBB:"
+      ]
+    },
+    {
+      "name": "Demonic Tutor",
+      "oracleId": "82004860-e589-4e38-8d61-8c0210e4ea39",
+      "manaCost": "{1}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Search your library for a card, put that card into your hand, then shuffle.",
+      "abilities": [
+        "spell:search_library::"
       ]
     },
     {
@@ -496,6 +509,18 @@
       "abilities": []
     },
     {
+      "name": "Library of Alexandria",
+      "oracleId": "2111588d-9af5-4a33-989e-b074d83f0463",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{T}: Draw a card. Activate only if you have exactly seven cards in hand.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:tap:seven_cards_in_hand:draw:1:"
+      ]
+    },
+    {
       "name": "Lightning Bolt",
       "oracleId": "4457ed35-7c10-48c8-9776-456485fdf070",
       "manaCost": "{R}",
@@ -521,6 +546,19 @@
       "oracleText": "{T}: Add {G}.",
       "abilities": [
         "mana_tap:G"
+      ]
+    },
+    {
+      "name": "Mana Drain",
+      "oracleId": "74d3277a-38e5-4732-afed-084a56148f20",
+      "manaCost": "{U}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
+      "abilities": [
+        "spell:counter_then_mana::spell"
       ]
     },
     {
@@ -716,6 +754,19 @@
       "abilities": []
     },
     {
+      "name": "Regrowth",
+      "oracleId": "e6e4a8bd-5c40-4654-8de1-0da9afed90fd",
+      "manaCost": "{1}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Return target card from your graveyard to your hand.",
+      "abilities": [
+        "spell:return_to_hand::card_in_your_graveyard"
+      ]
+    },
+    {
       "name": "Relic Barrier",
       "oracleId": "90cd8274-3f21-4b78-8910-dcaa5f8fe25d",
       "manaCost": "{2}",
@@ -778,6 +829,22 @@
       "oracleText": "Flying",
       "abilities": [
         "flying"
+      ]
+    },
+    {
+      "name": "Serra Angel",
+      "oracleId": "4b7ac066-e5c7-43e6-9e7e-2739b24a905d",
+      "manaCost": "{3}{W}{W}",
+      "typeLine": "Creature — Angel",
+      "colors": [
+        "W"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "Flying\nVigilance (Attacking doesn't cause this creature to tap.)",
+      "abilities": [
+        "flying",
+        "vigilance"
       ]
     },
     {
@@ -914,6 +981,18 @@
       ]
     },
     {
+      "name": "Strip Mine",
+      "oracleId": "d21a89eb-7c5b-459a-acc7-12b20b13bf79",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target land.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:tap_sacrifice::destroy::land"
+      ]
+    },
+    {
       "name": "Swamp",
       "oracleId": "56719f6a-1a6c-4c0a-8d21-18f7d7350b68",
       "manaCost": "",
@@ -963,6 +1042,32 @@
       "abilities": []
     },
     {
+      "name": "Time Walk",
+      "oracleId": "d0209d3f-3f7e-4fd5-bce5-10bce6f29c86",
+      "manaCost": "{1}{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Take an extra turn after this one.",
+      "abilities": [
+        "spell:extra_turn::"
+      ]
+    },
+    {
+      "name": "Timetwister",
+      "oracleId": "c823e687-6311-4c99-974b-fd77d204141a",
+      "manaCost": "{2}{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)",
+      "abilities": [
+        "spell:shuffle_then_draw:7:"
+      ]
+    },
+    {
       "name": "Transmutation",
       "oracleId": "72a75113-4ddf-460d-8d9b-03931c2788da",
       "manaCost": "{1}{B}",
@@ -973,6 +1078,19 @@
       "oracleText": "Switch target creature's power and toughness until end of turn.",
       "abilities": [
         "spell:until_end_of_turn:switch:creature"
+      ]
+    },
+    {
+      "name": "Underworld Dreams",
+      "oracleId": "967cf377-ae26-464d-85ac-8448b5a911f7",
+      "manaCost": "{B}{B}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Whenever an opponent draws a card, this enchantment deals 1 damage to that player.",
+      "abilities": [
+        "damage_when_opponent_draws"
       ]
     },
     {

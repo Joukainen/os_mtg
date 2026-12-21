@@ -222,5 +222,63 @@
     "abilities": [
       "relic_barrier_tap_artifact"
     ]
+  },
+  {
+    "name": "Demonic Tutor",
+    "oracleText": "Search your library for a card, put that card into your hand, then shuffle.",
+    "abilities": [
+      "spell:search_library::"
+    ]
+  },
+  {
+    "name": "Mana Drain",
+    "oracleText": "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
+    "abilities": [
+      "spell:counter_then_mana::spell"
+    ]
+  },
+  {
+    "name": "Time Walk",
+    "oracleText": "Take an extra turn after this one.",
+    "abilities": [
+      "spell:extra_turn::"
+    ]
+  },
+  {
+    "name": "Timetwister",
+    "oracleText": "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)",
+    "abilities": [
+      "spell:shuffle_then_draw:7:"
+    ]
+  },
+  {
+    "name": "Regrowth",
+    "oracleText": "Return target card from your graveyard to your hand.",
+    "abilities": [
+      "spell:return_to_hand::card_in_your_graveyard"
+    ]
+  },
+  {
+    "name": "Underworld Dreams",
+    "oracleText": "Whenever an opponent draws a card, this enchantment deals 1 damage to that player.",
+    "abilities": [
+      "damage_when_opponent_draws"
+    ]
+  },
+  {
+    "name": "Strip Mine",
+    "oracleText": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target land.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:tap_sacrifice::destroy::land"
+    ]
+  },
+  {
+    "name": "Library of Alexandria",
+    "oracleText": "{T}: Add {C}.\n{T}: Draw a card. Activate only if you have exactly seven cards in hand.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:tap:seven_cards_in_hand:draw:1:"
+    ]
   }
 ]

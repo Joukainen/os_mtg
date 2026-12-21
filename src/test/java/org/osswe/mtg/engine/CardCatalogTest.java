@@ -20,7 +20,8 @@ class CardCatalogTest {
     private static final List<String> BASIC_LANDS = List.of("Plains", "Island", "Swamp", "Mountain", "Forest");
     private static final Set<String> KEYS_WITHOUT_ARGUMENTS = Set.of(CombatEngine.FLYING, CombatEngine.REACH,
             CombatEngine.FIRST_STRIKE, CombatEngine.TRAMPLE, CombatEngine.VIGILANCE, CombatEngine.DEFENDER, CombatEngine.HASTE,
-            ArtifactRulesEngine.WINTER_ORB, ArtifactRulesEngine.HOWLING_MINE, ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT);
+            ArtifactRulesEngine.WINTER_ORB, ArtifactRulesEngine.HOWLING_MINE, ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT,
+            TriggeredAbilities.DAMAGE_WHEN_OPPONENT_DRAWS);
 
     private final RulesSequencer sequencer = new RulesSequencer();
 
@@ -30,7 +31,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(89, CATALOG.all().size());
+        assertEquals(98, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -47,6 +48,7 @@ class CardCatalogTest {
             for (String key : card.abilities()) {
                 assertTrue(KEYS_WITHOUT_ARGUMENTS.contains(key) || key.startsWith("spell:")
                         || key.matches("mana_tap(_sacrifice)?:[WUBRGC]+(\\|[WUBRGC]+)*")
+                        || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key) != null
                         || key.matches("enchanted_pt:[+-]\\d+/[+-]\\d+"), card.name() + ": " + key);
             }
         }
@@ -62,6 +64,7 @@ class CardCatalogTest {
         UUID blocker = t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Hill Giant").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Winter Orb").orElseThrow());
         t.card(t.two, Zone.BATTLEFIELD, CATALOG.find("Forest").orElseThrow());
+        t.card(t.one, Zone.GRAVEYARD, CATALOG.find("Terror").orElseThrow());
         UUID bolt = t.card(t.one, Zone.HAND, CATALOG.find("Lightning Bolt").orElseThrow());
         UUID spell = t.card(t.one, Zone.HAND, card);
         t.library(t.one, 10);
@@ -87,6 +90,8 @@ class CardCatalogTest {
             }
             cast++;
             EngineResult resolved = sequencer.pass(pass(onStack), t.two);
+            var search = sequencer.pendingChoice(resolved.state());
+            if (search.isPresent()) resolved = sequencer.choose(resolved.state(), t.one, search.get().options().subList(0, 1));
             assertTrue(resolved.events().stream().anyMatch(e -> e.type() == EventType.SPELL_RESOLVED), name);
         }
         assertTrue(cast > 0, "No legal way to cast " + name);
@@ -139,7 +144,7 @@ class CardCatalogTest {
                 .filter(card -> !card.isLand() && colors.containsAll(card.colors())).toList();
         List<CardDefinition> deck = new ArrayList<>();
         for (int i = 0; i < 40; i++) {
-            deck.add(i < 17 ? lands.get(i % 2) : pool.get(random.nextInt(pool.size())));
+            deck.add(i < 15 ? lands.get(i % 2) : i < 17 ? CATALOG.find(i == 15 ? "Strip Mine" : "Library of Alexandria").orElseThrow() : pool.get(random.nextInt(pool.size())));
         }
         Collections.shuffle(deck, random);
         for (int i = 0; i < deck.size(); i++) table.card(player, i < 7 ? Zone.HAND : Zone.LIBRARY, deck.get(i));

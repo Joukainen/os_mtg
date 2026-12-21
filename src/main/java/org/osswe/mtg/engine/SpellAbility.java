@@ -22,14 +22,24 @@ record SpellAbility(Operation operation, String amount, String targetFilter) {
     private static final String PREFIX = "spell:";
 
     enum Operation { DAMAGE, DESTROY, COUNTER, RETURN_TO_HAND, DRAW, GAIN_LIFE, ADD_MANA, EXILE_CONTROLLER_GAINS_POWER,
-        UNTIL_END_OF_TURN, UNTIL_END_OF_TURN_ALL }
+        UNTIL_END_OF_TURN, UNTIL_END_OF_TURN_ALL,
+        /** Counters the spell, and adds colorless mana equal to its mana value in the next main phase. */
+        COUNTER_THEN_MANA,
+        EXTRA_TURN, SEARCH_LIBRARY,
+        /** Each player shuffles their hand and graveyard into their library, then draws the amount. */
+        SHUFFLE_THEN_DRAW }
 
     static Optional<SpellAbility> of(Set<String> abilities) {
         List<String> keys = abilities.stream().filter(key -> key.startsWith(PREFIX)).toList();
         if (keys.size() != 1) return Optional.empty();
-        String[] parts = keys.getFirst().substring(PREFIX.length()).split(":", -1);
-        if (parts.length != 3) throw new IllegalStateException("Malformed spell ability key: " + keys.getFirst());
-        return Optional.of(new SpellAbility(Operation.valueOf(parts[0].toUpperCase(Locale.ROOT)), parts[1], parts[2]));
+        return Optional.of(parse(keys.getFirst().substring(PREFIX.length())));
+    }
+
+    /** Reads {@code <operation>:<amount>:<target filter>}. */
+    static SpellAbility parse(String text) {
+        String[] parts = text.split(":", -1);
+        if (parts.length != 3) throw new IllegalStateException("Malformed ability: " + text);
+        return new SpellAbility(Operation.valueOf(parts[0].toUpperCase(Locale.ROOT)), parts[1], parts[2]);
     }
 
     boolean targeted() { return !targetFilter.isEmpty() && operation != Operation.UNTIL_END_OF_TURN_ALL; }

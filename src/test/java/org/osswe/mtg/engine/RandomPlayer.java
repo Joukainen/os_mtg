@@ -27,6 +27,7 @@ final class RandomPlayer {
         state.players().values().forEach(player -> {
             targets.add(player.id().value());
             targets.addAll(player.battlefield());
+            targets.addAll(player.graveyard());
         });
         return targets;
     }
@@ -48,10 +49,8 @@ final class RandomPlayer {
         if (player.battlefield().isEmpty()) return Optional.empty();
         UUID source = pick(player.battlefield());
         List<ManaAbility> mana = sequencer.manaAbilities(state, source);
-        if (!mana.isEmpty()) return attempt(() -> sequencer.activateManaAbility(state, player.id(), source, pick(mana)));
-        var definition = state.cardDefinitions().get(state.cardInstances().get(source).cardDefinitionId());
-        if (!definition.abilities().contains(ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT)) return Optional.empty();
-        return withSomeTarget(state, target -> sequencer.activateRelicBarrier(state, player.id(), source, target));
+        if (!mana.isEmpty() && random.nextBoolean()) return attempt(() -> sequencer.activateManaAbility(state, player.id(), source, pick(mana)));
+        return withSomeTarget(state, target -> sequencer.activateAbility(state, player.id(), source, target));
     }
 
     private Optional<EngineResult> playRandomCard(GameState state, PlayerState player) {

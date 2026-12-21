@@ -401,6 +401,39 @@ class NetworkGameTest {
                 "SPELL_CAST", "STEP_BEGAN", "PLAYER_LOST")), events.toString());
     }
 
+    /** Searching a library and Timetwister move hidden cards; the opponent must never learn which. */
+    @Test
+    void searchingAndShufflingKeepHiddenCardsSecret() {
+        Map<String, Integer> deck = Map.of("Swamp", 20, "Island", 20, "Black Lotus", 4, "Demonic Tutor", 4, "Timetwister", 4,
+                "Underworld Dreams", 4, "Strip Mine", 4, "Mana Drain", 4, "Time Walk", 4);
+        Set<String> kinds = new TreeSet<>(), events = new TreeSet<>();
+        for (int seed = 0; seed < 25 && !(kinds.contains("SEARCH_LIBRARY") && events.contains("HAND_AND_GRAVEYARD_SHUFFLED")); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            Map<String, Set<String>> hands = new HashMap<>(Map.of("anna", new HashSet<>(), "bo", new HashSet<>()));
+            follow(hands, events);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                String kind = decision.get("kind").asString();
+                kinds.add(kind);
+                if (kind.equals("SEARCH_LIBRARY")) {
+                    assertEquals(texts(decision.get("options")), ids(decision.get("cards")));
+                    assertTrue(view(other(player)).get("decision").isNull());
+                    assertFalse(latest.get(other(player)).toString().contains(decision.get("options").get(0).asString()));
+                }
+                accept(player, kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+                follow(hands, events);
+            }
+        }
+        assertTrue(kinds.contains("SEARCH_LIBRARY"), kinds.toString());
+        assertTrue(events.contains("HAND_AND_GRAVEYARD_SHUFFLED"), events.toString());
+    }
+
     private void accept(String player, Map<String, ?> decision) {
         long revision = view(player).get("revision").asLong();
         JsonNode offered = view(player).get("decision");
@@ -429,7 +462,23 @@ class NetworkGameTest {
             assertEquals(seen.size(), others.size());
             for (int i = 0; i < seen.size(); i++) {
                 String message = seen.get(i).toString();
+                // A card that was just returned from a public zone is known, for example with Regrowth.
+                JsonNode events = seen.get(i).get("payload").get("events");
+                Set<String> known = events == null ? Set.of() : StreamSupport.stream(events.spliterator(), false)
+                        .filter(event -> Set.of("GRAVEYARD", "BATTLEFIELD").contains(event.get("from").asString(""))
+                                && event.get("to").asString("").equals("HAND"))
+                        .map(event -> event.get("cardId").asString()).collect(Collectors.toSet());
                 for (String card : ids(others.get(i).get("payload").get("view").get("hand"))) {
+                    if (known.contains(card)) continue;
+                    // Timetwister shows which cards leave the graveyard, but not that one of them was drawn again.
+                    String leftGraveyard = events == null ? null : StreamSupport.stream(events.spliterator(), false)
+                            .filter(event -> event.get("from").asString("").equals("GRAVEYARD") && event.get("to").asString("").equals("LIBRARY")
+                                    && event.get("cardId").asString().equals(card))
+                            .map(JsonNode::toString).findFirst().orElse(null);
+                    if (leftGraveyard != null) {
+                        assertFalse(message.replace(leftGraveyard, "").contains(card), "A redrawn card was revealed to " + player);
+                        continue;
+                    }
                     assertFalse(message.contains(card), "A hidden card was sent to " + player);
                 }
             }

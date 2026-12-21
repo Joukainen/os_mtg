@@ -6,9 +6,10 @@ import org.osswe.mtg.game.*;
 import org.osswe.mtg.game.StackObject.TargetReference;
 
 import java.util.*;
+import java.util.random.RandomGenerator;
 
 /**
- * Casting spells, resolving them, and activating mana abilities.
+ * Casting spells, resolving them, and activating abilities.
  *
  * <p>Supported: permanents, Auras that enchant permanents, and instants and sorceries with one
  * {@link SpellAbility}. A card whose rules text is not covered by ability keys cannot be cast, so a missing
@@ -77,8 +78,11 @@ public final class SpellEngine {
                 actor.value(), request.cardId(), request.targetId())));
     }
 
-    /** Resolves a spell that is on top of the stack. */
-    EngineResult resolve(GameState state, DerivedGameState derived, StackObject spell) {
+    /**
+     * Resolves a spell that is on top of the stack. A spell that searches a library stays there, and the state then
+     * says who is searching; {@link #finishSearch} completes it.
+     */
+    EngineResult resolve(GameState state, DerivedGameState derived, StackObject spell, RandomGenerator random) {
         UUID cardId = spell.cardInstanceId();
         PlayerId controller = spell.controllerId();
         CardDefinition card = definition(state, cardId);
@@ -93,14 +97,66 @@ public final class SpellEngine {
         GameState next;
         if (isInstantOrSorcery(card)) {
             SpellAbility ability = SpellAbility.of(card.abilities()).orElseThrow();
+            if (ability.operation() == SpellAbility.Operation.SEARCH_LIBRARY && !state.players().get(controller).library().isEmpty()) {
+                return new EngineResult(state.withScheduled(state.scheduled().withSearching(controller)), List.of());
+            }
             // The spell stays on the stack until its instructions are done (CR 608.2n).
-            next = leaveStack(applyEffect(state, derived, spell, ability, events), spell, Zone.GRAVEYARD);
+            next = leaveStack(applyEffect(state, derived, spell, ability, random, events), spell, Zone.GRAVEYARD);
         } else {
             next = leaveStack(state, spell, Zone.BATTLEFIELD);
             if (!spell.targets().isEmpty()) next = attach(next, cardId, spell.targets().getFirst());
         }
         events.add(event(EventType.SPELL_RESOLVED, controller, cardId));
         return new EngineResult(next, events);
+    }
+
+    /** Puts the found card into its owner's hand, shuffles, and finishes the spell that searched. */
+    EngineResult finishSearch(GameState state, UUID found, RandomGenerator random) {
+        StackObject spell = state.stack().getLast();
+        PlayerId player = state.scheduled().searching();
+        GameState next = Zones.move(state.withScheduled(state.scheduled().withSearching(null)), found, Zone.HAND, null, state.stack());
+        next = Zones.shuffleIntoLibrary(next, player, List.of(), random);
+        return new EngineResult(leaveStack(next, spell, Zone.GRAVEYARD), List.of(event(EventType.LIBRARY_SHUFFLED, player, null),
+                event(EventType.SPELL_RESOLVED, player, spell.cardInstanceId())));
+    }
+
+    /** Activates the ability of a permanent that uses the stack. Its costs are paid now (CR 602.2). */
+    EngineResult activateAbility(GameState state, DerivedGameState derived, PlayerId actor, UUID permanentId, UUID targetId) {
+        requirePriority(state, actor);
+        CardInstance permanent = state.cardInstances().get(permanentId);
+        if (permanent == null || permanent.zone() != Zone.BATTLEFIELD) throw new GameRuleViolation("The permanent is not on the battlefield");
+        ActivatedAbility ability = ActivatedAbility.of(derived.characteristics(permanentId).abilities())
+                .orElseThrow(() -> new GameRuleViolation("The permanent does not have such an ability"));
+        requireCanTap(state, derived, actor, permanent);
+        if (ability.needsSevenCards() && state.players().get(actor).hand().size() != 7) {
+            throw new GameRuleViolation("This ability can only be activated with exactly seven cards in hand");
+        }
+        if (!ability.effect().targeted() && targetId != null) throw new GameRuleViolation("This ability has no target");
+        if (ability.effect().targeted() && targetId == null) throw new GameRuleViolation("This ability requires a target");
+        List<TargetReference> targets = !ability.effect().targeted() ? List.of()
+                : List.of(Targets.find(ability.effect().targetFilter(), actor, state, derived, targetId)
+                        .orElseThrow(() -> new GameRuleViolation("Illegal target")));
+        CardInstance tapped = permanent.withTapped(true);
+        List<StackObject> stack = new ArrayList<>(state.stack());
+        stack.add(StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, actor, tapped, ability.key(), targets));
+        GameState next = withCard(state, tapped);
+        next = ability.sacrifice() ? Zones.move(next, permanentId, Zone.GRAVEYARD, null, stack)
+                : next.next(next.players(), next.cardInstances(), stack, next.step(), next.priority());
+        return new EngineResult(keepPriority(next, actor),
+                List.of(EngineEvent.aimed(EventType.ABILITY_ACTIVATED, actor.value(), permanentId, targetId)));
+    }
+
+    /** Resolves an activated ability that has been taken off the stack; nothing happens if its target is gone (CR 608.2b). */
+    EngineResult resolveAbility(GameState state, DerivedGameState derived, StackObject object, RandomGenerator random) {
+        SpellAbility effect = ActivatedAbility.parse(object.abilityKey()).effect();
+        if (effect.targeted()) {
+            TargetReference target = object.targets().getFirst();
+            if (!Targets.unchanged(target, Targets.find(effect.targetFilter(), object.controllerId(), state, derived, target.targetId()))) {
+                return new EngineResult(state, List.of());
+            }
+        }
+        List<EngineEvent> events = new ArrayList<>();
+        return new EngineResult(applyEffect(state, derived, object, effect, random, events), events);
     }
 
     List<ManaAbility> manaAbilities(GameState state, DerivedGameState derived, UUID permanentId) {
@@ -116,13 +172,7 @@ public final class SpellEngine {
             throw new GameRuleViolation("The permanent does not have this mana ability");
         }
         CardInstance permanent = state.cardInstances().get(permanentId);
-        DerivedCharacteristics characteristics = derived.characteristics(permanentId);
-        if (!characteristics.controllerId().equals(actor)) throw new GameRuleViolation("Only its controller may activate this ability");
-        if (permanent.tapped()) throw new GameRuleViolation("The permanent is already tapped");
-        if (characteristics.isCreature() && !characteristics.abilities().contains(CombatEngine.HASTE)
-                && !state.presentSinceControllersTurnBegan(permanent)) {
-            throw new GameRuleViolation("This creature has not been under its controller's control since their turn began");
-        }
+        requireCanTap(state, derived, actor, permanent);
         PlayerState player = state.players().get(actor);
         GameState next = withCard(state, permanent.withTapped(true));
         next = withPlayer(next, player.withManaPool(player.manaPool().plus(ManaPool.of(ability.mana()))));
@@ -130,8 +180,18 @@ public final class SpellEngine {
         return new EngineResult(keepPriority(next, actor), List.of(event(EventType.MANA_ADDED, actor, permanentId)));
     }
 
+    private static void requireCanTap(GameState state, DerivedGameState derived, PlayerId actor, CardInstance permanent) {
+        DerivedCharacteristics characteristics = derived.characteristics(permanent.instanceId());
+        if (!characteristics.controllerId().equals(actor)) throw new GameRuleViolation("Only its controller may activate this ability");
+        if (permanent.tapped()) throw new GameRuleViolation("The permanent is already tapped");
+        if (characteristics.isCreature() && !characteristics.abilities().contains(CombatEngine.HASTE)
+                && !state.presentSinceControllersTurnBegan(permanent)) {
+            throw new GameRuleViolation("This creature has not been under its controller's control since their turn began");
+        }
+    }
+
     private GameState applyEffect(GameState state, DerivedGameState derived, StackObject spell, SpellAbility ability,
-                                  List<EngineEvent> events) {
+                                  RandomGenerator random, List<EngineEvent> events) {
         TargetReference target = ability.targeted() ? spell.targets().getFirst() : null;
         UUID targetId = target == null ? null : target.targetId();
         boolean playerTarget = target == null || target.targetType().equals("player");
@@ -148,15 +208,7 @@ public final class SpellEngine {
             }
             case GAIN_LIFE -> withPlayer(state, player.withLifeTotal(player.lifeTotal() + ability.amount(spell.chosenX())));
             case ADD_MANA -> withPlayer(state, player.withManaPool(player.manaPool().plus(ManaPool.of(ability.amount()))));
-            case DRAW -> {
-                GameState next = state;
-                for (int i = 0; i < ability.amount(spell.chosenX()); i++) {
-                    EngineResult draw = actions.drawCard(next, player.id());
-                    events.addAll(draw.events());
-                    next = draw.state();
-                }
-                yield next;
-            }
+            case DRAW -> draw(state, player.id(), ability.amount(spell.chosenX()), events);
             case DESTROY -> Zones.move(state, targetId, Zone.GRAVEYARD, null, state.stack());
             case RETURN_TO_HAND -> Zones.move(state, targetId, Zone.HAND, null, state.stack());
             case EXILE_CONTROLLER_GAINS_POWER -> {
@@ -170,12 +222,46 @@ public final class SpellEngine {
                     Set.of(state.cardInstances().get(targetId).objectReference()));
             case UNTIL_END_OF_TURN_ALL -> TemporaryEffects.add(state, ability.amount(), spell.chosenX(),
                     Targets.all(ability.targetFilter(), spell.controllerId(), state, derived));
-            case COUNTER -> {
+            case COUNTER, COUNTER_THEN_MANA -> {
                 StackObject countered = state.stack().stream().filter(o -> o.objectId().equals(targetId)).findFirst().orElseThrow();
                 events.add(event(EventType.SPELL_COUNTERED, countered.controllerId(), countered.cardInstanceId()));
-                yield leaveStack(state, countered, Zone.GRAVEYARD);
+                GameState next = leaveStack(state, countered, Zone.GRAVEYARD);
+                if (ability.operation() == SpellAbility.Operation.COUNTER) yield next;
+                int value = definition(state, countered.cardInstanceId()).manaCost().manaValueOnStack(countered.chosenX());
+                yield next.withScheduled(next.scheduled().addMana(
+                        new Scheduled.DelayedMana(spell.controllerId(), spell.cardInstanceId(), value)));
+            }
+            case EXTRA_TURN -> state.withScheduled(state.scheduled().addExtraTurn(spell.controllerId()));
+            // Only reached with an empty library; otherwise the player chooses a card first.
+            case SEARCH_LIBRARY -> {
+                events.add(event(EventType.LIBRARY_SHUFFLED, spell.controllerId(), null));
+                yield state;
+            }
+            case SHUFFLE_THEN_DRAW -> {
+                List<PlayerId> order = state.players().keySet().stream()
+                        .sorted(Comparator.comparing(id -> !id.equals(state.activePlayerId()))).toList();
+                GameState next = state;
+                for (PlayerId id : order) {
+                    List<UUID> returning = new ArrayList<>(next.players().get(id).hand());
+                    returning.addAll(next.players().get(id).graveyard());
+                    next = Zones.shuffleIntoLibrary(next, id, returning, random);
+                    events.add(event(EventType.HAND_AND_GRAVEYARD_SHUFFLED, id, null));
+                }
+                // The active player draws first (CR 121.2).
+                for (PlayerId id : order) next = draw(next, id, ability.amount(spell.chosenX()), events);
+                yield next;
             }
         };
+    }
+
+    private GameState draw(GameState state, PlayerId player, int count, List<EngineEvent> events) {
+        GameState next = state;
+        for (int i = 0; i < count; i++) {
+            EngineResult draw = actions.drawCard(next, player);
+            events.addAll(draw.events());
+            next = draw.state();
+        }
+        return next;
     }
 
     private static GameState leaveStack(GameState state, StackObject object, Zone destination) {
