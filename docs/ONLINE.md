@@ -81,4 +81,4 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 - Anyone who can reach the server can create an account, and a lost password cannot be recovered.
 - There is no limit on how many messages a logged-in player may send.
-- `deploy` has not been tried on a real server with a real certificate, only with a certificate that Caddy makes itself.
+- Putting back a copy of the accounts has not been tried.
