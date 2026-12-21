@@ -37,20 +37,53 @@ The current preview has no verified printing IDs or image URIs, so it intentiona
 
 The hand is a persistent bottom zone within the viewport layout. Battlefield rows scroll horizontally rather than shrinking cards below their readable minimum width. Card names, type lines and rules text use larger minimum font sizes at desktop and mobile breakpoints.
 
-## Proposed protocol evolution (coordinate with Claude; not implemented here)
+## Live WebSocket client
 
-- Server pushes `GAME_SNAPSHOT` after join/reconnect and `GAME_UPDATE` after accepted commands.
-- Snapshot payload contains the existing player-safe `PlayerView`, plus explicit phase/step display metadata if needed.
-- Server exposes `availableDecisions` / `legalActions` scoped to the authenticated viewer. These are authoritative options, not client-computed legality.
-- Each command includes `commandId`, `gameId`, `expectedRevision`, and a typed payload. Server rejects stale revisions and unauthorized/illegal choices.
-- Responses distinguish `COMMAND_ACCEPTED`, `COMMAND_REJECTED`, `GAME_SNAPSHOT`, and `GAME_UPDATE`; errors are correlated by commandId.
-- Reconnect obtains a fresh authorized snapshot; client does not replay stale commands automatically.
-- Each `GAME_UPDATE` should include an ordered, viewer-authorized event list together with the new snapshot. Snapshot diffs alone are insufficient for reliable animation.
-- Never include hidden opponent hand/library card identities in a player view, debug event, or error payload.
+The browser client now connects to the authenticated `/ws/games` endpoint using the session cookie. It sends `SYNC` immediately after connection and after every reconnect. On `STALE_REVISION`, it requests a fresh `SYNC` and does not replay the rejected decision.
 
-Claude owns event payloads and richer `PlayerView` / `VisibleCard` data.
+The lobby supports `CREATE_GAME` and `JOIN_GAME` with a JSON deck-count map. The creator receives the server's `gameId` as the shareable game code. The default local test deck is 20 Mountain, 20 Plains and 20 Island; the server remains responsible for deck validation.
+
+The client renders only `payload.view` from `GAME_SNAPSHOT` and `GAME_UPDATE`. It discards lower revisions for the current game. Player-specific hands, battlefield, stack, life, library/hand counts, mana and phase data are all taken from the server view. It does not generate fixture cards or infer hidden opponent cards.
+
+The decision panel is rendered only from `view.decision`. For priority it offers the server's `actions` plus PASS; for opening hands and required choices it uses the supplied `kind`, `options`, `minimum`, `maximum`, `blocks` and `divisions`. Every decision is sent as `DECIDE` with the current `gameId`, `expectedRevision` and a fresh `commandId`. The server remains the only authority for legality and payment.
+
+Card DOM elements are keyed by the server's stable card UUID. The client animates movement only when a viewer-visible `CARD_MOVED` event has a non-null `cardId`; other events are not used to infer movement. Events with hidden card identities are not animated.
+
+Login is provided by Spring Security at `/login`. For local two-player testing, use `OS_SWE_LOCAL_PLAYERS=anna,bo`, start two separate browser sessions, and log in with the two generated local-player credentials from the server log.
 
 ## Delivery milestones
+
+### G0 — Shell
+- Responsive battlefield composition, inspector and persistent hand.
+- Stable per-instance DOM identity.
+- Preview loads all 89 source-backed card definitions from one static JSON resource.
+
+### G1/G2 — Live transport and first game loop
+- Authenticated WebSocket connection to `/ws/games`.
+- Create/join lobby and deck payload.
+- Snapshot/update rendering, revision checks, stale-revision sync and reconnect sync.
+- Server-provided legal decisions only; no client rules engine.
+- Card movement animation only from `CARD_MOVED`.
+
+### G3 — Interaction coverage
+- Opening hands and mulligans.
+- Priority actions, mana abilities, casting and target selection.
+- Required choices, blockers and combat damage assignment.
+- Concession and finished-game display.
+
+### G4 — Polish and verification
+- Complete browser coverage for every decision kind and all supported card actions.
+- Accessibility, mobile layout, reconnect and two-browser regression tests.
+- Exact-printing card images after a separate licensing review.
+
+## Verification record
+
+- Protocol source read: `docs/PROTOCOL.md` on `feat/claude-network`.
+- Browser source changed only under `src/main/resources/static/**`; no Java `engine`, `game` or `network` production source changed.
+- Static code review performed against `GameView`, `PlayerDecision`, `EventView`, `ServerMessage` and `GameCommandDispatcher`.
+- Automated Java verification, browser execution and the requested two-browser local play test remain to be run against the combined PR stack. Do not report these as passed until executed.
+
+
 
 ### G0 — Shell
 - Responsive battlefield composition, inspector and persistent hand.
