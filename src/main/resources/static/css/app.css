@@ -218,3 +218,11 @@ button.stack-item { display: block; width: 100%; background: none; color: inheri
 .question::backdrop { background: #000a; }
 .question p { margin: 0 0 16px; line-height: 1.5; }
 .question div { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* A land that has become a creature is moved 1 cm toward the opponent. */
+.game-card { transition: translate 250ms ease; }
+#own-board .game-card.raised { translate: 0 -1cm; }
+#opponent-board .game-card.raised { translate: 0 1cm; }
+.game-view .player-zone #own-board.has-raised { padding-top: calc(12px + 1cm); }
+.game-view .player-zone #opponent-board.has-raised { padding-bottom: calc(16px + 1cm); }
+@media (prefers-reduced-motion: reduce) { .game-card { transition: none; } }

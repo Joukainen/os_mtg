@@ -9,7 +9,8 @@ const whatsNew = {
     "Decks for everyone: choose a ready deck by Baronen, LeifisLeif, Monomachos or Joukainen in the deck menu. Save it to get your own copy that you can change.",
     "Click a card on the table to see what it can do. Click GRAVEYARD to see the cards in it, yours or your opponent's.",
     "Mishra's Factory no longer taps itself to become a creature, and you are only asked about it when it could attack or block.",
-    "New button: Go to attack. You can also click a creature and choose to attack with it."
+    "New button: Go to attack. You can also click a creature and choose to attack with it.",
+    "Double-click a creature to attack with it. A Mishra's Factory becomes a creature first, and attacks."
   ]
 };
 

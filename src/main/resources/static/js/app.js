@@ -293,10 +293,17 @@ function showPlayersPile(index, zone) {
   showPile(`${name} ${zone}`, view => view.players[index][zone] || []);
 }
 
-/** Lands, and artifacts that are tapped for mana, are only turned halfway. An artifact that is a creature is turned like other creatures. */
+/** Lands, and artifacts that are tapped for mana, are only turned halfway. A creature is turned all the way, also a land that has become one, so that an attack can be seen. */
 function isManaSource(card) {
   const type = card.typeLine || "";
-  return /\bLand\b/.test(type) || /\bArtifact\b/.test(type) && !/\bCreature\b/.test(type) && /\{T\}[^\n:]*: Add /.test(card.rulesText || cardData(card).oracleText || "");
+  if (/\bCreature\b/.test(type)) return false;
+  return /\bLand\b/.test(type) || /\bArtifact\b/.test(type) && /\{T\}[^\n:]*: Add /.test(card.rulesText || cardData(card).oracleText || "");
+}
+
+/** A land that has become a creature, such as Mishra's Factory, is moved out of the row of lands toward the opponent. */
+function isAnimatedLand(card) {
+  const type = card.typeLine || "";
+  return /\bLand\b/.test(type) && /\bCreature\b/.test(type);
 }
 
 function renderCards(root, cards, zone, previousElements) {
@@ -305,6 +312,7 @@ function renderCards(root, cards, zone, previousElements) {
     if (!element) element = makeCard(card, zone);
     element.classList.toggle("tapped", Boolean(card.tapped));
     element.classList.toggle("half-turn", isManaSource(card));
+    element.classList.toggle("raised", isAnimatedLand(card));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
     element.onclick = () => {
       if (state.pendingAction) { chooseCardForAction(card.id); return; }
@@ -312,6 +320,7 @@ function renderCards(root, cards, zone, previousElements) {
       inspectCard(card, zone);
       showActionsOf(card);
     };
+    element.ondblclick = () => attackWithCard(card);
     element.querySelector(".card-name").textContent = card.name;
     element.querySelector(".card-type").textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
     element.querySelector(".card-rules").textContent = card.rulesText || cardData(card).oracleText || "";
@@ -328,6 +337,8 @@ function renderCards(root, cards, zone, previousElements) {
     return element;
   });
   root.replaceChildren(...nodes);
+  // The row only grows while a card is moved out of it.
+  root.classList.toggle("has-raised", cards.some(isAnimatedLand));
 }
 
 function animateMoves(events, beforeRects) {
@@ -555,6 +566,47 @@ function renderDecision(decision, view) {
   } else {
     renderChoice(root, decision, view);
   }
+  continueAttack(decision, view);
+}
+
+/** A double click on your creature attacks with it. A land that can become a creature, such as Mishra's Factory, becomes one first. */
+function attackWithCard(card) {
+  const view = state.view, decision = view?.decision;
+  if (!decision || view.activePlayer !== view.you || state.pendingAction?.payment) return;
+  if (decision.kind === "DECLARE_ATTACKERS") {
+    if (decision.options.includes(card.id) && !state.selected.has(card.id)) toggleSelected(card.id);
+    return;
+  }
+  if (decision.kind !== "PRIORITY") return;
+  if ((decision.attackers || []).includes(card.id)) {
+    state.attackWith = state.attackNow = card.id;
+    state.attackSent = view.revision;
+    decide({ action: "PASS" });
+    return;
+  }
+  const becomes = (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+  if (!becomes || card.summoningSick || card.tapped || view.stack.length || !["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) return;
+  state.attackWith = state.attackNow = card.id;
+  finishAction(becomes, `Activate ${card.name}`, []);
+}
+
+/** After that double click: goes on to the attack when the land is a creature, and declares it when nothing else can attack. */
+function continueAttack(decision, view) {
+  const id = state.attackNow;
+  if (!id || state.attackSent === view.revision) return;
+  if (view.activePlayer !== view.you || view.phase === "FINISHED") { state.attackNow = null; return; }
+  if (decision.kind === "PRIORITY") {
+    if ((decision.attackers || []).includes(id)) {
+      state.attackSent = view.revision;
+      decide({ action: "PASS" });
+    } else if (!view.stack.length) state.attackNow = null;
+  } else if (decision.kind === "DECLARE_ATTACKERS") {
+    state.attackNow = null;
+    if (decision.options.length === 1 && state.selected.has(id)) {
+      state.attackSent = view.revision;
+      decide({ action: "CHOOSE", cards: [id] });
+    }
+  }
 }
 
 /** Passing in the main phase leads to the attack, and passing the turn skips it. */
@@ -731,7 +783,7 @@ function showActionsOf(card) {
     addActionButton(root, `Attack with ${card.name}`, () => {
       state.attackWith = card.id;
       decide({ action: "PASS" });
-    });
+    }).title = "Next time, double-click the card to attack with it.";
   }
   for (const action of actions) renderLegalAction(root, action);
   addActionButton(root, "Show everything", () => renderDecision(state.view.decision, state.view), "secondary");
