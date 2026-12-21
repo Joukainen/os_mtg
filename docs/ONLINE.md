@@ -1,0 +1,57 @@
+# Running the server on the internet
+
+Players connect to a proxy that handles HTTPS. The game server runs on the same computer and only listens to that proxy.
+
+```
+browser  --- HTTPS and WSS (TLS) --->  proxy  --- 127.0.0.1:8080 --->  game server
+```
+
+## What protects what
+
+| Secret | Protected by |
+|---|---|
+| Your hand and library, from the opponent | The server never sends them. Encryption cannot help here, since the opponent's browser must be able to read what it receives |
+| Everything that is sent, from others on the network | TLS. Use a standard proxy; do not build encryption into the game's own messages |
+| Games in progress, in a copy of the database | AES-256-GCM. The key is in another file |
+| Passwords | Salted BCrypt hashes. They are never stored |
+
+Whoever controls the server can see everything, since the server must be able to deal the cards.
+
+## Setting it up
+
+1. Point a domain name to the server, and open ports 80 and 443 only.
+2. Start the game server with the profile `online`:
+
+   ```
+   OS_SWE_DATA_DIR=/srv/osswe OS_SWE_ALLOWED_ORIGINS=https://arena.example.org \
+     java -jar os-swe-mtg.jar --spring.profiles.active=online
+   ```
+
+3. Start the proxy. `deploy/Caddyfile` is an example for [Caddy](https://caddyserver.com/docs/automatic-https), which gets and renews
+   the certificate by itself. Any proxy can be used that passes WebSockets on, and that sets `X-Forwarded-For` and
+   `X-Forwarded-Proto` itself instead of trusting what a browser sends in them.
+
+With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`, listens to `127.0.0.1` only, and marks the login cookie as secure.
+
+## Files
+
+`OS_SWE_DATA_DIR` has two files. Git ignores both.
+
+- `accounts.db`: accounts, and games in progress.
+- `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
+  `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
+
+## Restarts and time
+
+- A game is saved after every decision, before the players see the result. After a restart, the players log in again and go on.
+- An invitation that nobody has accepted is lost. So is the result of a game that was already finished.
+- Prefer to update the server when nobody is playing. A new version keeps a saved game that it cannot read and writes an error in the log,
+  but the players cannot go on with it.
+- The limits for `CLAIM_WIN` are house rules, in `os-swe.clock` in `application.yml`: 3 minutes without a connection, 10 minutes for
+  one decision, 60 minutes for all decisions in a game. They are not from any tournament rules.
+
+## Not solved yet
+
+- Anyone who can reach the server can create an account, and a lost password cannot be recovered.
+- There is no limit on how many messages a logged-in player may send.
+- `deploy/Caddyfile` has not been tried on a real server with a real certificate.

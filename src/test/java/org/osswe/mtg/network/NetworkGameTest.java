@@ -6,6 +6,7 @@ import org.osswe.mtg.engine.SpellEngine;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -44,11 +45,30 @@ class NetworkGameTest {
             "BLOCK", "ASSIGN_DAMAGE");
 
     private final JsonMapper json = JsonMapper.builder().build();
-    private final GameCommandDispatcher dispatcher = new GameCommandDispatcher(new GameLobby(), json);
+    private static final CardCatalog CATALOG = CardCatalog.load();
+    private final Map<UUID, byte[]> saved = new HashMap<>();
+    private final GameStore store = new GameStore() {
+        @Override public void save(UUID gameId, byte[] game) { saved.put(gameId, game); }
+        @Override public void delete(UUID gameId) { saved.remove(gameId); }
+        @Override public Map<UUID, byte[]> load() { return Map.copyOf(saved); }
+    };
+    private java.time.Instant now = java.time.Instant.EPOCH;
+    private GameCommandDispatcher dispatcher = startServer();
     private final Map<String, JsonNode> latest = new HashMap<>();
     /** Every message since the last accepted command. */
     private final Map<String, List<JsonNode>> received = new HashMap<>(Map.of("anna", new ArrayList<>(), "bo", new ArrayList<>()));
     private String gameId;
+
+    private GameCommandDispatcher startServer() {
+        GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofMinutes(10), Duration.ofMinutes(60));
+        GameCommandDispatcher server = new GameCommandDispatcher(new GameLobby(CATALOG, store, () -> now, limits), json);
+        for (String player : List.of("anna", "bo")) server.connectionChanged(player, () -> true, (to, message) -> { });
+        return server;
+    }
+
+    private void connect(String player, boolean connected) {
+        dispatcher.connectionChanged(player, () -> connected, (to, message) -> latest.put(to + " clock", tree(message)));
+    }
 
     /** Sends a command as JSON text, and returns the direct answer or null. */
     private JsonNode send(String player, String type, Object payload, Long revision) {
@@ -751,6 +771,154 @@ class NetworkGameTest {
         }
         assertEquals(view("anna").get("revision"), view("bo").get("revision"));
         assertEquals(view(player), send(player, "SYNC", null, null).get("payload").get("view"));
+    }
+
+    /** The set of names in a view can come in another order after a restart. */
+    private static Object unordered(JsonNode value) {
+        if (value.isObject()) {
+            Map<String, Object> fields = new HashMap<>();
+            value.properties().forEach(field -> fields.put(field.getKey(), Set.of("colors", "abilities").contains(field.getKey())
+                    ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
+            return fields;
+        }
+        return value.isArray() ? StreamSupport.stream(value.spliterator(), false).map(NetworkGameTest::unordered).toList() : value;
+    }
+
+    /** The server stops and starts again at any moment, and both players go on as if nothing had happened. */
+    private void restart() {
+        SavedGame before = SavedGame.fromJson(saved.get(UUID.fromString(gameId)));
+        assertEquals(before, SavedGame.fromJson(before.toJson()));
+        dispatcher = startServer();
+        for (String player : List.of("anna", "bo")) {
+            JsonNode view = send(player, "SYNC", null, null).get("payload").get("view");
+            assertEquals(unordered(view(player)), unordered(view));
+        }
+    }
+
+    @Test
+    void gamesGoOnAfterTheServerIsRestartedAtAnyMoment() {
+        Map<String, Integer> shahrazad = Map.of("Plains", 24, "Shahrazad", 4, "Savannah Lions", 4, "White Knight", 4, "Mesa Pegasus", 4,
+                "Sol Ring", 4, "Mox Pearl", 4, "Black Lotus", 4, "Holy Strength", 4, "Swords to Plowshares", 4);
+        Map<String, Integer> varied = deck(Set.of("U", "B", "R"), "Island", "Swamp"), other = deck(Set.of("W", "G", "R"), "Plains", "Forest");
+        int subgames = 0, openings = 0;
+        for (int seed = 0; seed < 2 || seed < 25 && subgames == 0; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            if (seed % 2 == 0) startAutomatic(varied, other); else startAutomatic(shahrazad, shahrazad);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                // Every fourth decision is enough to stop at all kinds of moments, and much quicker.
+                if (commands % 4 == 0) restart();
+                if (view("anna").get("phase").asString().equals("OPENING_HANDS")) openings++;
+                if (view("anna").get("subgame").asInt() > 0) subgames++;
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+            }
+            assertTrue(saved.isEmpty(), "A finished game is not kept");
+        }
+        assertTrue(subgames > 0 && openings > 0);
+    }
+
+    @Test
+    void aSavedGameThatCannotBeReadIsKeptAndDoesNotStopTheServer() {
+        start(DECK, DECK);
+        saved.put(UUID.randomUUID(), "{\"format\":0}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        dispatcher = startServer();
+        assertEquals("GAME_SNAPSHOT", send("anna", "SYNC", null, null).get("type").asString());
+        assertEquals(2, saved.size());
+    }
+
+    private void assertCannotClaim(String player) { assertError("ILLEGAL_ACTION", send(player, "CLAIM_WIN", null, null)); }
+
+    @Test
+    void theWinCanBeClaimedFromAPlayerWhoIsAway() {
+        start(DECK, DECK);
+        String slow = decider(), waiting = other(slow);
+        connect(slow, false);
+        JsonNode clock = latest.get(waiting + " clock");
+        assertEquals("CLOCK", clock.get("type").asString());
+        assertFalse(clock.get("payload").get("opponentConnected").asBoolean());
+        assertEquals(180, clock.get("payload").get("claimIn").asInt());
+        now = now.plusSeconds(179);
+        assertCannotClaim(waiting);
+        connect(slow, true);
+        assertTrue(latest.get(waiting + " clock").get("payload").get("opponentConnected").asBoolean());
+        connect(slow, false);
+        now = now.plusSeconds(179);
+        assertCannotClaim(waiting);
+        now = now.plusSeconds(1);
+        assertCannotClaim(slow);
+        assertNull(send(waiting, "CLAIM_WIN", null, null));
+        for (String player : List.of("anna", "bo")) {
+            assertEquals("FINISHED", view(player).get("phase").asString());
+            assertEquals(view(waiting).get("you"), view(player).get("winner"));
+            assertTrue(view(player).get("clock").isNull());
+        }
+        assertCannotClaim(waiting);
+    }
+
+    @Test
+    void whoeverReturnsFirstMustGiveTheOtherTimeToReturn() {
+        start(DECK, DECK);
+        String slow = decider(), waiting = other(slow);
+        connect(slow, false);
+        connect(waiting, false);
+        now = now.plus(Duration.ofMinutes(9));
+        connect(waiting, true);
+        assertCannotClaim(waiting);
+        assertEquals(60, send(waiting, "SYNC", null, null).get("payload").get("view").get("clock").get("claimIn").asInt());
+    }
+
+    @Test
+    void aRestartDoesNotCostAnyoneTimeForTheDecision() {
+        start(DECK, DECK);
+        String slow = decider(), waiting = other(slow);
+        now = now.plus(Duration.ofMinutes(9));
+        accept(slow, Map.of("action", "MULLIGAN"));
+        now = now.plus(Duration.ofHours(5));
+        dispatcher = startServer();
+        JsonNode clock = send(slow, "SYNC", null, null).get("payload").get("view").get("clock");
+        assertEquals(51 * 60, clock.get("yourTime").asInt());
+        assertEquals(60 * 60, clock.get("opponentsTime").asInt());
+        assertEquals(600, clock.get("claimIn").asInt());
+    }
+
+    @Test
+    void refusedCommandsDoNotGiveMoreTimeAndTheTotalRunsOut() {
+        start(DECK, DECK);
+        String player = decider(), waiting = other(player);
+        now = now.plus(Duration.ofMinutes(9));
+        assertError("ILLEGAL_ACTION", decide(player, Map.of("action", "PASS")));
+        automate(player, List.of(), List.of(), false, true);
+        now = now.plus(Duration.ofMinutes(1));
+        assertEquals(0, send(waiting, "SYNC", null, null).get("payload").get("view").get("clock").get("claimIn").asInt());
+
+        assertNull(send(waiting, "CLAIM_WIN", null, null));
+        latest.clear();
+        gameId = null;
+        start(Map.of("Mountain", 60), Map.of("Mountain", 60));
+        for (int commands = 0; view("anna").get("clock").get("claimIn").asInt() > 0; commands++) {
+            assertTrue(commands < 100, "Quick decisions still use up the total");
+            String slow = decider();
+            now = now.plus(Duration.ofMinutes(4));
+            accept(slow, simpleOrPass(view(slow).get("decision")));
+            for (String each : List.of("anna", "bo")) latest.put(each, json.valueToTree(Map.of("payload", Map.of("view", send(each, "SYNC", null, null).get("payload").get("view")))));
+        }
+        String slow = decider();
+        assertEquals(0, view(slow).get("clock").get("yourTime").asInt());
+        assertNull(send(other(slow), "CLAIM_WIN", null, null));
+        assertEquals(view(other(slow)).get("you"), view(slow).get("winner"));
+    }
+
+    private static Map<String, ?> simpleOrPass(JsonNode decision) {
+        return switch (decision.get("kind").asString()) {
+            case "PRIORITY" -> Map.of("action", "PASS");
+            case "KEEP_OR_MULLIGAN" -> Map.of("action", "KEEP");
+            default -> Map.of("action", "CHOOSE", "cards", texts(decision.get("options")).subList(0, decision.get("minimum").asInt()));
+        };
     }
 
     private void accept(String player, Map<String, ?> decision) {

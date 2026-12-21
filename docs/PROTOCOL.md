@@ -18,6 +18,7 @@ everything: it tells the client which choices exist, and the client answers with
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
+| `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
 
@@ -27,6 +28,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 |---|---|
 | `GAME_UPDATE` | `{"view": ..., "events": [...]}` |
 | `GAME_SNAPSHOT` | `{"view": ...}` |
+| `CLOCK` | the same as `view.clock`; the opponent has lost the connection or come back. Nothing else has changed, and `revision` is null |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
 
@@ -46,6 +48,7 @@ The exact fields are in `GameView.java`. The most important ones:
 - Cards have a stable `id` for the whole game. Use it as the key of the card element.
 - Cards in the opponent's hand and in libraries are never sent, only their number. The exceptions are `decision.cards`, when a card lets you search or look at them, and `revealed` and `topCard` of a player, which a card says that both players may see.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
+- `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.
 - `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
 - A face-down creature (Illusionary Mask) looks like a 2/2 without a name. Only its controller gets its real name, in `rulesText`.
 
@@ -99,6 +102,22 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 - Choose from `minimumTargets` to `maximumTargets` of the targets. Send the first as `targetId` and the others as `moreTargets`. For Fireball, each target after the first makes the highest `x` one lower.
 - `CAST` also has `ability` and `text` for a "choose one" spell, with one action for each choice.
 - In a division, `power` must be dealt in full. `attackerId` is the creature that deals the damage, which can also be a blocker. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
+
+## Time and lost connections
+
+The server measures how long the game waits for each player, but never ends a game by itself. When a player has used too much
+time, the opponent may send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahrazad subgames.
+
+`{"yourTime": 3480, "opponentsTime": 3600, "opponentConnected": false, "claimIn": 175}`
+
+- All numbers are seconds when the message was sent. Count down in the client: only the time of the player in `waitingFor` runs.
+- `claimIn` says when the opponent of the player in `waitingFor` may claim. It is 0 when they may do it now, and null while the server
+  moves on by itself. If it is yours to decide, it is therefore the time you have before you can lose.
+- The limits are 3 minutes without a connection, 10 minutes for one decision, and 60 minutes for all decisions in a game. They are house
+  rules in `application.yml`. A refused command does not give more time.
+- When both players were gone, the one who returns first must give the other the full 3 minutes.
+- A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
+  the player to `/login` if `name` is null.
 
 ## Automatic tapping
 

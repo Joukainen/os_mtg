@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 
 /** Carries out client commands. The messages are described in {@code docs/PROTOCOL.md}. */
 @Component
@@ -70,6 +71,10 @@ public class GameCommandDispatcher {
                     room(authenticatedPlayer, command).concede(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
                     yield Optional.empty();
                 }
+                case "CLAIM_WIN" -> {
+                    room(authenticatedPlayer, command).claimWin(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    yield Optional.empty();
+                }
                 default -> error(command, "UNKNOWN_COMMAND", "Unknown command type");
             };
         } catch (GameRoom.StaleRevision stale) {
@@ -86,6 +91,12 @@ public class GameCommandDispatcher {
             LOG.error("Command {} failed", command.type(), unexpected);
             return error(command, "INTERNAL_ERROR", "The server could not carry out the command");
         }
+    }
+
+    /** Tells the opponent when a player loses their last connection or comes back. */
+    void connectionChanged(String player, BooleanSupplier connected, BiConsumer<String, ServerMessage> push) {
+        lobby.connectionChanged(player, connected).ifPresent(room -> room.connected(player, connected,
+                (opponent, clock) -> push.accept(opponent, ServerMessage.game("CLOCK", null, room.gameId(), null, jsonMapper.valueToTree(clock)))));
     }
 
     private ServerMessage sync(String player, ClientCommand command) {
