@@ -320,7 +320,8 @@ class NetworkGameTest {
             accept("bo", tapMountain("bo"));
             accept("bo", castBolt("bo"));
             // Only the first kind of passing still asks about the opponent's spells.
-            boolean asksAnna = view("anna").get("turn").asInt() == turn && !view("anna").get("decision").isNull();
+            // She may still have to discard, which is a required choice and not a question about responding.
+            boolean asksAnna = asked("anna", "END_STEP", true) && view("anna").get("turn").asInt() == turn;
             assertEquals(action.equals("PASS_TURN"), asksAnna);
             playUntil(() -> view("anna").get("turn").asInt() > turn && asked("anna", "PRECOMBAT_MAIN", true));
             assertError("ILLEGAL_ACTION", decide("bo", Map.of("action", action)));
