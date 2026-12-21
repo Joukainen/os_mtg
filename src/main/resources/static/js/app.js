@@ -359,11 +359,13 @@ function installHandDragAndDrop() {
     if (!current.moved) return;
     event.preventDefault();
     if (!validDrop) {
-      current.source.animate([
-        { transform: "translate(0,0) scale(1)" },
-        { transform: "translate(0,-7px) scale(1.025)" },
-        { transform: "translate(0,0) scale(1)" }
-      ], { duration: 210, easing: "ease-out" });
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        current.source.animate([
+          { transform: "translate(0,0) scale(1)" },
+          { transform: "translate(0,-7px) scale(1.025)" },
+          { transform: "translate(0,0) scale(1)" }
+        ], { duration: 210, easing: "ease-out" });
+      }
       return;
     }
     const action = current.legal.find(item => item.kind === "PLAY_LAND") || current.legal.find(item => item.kind === "CAST");
