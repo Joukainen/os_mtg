@@ -2276,7 +2276,7 @@
     "abilities": [
       "stays_tapped",
       "mana_tap:CCC",
-      "when:upkeep you::pay:{4}:&[yes]untap::@this",
+      "when:upkeep you::[this=tapped]pay:{4}:&[yes]untap::@this",
       "when:draw_step you:this=tapped:damage:1:@you"
     ]
   },

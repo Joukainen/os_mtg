@@ -539,6 +539,31 @@ class DeckCardsTest {
         assertEquals(0, state.players().get(t.two).manaPool().total());
     }
 
+    /** Paying to untap something that is untapped does nothing, so the player is not asked. The trigger is still there to respond to. */
+    @Test
+    void manaVaultAsksForPaymentOnlyWhenItIsTapped() {
+        for (boolean tapped : List.of(false, true)) {
+            TestTable table = new TestTable();
+            UUID vault = table.card(table.two, Zone.BATTLEFIELD, CATALOG.find("Mana Vault").orElseThrow());
+            for (int i = 0; i < 4; i++) table.card(table.two, Zone.BATTLEFIELD, CATALOG.find("Forest").orElseThrow());
+            table.library(table.one, 5);
+            table.library(table.two, 5);
+            GameState state = sequencer.start(table.state(1, GameStep.UNTAP)).state();
+            if (tapped) state = Zones.withCard(state, state.cardInstances().get(vault).withTapped(true));
+            boolean triggered = false, asked = false;
+            while (state.activePlayerId().equals(table.one) || state.step() == GameStep.UNTAP || state.step() == GameStep.UPKEEP) {
+                triggered |= state.activePlayerId().equals(table.two) && !state.stack().isEmpty();
+                if (sequencer.pendingChoice(state).filter(choice -> choice.kind() == ChoiceKind.PAY_COST).isPresent()) {
+                    asked = true;
+                    state = sequencer.choose(state, table.two, List.of()).state();
+                } else state = step(state);
+            }
+            assertTrue(triggered);
+            assertEquals(tapped, asked);
+            assertEquals(tapped, state.cardInstances().get(vault).tapped());
+        }
+    }
+
     @Test
     void balanceMakesThePlayerWithMoreChooseWhatToLose() {
         UUID balance = card(t.one, Zone.HAND, "Balance");
