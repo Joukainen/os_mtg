@@ -1395,6 +1395,13 @@
     ]
   },
   {
+    "name": "Falling Star",
+    "oracleText": "Flip Falling Star onto the playing area from a height of at least one foot. Falling Star deals 3 damage to each creature it lands on. Tap all creatures dealt damage by Falling Star. If Falling Star doesn't turn completely over at least once during the flip, it has no effect.",
+    "abilities": [
+      "spell:flip_orb::&damage:3:@chosen&[dealt>0]tap::@chosen"
+    ]
+  },
+  {
     "name": "False Orders",
     "oracleText": "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.",
     "abilities": [

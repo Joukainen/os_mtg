@@ -251,6 +251,7 @@
   {"name": "Exorcist", "oracleId": "2a1ca3e2-e1d1-4525-a07e-13d5ba1ac431", "manaCost": "{W}{W}", "typeLine": "Creature — Human Cleric", "colors": ["W"], "power": "1", "toughness": "1"},
   {"name": "Eye for an Eye", "oracleId": "22647b1a-5a7c-41b5-b820-b2e9f49c7aad", "manaCost": "{W}{W}", "typeLine": "Instant", "colors": ["W"]},
   {"name": "Fallen Angel", "oracleId": "1869a326-8b48-4331-b969-5ce83cf4ff8a", "manaCost": "{3}{B}{B}", "typeLine": "Creature — Angel", "colors": ["B"], "power": "3", "toughness": "3"},
+  {"name": "Falling Star", "oracleId": "f5ca7b13-8003-4361-b827-7095c89f2750", "manaCost": "{2}{R}", "typeLine": "Sorcery", "colors": ["R"]},
   {"name": "False Orders", "oracleId": "38c5c952-8153-4d98-89b5-a75260383345", "manaCost": "{R}", "typeLine": "Instant", "colors": ["R"]},
   {"name": "Farmstead", "oracleId": "0d71b157-09a0-4fd4-beb9-103117a784ad", "manaCost": "{W}{W}{W}", "typeLine": "Enchantment — Aura", "colors": ["W"]},
   {"name": "Fastbond", "oracleId": "e27193b7-1a47-4555-865d-b1fd4c6d597f", "manaCost": "{G}", "typeLine": "Enchantment", "colors": ["G"]},

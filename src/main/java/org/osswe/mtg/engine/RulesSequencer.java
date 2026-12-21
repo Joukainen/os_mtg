@@ -33,11 +33,11 @@ public final class RulesSequencer {
         SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES,
         /** Cards in your graveyard to return with Recall. */
         RETURN_TO_HAND,
-        /** Chaos Orb: choose the orb to play blackjack against the opponent, which both must agree to, or none to play alone. */
+        /** Chaos Orb and Falling Star: choose the card itself to play blackjack against the opponent, which both must agree to, or none to play alone. */
         ORB_GENTLEMAN,
-        /** Chaos Orb: choose the orb to draw another card, or none to stand. */
+        /** Chaos Orb and Falling Star: choose the card itself to draw another card, or none to stand. */
         ORB_DRAW,
-        /** Chaos Orb: the permanent that is hit. */
+        /** The permanent that Chaos Orb hits, or the creature that Falling Star hits. */
         ORB_HIT,
         /** The creature that a triggered ability will destroy. */
         CHOOSE_UPKEEP_TARGET,

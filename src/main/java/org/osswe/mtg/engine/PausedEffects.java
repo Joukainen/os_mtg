@@ -40,7 +40,7 @@ final class PausedEffects {
     GameState resolve(GameState state, List<EngineEvent> events) {
         StackObject top = Effects.top(state);
         DerivedGameState derived = project.apply(state);
-        boolean spell = top.kind() == StackObjectKind.SPELL || top.kind() == StackObjectKind.SPELL_COPY;
+        boolean spell = isSpell(top);
         // Only targets that are still legal are affected; without any, it does not resolve (CR 608.2b).
         List<TargetReference> legal = top.targets().stream()
                 .filter(target -> Targets.unchanged(target, spells.findTarget(state, derived, top, target.targetId()))).toList();
@@ -62,7 +62,7 @@ final class PausedEffects {
             case SEARCH_LIBRARY -> next.players().get(top.controllerId()).library().isEmpty() ? null : PauseReason.SEARCH_LIBRARY;
             case BALANCE -> PauseReason.BALANCE;
             case RECALL -> PauseReason.RECALL_DISCARD;
-            case FLIP_ORB -> state.cardInstances().get(top.sourceCardInstanceId()).matches(top.source().object()) ? PauseReason.ORB_GENTLEMAN : null;
+            case FLIP_ORB -> spell || state.cardInstances().get(top.sourceCardInstanceId()).matches(top.source().object()) ? PauseReason.ORB_GENTLEMAN : null;
             default -> null;
         };
         // For Balance the number is the first round, so it starts at zero; for Recall it is X.
@@ -126,7 +126,7 @@ final class PausedEffects {
             }
         }
         StackObject top = Effects.top(state);
-        if (top.kind() != StackObjectKind.SPELL && top.kind() != StackObjectKind.SPELL_COPY) return finishAbility(state, events);
+        if (!isSpell(top)) return finishAbility(state, events);
         return finishSpell(state, top.memory().numbers().containsKey("exiled") ? Zone.EXILE : Zone.GRAVEYARD, events);
     }
 
@@ -259,12 +259,14 @@ final class PausedEffects {
                 if (!chosen.isEmpty() && player.equals(flipper)) {
                     yield state.withScheduled(state.scheduled().pause(PauseReason.ORB_GENTLEMAN, Effects.opponentOf(state, flipper), 0));
                 }
-                yield advance(state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(flipper, !chosen.isEmpty()))
+                yield advance(state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), flipper, !chosen.isEmpty()))
                         .pause(PauseReason.ORB_DRAW, flipper, 0)), events);
             }
             case ORB_DRAW -> chosen.isEmpty() ? stand(state, events)
                     : advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().draw(player, random))), events);
-            case ORB_HIT -> finishFlip(Destruction.destroy(state, project.apply(state), chosen.getFirst()), events);
+            // The other steps of Falling Star say what happens to the creature it hits.
+            case ORB_HIT -> isSpell(top) ? afterSteps(effects.run(Effects.remember(resume(state), memory -> memory.withChosen(chosen)), 1, events), events)
+                    : finishFlip(Destruction.destroy(state, project.apply(state), chosen.getFirst()), events);
             case RECALL_DISCARD -> advance(pause(effects.discard(state, player, chosen, events), PauseReason.RECALL_RETURN, player, chosen.size()), events);
             case RECALL_RETURN -> {
                 GameState next = state;
@@ -328,12 +330,18 @@ final class PausedEffects {
         };
     }
 
-    // Chaos Orb
+    // Chaos Orb and Falling Star
 
-    private static UUID orb(GameState state) { return Effects.top(state).sourceCardInstanceId(); }
+    private static UUID orb(GameState state) { return Amounts.source(Effects.top(state)); }
 
-    /** The orb itself is destroyed anyway. */
-    private static List<UUID> canBeHit(GameState state) {
+    private static boolean isSpell(StackObject object) { return object.kind() == StackObjectKind.SPELL || object.kind() == StackObjectKind.SPELL_COPY; }
+
+    /** Falling Star hits a creature. Chaos Orb hits a permanent that is not a token, and is itself destroyed anyway. */
+    private List<UUID> canBeHit(GameState state) {
+        if (isSpell(Effects.top(state))) {
+            DerivedGameState derived = project.apply(state);
+            return state.players().values().stream().flatMap(player -> player.battlefield().stream()).filter(id -> derived.characteristics(id).isCreature()).toList();
+        }
         return state.players().values().stream().flatMap(player -> player.battlefield().stream())
                 .filter(id -> !state.cardInstances().get(id).token() && !id.equals(orb(state))).toList();
     }
@@ -351,6 +359,7 @@ final class PausedEffects {
     }
 
     private GameState finishFlip(GameState paused, List<EngineEvent> events) {
+        if (isSpell(Effects.top(paused))) return finishSpell(paused, Zone.GRAVEYARD, events);
         GameState state = resume(paused);
         UUID orb = orb(state);
         return Destruction.destroy(finishAbility(state, events), project.apply(state), orb);

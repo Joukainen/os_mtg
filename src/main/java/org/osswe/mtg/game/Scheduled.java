@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  * @param seen            the battlefield as it was when triggered abilities were last looked for; null before the game starts
  * @param paused          the choice a player must make before something can go on; otherwise null
  * @param outer           the game that waits while this one is played because of Shahrazad; otherwise null
- * @param blackjack       the latest Chaos Orb flip of this turn, or null; it stays so that both players can see the result
+ * @param blackjack       the latest flip of Chaos Orb or Falling Star of this turn, or null; it stays so that both players can see the result
  */
 public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana, Set<CardObjectReference> noCombatDamage,
                         Set<CardObjectReference> noDamageBy, List<CardObjectReference> regeneration,
@@ -118,7 +118,7 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         BALANCE,
         /** Recall is resolving; the number is how many cards to discard, and then to return. */
         RECALL_DISCARD, RECALL_RETURN,
-        /** Chaos Orb is resolving: the players agree on how to play, draw cards, and choose what is hit. */
+        /** Chaos Orb or Falling Star is resolving: the players agree on how to play, draw cards, and choose what is hit. */
         ORB_GENTLEMAN, ORB_DRAW, ORB_HIT,
         /** The upkeep has begun, and the active player chooses the target of a triggered ability. */
         CHOOSE_UPKEEP_TARGET,

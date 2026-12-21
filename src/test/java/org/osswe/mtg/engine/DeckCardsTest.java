@@ -637,9 +637,9 @@ class DeckCardsTest {
         PlayerId player = t.one;
         for (var hand : Map.of(List.of("A♠", "K♥"), 21, List.of("A♠", "A♥", "9♣"), 21, List.of("A♠", "K♥", "5♦"), 16,
                 List.of("10♠", "J♥", "2♦"), 22).entrySet()) {
-            assertEquals(hand.getValue(), new Blackjack(player, false, Map.of(player, hand.getKey()), Blackjack.Result.PLAYING).total(player));
+            assertEquals(hand.getValue(), new Blackjack("Chaos Orb", player, false, Map.of(player, hand.getKey()), Blackjack.Result.PLAYING).total(player));
         }
-        Blackjack round = Blackjack.start(player, true);
+        Blackjack round = Blackjack.start("Chaos Orb", player, true);
         for (int i = 0; i < 52; i++) round = round.draw(i % 2 == 0 ? player : t.two, new Random(i));
         Set<String> all = new HashSet<>(round.hands().get(player));
         all.addAll(round.hands().get(t.two));
@@ -650,7 +650,7 @@ class DeckCardsTest {
     }
 
     private Blackjack.Result alone(String... cards) {
-        return new Blackjack(t.one, false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();
+        return new Blackjack("Chaos Orb", t.one, false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();
     }
 
     /** The server asks this question after every step, so it must stay quick with many ways to make mana. */

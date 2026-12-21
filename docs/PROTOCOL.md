@@ -40,7 +40,7 @@ The exact fields are in `GameView.java`. The most important ones:
 - `you`, `players` (you first), `hand`, `stack` (the last object resolves first), `attacks`, `activePlayer`, `step`, `turn`.
 - `phase`: `OPENING_HANDS`, `PLAYING` or `FINISHED`. `winner` is null for a draw.
 - `waitingFor`: the player who must act. `decision` is null when that is not you. Both are null while the server passes for a player; the next update follows at once.
-- `blackjack`: the latest Chaos Orb flip of this turn, or null. Both players see it. See "Chaos Orb".
+- `blackjack`: the latest flip of Chaos Orb or Falling Star of this turn, or null. Cards can be hidden from the other player while they are drawn. See "Chaos Orb and Falling Star".
 - `automation`: your settings for automatic passing. The opponent never sees them.
 - Cards have a stable `id` for the whole game. Use it as the key of the card element.
 - Cards in the opponent's hand and in libraries are never sent, only their number. The exceptions are `decision.cards`, when a card lets you search or look at them, and `revealed` and `topCard` of a player, which a card says that both players may see.
@@ -71,7 +71,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `COPY_ARTIFACT` | choose the permanent to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
 | `SACRIFICE_LANDS`, `DISCARD_CARDS`, `SACRIFICE_CREATURES` | choose what to lose to Balance; `DISCARD_CARDS` is also used by Recall | `{"action": "CHOOSE", "cards": [...]}` |
 | `RETURN_TO_HAND` | choose cards in your graveyard | `{"action": "CHOOSE", "cards": [...]}` |
-| `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_HIT` | see "Chaos Orb" | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_HIT` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
@@ -98,16 +98,20 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 - `CAST` also has `ability` and `text` for a "choose one" spell, with one action for each choice.
 - In a division, `power` must be dealt in full. `attackerId` is the creature that deals the damage, which can also be a blocker. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
 
-## Chaos Orb
+## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `flipperId`, `gentleman`, `hands` and `totals` by player, and `result` (`PLAYING`, `HIT` or `MISS`).
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `gentleman`, `hands` and `totals` by player, and
+`result` (`PLAYING`, `HIT` or `MISS`).
 
 1. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
    recommend; none means "play alone". If they choose the option, the opponent gets the same question and must also agree.
 2. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
+   While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
+   are shown when they stand or go over 21. Alone, everything is open.
 3. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
-4. `ORB_HIT` asks the flipper for the permanent to destroy. Chaos Orb itself is destroyed anyway.
+4. `ORB_HIT` asks the flipper what is hit. Chaos Orb destroys that permanent, and is itself destroyed anyway. Falling Star
+   deals 3 damage to that creature and taps it if it was dealt damage.
 
 ## Shahrazad
 

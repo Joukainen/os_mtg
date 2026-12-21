@@ -231,7 +231,7 @@ final class GameRoom {
                 deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived, viewer), player(opponent, derived, viewer)),
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
-                viewer.equals(deciding) ? decision(viewer) : null, blackjack(), automation.get(viewer), RulesSequencer.subgames(state));
+                viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state));
     }
 
     /** The player the game waits for, or null when it is finished. */
@@ -292,16 +292,23 @@ final class GameRoom {
         return opening == null && state.players().values().stream().flatMap(player -> player.battlefield().stream()).anyMatch(id -> definition(id).abilities().contains(ability));
     }
 
-    private BlackjackView blackjack() {
+    /** In gentleman blackjack the other player only sees how many cards somebody has until they stand or go over 21. */
+    private BlackjackView blackjack(PlayerId viewer) {
         Blackjack round = state.scheduled().blackjack();
         if (round == null) return null;
         Map<UUID, List<String>> hands = new HashMap<>();
         Map<UUID, Integer> totals = new HashMap<>();
+        Scheduled.Pause paused = state.scheduled().paused();
+        PlayerId drawing = round.gentleman() && paused != null && paused.reason() == Scheduled.PauseReason.ORB_DRAW ? paused.playerId() : null;
         round.hands().forEach((player, cards) -> {
+            if (player.equals(drawing) && !player.equals(viewer)) {
+                hands.put(player.value(), Collections.nCopies(cards.size(), "?"));
+                return;
+            }
             hands.put(player.value(), cards);
             totals.put(player.value(), round.total(player));
         });
-        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name());
+        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card());
     }
 
     private List<AttackView> attacks() {

@@ -38,7 +38,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(882, CATALOG.all().size());
+        assertEquals(883, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -294,8 +294,9 @@ class CardCatalogTest {
                 assertEquals(cards, without);
                 for (EngineEvent event : result.events()) {
                     if (event.type() == EventType.SPELL_RESOLVED) {
-                        UUID definition = state.cardInstances().get(event.cardInstanceId()).cardDefinitionId();
-                        resolved.add(state.cardDefinitions().get(definition).name());
+                        // A copy of a spell ceases to exist when it has resolved.
+                        CardInstance card = state.cardInstances().get(event.cardInstanceId());
+                        if (card != null) resolved.add(state.cardDefinitions().get(card.cardDefinitionId()).name());
                     }
                 }
             }

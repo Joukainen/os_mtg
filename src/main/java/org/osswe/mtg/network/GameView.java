@@ -23,7 +23,7 @@ import java.util.UUID;
  * @param players    you first, then the opponent
  * @param stack      bottom to top; the last object resolves first
  * @param decision   what you can do now; null while the game waits for the opponent or moves on by itself
- * @param blackjack  the latest Chaos Orb flip of this turn; null if there was none
+ * @param blackjack  the latest flip of Chaos Orb or Falling Star of this turn; null if there was none
  * @param automation your own settings for automatic passing
  * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
  */
@@ -61,11 +61,14 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
 
     /**
      * @param gentleman whether both players play
-     * @param hands     the playing cards by player, such as {@code 10♥}; a player who has not started is missing
+     * @param hands     the playing cards by player, such as {@code 10♥}; a player who has not started is missing.
+     *                  In gentleman blackjack, the cards of the other player are {@code ?} until they have finished drawing
+     * @param totals    what each hand is worth; missing for a hand that is hidden
      * @param result    {@code PLAYING}, {@code HIT} or {@code MISS}
+     * @param card      the name of the card that is flipped
      */
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
-                                String result) {}
+                                String result, String card) {}
 
     /** @param band the other attackers in the same band */
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}

@@ -375,7 +375,7 @@ function renderShown(view) {
   }));
 }
 
-/** The cards of the latest Chaos Orb flip, which both players may see. */
+/** The cards of the latest flip of Chaos Orb or Falling Star, which both players may see. */
 function renderBlackjack(view) {
   const round = view.blackjack, root = $("blackjack-hands");
   $("blackjack-panel").hidden = !round;
@@ -388,9 +388,9 @@ function renderBlackjack(view) {
     root.append(line);
   };
   for (const player of view.players) {
-    if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id]}`);
+    if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id] ?? "?"}`);
   }
-  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? "Chaos Orb hits" : "Chaos Orb misses");
+  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? `${round.card} hits` : `${round.card} misses`);
 }
 
 const choiceTitles = {
@@ -400,7 +400,7 @@ const choiceTitles = {
   PAY_COST: "Pay?", COPY_ARTIFACT: "Copy a permanent?", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
   SACRIFICE_LANDS: "Balance: choose lands to sacrifice", SACRIFICE_CREATURES: "Balance: choose creatures to sacrifice",
   DISCARD_CARDS: "Choose cards to discard", RETURN_TO_HAND: "Choose cards to return to your hand",
-  ORB_HIT: "Chaos Orb hits! Choose what it destroys",
+  ORB_HIT: "It hits! Choose what it lands on",
   MAY: "Do you want to do this?", CHOOSE_TARGET: "Choose a target", CHOOSE_COST: "Choose what to pay with",
   CHOOSE_PERMANENTS: "Choose permanents", CHOOSE_CARDS: "Choose cards", ORDER_CARDS: "Choose the order, top card first",
   LOOK_AT_CARDS: "Look at these cards", CHOOSE_OPTION: "Choose one", CHOOSE_SOURCE: "Choose a source of damage",
@@ -514,13 +514,13 @@ function renderChoice(root, decision, view) {
 
 function renderBlackjackChoice(root, decision, view) {
   const yes = () => decide({ action: "CHOOSE", cards: decision.options }), no = () => decide({ action: "CHOOSE", cards: [] });
-  const flipping = view.stack.at(-1)?.controllerId === view.you;
+  const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card";
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
     hint.textContent = flipping
-      ? "Recommended: play blackjack against your opponent. Beat them without passing 21 and Chaos Orb hits. Alone you need 16 to 21."
-      : "Your opponent flips Chaos Orb and suggests blackjack against you. If you win or tie, it misses.";
+      ? `Recommended: play blackjack against your opponent. Beat them without passing 21 and ${name} hits. Alone you need 16 to 21.`
+      : `Your opponent flips ${name} and suggests blackjack against you. If you win or tie, it misses.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
     addActionButton(root, flipping ? "Play alone" : "No, let them play alone", no, "secondary");
@@ -529,7 +529,7 @@ function renderBlackjackChoice(root, decision, view) {
   const round = view.blackjack;
   root.querySelector("h3").textContent = `You have ${round.totals[view.you]}`;
   hint.textContent = round.hands[view.you].join(" ") + (flipping ? round.gentleman ? " · Your opponent draws after you." : " · You need 16 to 21."
-    : ` · You need ${round.totals[round.flipperId]} to stop Chaos Orb.`);
+    : ` · You need ${round.totals[round.flipperId]} to stop ${name}.`);
   root.append(hint);
   addActionButton(root, "Draw a card", yes, "secondary");
   addActionButton(root, "Stand", no);

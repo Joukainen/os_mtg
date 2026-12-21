@@ -471,6 +471,32 @@ class NetworkGameTest {
         playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_HIT"));
     }
 
+    /** In gentleman blackjack nobody knows the other player's cards before they have finished drawing. */
+    private boolean assertBlackjackIsFair() {
+        JsonNode anna = view("anna").get("blackjack"), bo = view("bo").get("blackjack");
+        String player = view("anna").get("phase").asString().equals("FINISHED") ? null : decider();
+        if (player == null || anna.isNull() || !anna.get("gentleman").asBoolean() || !view(player).get("decision").get("kind").asString().equals("ORB_DRAW")) {
+            assertEquals(anna, bo);
+            assertFalse(anna.toString().contains("?"));
+            return false;
+        }
+        String id = view(player).get("you").asString();
+        JsonNode own = view(player).get("blackjack"), others = view(other(player)).get("blackjack");
+        assertFalse(own.toString().contains("?"));
+        assertFalse(others.get("totals").has(id));
+        assertEquals(own.get("hands").get(id).size(), others.get("hands").get(id).size());
+        for (JsonNode card : others.get("hands").get(id)) assertEquals("?", card.asString());
+        for (JsonNode card : own.get("hands").get(id)) assertFalse(latest.get(other(player)).toString().contains(card.asString()));
+        return true;
+    }
+
+    @Test
+    void fallingStarIsPlayedOverTheNetwork() {
+        Map<String, Integer> deck = Map.of("Mountain", 24, "Falling Star", 4, "Hill Giant", 4, "Mons's Goblin Raiders", 4, "Ironclaw Orcs", 4,
+                "Sol Ring", 4, "Mox Ruby", 4, "Gray Ogre", 4, "Hurloon Minotaur", 4, "Uthden Troll", 4);
+        playPowerGames(deck, deck, 2, Set.of("ORB_GENTLEMAN", "ORB_DRAW", "ORB_HIT", "HIDDEN_HAND"));
+    }
+
     /** Plays whole games, and then until every wanted kind of choice has been answered. */
     private void playPowerGames(Map<String, Integer> anna, Map<String, Integer> bo, int games, Set<String> wanted) {
         Set<String> kinds = new TreeSet<>();
@@ -489,7 +515,7 @@ class NetworkGameTest {
                 long revision = view(player).get("revision").asLong();
                 Map<String, ?> answer = kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random);
                 accept(player, answer);
-                assertEquals(view("anna").get("blackjack"), view("bo").get("blackjack"));
+                if (assertBlackjackIsFair()) kinds.add("HIDDEN_HAND");
                 if (commands % 20 == 0 && view("anna").get("phase").asString().equals("PLAYING")) {
                     assertError("STALE_REVISION", send(player, "DECIDE", answer, revision));
                     for (String each : List.of("anna", "bo")) {

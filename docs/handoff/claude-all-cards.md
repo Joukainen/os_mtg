@@ -6,8 +6,7 @@
 
 ## What works now
 
-The catalog has 882 of the 883 different cards from Alpha to The Dark, one version of each. The missing one is Falling Star.
-875 of them can be played. The other seven are ante cards; they are in the catalog, but a deck with them is refused.
+The catalog has all 883 different cards from Alpha to The Dark, one version of each. 876 of them can be played. The other seven are ante cards; they are in the catalog, but a deck with them is refused.
 Names, costs, types and Oracle texts come from the same Scryfall bulk data as before.
 
 ## How it works
@@ -26,6 +25,8 @@ Names, costs, types and Oracle texts come from the same Scryfall bulk data as be
 - Many new decision kinds, and `prompt`, `labels`, `required`, `blocksEach`, `minimumTargets`, `bands`, `moreBlocks`, `subgame`,
   `revealed`, `topCard`, `counters`, `band` and event `name`. All are described in `docs/PROTOCOL.md`.
 - `js/app.js` can answer all of them. `renderChoice` handles every choice that is a list, so a new kind does not stop a game.
+- `blackjack` has the name of the flipped card in `card`. In gentleman blackjack the other player's cards are `?`, without a
+  total, until that player stands or goes over 21. The server never sends them earlier, so the client has nothing to hide.
 - `index.html` got one panel for revealed and exiled cards. The design is otherwise unchanged and belongs to the GUI work.
 
 ## Security
@@ -36,7 +37,7 @@ Names, costs, types and Oracle texts come from the same Scryfall bulk data as be
 
 ## Known limitations
 
-- Falling Star needs a house rule for its physical flip.
+- Falling Star uses the blackjack of Chaos Orb and hits at most one creature. The project owner decided it on 2026-12-21.
 - A player with several different triggers at the same time cannot choose their order.
 - Fireball needs at least one target. Pyrotechnics divides its damage evenly.
 - Forcefield prevents damage of any kind from the chosen creature, not only combat damage.

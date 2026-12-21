@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
-  "cardCount": 882,
+  "cardCount": 883,
   "cards": [
     {
       "name": "Abomination",
@@ -3502,6 +3502,19 @@
       "abilities": [
         "flying",
         "activated:sac(creature)::until_end_of_turn:+2/+1:"
+      ]
+    },
+    {
+      "name": "Falling Star",
+      "oracleId": "f5ca7b13-8003-4361-b827-7095c89f2750",
+      "manaCost": "{2}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Flip Falling Star onto the playing area from a height of at least one foot. Falling Star deals 3 damage to each creature it lands on. Tap all creatures dealt damage by Falling Star. If Falling Star doesn't turn completely over at least once during the flip, it has no effect.",
+      "abilities": [
+        "spell:flip_orb::&damage:3:@chosen&[dealt>0]tap::@chosen"
       ]
     },
     {
