@@ -1,8 +1,6 @@
 package org.osswe.mtg.engine;
 
 import org.junit.jupiter.api.Test;
-import org.osswe.mtg.card.CardDefinition;
-import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.game.*;
 
 import java.util.List;
@@ -24,8 +22,10 @@ class PriorityRulesEngineTest {
 
     @Test
     void firstPassGivesOpponentPriorityAndSecondPassRequestsStackResolution() {
-        Fixture f = fixture(List.of(spell(f.active)));
-        GameState opened = engine.openCheckpoint(f.state);
+        Fixture f = fixture(List.of());
+        GameState withStack = f.state.next(f.state.players(), f.state.cardInstances(),
+                List.of(spell(f.active)), f.state.step(), f.state.priority());
+        GameState opened = engine.openCheckpoint(withStack);
         var first = engine.pass(opened, f.active);
         assertEquals(PriorityRulesEngine.PassOutcome.OPPONENT_RECEIVES_PRIORITY, first.outcome());
         assertEquals(f.nonActive, first.state().priority().playerWithPriority().orElseThrow());
