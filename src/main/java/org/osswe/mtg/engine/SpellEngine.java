@@ -251,6 +251,11 @@ public final class SpellEngine {
 
     EngineResult cast(GameState state, DerivedGameState derived, PlayerId actor, CastRequest request) {
         requirePriority(state, actor);
+        return castNow(state, derived, actor, request, false);
+    }
+
+    /** @param commanded whether an effect that is resolving makes the player cast it, so that the type of the spell decides nothing (CR 608.2g) */
+    EngineResult castNow(GameState state, DerivedGameState derived, PlayerId actor, CastRequest request, boolean commanded) {
         PlayerState player = state.players().get(actor);
         if (!player.hand().contains(request.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
         CardDefinition card = definition(state, request.cardId());
@@ -260,7 +265,7 @@ public final class SpellEngine {
         // CR 117.1a
         boolean sorceryTiming = actor.equals(state.activePlayerId()) && state.stack().isEmpty()
                 && (state.step() == GameStep.PRECOMBAT_MAIN || state.step() == GameStep.POSTCOMBAT_MAIN);
-        if (!hasType(card, "Instant") && !sorceryTiming) {
+        if (!hasType(card, "Instant") && !sorceryTiming && !commanded) {
             throw new GameRuleViolation("This spell can only be cast in your main phase while the stack is empty");
         }
         if (state.cardInstances().get(request.cardId()).counters("note:locked") > 0) throw new GameRuleViolation("This card cannot be played yet");
@@ -296,7 +301,7 @@ public final class SpellEngine {
         }
         List<EngineEvent> events = new ArrayList<>();
         events.add(EngineEvent.aimed(EventType.SPELL_CAST, actor.value(), request.cardId(), request.targetId()));
-        return new EngineResult(payChoices(keepPriority(onStack, actor), derived, 0, events), events);
+        return new EngineResult(payChoices(commanded ? onStack : keepPriority(onStack, actor), derived, 0, events), events);
     }
 
     private static String argument(CardDefinition card, String prefix) {
@@ -420,6 +425,7 @@ public final class SpellEngine {
             source = source.withCounters(parts[1], permanent.counters(parts[1]) - count);
         }
         StackObject unaimed = StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, actor, source, ability.key(), List.of()).withChosenX(x);
+        if (ability.manaCost().xSymbols() > 0) unaimed = unaimed.withMemory(FaceDown.spent(unaimed.memory(), payment));
         List<TargetReference> targets = chooseTargets(state, derived, unaimed, ability.effect().targeted() ? ability.effect() : null, chosen);
         requireCostOptions(state, derived, unaimed, ability);
 
@@ -575,7 +581,7 @@ public final class SpellEngine {
 
     static boolean isAura(CardDefinition card) { return hasType(card, "Aura"); }
 
-    private static boolean hasType(CardDefinition card, String type) {
+    static boolean hasType(CardDefinition card, String type) {
         return Arrays.asList(card.typeLine().split("\\s+")).contains(type);
     }
 

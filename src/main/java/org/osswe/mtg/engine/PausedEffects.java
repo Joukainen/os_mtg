@@ -130,6 +130,12 @@ final class PausedEffects {
         return finishSpell(state, top.memory().numbers().containsKey("exiled") ? Zone.EXILE : Zone.GRAVEYARD, events);
     }
 
+    /** Goes on with Word of Command after the choices for the cost of a spell it made somebody cast. */
+    GameState afterCosts(GameState state, List<EngineEvent> events) {
+        GameState next = Command.paid(state);
+        return next == state ? state : afterSteps(next, events);
+    }
+
     /** A permanent spell becomes a permanent. */
     private GameState enter(GameState state, List<EngineEvent> events) {
         StackObject spell = Effects.top(state);

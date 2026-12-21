@@ -186,7 +186,7 @@ final class CombatEngine {
                 .map(CardObjectReference::instanceId).toList();
     }
 
-    private static boolean isCamouflaged(GameState state) { return !state.scheduled().facts(CAMOUFLAGE).isEmpty(); }
+    static boolean isCamouflaged(GameState state) { return !state.scheduled().facts(CAMOUFLAGE).isEmpty(); }
 
     /** Creatures that could legally block at least one attacker. */
     List<UUID> possibleBlockers(GameState state, DerivedGameState derived) {
@@ -274,6 +274,18 @@ final class CombatEngine {
                 .collect(Collectors.toSet());
         return state.withCombat(combat.beginDamage(
                 firstStrikers.isEmpty() ? DamageStep.REGULAR : DamageStep.FIRST_STRIKE, firstStrikers));
+    }
+
+    /** Illusionary Mask: a face-down creature that would assign combat damage now is turned face up first. */
+    GameState turnUpFighters(GameState state, DerivedGameState derived) {
+        CombatState combat = state.combat();
+        GameState next = state;
+        for (CardObjectReference ref : fighters(combat).toList()) {
+            boolean attacks = combat.attackers().contains(ref);
+            boolean assigns = !(attacks ? combat.blockersOf(ref) : combat.attackersBlockedBy(ref)).isEmpty() || attacks && !combat.blocked().contains(ref);
+            if (assigns && dealsDamageNow(combat, ref) && power(derived, ref) > 0) next = FaceDown.turnUp(next, ref.instanceId());
+        }
+        return next;
     }
 
     /**

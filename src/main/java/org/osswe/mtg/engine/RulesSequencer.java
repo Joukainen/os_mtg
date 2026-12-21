@@ -244,7 +244,11 @@ public final class RulesSequencer {
         if (state.status() != GameStatus.ACTIVE || state.priority().isOpen()) return Optional.empty();
         PlayerId active = state.activePlayerId();
         if (state.scheduled().paused() != null) {
-            return Optional.of(state.scheduled().paused().reason() == Scheduled.PauseReason.UNTAP ? untapChoice(state) : pausedEffects.pending(state));
+            return Optional.of(switch (state.scheduled().paused().reason()) {
+                case UNTAP -> untapChoice(state);
+                case TRIGGER_TARGET, CHOOSE_UPKEEP_TARGET -> pausedEffects.pending(state);
+                default -> commanded(state, pausedEffects.pending(state));
+            });
         }
         if (state.step() == GameStep.UNTAP) {
             List<UUID> lands = artifacts.tappedLands(state, active);
@@ -277,6 +281,12 @@ public final class RulesSequencer {
                         .thenComparing(StateBasedAction.LegendRuleChoiceRequired::name))
                 .map(c -> new PendingChoice(ChoiceKind.LEGEND_RULE, c.controllerId(),
                         c.permanents().stream().map(CardObjectReference::instanceId).toList(), 1, 1));
+    }
+
+    /** Word of Command: its controller also makes the choices of the other player for that spell. */
+    private static PendingChoice commanded(GameState state, PendingChoice choice) {
+        PlayerId controller = Command.controller(state);
+        return controller == null ? choice : new PendingChoice(choice.kind(), controller, choice.options(), choice.minimum(), choice.maximum(), choice.labels());
     }
 
     /** Declares blockers as a map from each blocking creature to the attacker it blocks; empty for no blocks. */
@@ -343,6 +353,7 @@ public final class RulesSequencer {
             case CHOOSE_COST -> {
                 GameState paid = spells.answerCost(state, project(state), chosen, events);
                 if (paid.scheduled().paused() == null && isManaAbility(paid.stack().getLast())) paid = pausedEffects.resolve(paid, events);
+                if (paid.scheduled().paused() == null && Command.controller(state) != null) yield proceed(pausedEffects.afterCosts(paid, events), state.activePlayerId(), events);
                 yield unlessPaused(paid, actor, events);
             }
             case CHOOSE_TARGET -> {
@@ -565,7 +576,8 @@ public final class RulesSequencer {
             }
             case COMBAT_DAMAGE -> {
                 GameState fighting = combat.removeFromCombat(state, project(state));
-                return beginDamage(combat.beginDamageStep(fighting, project(fighting)), events);
+                GameState dealing = combat.beginDamageStep(fighting, project(fighting));
+                return beginDamage(combat.turnUpFighters(dealing, project(dealing)), events);
             }
             case PRECOMBAT_MAIN, POSTCOMBAT_MAIN -> {
                 List<StackObject> triggers = TriggeredAbilities.forMainPhase(state);

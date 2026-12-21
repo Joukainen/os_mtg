@@ -136,12 +136,14 @@ public final class LegalChoices {
         return pools;
     }
 
-    /** The attackers each creature may block, while blockers are being declared. */
+    /** The attackers each creature may block, while blockers are being declared. One that must block has only those that make it. */
     public Map<UUID, List<UUID>> blocks(GameState state) {
         DerivedGameState derived = sequencer.project(state);
         Map<UUID, List<UUID>> result = new HashMap<>();
+        Map<UUID, List<UUID>> forcing = CombatEngine.isCamouflaged(state) ? Map.of() : combat.mustBlock(state, derived);
         for (UUID blocker : combat.possibleBlockers(state, derived)) {
-            result.put(blocker, combat.blockable(state, derived, blocker));
+            List<UUID> forced = forcing.get(blocker);
+            result.put(blocker, forced != null && CombatEngine.blocksEach(derived, blocker) == 1 ? forced : combat.blockable(state, derived, blocker));
         }
         return result;
     }
@@ -159,6 +161,11 @@ public final class LegalChoices {
 
     /** Attackers that must be declared, while attackers are being declared. */
     public List<UUID> mustAttack(GameState state) { return combat.mustAttack(state, sequencer.project(state)); }
+
+    /** Creatures that must block, while blockers are being declared. */
+    public List<UUID> mustBlock(GameState state) {
+        return CombatEngine.isCamouflaged(state) ? List.of() : List.copyOf(combat.requiredBlocks(state, sequencer.project(state)).keySet());
+    }
 
     /** The divisions to make while combat damage is being assigned. */
     public List<DamageDivision> divisions(GameState state) {
@@ -192,7 +199,7 @@ public final class LegalChoices {
         CardDefinition definition = definition(state, card);
         SpellAbility step = SpellEngine.targetStep(definition, mode);
         String text = mode == null ? null : SpellAbility.text(definition.oracleText(), mode, definition.abilities());
-        return action(state, derived, step, SpellEngine.isAura(definition), definition.manaCost().xSymbols() > 0,
+        return action(spells, state, derived, step, SpellEngine.isAura(definition), definition.manaCost().xSymbols() > 0,
                 x -> StackObject.spell(player.id(), card, mode, List.of(), x),
                 (targets, x) -> {
                     ManaPool payment = SpellEngine.suggest(SpellEngine.available(state, player.id(), card, derived),
@@ -206,7 +213,7 @@ public final class LegalChoices {
     private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability) {
         CardInstance card = state.cardInstances().get(permanent);
         boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
-        return action(state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
+        return action(spells, state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
                 x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
                 (targets, x) -> spells.activateAbility(state, derived, player.id(), permanent, ability.key(), targets, x, TRIAL),
                 counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total())
@@ -217,12 +224,12 @@ public final class LegalChoices {
     /** Trying an action must not use up random numbers of the game. */
     private static final java.util.Random TRIAL = new java.util.Random(0);
 
-    private record Found(List<UUID> targets, Integer maximumX, int minimum, int maximum) {}
+    record Found(List<UUID> targets, Integer maximumX, int minimum, int maximum) {}
 
-    private interface Trial { void perform(List<UUID> targets, int x); }
+    interface Trial { void perform(List<UUID> targets, int x); }
 
     /** Which targets and values of X there are. Every target that fits is as good as another, so only one combination is tried. */
-    private Optional<Found> action(GameState state, DerivedGameState derived, SpellAbility step, boolean aura, boolean choosesX,
+    static Optional<Found> action(SpellEngine spells, GameState state, DerivedGameState derived, SpellAbility step, boolean aura, boolean choosesX,
                                    java.util.function.IntFunction<StackObject> object, Trial trial, int highestX) {
         boolean targeted = step != null || aura;
         if (!targeted) {

@@ -2,6 +2,8 @@ package org.osswe.mtg.engine;
 
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.engine.RulesSequencer.ChoiceKind;
+import org.osswe.mtg.engine.RulesSequencer.PendingChoice;
 import org.osswe.mtg.engine.SpellEngine.CastRequest;
 import org.osswe.mtg.game.*;
 
@@ -245,6 +247,280 @@ class SpecialCardsRulesTest extends CardRulesTest {
             }
         }
         assertTrue(checked > 400, "Only " + checked);
+    }
+
+    // Illusionary Mask
+
+    /** Activates the Mask with exactly this mana; the choice of a creature card is then waiting, if there is any. */
+    private GameState mask(GameState state, UUID mask, String mana) {
+        GameState paid = pools(state, ManaPool.of(mana), t.one);
+        String key = sequencer.project(paid).characteristics(mask).abilities().iterator().next();
+        return resolveTop(sequencer.activateAbility(paid, t.one, mask, key, List.of(), mana.length()).state());
+    }
+
+    private GameState faceDown(GameState state, UUID mask, String mana, UUID creature) { return resolve(choose(mask(state, mask, mana), creature)); }
+
+    @Test
+    void theManaSpentDecidesWhichCreaturesCanBeMasked() {
+        UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), merfolk = hand(t.one, "Merfolk of the Pearl Trident"),
+                bears = hand(t.one, "Grizzly Bears"), lord = hand(t.one, "Lord of Atlantis"), thopter = hand(t.one, "Ornithopter"), bolt = hand(t.one, "Lightning Bolt");
+        GameState main = main();
+        assertEquals(Set.of(merfolk, lord, thopter), Set.copyOf(sequencer.pendingChoice(mask(main, mask, "UU")).orElseThrow().options()));
+        assertEquals(Set.of(thopter, bears), Set.copyOf(sequencer.pendingChoice(mask(main, mask, "GG")).orElseThrow().options()));
+        assertEquals(List.of(thopter), sequencer.pendingChoice(mask(main, mask, "")).orElseThrow().options());
+        assertTrue(sequencer.pendingChoice(mask(main, mask, "UUUUUU")).orElseThrow().options().contains(djinn));
+        assertFalse(sequencer.pendingChoice(mask(main, mask, "UUUUUU")).orElseThrow().options().contains(bolt));
+    }
+
+    @Test
+    void aMaskedCreatureIsAnOrdinaryTwoTwoThatCanBeAnswered() {
+        UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), counterspell = hand(t.two, "Counterspell");
+        GameState cast = choose(mask(main(), mask, "UUUUUU"), djinn);
+        assertEquals(1, cast.stack().size());
+        assertEquals("Face-down creature", Effects.definition(cast, djinn).name());
+        GameState countered = resolve(cast(pass(cast), t.two, counterspell, cast.stack().getFirst().objectId()));
+        assertEquals(Zone.GRAVEYARD, zone(countered, djinn));
+        assertEquals("Mahamoti Djinn", Effects.definition(countered, djinn).name());
+        GameState state = resolve(cast);
+        assertSize(state, djinn, 2, 2);
+        DerivedCharacteristics seen = sequencer.project(state).characteristics(djinn);
+        assertEquals(Set.of(), seen.colors());
+        assertEquals(Set.of(), seen.abilities());
+        assertEquals(0, seen.manaCost().manaValue());
+    }
+
+    @Test
+    void attackingTurnsAMaskedCreatureUp() {
+        UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn");
+        GameState state = faceDown(main(), mask, "UUUUUU", djinn);
+        state = nextTurn(nextTurn(state));
+        assertTrue(state.cardInstances().get(djinn).isFaceDown());
+        state = attackFrom(state, djinn);
+        assertFalse(state.cardInstances().get(djinn).isFaceDown());
+        assertSize(state, djinn, 5, 6);
+        assertTrue(has(state, djinn, "flying"));
+    }
+
+    @Test
+    void damageTurnsAMaskedCreatureUpBeforeItIsDealt() {
+        UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), bolt = hand(t.two, "Lightning Bolt");
+        GameState state = faceDown(main(), mask, "UUUUUU", djinn);
+        state = resolve(cast(pass(state), t.two, bolt, djinn));
+        assertEquals(Zone.BATTLEFIELD, zone(state, djinn));
+        assertSize(state, djinn, 5, 6);
+        assertEquals(3, state.cardInstances().get(djinn).markedDamage());
+    }
+
+    /** White Knight is turned up before the black spell deals its damage, and is then protected from it. */
+    @Test
+    void theRealCreaturesAbilitiesApplyToTheDamage() {
+        UUID mask = mine("Illusionary Mask"), knight = hand(t.one, "White Knight"), pestilence = theirs("Pestilence");
+        GameState state = faceDown(main(), mask, "WW", knight);
+        state = resolve(useKey(pass(state), t.two, pestilence, "damage", null));
+        assertFalse(state.cardInstances().get(knight).isFaceDown());
+        assertEquals(0, state.cardInstances().get(knight).markedDamage());
+    }
+
+    @Test
+    void aMaskedBlockerDealsItsRealDamage() {
+        UUID mask = mine("Illusionary Mask"), golem = hand(t.one, "Craw Wurm"), giant = theirs("Hill Giant");
+        GameState state = nextTurn(faceDown(main(), mask, "GGGGGG", golem));
+        state = attackFrom(state, giant);
+        state = blocks(state, Map.of(golem, giant));
+        assertTrue(state.cardInstances().get(golem).isFaceDown());
+        state = passUntil(state, GameStep.POSTCOMBAT_MAIN);
+        assertEquals(Zone.GRAVEYARD, zone(state, giant));
+        assertEquals(Zone.BATTLEFIELD, zone(state, golem));
+        assertFalse(state.cardInstances().get(golem).isFaceDown());
+    }
+
+    @Test
+    void tappingTurnsUpButEnteringTappedDoesNot() {
+        UUID mask = mine("Illusionary Mask"), wurm = hand(t.one, "Craw Wurm"), icy = theirs("Icy Manipulator");
+        GameState state = faceDown(main(), mask, "GGGGGG", wurm);
+        state = resolve(use(pass(state), t.two, icy, wurm));
+        assertTrue(state.cardInstances().get(wurm).tapped());
+        assertSize(state, wurm, 6, 4);
+    }
+
+    @Test
+    void enteringTappedDoesNotTurnItUp() {
+        UUID mask = mine("Illusionary Mask"), wurm = hand(t.one, "Craw Wurm");
+        theirs("Kismet");
+        GameState state = faceDown(main(), mask, "GGGGGG", wurm);
+        assertTrue(state.cardInstances().get(wurm).tapped());
+        assertTrue(state.cardInstances().get(wurm).isFaceDown());
+    }
+
+    @Test
+    void entersAndDiesAbilitiesOfTheHiddenCardDoNothing() {
+        UUID mask = mine("Illusionary Mask"), egg = hand(t.one, "Rukh Egg"), wrath = hand(t.one, "Wrath of God");
+        GameState state = faceDown(main(), mask, "RRRR", egg);
+        state = nextTurn(resolve(cast(state, t.one, wrath, null)));
+        assertEquals(Zone.GRAVEYARD, zone(state, egg));
+        assertTrue(tokens(state).isEmpty());
+        assertEquals("Rukh Egg", Effects.definition(state, egg).name());
+    }
+
+    @Test
+    void aCopyOfAFaceDownCreatureIsJustATwoTwo() {
+        UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), clone = hand(t.one, "Clone"), bolt = hand(t.one, "Lightning Bolt");
+        GameState state = faceDown(main(), mask, "UUUUUU", djinn);
+        state = choose(resolve(cast(state, t.one, clone, null)), djinn);
+        assertSize(state, clone, 2, 2);
+        assertEquals(Zone.GRAVEYARD, zone(resolve(cast(state, t.one, bolt, clone)), clone));
+    }
+
+    @Test
+    void theMaskWorksOnlyAsASorceryAndMayFindNothing() {
+        UUID mask = mine("Illusionary Mask"), wurm = hand(t.one, "Craw Wurm");
+        GameState state = main();
+        String key = sequencer.project(state).characteristics(mask).abilities().iterator().next();
+        assertTrue(sequencer.pendingChoice(mask(state, mask, "GG")).isEmpty());
+        assertEquals(Zone.HAND, zone(answer(mask(state, mask, "GGGGGG"), 0), wurm));
+        GameState later = pools(passUntil(state, GameStep.END_STEP), ManaPool.of("GGGGGG"), t.one);
+        assertThrows(GameRuleViolation.class, () -> sequencer.activateAbility(later, t.one, mask, key, List.of(), 6));
+    }
+
+    // Word of Command
+
+    private UUID wordOfCommand;
+
+    /** Casts it at the opponent, whose hand is then being looked at. */
+    private GameState command(GameState state) {
+        GameState paid = pools(pools(state, ManaPool.empty(), null), ManaPool.of("BB"), t.one);
+        return resolveTop(sequencer.castSpell(paid, t.one, new CastRequest(wordOfCommand, t.two.value(), 0, ManaPool.of("BB"))).state());
+    }
+
+    private GameState opponents(int lands, String land) {
+        wordOfCommand = hand(t.one, "Word of Command");
+        for (int i = 0; i < lands; i++) theirs(land);
+        return main();
+    }
+
+    private long tapped(GameState state) { return state.players().get(t.two).battlefield().stream().filter(id -> state.cardInstances().get(id).tapped()).count(); }
+
+    @Test
+    void theOpponentCastsTheChosenSpellAtThemselves() {
+        UUID bolt = hand(t.two, "Lightning Bolt"), bears = hand(t.two, "Grizzly Bears");
+        GameState asked = command(opponents(3, "Mountain"));
+        PendingChoice cards = sequencer.pendingChoice(asked).orElseThrow();
+        assertEquals(t.one, cards.playerId());
+        assertEquals(Set.of(bolt, bears), Set.copyOf(cards.options()));
+        asked = choose(asked, bolt);
+        assertEquals(t.one, sequencer.pendingChoice(asked).orElseThrow().playerId());
+        GameState state = choose(asked, t.two.value());
+        assertEquals(1, state.stack().size());
+        assertEquals(t.two, state.stack().getFirst().controllerId());
+        assertEquals(1, tapped(state));
+        assertEquals(Zone.GRAVEYARD, zone(state, wordOfCommand));
+        assertEquals(17, life(resolve(state), t.two));
+    }
+
+    @Test
+    void aCardThatCannotBePaidForStaysInTheHand() {
+        UUID bolt = hand(t.two, "Lightning Bolt");
+        theirs("Mox Ruby");
+        GameState state = choose(command(opponents(2, "Island")));
+        assertTrue(state.stack().isEmpty());
+        assertEquals(Zone.HAND, zone(state, bolt));
+        assertEquals(0, tapped(state));
+    }
+
+    @Test
+    void aLandIsOnlyPlayedInTheOpponentsOwnTurn() {
+        UUID forest = hand(t.two, "Forest");
+        GameState main = opponents(0, "Forest");
+        assertEquals(Zone.HAND, zone(choose(command(main)), forest));
+        GameState theirTurn = pass(passUntil(nextTurn(main), GameStep.PRECOMBAT_MAIN));
+        assertEquals(t.one, theirTurn.priority().playerWithPriority().orElseThrow());
+        GameState state = choose(command(theirTurn), forest);
+        assertEquals(Zone.BATTLEFIELD, zone(state, forest));
+        assertEquals(1, state.players().get(t.two).landPlaysThisTurn());
+    }
+
+    /** A creature can be cast although it is not the opponent's turn, and the opponent then controls it. */
+    @Test
+    void aCreatureIsCastForItsOwner() {
+        UUID bears = hand(t.two, "Grizzly Bears");
+        GameState state = resolve(choose(command(opponents(3, "Forest"))));
+        assertEquals(Zone.BATTLEFIELD, zone(state, bears));
+        assertEquals(t.two, sequencer.project(state).characteristics(bears).controllerId());
+        assertEquals(2, tapped(state));
+    }
+
+    @Test
+    void theCasterChoosesX() {
+        UUID fireball = hand(t.two, "Fireball");
+        hand(t.two, "Island");
+        GameState asked = choose(command(opponents(4, "Mountain")), fireball);
+        asked = choose(asked, t.two.value());
+        assertEquals(4, sequencer.pendingChoice(asked).orElseThrow().options().size());
+        GameState state = choose(asked, option(asked, "3"));
+        assertEquals(3, state.stack().getFirst().chosenX());
+        assertEquals(4, tapped(state));
+        assertEquals(17, life(resolve(state), t.two));
+    }
+
+    @Test
+    void theCasterChoosesTheEffectOfAChooseOneSpell() {
+        UUID salve = hand(t.two, "Healing Salve");
+        GameState asked = choose(command(opponents(1, "Plains")));
+        PendingChoice effect = sequencer.pendingChoice(asked).orElseThrow();
+        assertEquals(ChoiceKind.CHOOSE_OPTION, effect.kind());
+        assertEquals(2, effect.options().size());
+        UUID gains = effect.labels().entrySet().stream().filter(entry -> entry.getValue().contains("gains 3 life")).findFirst().orElseThrow().getKey();
+        GameState state = resolve(choose(choose(asked, gains), t.one.value()));
+        assertEquals(23, life(state, t.one));
+        assertEquals(Zone.GRAVEYARD, zone(state, salve));
+    }
+
+    /** Demonic Tutor asks its controller, but the caster of Word of Command answers. */
+    @Test
+    void theCasterChoosesWhileTheSpellResolves() {
+        UUID tutor = hand(t.two, "Demonic Tutor");
+        t.library(t.two, 3);
+        GameState cast = choose(command(opponents(2, "Swamp")));
+        assertEquals(tutor, cast.stack().getFirst().cardInstanceId());
+        GameState state = resolveTop(cast);
+        PendingChoice search = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(ChoiceKind.SEARCH_LIBRARY, search.kind());
+        assertEquals(t.one, search.playerId());
+        assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.two, List.of(search.options().getFirst())));
+        GameState found = sequencer.choose(state, t.one, List.of(search.options().getFirst())).state();
+        assertEquals(Zone.HAND, zone(found, search.options().getFirst()));
+    }
+
+    /** The cost of Sacrifice asks for a creature while Word of Command is still resolving. */
+    @Test
+    void theCasterChoosesHowACostIsPaid() {
+        UUID sacrifice = hand(t.two, "Sacrifice"), bears = theirs("Grizzly Bears"), giant = theirs("Hill Giant");
+        GameState asked = choose(command(opponents(1, "Swamp")));
+        PendingChoice cost = sequencer.pendingChoice(asked).orElseThrow();
+        assertEquals(ChoiceKind.CHOOSE_COST, cost.kind());
+        assertEquals(t.one, cost.playerId());
+        assertEquals(Set.of(bears, giant), Set.copyOf(cost.options()));
+        GameState state = choose(asked, giant);
+        assertEquals(Zone.GRAVEYARD, zone(state, giant));
+        assertEquals(Zone.GRAVEYARD, zone(state, wordOfCommand));
+        assertEquals(List.of(sacrifice), state.stack().stream().map(StackObject::cardInstanceId).toList());
+        assertEquals(4, resolve(state).players().get(t.two).manaPool().black());
+    }
+
+    @Test
+    void theOpponentCanAnswerTheirOwnSpell() {
+        UUID bolt = hand(t.two, "Lightning Bolt"), counterspell = hand(t.two, "Counterspell");
+        GameState state = choose(choose(command(opponents(1, "Mountain")), bolt), t.two.value());
+        state = resolve(cast(pass(state), t.two, counterspell, state.stack().getFirst().objectId()));
+        assertEquals(20, life(state, t.two));
+        assertEquals(Zone.GRAVEYARD, zone(state, bolt));
+    }
+
+    @Test
+    void anEmptyHandHasNothingToCommand() {
+        GameState state = command(opponents(1, "Mountain"));
+        while (sequencer.pendingChoice(state).isPresent()) state = choose(state);
+        assertTrue(state.stack().isEmpty());
     }
 
     // Helpers

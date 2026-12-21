@@ -13,11 +13,16 @@ import java.util.stream.Collectors;
 /**
  * Something that happened, as one player may see it. Clients animate these in order.
  *
- * @param type   an engine event type, or {@code CARD_MOVED}, {@code LIFE_CHANGED}, {@code TAPPED} or {@code UNTAPPED}
+ * @param type   an engine event type, or {@code CARD_MOVED}, {@code LIFE_CHANGED}, {@code TAPPED}, {@code UNTAPPED} or {@code TURNED_FACE_UP}
  * @param cardId the card concerned; null if this player may not know which card it is
  * @param amount damage, or the change for {@code LIFE_CHANGED}
+ * @param name   what the card is, for {@code CARD_REVEALED} and {@code TURNED_FACE_UP}; otherwise null
  */
-public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, int amount, GameStep step, Zone from, Zone to) {
+public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, int amount, GameStep step, Zone from, Zone to, String name) {
+    EventView(String type, UUID playerId, UUID cardId, UUID targetId, int amount, GameStep step, Zone from, Zone to) {
+        this(type, playerId, cardId, targetId, amount, step, from, to, null);
+    }
+
     private static final Set<EventType> SECRET = Set.of(EventType.CARD_DRAWN, EventType.CARD_PUT_ON_BOTTOM);
 
     /** Events while the opening hands are settled. {@code before} is null for the first deal. */
@@ -38,7 +43,8 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
     /** The engine's events, followed by what changed on the table. A lost game comes last. */
     static List<EventView> ofGame(List<EngineEvent> events, GameState before, GameState after, PlayerId viewer) {
         List<EventView> result = new ArrayList<>();
-        events.stream().filter(event -> event.type() != EventType.PLAYER_LOST).forEach(event -> result.add(of(event, viewer)));
+        events.stream().filter(event -> event.type() != EventType.PLAYER_LOST).forEach(event -> result.add(event.type() != EventType.CARD_REVEALED ? hidden(of(event, viewer), before, after, viewer)
+                : shown("CARD_REVEALED", after, new PlayerId(event.playerId()), event.cardInstanceId())));
         after.players().forEach((id, player) -> {
             int change = player.lifeTotal() - before.players().get(id).lifeTotal();
             if (change != 0) result.add(new EventView("LIFE_CHANGED", id.value(), null, null, change, null, null, null));
@@ -57,6 +63,8 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
             CardInstance old = before.cardInstances().get(id);
             if (old == null || shuffled.contains(card.ownerId())
                     && Set.of(Zone.HAND, Zone.LIBRARY, Zone.GRAVEYARD).contains(old.zone())) return;
+            // A face-down creature is shown to everybody when it is turned up, and also when it leaves (CR 708.9).
+            if (old.isFaceDown() && !card.isFaceDown()) result.add(shown(card.zone() == Zone.BATTLEFIELD ? "TURNED_FACE_UP" : "CARD_REVEALED", after, card.ownerId(), id));
             if (old.zone() != card.zone()) {
                 moves.add(moved(card.ownerId(), id, old.zone(), card.zone(), viewer));
             } else if (old.tapped() != card.tapped()) {
@@ -66,6 +74,17 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
         result.addAll(moves);
         events.stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> result.add(of(event, viewer)));
         return result;
+    }
+
+    private static EventView shown(String type, GameState state, PlayerId player, UUID card) {
+        return new EventView(type, player.value(), card, null, 0, null, null, null, state.cardDefinitions().get(state.cardInstances().get(card).cardDefinitionId()).name());
+    }
+
+    /** An ability can come from a card that has gone back to a hand or library, and then only its owner may know which card it is. */
+    private static EventView hidden(EventView event, GameState before, GameState after, PlayerId viewer) {
+        CardInstance old = event.cardId() == null ? null : before.cardInstances().get(event.cardId()), now = old == null ? null : after.cardInstances().get(event.cardId());
+        return now == null || !isHidden(old.zone()) || !isHidden(now.zone()) || now.ownerId().equals(viewer) ? event
+                : new EventView(event.type(), event.playerId(), null, event.targetId(), event.amount(), event.step(), event.from(), event.to());
     }
 
     private static EventView of(EngineEvent event, PlayerId viewer) {

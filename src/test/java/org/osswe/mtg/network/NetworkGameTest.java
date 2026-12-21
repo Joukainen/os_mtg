@@ -498,6 +498,81 @@ class NetworkGameTest {
         assertTrue(kinds.containsAll(wanted), kinds.toString());
     }
 
+    /** Only its controller is told what a creature cast with Illusionary Mask really is, until it is turned up or leaves. */
+    @Test
+    void aFaceDownCreatureIsSecretOverTheNetwork() {
+        Map<String, Integer> deck = Map.of("Forest", 24, "Illusionary Mask", 4, "Llanowar Elves", 4, "Grizzly Bears", 4, "Scryb Sprites", 4,
+                "Sol Ring", 4, "Mox Emerald", 4, "Black Lotus", 4, "War Mammoth", 4, "Icy Manipulator", 4);
+        Set<String> events = new TreeSet<>();
+        boolean seen = false;
+        for (int seed = 0; seed < 25 && !(seen && events.contains("TURNED_FACE_UP")); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            Map<String, Set<String>> hands = new HashMap<>(Map.of("anna", new HashSet<>(), "bo", new HashSet<>()));
+            follow(hands, events);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+                follow(hands, events);
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                for (String each : List.of("anna", "bo")) {
+                    String you = view(each).get("you").asString();
+                    List<JsonNode> cards = new ArrayList<>();
+                    view(each).get("players").forEach(one -> one.get("battlefield").forEach(cards::add));
+                    view(each).get("stack").forEach(one -> { if (!one.get("card").isNull()) cards.add(one.get("card")); });
+                    for (JsonNode card : cards) {
+                        if (!card.get("name").asString().equals("Face-down creature")) continue;
+                        seen = true;
+                        assertEquals(card.get("controllerId").asString().equals(you), card.get("rulesText").asString().startsWith("This is "));
+                    }
+                }
+            }
+        }
+        assertTrue(seen && events.contains("TURNED_FACE_UP"), events.toString());
+    }
+
+    /** Word of Command shows a hand to the other player, but only while they choose from it, and lets them answer for its owner. */
+    @Test
+    void anotherPlayersHandIsOnlyShownWhileAWordOfCommandIsAnswered() {
+        Map<String, Integer> commander = Map.of("Swamp", 24, "Word of Command", 4, "Dark Ritual", 4, "Drain Life", 4,
+                "Terror", 4, "Sacrifice", 4, "Black Knight", 4, "Mind Twist", 4, "Drudge Skeletons", 4, "Sol Ring", 4);
+        Map<String, Integer> commanded = Map.of("Swamp", 36, "Demonic Tutor", 4, "Drain Life", 4, "Terror", 4, "Mind Twist", 4, "Dark Ritual", 4, "Sacrifice", 4);
+        int shown = 0, searchedForAnother = 0;
+        for (int seed = 0; seed < 25 && (shown < 5 || searchedForAnother == 0); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(commander, commanded);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && (shown < 5 || searchedForAnother == 0); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                String tutor = null;
+                if (!decision.get("cards").isEmpty()) {
+                    String owner = decision.get("cards").get(0).get("ownerId").asString(), you = view(player).get("you").asString();
+                    if (!owner.equals(you)) {
+                        shown++;
+                        if (decision.get("kind").asString().equals("SEARCH_LIBRARY")) searchedForAnother++;
+                        else for (JsonNode card : decision.get("cards")) if (card.get("name").asString().equals("Demonic Tutor") && texts(decision.get("options")).contains(card.get("id").asString())) tutor = card.get("id").asString();
+                    }
+                }
+                // Bo only plays lands, so that there is mana for Anna to use.
+                JsonNode land = null;
+                for (JsonNode action : decision.get("actions")) if (action.get("kind").asString().equals("PLAY_LAND")) land = action;
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? player.equals("anna") ? act(decision, random)
+                        : land == null ? Map.of("action", "PASS") : Map.of("action", "PLAY_LAND", "cardId", land.get("cardId").asString())
+                        : tutor != null ? Map.of("action", "CHOOSE", "cards", List.of(tutor)) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+            }
+        }
+        assertTrue(shown >= 5 && searchedForAnother > 0, shown + " and " + searchedForAnother);
+    }
+
     @Test
     void theAbyssAsksTheActivePlayerOverTheNetwork() {
         Map<String, Integer> deck = new HashMap<>(Map.of("Swamp", 16, "Forest", 16, "The Abyss", 4, "Black Lotus", 4, "Mox Jet", 4));
@@ -673,10 +748,14 @@ class NetworkGameTest {
             case "PUT_ON_BOTTOM" -> { return Map.of("action", "PUT_ON_BOTTOM", "cards", options.subList(0, minimum)); }
             case "DECLARE_BLOCKERS" -> {
                 Map<String, String> blocks = new HashMap<>();
+                Map<String, List<String>> several = new HashMap<>();
+                List<String> required = texts(decision.get("required"));
                 for (Map.Entry<String, JsonNode> entry : decision.get("blocks").properties()) {
-                    if (random.nextInt(3) > 0) blocks.put(entry.getKey(), pick(texts(entry.getValue()), random));
+                    JsonNode each = decision.get("blocksEach").get(entry.getKey());
+                    if (required.contains(entry.getKey()) && each != null) several.put(entry.getKey(), texts(entry.getValue()));
+                    else if (required.contains(entry.getKey()) || random.nextInt(3) > 0 && required.size() + blocks.size() < maximum) blocks.put(entry.getKey(), pick(texts(entry.getValue()), random));
                 }
-                return Map.of("action", "BLOCK", "blocks", blocks);
+                return Map.of("action", "BLOCK", "blocks", blocks, "moreBlocks", several);
             }
             case "ASSIGN_COMBAT_DAMAGE" -> {
                 Map<String, Map<String, Integer>> damage = new HashMap<>();

@@ -6,6 +6,7 @@ import org.osswe.mtg.game.Scheduled.Shield;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Everything that happens to damage before it is dealt, for damage from combat, spells and abilities alike.
@@ -23,6 +24,12 @@ final class Damage {
     static GameState deal(GameState state, DerivedGameState derived, UUID source, PlayerId controller, UUID recipient, int amount,
                           boolean combat, List<EngineEvent> events) {
         if (amount <= 0) return state;
+        // Illusionary Mask: a face-down creature that would deal or be dealt damage is turned face up instead, and then it happens.
+        GameState shown = FaceDown.turnUp(FaceDown.turnUp(state, source), recipient);
+        if (shown != state || FaceDown.isOutdated(state, derived, source) || FaceDown.isOutdated(state, derived, recipient)) {
+            return deal(shown, new ContinuousEffectEngine().project(shown, Stream.concat(StaticEffects.collect(shown).stream(), shown.untilEndOfTurn().stream()).toList()),
+                    source, controller, recipient, amount, combat, events);
+        }
         PlayerState player = state.players().get(new PlayerId(recipient));
         CardInstance permanent = player == null ? state.cardInstances().get(recipient) : null;
         if (player == null && (permanent == null || permanent.zone() != Zone.BATTLEFIELD)) return state;

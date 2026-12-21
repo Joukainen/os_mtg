@@ -80,7 +80,7 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param divisions for {@code ASSIGN_COMBAT_DAMAGE}, the damage to divide
      * @param labels    what an option means when it is not a card, for example a color
      * @param prompt    the rules text of the card that asks; null if it does not come from a card
-     * @param required  for {@code DECLARE_ATTACKERS}, creatures that must attack
+     * @param required  for {@code DECLARE_ATTACKERS} creatures that must attack, and for {@code DECLARE_BLOCKERS} those that must block
      * @param blocksEach for {@code DECLARE_BLOCKERS}, how many attackers a creature may block, if it is more than one
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,

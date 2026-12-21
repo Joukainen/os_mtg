@@ -468,12 +468,14 @@ final class Effects {
 
     /**
      * What can be chosen in a {@code choose_option} step. {@code mana} is for the mana abilities of the land that is
-     * remembered, and {@code hack} and {@code sleight} for the words of the target that can be changed.
+     * remembered, and {@code hack} and {@code sleight} for the words of the target that can be changed, and
+     * {@code command_mode} for the effects of a spell that Word of Command makes somebody cast.
      */
     private static List<String> optionLabels(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, PlayerId player) {
         return switch (step.amount()) {
             case "mana" -> List.copyOf(manaOptions(state, derived, player, noted(object)).keySet());
             case "hack", "sleight" -> TextChange.options(state, firstTarget(object), step.amount());
+            case "command_mode" -> Command.modeLabels(state, derived, object);
             default -> List.of(step.amount().split("\\|"));
         };
     }

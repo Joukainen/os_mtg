@@ -116,7 +116,7 @@ final class Zones {
         CardInstance entered = card;
         DerivedCharacteristics c = new ContinuousEffectEngine().project(state, List.of()).characteristics(card.instanceId());
         for (String key : state.cardDefinitions().get(card.cardDefinitionId()).abilities()) {
-            if (key.equals("enters_tapped")) entered = entered.withTapped(true);
+            if (key.equals("enters_tapped")) entered = entered.enteringTapped(true);
             if (key.startsWith("enters_with:")) {
                 String[] parts = key.substring("enters_with:".length()).split(" ", 2);
                 int count = !parts[0].equals("X") ? Integer.parseInt(parts[0]) : state.stack().stream()
@@ -128,7 +128,7 @@ final class Zones {
             if (other.zone() != Zone.BATTLEFIELD || other.controllerId().equals(card.controllerId()) || entered.tapped()) continue;
             for (String key : state.cardDefinitions().get(other.cardDefinitionId()).abilities()) {
                 if (key.startsWith("others_enter_tapped=") && Targets.matches(key.substring("others_enter_tapped=".length()), card.controllerId(),
-                        other.instanceId(), state, card.instanceId(), c)) entered = entered.withTapped(true);
+                        other.instanceId(), state, card.instanceId(), c)) entered = entered.enteringTapped(true);
             }
         }
         return entered;

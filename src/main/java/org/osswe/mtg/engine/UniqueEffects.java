@@ -115,6 +115,16 @@ final class UniqueEffects {
         List<UUID> chosen = object.memory().chosen();
         boolean present = object.source() != null && state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
         return switch (name(step)) {
+            // Word of Command
+            case "command_hand" -> Command.showHand(state, object);
+            case "command_targets" -> Command.offerTargets(state, derived, object);
+            case "command_aim" -> Command.aim(state, derived, object);
+            case "command_play" -> Command.play(state, object, project, events);
+
+            // Illusionary Mask
+            case "mask_cards" -> Effects.remember(state, memory -> memory.withChosen(FaceDown.castable(state, object)));
+            case "cast_masked" -> object.memory().chosen().isEmpty() ? state : FaceDown.cast(state, object.memory().chosen().getFirst(), you, events);
+
             case "hack", "sleight" -> {
                 List<String> options = TextChange.options(state, first, step.amount());
                 yield options.isEmpty() ? state : TextChange.apply(state, first, options.get(Math.min(object.memory().numbers().getOrDefault("option", 0), options.size() - 1)));

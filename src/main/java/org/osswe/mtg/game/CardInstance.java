@@ -36,7 +36,19 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
  }
  public CardObjectReference objectReference(){return new CardObjectReference(instanceId,zoneChangeCount);}
  public boolean matches(CardObjectReference ref){return ref!=null&&instanceId.equals(ref.instanceId())&&zoneChangeCount==ref.zoneChangeCount();}
- public CardInstance withTapped(boolean newTapped){
+ /** Set on a creature that was cast face down with Illusionary Mask. Its definition is then not the card's own. */
+ public static final String FACE_DOWN="note:masked";
+ public boolean isFaceDown(){return counters(FACE_DOWN)>0;}
+ /** The card itself, with everything that has happened to the permanent (CR 708.8). */
+ public CardInstance turnedUp(){
+  if(!isFaceDown())return this;
+  Map<String,Integer> all=new java.util.HashMap<>(counters);all.remove(FACE_DOWN);
+  return new CardInstance(instanceId,ownDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,all,zoneChangeCount,attachedTo,battlefieldTimestamp,token,null);
+ }
+ /** A face-down creature that would become tapped is turned face up. */
+ public CardInstance withTapped(boolean newTapped){return newTapped&&!tapped?turnedUp().enteringTapped(true):enteringTapped(newTapped);}
+ /** Without becoming tapped, for a permanent that enters that way. */
+ public CardInstance enteringTapped(boolean newTapped){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be tapped or untapped");
   if(tapped==newTapped)return this;
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,newTapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
@@ -77,9 +89,9 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   return new CardInstance(instanceId,definition,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
    remains?counters:keepsText?textNotes():Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,keepsText?ownDefinitionId:null);
  }
- /** What a spell with changed text remembers about it, also as the permanent it becomes. */
+ /** What a spell with changed text, or that is face down, remembers also as the permanent it becomes. */
  private Map<String,Integer> textNotes(){
-  Map<String,Integer> notes=new java.util.HashMap<>(counters);notes.keySet().removeIf(kind->!kind.startsWith("note:text"));return notes;
+  Map<String,Integer> notes=new java.util.HashMap<>(counters);notes.keySet().removeIf(kind->!kind.startsWith("note:text")&&!kind.equals(FACE_DOWN));return notes;
  }
  /** Makes this permanent a copy, until it leaves the battlefield. A spell can have its text changed, also for the permanent it becomes. */
  public CardInstance asCopy(UUID definitionId){
