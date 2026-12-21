@@ -641,6 +641,16 @@ class SpecialCardsRulesTest extends CardRulesTest {
     /** The name of a card, wherever it is. */
     private String state(UUID card) { return t.state(1, GameStep.UNTAP).cardDefinitions().get(t.state(1, GameStep.UNTAP).cardInstances().get(card).cardDefinitionId()).name(); }
 
+    /** A spell that divides its damage is only offered when it can be paid for. */
+    @Test
+    void pyrotechnicsIsNotOfferedWithoutMana() {
+        UUID pyrotechnics = hand(t.one, "Pyrotechnics");
+        LegalChoices choices = new LegalChoices(sequencer);
+        GameState rich = rich(main());
+        assertTrue(choices.actions(rich, t.one).stream().anyMatch(action -> action.cardId().equals(pyrotechnics) && action.maximumTargets() == 4));
+        assertTrue(choices.actions(pools(rich, ManaPool.empty(), null), t.one).stream().noneMatch(action -> action.cardId().equals(pyrotechnics)));
+    }
+
     // Helpers
 
     GameState useKey(GameState state, PlayerId player, UUID permanent, String part, UUID target) {

@@ -398,6 +398,9 @@ class NetworkGameTest {
             gameId = null;
             // Every other game is played with automatic passing.
             Map<String, Integer> anna = deck(Set.of("R", "G"), "Mountain", "Forest"), bo = deck(Set.of("W", "B"), "Plains", "Swamp");
+            // Tramplers and blockers, so that damage is divided in most runs.
+            anna.put("War Mammoth", 4);
+            bo.put("Drudge Skeletons", 4);
             if (seed % 2 == 0) start(anna, bo); else startAutomatic(anna, bo);
             Map<String, Set<String>> hands = new HashMap<>();
             for (String player : List.of("anna", "bo")) hands.put(player, new HashSet<>());
@@ -757,18 +760,21 @@ class NetworkGameTest {
     private void follow(Map<String, Set<String>> hands, Set<String> types) {
         hands.forEach((player, hand) -> {
             String you = view(player).get("you").asString();
-            for (JsonNode event : received.get(player).stream().map(message -> message.get("payload").get("events"))
-                    .filter(Objects::nonNull).flatMap(events -> StreamSupport.stream(events.spliterator(), false)).toList()) {
-                types.add(event.get("type").asString());
-                // Shahrazad changes the whole table, so the client starts again from the view.
-                if (Set.of("SUBGAME_BEGAN", "SUBGAME_ENDED").contains(event.get("type").asString())) {
-                    hand.clear();
-                    hand.addAll(ids(view(player).get("hand")));
+            for (JsonNode message : received.get(player)) {
+                JsonNode events = message.get("payload").get("events");
+                if (events == null) continue;
+                for (JsonNode event : events) {
+                    types.add(event.get("type").asString());
+                    // Shahrazad changes the whole table, so the client starts again from the view that came with it.
+                    if (Set.of("SUBGAME_BEGAN", "SUBGAME_ENDED").contains(event.get("type").asString())) {
+                        hand.clear();
+                        hand.addAll(ids(message.get("payload").get("view").get("hand")));
+                    }
+                    if (!event.get("type").asString().equals("CARD_MOVED") || !event.get("playerId").asString().equals(you)) continue;
+                    String card = event.get("cardId").asString();
+                    if (event.get("from").asString().equals("HAND")) assertTrue(hand.remove(card), "Moved from hand twice");
+                    if (event.get("to").asString().equals("HAND")) assertTrue(hand.add(card), "Moved to hand twice");
                 }
-                if (!event.get("type").asString().equals("CARD_MOVED") || !event.get("playerId").asString().equals(you)) continue;
-                String card = event.get("cardId").asString();
-                if (event.get("from").asString().equals("HAND")) assertTrue(hand.remove(card), "Moved from hand twice");
-                if (event.get("to").asString().equals("HAND")) assertTrue(hand.add(card), "Moved to hand twice");
             }
             assertEquals(new HashSet<>(ids(view(player).get("hand"))), hand);
         });

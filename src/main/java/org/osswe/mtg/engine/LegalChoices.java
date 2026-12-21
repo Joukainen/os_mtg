@@ -252,7 +252,7 @@ public final class LegalChoices {
         if (targets.size() < minimum) return Optional.empty();
         List<UUID> first = minimum == 2 ? legalPair(targets, trial) : targets.subList(0, minimum);
         if (first.isEmpty()) return Optional.empty();
-        if (!aura && step.amount().equals("divide_four")) return Optional.of(new Found(targets, null, 1, 4));
+        if (!aura && step.amount().equals("divide_four")) return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, 4));
         if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && any) {
             int most = (int) state.players().values().stream().mapToLong(player -> targets.stream().filter(player.graveyard()::contains).count()).max().orElse(1);
             return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, most));
