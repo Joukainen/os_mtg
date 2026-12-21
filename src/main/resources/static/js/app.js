@@ -568,6 +568,7 @@ function renderDecision(decision, view) {
   }
   continueAttack(decision, view);
   continueToNextPhase(decision, view);
+  payLifeForMana();
 }
 
 /** The parts of a turn that the Next button moves between. */
@@ -772,6 +773,7 @@ function addActionButton(root, label, handler, style = "") {
 
 function renderLegalAction(root, action) {
   const card = findVisibleCard(action.cardId);
+  if (isLifeForMana(action)) { renderLifeForMana(root, action, card); return; }
   const label = action.kind === "PLAY_LAND" ? `Play ${card?.name || "land"}`
     : action.kind === "ADD_MANA" ? `Tap ${card?.name || "source"} for ${action.mana}`
     : action.kind === "USE_ABILITY" ? `Activate ${card?.name || "ability"}${abilityText(action, card)}`
@@ -786,6 +788,46 @@ function renderLegalAction(root, action) {
   if (taps.length) button.title = `Taps ${taps.map(describe).join(", ")}`;
   for (const event of ["mouseenter", "focus"]) button.addEventListener(event, () => showTaps(taps, action.cardId));
   for (const event of ["mouseleave", "blur"]) button.addEventListener(event, () => showTaps([]));
+}
+
+/** Channel: pay 1 life for {C}. Its ability is used again and again, so it gets a slider instead of one click for each mana. */
+function isLifeForMana(action) {
+  return action.kind === "USE_ABILITY" && /^activated:life1::add_mana:C:/.test(action.ability || "");
+}
+
+function renderLifeForMana(root, action, card) {
+  const life = state.view.players[0].life, box = document.createElement("div"), slider = document.createElement("input"), label = document.createElement("label");
+  box.className = "life-for-mana";
+  Object.assign(slider, { type: "range", min: "1", max: String(Math.max(1, life)), value: "1", step: "1" });
+  slider.setAttribute("aria-label", `Life to pay with ${card?.name || "Channel"}`);
+  const button = addActionButton(box, "", () => {
+    state.lifeForMana = { ability: action.ability, cardId: action.cardId, left: Number(slider.value) };
+    payLifeForMana();
+  });
+  const show = () => {
+    const amount = Number(slider.value);
+    label.textContent = `${card?.name || "Channel"}: ${amount} life`;
+    button.textContent = `Pay ${amount} life, add ${amount} colorless`;
+    button.title = amount >= life ? "This would take you to 0 life, and you would lose." : "";
+  };
+  slider.addEventListener("input", show);
+  box.prepend(label, slider);
+  show();
+  root.append(box);
+}
+
+/** Sends one activation at a time. The next one goes when the server has answered, because each needs the newest revision. */
+function payLifeForMana() {
+  const pay = state.lifeForMana, decision = state.view?.decision;
+  if (!pay) return;
+  const action = decision?.kind === "PRIORITY" && (decision.actions || []).find(item => item.cardId === pay.cardId && item.ability === pay.ability);
+  if (!pay.left || !action || state.lifeForManaSent === state.view.revision) {
+    if (!pay.left || !action) state.lifeForMana = null;
+    return;
+  }
+  pay.left--;
+  state.lifeForManaSent = state.view.revision;
+  decide({ action: "USE_ABILITY", cardId: pay.cardId, ability: pay.ability });
 }
 
 /** Marks what would be tapped for an action, and the card that does it, because there can be several with the same name. */
