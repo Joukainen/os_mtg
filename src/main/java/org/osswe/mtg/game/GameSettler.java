@@ -1,5 +1,5 @@
 package org.osswe.mtg.game;
-import java.util.*;import java.util.function.BiFunction;import java.util.function.Function;
+import java.util.*;import java.util.function.BiFunction;import java.util.function.Function;import java.util.function.UnaryOperator;
 /** Repeats layer projection and simultaneous SBA batches before delegating waiting-trigger placement. */
 public final class GameSettler {
  private static final int MAX_ITERATIONS=256;
@@ -12,6 +12,13 @@ public final class GameSettler {
  public GameState settle(GameState initial,Function<GameState,List<ContinuousEffect>> effects,StateBasedActionContext context,
   BiFunction<GameState,CardInstance,CardInstance> destructionReplacement,
   Function<StateBasedAction.LegendRuleChoiceRequired,CardObjectReference> legendChoiceProvider,
+  Function<GameState,GameState> putWaitingTriggersOnStack){
+  return settle(initial,effects,context,destructionReplacement,legendChoiceProvider,UnaryOperator.identity(),putWaitingTriggersOnStack);
+ }
+ /** @param observe called after every batch of state-based actions, so that everything that happened is noticed */
+ public GameState settle(GameState initial,Function<GameState,List<ContinuousEffect>> effects,StateBasedActionContext context,
+  BiFunction<GameState,CardInstance,CardInstance> destructionReplacement,
+  Function<StateBasedAction.LegendRuleChoiceRequired,CardObjectReference> legendChoiceProvider,UnaryOperator<GameState> observe,
   Function<GameState,GameState> putWaitingTriggersOnStack){
   GameState state=initial;if(state.status()!=GameStatus.ACTIVE)return state;StateBasedActionContext pending=context==null?StateBasedActionContext.empty():context;
   for(int i=0;i<MAX_ITERATIONS;i++){
@@ -29,7 +36,7 @@ public final class GameSettler {
      for(CardObjectReference ref:choice.permanents())if(!ref.equals(keep))actions.add(new StateBasedAction.PutPermanentIntoGraveyard(ref,"704.5j"));
     }
    }
-   if(!actions.isEmpty()){state=sbas.apply(state,actions,destructionReplacement);if(state.status()!=GameStatus.ACTIVE)return state;continue;}
+   if(!actions.isEmpty()){state=observe.apply(sbas.apply(state,actions,destructionReplacement,projected));if(state.status()!=GameStatus.ACTIVE)return state;continue;}
    GameState withTriggers=putWaitingTriggersOnStack==null?state:putWaitingTriggersOnStack.apply(state);
    if(withTriggers==null)throw new IllegalStateException("Trigger processor returned null");
    if(withTriggers!=state){state=withTriggers;continue;}

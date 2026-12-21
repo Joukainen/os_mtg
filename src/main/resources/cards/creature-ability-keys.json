@@ -139,7 +139,8 @@
     "name": "Ornithopter",
     "oracleText": "Flying",
     "abilities": [
-      "flying"
+      "flying",
+      "originally_antiquities"
     ]
   },
   {
@@ -147,14 +148,16 @@
     "oracleText": "Defender (This creature can't attack.)\nFirst strike",
     "abilities": [
       "defender",
-      "first_strike"
+      "first_strike",
+      "originally_antiquities"
     ]
   },
   {
     "name": "Yotian Soldier",
     "oracleText": "Vigilance",
     "abilities": [
-      "vigilance"
+      "vigilance",
+      "originally_antiquities"
     ]
   },
   {
@@ -242,6 +245,2591 @@
     "abilities": [
       "flying",
       "vigilance"
+    ]
+  },
+  {
+    "name": "Abomination",
+    "oracleText": "Whenever this creature blocks or becomes blocked by a green or white creature, destroy that creature at end of combat.",
+    "abilities": [
+      "when:fights this > creature green|creature white::later:end_of_combat:destroy::@event"
+    ]
+  },
+  {
+    "name": "Abu Ja'far",
+    "oracleText": "When this creature dies, destroy all creatures blocking or blocked by it. They can't be regenerated.",
+    "abilities": [
+      "when:dies this::bury_all::creature fought_this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Adun Oakenshield",
+    "oracleText": "{B}{R}{G}, {T}: Return target creature card from your graveyard to your hand.",
+    "abilities": [
+      "activated:{B}{R}{G}_tap::return_to_hand::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Aerathi Berserker",
+    "oracleText": "Rampage 3 (Whenever this creature becomes blocked, it gets +3/+3 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "rampage_3"
+    ]
+  },
+  {
+    "name": "Aisling Leprechaun",
+    "oracleText": "Whenever this creature blocks or becomes blocked by a creature, that creature becomes green. (This effect lasts indefinitely.)",
+    "abilities": [
+      "when:fights this > creature::lasting:forever color=G:@event"
+    ]
+  },
+  {
+    "name": "Akron Legionnaire",
+    "oracleText": "Except for creatures named Akron Legionnaire and artifact creatures, creatures you control can't attack.",
+    "abilities": [
+      "cannot_attack=creature nonartifact nonname=Akron_Legionnaire you_control"
+    ]
+  },
+  {
+    "name": "Aladdin",
+    "oracleText": "{1}{R}{R}, {T}: Gain control of target artifact for as long as you control this creature.",
+    "abilities": [
+      "activated:{1}{R}{R}_tap::gain_control:source:artifact",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Ali Baba",
+    "oracleText": "{R}: Tap target Wall.",
+    "abilities": [
+      "activated:{R}::tap::wall",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Ali from Cairo",
+    "oracleText": "Damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+    "abilities": [
+      "damage_leaves_one_life",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Amrou Kithkin",
+    "oracleText": "This creature can't be blocked by creatures with power 3 or greater.",
+    "abilities": [
+      "not_blocked_by=creature power>=3"
+    ]
+  },
+  {
+    "name": "Angry Mob",
+    "oracleText": "Trample\nDuring your turn, Angry Mob's power and toughness are each equal to 2 plus the number of Swamps your opponents control. During turns other than yours, Angry Mob's power and toughness are each 2.",
+    "abilities": [
+      "trample",
+      "static:your_turn:size=2+count=swamp opponent_controls/2+count=swamp opponent_controls:@this",
+      "static:!your_turn:size=2/2:@this"
+    ]
+  },
+  {
+    "name": "Angus Mackenzie",
+    "oracleText": "{G}{W}{U}, {T}: Prevent all combat damage that would be dealt this turn. Activate only before the combat damage step.",
+    "abilities": [
+      "activated:{G}{W}{U}_tap:before_combat_damage:prevent_all_combat_damage::"
+    ]
+  },
+  {
+    "name": "Apprentice Wizard",
+    "oracleText": "{U}, {T}: Add {C}{C}{C}.",
+    "abilities": [
+      "activated:{U}_tap::add_mana:CCC:"
+    ]
+  },
+  {
+    "name": "Arcades Sabboth",
+    "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice Arcades Sabboth unless you pay {G}{W}{U}.\nEach untapped creature you control gets +0/+2 as long as it's not attacking.\n{W}: Arcades Sabboth gets +0/+1 until end of turn.",
+    "abilities": [
+      "flying",
+      "upkeep_pay_or_sacrifice:{G}{W}{U}",
+      "all_pt:+0/+2:creature untapped nonattacking you_control",
+      "activated:{W}::until_end_of_turn:+0/+1:"
+    ]
+  },
+  {
+    "name": "Argivian Archaeologist",
+    "oracleText": "{W}{W}, {T}: Return target artifact card from your graveyard to your hand.",
+    "abilities": [
+      "activated:{W}{W}_tap::return_to_hand::card_in_your_graveyard artifact",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Argivian Blacksmith",
+    "oracleText": "{T}: Prevent the next 2 damage that would be dealt to target artifact creature this turn.",
+    "abilities": [
+      "activated:tap::prevent_damage:2:creature artifact",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Argothian Pixies",
+    "oracleText": "This creature can't be blocked by artifact creatures.\nPrevent all damage that would be dealt to this creature by artifact creatures.",
+    "abilities": [
+      "not_blocked_by=creature artifact",
+      "no_damage_from=creature artifact",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Argothian Treefolk",
+    "oracleText": "Prevent all damage that would be dealt to this creature by artifact sources.",
+    "abilities": [
+      "no_damage_from=artifact",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Atog",
+    "oracleText": "Sacrifice an artifact: This creature gets +2/+2 until end of turn.",
+    "abilities": [
+      "activated:sac(artifact)::until_end_of_turn:+2/+2:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Axelrod Gunnarson",
+    "oracleText": "Trample\nWhenever a creature dealt damage by Axelrod Gunnarson this turn dies, you gain 1 life and Axelrod Gunnarson deals 1 damage to target player or planeswalker.",
+    "abilities": [
+      "trample",
+      "when:dies creature damaged_by_this::gain_life:1:&damage:1:player"
+    ]
+  },
+  {
+    "name": "Ayesha Tanaka",
+    "oracleText": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)\n{T}: Counter target activated ability from an artifact source unless that ability's controller pays {W}. (Mana abilities can't be targeted.)",
+    "abilities": [
+      "banding",
+      "activated:tap::pay:{W}:@controller&[no]counter::ability artifact"
+    ]
+  },
+  {
+    "name": "Azure Drake",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Ball Lightning",
+    "oracleText": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nHaste (This creature can attack and {T} as soon as it comes under your control.)\nAt the beginning of the end step, sacrifice this creature.",
+    "abilities": [
+      "trample",
+      "haste",
+      "when:end_step each::sacrifice::@this"
+    ]
+  },
+  {
+    "name": "Banshee",
+    "oracleText": "{X}, {T}: This creature deals half X damage, rounded down, to any target, and half X damage, rounded up, to you.",
+    "abilities": [
+      "activated:{X}_tap::damage_and_you:X%2/X%2up:any"
+    ]
+  },
+  {
+    "name": "Bartel Runeaxe",
+    "oracleText": "Vigilance\nBartel Runeaxe can't be the target of Aura spells.",
+    "abilities": [
+      "vigilance",
+      "no_aura_targets"
+    ]
+  },
+  {
+    "name": "Battering Ram",
+    "oracleText": "At the beginning of combat on your turn, this creature gains banding until end of combat. (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's blocking.)\nWhenever this creature becomes blocked by a Wall, destroy that Wall at end of combat.",
+    "abilities": [
+      "when:combat you::lasting:combat banding:@this",
+      "when:blocks wall > this::later:end_of_combat:destroy::@chosen",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Beasts of Bogardan",
+    "oracleText": "Protection from red\nThis creature gets +1/+1 as long as an opponent controls a nontoken white permanent.",
+    "abilities": [
+      "protection_R",
+      "pt_while:+1/+1:permanent nontoken white opponent_controls"
+    ]
+  },
+  {
+    "name": "Benalish Hero",
+    "oracleText": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "banding"
+    ]
+  },
+  {
+    "name": "Bird Maiden",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Birds of Paradise",
+    "oracleText": "Flying\n{T}: Add one mana of any color.",
+    "abilities": [
+      "flying",
+      "mana_tap:W|U|B|R|G"
+    ]
+  },
+  {
+    "name": "Black Knight",
+    "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from white (This creature can't be blocked, targeted, dealt damage, or enchanted by anything white.)",
+    "abilities": [
+      "first_strike",
+      "protection_W"
+    ]
+  },
+  {
+    "name": "Blazing Effigy",
+    "oracleText": "When this creature dies, it deals X damage to target creature, where X is 3 plus the amount of damage dealt to this creature this turn by other sources named Blazing Effigy.",
+    "abilities": [
+      "when:dies this::damage:3+damage_from=name=Blazing_Effigy another:creature"
+    ]
+  },
+  {
+    "name": "Bog Rats",
+    "oracleText": "This creature can't be blocked by Walls.",
+    "abilities": [
+      "not_blocked_by=wall"
+    ]
+  },
+  {
+    "name": "Bog Wraith",
+    "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)",
+    "abilities": [
+      "landwalk_swamp"
+    ]
+  },
+  {
+    "name": "Boris Devilboon",
+    "oracleText": "{2}{B}{R}, {T}: Create a 1/1 black and red Demon creature token named Minor Demon.",
+    "abilities": [
+      "activated:{2}{B}{R}_tap::create_token:Minor Demon:"
+    ]
+  },
+  {
+    "name": "Brass Man",
+    "oracleText": "This creature doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {1}. If you do, untap this creature.",
+    "abilities": [
+      "stays_tapped",
+      "when:upkeep you::pay:{1}:&[yes]untap::@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Brine Hag",
+    "oracleText": "When this creature dies, the base power and toughness of each creature that dealt damage to it this turn become 0/2. (This effect lasts indefinitely.)",
+    "abilities": [
+      "when:dies this::lasting:forever =0/2:@all creature damaged_this"
+    ]
+  },
+  {
+    "name": "Bronze Horse",
+    "oracleText": "Trample\nAs long as you control another creature, prevent all damage that would be dealt to this creature by spells that target it.",
+    "abilities": [
+      "trample",
+      "ignores_targeting_spells"
+    ]
+  },
+  {
+    "name": "Brothers of Fire",
+    "oracleText": "{1}{R}{R}: This creature deals 1 damage to any target and 1 damage to you.",
+    "abilities": [
+      "activated:{1}{R}{R}::damage_and_you:1/1:any"
+    ]
+  },
+  {
+    "name": "Camel",
+    "oracleText": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)\nAs long as this creature is attacking, prevent all damage Deserts would deal to this creature and to creatures banded with this creature.",
+    "abilities": [
+      "banding",
+      "band_ignores_deserts",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Carnivorous Plant",
+    "oracleText": "Defender",
+    "abilities": [
+      "defender"
+    ]
+  },
+  {
+    "name": "Carrion Ants",
+    "oracleText": "{1}: This creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:1::until_end_of_turn:+1/+1:"
+    ]
+  },
+  {
+    "name": "Cat Warriors",
+    "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)",
+    "abilities": [
+      "landwalk_forest"
+    ]
+  },
+  {
+    "name": "Cave People",
+    "oracleText": "Whenever this creature attacks, it gets +1/-2 until end of turn.\n{1}{R}{R}, {T}: Target creature gains mountainwalk until end of turn. (It can't be blocked as long as defending player controls a Mountain.)",
+    "abilities": [
+      "when:attacks this::until_end_of_turn:+1/-2:@this",
+      "activated:{1}{R}{R}_tap::until_end_of_turn:landwalk_mountain:creature"
+    ]
+  },
+  {
+    "name": "Chromium",
+    "oracleText": "Flying\nRampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)\nAt the beginning of your upkeep, sacrifice Chromium unless you pay {W}{U}{B}.",
+    "abilities": [
+      "flying",
+      "rampage_2",
+      "upkeep_pay_or_sacrifice:{W}{U}{B}"
+    ]
+  },
+  {
+    "name": "Citanul Druid",
+    "oracleText": "Whenever an opponent casts an artifact spell, put a +1/+1 counter on this creature.",
+    "abilities": [
+      "when:cast artifact opponent_controls::add_counters:1 +1/+1:@this",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Clay Statue",
+    "oracleText": "{2}: Regenerate this creature.",
+    "abilities": [
+      "activated:2::regenerate::",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Clergy of the Holy Nimbus",
+    "oracleText": "If this creature would be destroyed, regenerate it.\n{1}: This creature can't be regenerated this turn. Only your opponents may activate this ability.",
+    "abilities": [
+      "always_regenerates",
+      "activated:1:opponents_only:forbid_regeneration::"
+    ]
+  },
+  {
+    "name": "Clockwork Avian",
+    "oracleText": "Flying\nThis creature enters with four +1/+0 counters on it.\nAt end of combat, if this creature attacked or blocked this combat, remove a +1/+0 counter from it.\n{X}, {T}: Put up to X +1/+0 counters on this creature. This ability can't cause the total number of +1/+0 counters on this creature to be greater than four. Activate only during your upkeep.",
+    "abilities": [
+      "flying",
+      "enters_with:4 +1/+0",
+      "when:end_of_combat each:this=attacked_this_turn|blocked_this_turn:remove_counters:1 +1/+0:@this",
+      "activated:{X}_tap:your_upkeep:add_counters:X +1/+0 max=4:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Clockwork Beast",
+    "oracleText": "This creature enters with seven +1/+0 counters on it.\nAt end of combat, if this creature attacked or blocked this combat, remove a +1/+0 counter from it.\n{X}, {T}: Put up to X +1/+0 counters on this creature. This ability can't cause the total number of +1/+0 counters on this creature to be greater than seven. Activate only during your upkeep.",
+    "abilities": [
+      "enters_with:7 +1/+0",
+      "when:end_of_combat each:this=attacked_this_turn|blocked_this_turn:remove_counters:1 +1/+0:@this",
+      "activated:{X}_tap:your_upkeep:add_counters:X +1/+0 max=7:"
+    ]
+  },
+  {
+    "name": "Clone",
+    "oracleText": "You may have this creature enter as a copy of any creature on the battlefield.",
+    "abilities": [
+      "enters_as_copy_of_creature"
+    ]
+  },
+  {
+    "name": "Coal Golem",
+    "oracleText": "{3}, Sacrifice this creature: Add {R}{R}{R}.",
+    "abilities": [
+      "activated:3_sacrifice::add_mana:RRR:"
+    ]
+  },
+  {
+    "name": "Cockatrice",
+    "oracleText": "Flying\nWhenever this creature blocks or becomes blocked by a non-Wall creature, destroy that creature at end of combat.",
+    "abilities": [
+      "flying",
+      "when:fights this > creature nonwall::later:end_of_combat:destroy::@event"
+    ]
+  },
+  {
+    "name": "Colossus of Sardia",
+    "oracleText": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nThis creature doesn't untap during your untap step.\n{9}: Untap this creature. Activate only during your upkeep.",
+    "abilities": [
+      "trample",
+      "stays_tapped",
+      "activated:9:your_upkeep:untap::",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Cosmic Horror",
+    "oracleText": "First strike\nAt the beginning of your upkeep, destroy this creature unless you pay {3}{B}{B}{B}. If this creature is destroyed this way, it deals 7 damage to you.",
+    "abilities": [
+      "first_strike",
+      "when:upkeep you::[present]pay:{3}{B}{B}{B}:&[no]destroy::@this&[no,destroyed>0]damage:7:@you"
+    ]
+  },
+  {
+    "name": "Craw Giant",
+    "oracleText": "Trample\nRampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "trample",
+      "rampage_2"
+    ]
+  },
+  {
+    "name": "Crimson Kobolds",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Crimson Manticore",
+    "oracleText": "Flying\n{R}, {T}: This creature deals 1 damage to target attacking or blocking creature.",
+    "abilities": [
+      "flying",
+      "activated:{R}_tap::damage:1:creature attacking|creature blocking"
+    ]
+  },
+  {
+    "name": "Crookshank Kobolds",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Cuombajj Witches",
+    "oracleText": "{T}: This creature deals 1 damage to any target and 1 damage to any target of an opponent's choice.",
+    "abilities": [
+      "activated:tap::damage:1:any&choose:1:@opponent any&damage:1:@chosen",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Cyclopean Mummy",
+    "oracleText": "When this creature dies, exile it.",
+    "abilities": [
+      "when:dies this::exile::@this_card"
+    ]
+  },
+  {
+    "name": "D'Avenant Archer",
+    "oracleText": "{T}: This creature deals 1 damage to target attacking or blocking creature.",
+    "abilities": [
+      "activated:tap::damage:1:creature attacking|creature blocking"
+    ]
+  },
+  {
+    "name": "Dakkon Blackblade",
+    "oracleText": "Dakkon Blackblade's power and toughness are each equal to the number of lands you control.",
+    "abilities": [
+      "count_pt:n/n:land you_control"
+    ]
+  },
+  {
+    "name": "Dancing Scimitar",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
+    "abilities": [
+      "flying",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Dandân",
+    "oracleText": "This creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.",
+    "abilities": [
+      "attack_needs=island",
+      "sacrifice_without:island",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Demonic Hordes",
+    "oracleText": "{T}: Destroy target land.\nAt the beginning of your upkeep, unless you pay {B}{B}{B}, tap this creature and sacrifice a land of an opponent's choice.",
+    "abilities": [
+      "activated:tap::destroy::land",
+      "when:upkeep you::[present]pay:{B}{B}{B}:&[no]tap::@this&[no]choose:1:@opponent land opponent_controls&sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Desert Nomads",
+    "oracleText": "Desertwalk\nPrevent all damage that would be dealt to this creature by Deserts.",
+    "abilities": [
+      "landwalk_desert",
+      "no_damage_from=desert",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Devouring Deep",
+    "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)",
+    "abilities": [
+      "landwalk_island"
+    ]
+  },
+  {
+    "name": "Diabolic Machine",
+    "oracleText": "{3}: Regenerate this creature.",
+    "abilities": [
+      "activated:3::regenerate::"
+    ]
+  },
+  {
+    "name": "Dragon Engine",
+    "oracleText": "{2}: This creature gets +1/+0 until end of turn.",
+    "abilities": [
+      "activated:2::until_end_of_turn:+1/+0:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Dragon Whelp",
+    "oracleText": "Flying\n{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.",
+    "abilities": [
+      "flying",
+      "activated:{R}::until_end_of_turn:+1/+0:&[uses>3]later:end_step:sacrifice::@this"
+    ]
+  },
+  {
+    "name": "Drowned",
+    "oracleText": "{B}: Regenerate this creature.",
+    "abilities": [
+      "activated:{B}::regenerate::"
+    ]
+  },
+  {
+    "name": "Drudge Skeletons",
+    "oracleText": "{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "abilities": [
+      "activated:{B}::regenerate::"
+    ]
+  },
+  {
+    "name": "Dwarven Demolition Team",
+    "oracleText": "{T}: Destroy target Wall.",
+    "abilities": [
+      "activated:tap::destroy::wall"
+    ]
+  },
+  {
+    "name": "Dwarven Warriors",
+    "oracleText": "{T}: Target creature with power 2 or less can't be blocked this turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:unblockable:creature power<=2"
+    ]
+  },
+  {
+    "name": "Dwarven Weaponsmith",
+    "oracleText": "{T}, Sacrifice an artifact: Put a +1/+1 counter on target creature. Activate only during your upkeep.",
+    "abilities": [
+      "activated:tap_sac(artifact):your_upkeep:add_counters:1 +1/+1:creature",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Eater of the Dead",
+    "oracleText": "{0}: If this creature is tapped, exile target creature card from a graveyard and untap this creature.",
+    "abilities": [
+      "activated:0::[this=tapped]exile::card_in_graveyard creature&[this=tapped]untap::@this"
+    ]
+  },
+  {
+    "name": "El-Hajjâj",
+    "oracleText": "Whenever this creature deals damage, you gain that much life.",
+    "abilities": [
+      "when:damages this > anything::gain_life:amount:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Elder Land Wurm",
+    "oracleText": "Defender, trample\nWhen this creature blocks, it loses defender.",
+    "abilities": [
+      "defender",
+      "trample",
+      "when:blocks this > creature::lasting:forever -defender:@this"
+    ]
+  },
+  {
+    "name": "Elder Spawn",
+    "oracleText": "At the beginning of your upkeep, unless you sacrifice an Island, sacrifice this creature and it deals 6 damage to you.\nThis creature can't be blocked by red creatures.",
+    "abilities": [
+      "not_blocked_by=creature red",
+      "when:upkeep you::choose:0-1:island you_control&sacrifice::@chosen&[chosen<1]sacrifice::@this&[chosen<1]damage:6:@you"
+    ]
+  },
+  {
+    "name": "Electric Eel",
+    "oracleText": "When this creature enters, it deals 1 damage to you.\n{R}{R}: This creature gets +2/+0 until end of turn and deals 1 damage to you.",
+    "abilities": [
+      "when:enters this::damage:1:@you",
+      "activated:{R}{R}::until_end_of_turn:+2/+0:&damage:1:@you"
+    ]
+  },
+  {
+    "name": "Elven Riders",
+    "oracleText": "This creature can't be blocked except by Walls and/or creatures with flying.",
+    "abilities": [
+      "blocked_only_by=wall|creature flying"
+    ]
+  },
+  {
+    "name": "Elves of Deep Shadow",
+    "oracleText": "{T}: Add {B}. This creature deals 1 damage to you.",
+    "abilities": [
+      "mana_tap_hurts:B:1"
+    ]
+  },
+  {
+    "name": "Elvish Archers",
+    "oracleText": "First strike",
+    "abilities": [
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Emerald Dragonfly",
+    "oracleText": "Flying\n{G}{G}: This creature gains first strike until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:{G}{G}::until_end_of_turn:first_strike:"
+    ]
+  },
+  {
+    "name": "Enchanted Being",
+    "oracleText": "Prevent all combat damage that would be dealt to this creature by enchanted creatures.",
+    "abilities": [
+      "no_combat_damage_from=creature enchanted"
+    ]
+  },
+  {
+    "name": "Erg Raiders",
+    "oracleText": "At the beginning of your end step, if this creature didn't attack this turn, it deals 2 damage to you unless it came under your control this turn.",
+    "abilities": [
+      "when:end_step you:this=nonattacked_this_turn since_turn_began:damage:2:@you",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Erhnam Djinn",
+    "oracleText": "At the beginning of your upkeep, target non-Wall creature an opponent controls gains forestwalk until your next upkeep. (It can't be blocked as long as defending player controls a Forest.)",
+    "abilities": [
+      "when:upkeep you::lasting:upkeep landwalk_forest:creature nonwall opponent_controls",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Evil Eye of Orms-by-Gore",
+    "oracleText": "Non-Eye creatures you control can't attack.\nThis creature can't be blocked except by Walls.",
+    "abilities": [
+      "cannot_attack=creature noneye you_control",
+      "blocked_only_by=wall"
+    ]
+  },
+  {
+    "name": "Exorcist",
+    "oracleText": "{1}{W}, {T}: Destroy target black creature.",
+    "abilities": [
+      "activated:{1}{W}_tap::destroy::creature black"
+    ]
+  },
+  {
+    "name": "Fallen Angel",
+    "oracleText": "Flying\nSacrifice a creature: This creature gets +2/+1 until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:sac(creature)::until_end_of_turn:+2/+1:"
+    ]
+  },
+  {
+    "name": "Fire Drake",
+    "oracleText": "Flying\n{R}: This creature gets +1/+0 until end of turn. Activate only once each turn.",
+    "abilities": [
+      "flying",
+      "activated:{R}:once:until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Fire Sprites",
+    "oracleText": "Flying\n{G}, {T}: Add {R}.",
+    "abilities": [
+      "flying",
+      "activated:{G}_tap::add_mana:R:"
+    ]
+  },
+  {
+    "name": "Firestorm Phoenix",
+    "oracleText": "Flying\nIf this creature would die, return it to its owner's hand instead. Until that player's next turn, that player plays with that card revealed in their hand and can't play it.",
+    "abilities": [
+      "flying",
+      "returns_to_hand_if_dies",
+      "locked_in_hand"
+    ]
+  },
+  {
+    "name": "Floral Spuzzem",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may destroy target artifact defending player controls. If you do, this creature assigns no combat damage this turn.",
+    "abilities": [
+      "when:unblocked this::may::&[yes]destroy::artifact opponent_controls&[yes]prevent_combat_damage_by::@this"
+    ]
+  },
+  {
+    "name": "Flying Men",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Force of Nature",
+    "oracleText": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nAt the beginning of your upkeep, this creature deals 8 damage to you unless you pay {G}{G}{G}{G}.",
+    "abilities": [
+      "trample",
+      "when:upkeep you::pay:{G}{G}{G}{G}:&[no]damage:8:@you"
+    ]
+  },
+  {
+    "name": "Frankenstein's Monster",
+    "oracleText": "As this creature enters, exile X creature cards from your graveyard. If you can't, put this creature into its owner's graveyard instead of onto the battlefield. For each creature card exiled this way, this creature enters with a +2/+0, +1/+1, or +0/+2 counter on it.",
+    "abilities": [
+      "as_enters:remember:0:able&[grave=creature>=X]remember:1:able&[able<1]unique:bury_this:&[able>0]choose_graveyard:X:creature&[able>0]exile::@chosen&[able>0]choose_number:X +2/+0 counters:&[able>0]add_counters:number +2/+0:@this&[able>0]remember:X-number:left&[able>0]choose_number:left +1/+1 counters:&[able>0]add_counters:number +1/+1:@this&[able>0]add_counters:left-number +0/+2:@this"
+    ]
+  },
+  {
+    "name": "Frost Giant",
+    "oracleText": "Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "rampage_2"
+    ]
+  },
+  {
+    "name": "Frozen Shade",
+    "oracleText": "{B}: This creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:{B}::until_end_of_turn:+1/+1:"
+    ]
+  },
+  {
+    "name": "Fungusaur",
+    "oracleText": "Whenever this creature is dealt damage, put a +1/+1 counter on it.",
+    "abilities": [
+      "when:damages anything > this::add_counters:1 +1/+1:@this"
+    ]
+  },
+  {
+    "name": "Gabriel Angelfire",
+    "oracleText": "At the beginning of your upkeep, choose flying, first strike, trample, or rampage 3. Gabriel Angelfire gains that ability until your next upkeep. (Whenever a creature with rampage 3 becomes blocked, it gets +3/+3 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "when:upkeep you::choose_option:flying|first strike|trample|rampage 3:&lasting:upkeep <flying|first_strike|trample|rampage_3>:@this"
+    ]
+  },
+  {
+    "name": "Gaea's Avenger",
+    "oracleText": "Gaea's Avenger's power and toughness are each equal to 1 plus the number of artifacts your opponents control.",
+    "abilities": [
+      "count_pt:1+n/1+n:artifact opponent_controls",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Gaea's Liege",
+    "oracleText": "As long as Gaea's Liege isn't attacking, its power and toughness are each equal to the number of Forests you control. As long as Gaea's Liege is attacking, its power and toughness are each equal to the number of Forests defending player controls.\n{T}: Target land becomes a Forest until this creature leaves the battlefield.",
+    "abilities": [
+      "static:this=nonattacking:size=count=forest you_control/count=forest you_control:@this",
+      "static:this=attacking:size=count=forest opponent_controls/count=forest opponent_controls:@this",
+      "activated:tap::lasting:source land=Forest:land"
+    ]
+  },
+  {
+    "name": "Ghazbán Ogre",
+    "oracleText": "At the beginning of your upkeep, if a player has more life than each other player, the player with the most life gains control of this creature.",
+    "abilities": [
+      "when:upkeep you::[opponent_life>life]give_control::@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Ghost Ship",
+    "oracleText": "Flying\n{U}{U}{U}: Regenerate this creature.",
+    "abilities": [
+      "flying",
+      "activated:{U}{U}{U}::regenerate::"
+    ]
+  },
+  {
+    "name": "Ghosts of the Damned",
+    "oracleText": "{T}: Target creature gets -1/-0 until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:-1/-0:creature"
+    ]
+  },
+  {
+    "name": "Giant Shark",
+    "oracleText": "This creature can't attack unless defending player controls an Island.\nWhenever this creature blocks or becomes blocked by a creature that has been dealt damage this turn, this creature gets +2/+0 and gains trample until end of turn.\nWhen you control no Islands, sacrifice this creature.",
+    "abilities": [
+      "attack_needs=island",
+      "sacrifice_without:island",
+      "when:fights this > creature damaged_this_turn::until_end_of_turn:+2/+0;trample:@this"
+    ]
+  },
+  {
+    "name": "Giant Slug",
+    "oracleText": "{5}: At the beginning of your next upkeep, choose a basic land type. This creature gains landwalk of the chosen type until the end of that turn. (It can't be blocked as long as defending player controls a land of that type.)",
+    "abilities": [
+      "activated:5::later:upkeep:choose_option:plains|island|swamp|mountain|forest:+++until_end_of_turn:landwalk_<plains|island|swamp|mountain|forest>:@this"
+    ]
+  },
+  {
+    "name": "Giant Tortoise",
+    "oracleText": "This creature gets +0/+3 as long as it's untapped.",
+    "abilities": [
+      "pt_while:+0/+3:this untapped",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Giant Turtle",
+    "oracleText": "This creature can't attack if it attacked during your last turn.",
+    "abilities": [
+      "static:this=attacked_last_turn:cannot_attack:@this"
+    ]
+  },
+  {
+    "name": "Goblin Artisans",
+    "oracleText": "{T}: Flip a coin. If you win the flip, draw a card. If you lose the flip, counter target artifact spell you control that isn't the target of an ability from another creature named Goblin Artisans.",
+    "abilities": [
+      "activated:tap::flip_coin::&[yes]draw:1:&[no]counter::spell artifact you_control not_targeted_by_namesakes",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Goblin Balloon Brigade",
+    "oracleText": "{R}: This creature gains flying until end of turn.",
+    "abilities": [
+      "activated:{R}::until_end_of_turn:flying:"
+    ]
+  },
+  {
+    "name": "Goblin Digging Team",
+    "oracleText": "{T}, Sacrifice this creature: Destroy target Wall.",
+    "abilities": [
+      "activated:tap_sacrifice::destroy::wall"
+    ]
+  },
+  {
+    "name": "Goblin King",
+    "oracleText": "Other Goblins get +1/+1 and have mountainwalk.",
+    "abilities": [
+      "all_pt:+1/+1:goblin another",
+      "all_ability:landwalk_mountain:goblin another"
+    ]
+  },
+  {
+    "name": "Goblin Rock Sled",
+    "oracleText": "Trample\nThis creature doesn't untap during your untap step if it attacked during your last turn.\nThis creature can't attack unless defending player controls a Mountain.",
+    "abilities": [
+      "trample",
+      "attack_needs=mountain",
+      "static:this=attacked_last_turn:stays_tapped:@this"
+    ]
+  },
+  {
+    "name": "Goblin Wizard",
+    "oracleText": "{T}: You may put a Goblin permanent card from your hand onto the battlefield.\n{R}: Target Goblin gains protection from white until end of turn.",
+    "abilities": [
+      "activated:tap::choose_hand:0-1:goblin&put_onto_battlefield::@chosen",
+      "activated:{R}::until_end_of_turn:protection_W:goblin"
+    ]
+  },
+  {
+    "name": "Goblins of the Flarg",
+    "oracleText": "Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)\nWhen you control a Dwarf, sacrifice this creature.",
+    "abilities": [
+      "landwalk_mountain",
+      "sacrifice_with:dwarf"
+    ]
+  },
+  {
+    "name": "Gosta Dirk",
+    "oracleText": "First strike\nCreatures with islandwalk can be blocked as though they didn't have islandwalk.",
+    "abilities": [
+      "first_strike",
+      "landwalk_can_be_blocked_island"
+    ]
+  },
+  {
+    "name": "Granite Gargoyle",
+    "oracleText": "Flying\n{R}: This creature gets +0/+1 until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:{R}::until_end_of_turn:+0/+1:"
+    ]
+  },
+  {
+    "name": "Grapeshot Catapult",
+    "oracleText": "{T}: This creature deals 1 damage to target creature with flying.",
+    "abilities": [
+      "activated:tap::damage:1:creature flying",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Grave Robbers",
+    "oracleText": "{B}, {T}: Exile target artifact card from a graveyard. You gain 2 life.",
+    "abilities": [
+      "activated:{B}_tap::exile::card_in_graveyard artifact&gain_life:2:"
+    ]
+  },
+  {
+    "name": "Guardian Beast",
+    "oracleText": "As long as this creature is untapped, noncreature artifacts you control can't be enchanted, they have indestructible, and other players can't gain control of them. This effect doesn't remove Auras already attached to those artifacts.",
+    "abilities": [
+      "static:this=untapped:cannot_be_enchanted;indestructible;cannot_be_stolen:artifact noncreature you_control",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Gwendlyn Di Corci",
+    "oracleText": "{T}: Target player discards a card at random. Activate only during your turn.",
+    "abilities": [
+      "activated:tap:your_turn:discard_at_random:1:player"
+    ]
+  },
+  {
+    "name": "Halfdane",
+    "oracleText": "At the beginning of your upkeep, Halfdane's base power and toughness become equal to the power and toughness of target creature other than Halfdane until the end of your next upkeep.",
+    "abilities": [
+      "when:upkeep you::target::creature another&remember:power:p&remember:toughness:q&lasting:next_upkeep_end =p/q:@this"
+    ]
+  },
+  {
+    "name": "Hasran Ogress",
+    "oracleText": "Whenever this creature attacks, it deals 3 damage to you unless you pay {2}.",
+    "abilities": [
+      "when:attacks this::pay:{2}:&[no]damage:3:@you",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Hazezon Tamar",
+    "oracleText": "When Hazezon enters, create X 1/1 Sand Warrior creature tokens that are red, green, and white at the beginning of your next upkeep, where X is the number of lands you control at that time.\nWhen Hazezon leaves the battlefield, exile all Sand Warriors.",
+    "abilities": [
+      "when:enters this::later:upkeep:remember:count=land you_control:lands+++create_token:lands Sand Warrior:",
+      "when:leaves this::exile::@all sand warrior"
+    ]
+  },
+  {
+    "name": "Headless Horseman",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Hell's Caretaker",
+    "oracleText": "{T}, Sacrifice a creature: Return target creature card from your graveyard to the battlefield. Activate only during your upkeep.",
+    "abilities": [
+      "activated:tap_sac(creature):your_upkeep:put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Hornet Cobra",
+    "oracleText": "First strike",
+    "abilities": [
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Hunding Gjornersen",
+    "oracleText": "Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "rampage_1"
+    ]
+  },
+  {
+    "name": "Hurloon Minotaur",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Hurr Jackal",
+    "oracleText": "{T}: Target creature can't be regenerated this turn.",
+    "abilities": [
+      "activated:tap::forbid_regeneration::creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Hyperion Blacksmith",
+    "oracleText": "{T}: You may tap or untap target artifact an opponent controls.",
+    "abilities": [
+      "activated:tap::tap_or_untap::artifact opponent_controls"
+    ]
+  },
+  {
+    "name": "Hypnotic Specter",
+    "oracleText": "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random.",
+    "abilities": [
+      "flying",
+      "when:damages this > opponent::discard_at_random:1:@that_player"
+    ]
+  },
+  {
+    "name": "Ichneumon Druid",
+    "oracleText": "Whenever an opponent casts an instant spell other than the first instant spell that player casts each turn, this creature deals 4 damage to that player.",
+    "abilities": [
+      "when:cast instant opponent_controls:~fact=cast_instant>0:damage:4:@that_player"
+    ]
+  },
+  {
+    "name": "Ifh-Bíff Efreet",
+    "oracleText": "Flying\n{G}: This creature deals 1 damage to each creature with flying and each player. Any player may activate this ability.",
+    "abilities": [
+      "flying",
+      "activated:{G}:any_player:damage_all_and_players:1:creature flying",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Infernal Medusa",
+    "oracleText": "Whenever this creature blocks a creature, destroy that creature at end of combat.\nWhenever this creature becomes blocked by a non-Wall creature, destroy that creature at end of combat.",
+    "abilities": [
+      "when:blocks this > creature::later:end_of_combat:destroy::@event",
+      "when:fights this > creature nonwall blocking_this::later:end_of_combat:destroy::@event"
+    ]
+  },
+  {
+    "name": "Ironclaw Orcs",
+    "oracleText": "This creature can't block creatures with power 2 or greater.",
+    "abilities": [
+      "cannot_block=creature power>=2"
+    ]
+  },
+  {
+    "name": "Ironroot Treefolk",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Island Fish Jasconius",
+    "oracleText": "This creature doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {U}{U}{U}. If you do, untap this creature.\nThis creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.",
+    "abilities": [
+      "stays_tapped",
+      "when:upkeep you::pay:{U}{U}{U}:&[yes]untap::@this",
+      "attack_needs=island",
+      "sacrifice_without:island",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Ivory Guardians",
+    "oracleText": "Protection from red\nCreatures named Ivory Guardians get +1/+1 as long as an opponent controls a nontoken red permanent.",
+    "abilities": [
+      "protection_R",
+      "static:any=permanent red nontoken opponent_controls:+1/+1:creature name=Ivory_Guardians"
+    ]
+  },
+  {
+    "name": "Jacques le Vert",
+    "oracleText": "Green creatures you control get +0/+2.",
+    "abilities": [
+      "all_pt:+0/+2:creature green you_control"
+    ]
+  },
+  {
+    "name": "Jedit Ojanen",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Johan",
+    "oracleText": "At the beginning of combat on your turn, you may have Johan gain \"Johan can't attack\" until end of combat. If you do, attacking doesn't cause creatures you control to tap this combat if Johan is untapped.",
+    "abilities": [
+      "when:combat you::may::&[yes]lasting:combat cannot_attack:@this&[yes]add_counters:1 note_johan max=1:@this&[yes]later:end_of_combat:remove_counters:1 note_johan:@this",
+      "static:this=untapped,counters=note_johan>0:no_attack_tap:creature you_control"
+    ]
+  },
+  {
+    "name": "Juggernaut",
+    "oracleText": "This creature attacks each combat if able.\nThis creature can't be blocked by Walls.",
+    "abilities": [
+      "must_attack",
+      "not_blocked_by=wall"
+    ]
+  },
+  {
+    "name": "Junún Efreet",
+    "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice this creature unless you pay {B}{B}.",
+    "abilities": [
+      "flying",
+      "upkeep_pay_or_sacrifice:{B}{B}",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Juzám Djinn",
+    "oracleText": "At the beginning of your upkeep, this creature deals 1 damage to you.",
+    "abilities": [
+      "upkeep:you:damage:1",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Kasimir the Lone Wolf",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Kei Takahashi",
+    "oracleText": "{T}: Prevent the next 2 damage that would be dealt to target creature this turn.",
+    "abilities": [
+      "activated:tap::prevent_damage:2:creature"
+    ]
+  },
+  {
+    "name": "Keldon Warlord",
+    "oracleText": "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
+    "abilities": [
+      "count_pt:n/n:creature nonwall you_control"
+    ]
+  },
+  {
+    "name": "Khabál Ghoul",
+    "oracleText": "At the beginning of each end step, put a +1/+1 counter on this creature for each creature that died this turn.",
+    "abilities": [
+      "when:end_step each:died>0:add_counters:died +1/+1:@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Killer Bees",
+    "oracleText": "Flying\n{G}: This creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:{G}::until_end_of_turn:+1/+1:"
+    ]
+  },
+  {
+    "name": "King Suleiman",
+    "oracleText": "{T}: Destroy target Djinn or Efreet.",
+    "abilities": [
+      "activated:tap::destroy::djinn|efreet",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Kird Ape",
+    "oracleText": "This creature gets +1/+2 as long as you control a Forest.",
+    "abilities": [
+      "pt_while:+1/+2:forest you_control",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Knights of Thorn",
+    "oracleText": "Protection from red; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "protection_R",
+      "banding"
+    ]
+  },
+  {
+    "name": "Kobold Drill Sergeant",
+    "oracleText": "Other Kobold creatures you control get +0/+1 and have trample.",
+    "abilities": [
+      "all_pt:+0/+1:creature kobold another you_control",
+      "all_ability:trample:creature kobold another you_control"
+    ]
+  },
+  {
+    "name": "Kobold Overlord",
+    "oracleText": "First strike\nOther Kobold creatures you control have first strike.",
+    "abilities": [
+      "first_strike",
+      "all_ability:first_strike:creature kobold another you_control"
+    ]
+  },
+  {
+    "name": "Kobold Taskmaster",
+    "oracleText": "Other Kobold creatures you control get +1/+0.",
+    "abilities": [
+      "all_pt:+1/+0:creature kobold another you_control"
+    ]
+  },
+  {
+    "name": "Kobolds of Kher Keep",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Lady Caleria",
+    "oracleText": "{T}: Lady Caleria deals 3 damage to target attacking or blocking creature.",
+    "abilities": [
+      "activated:tap::damage:3:creature attacking|creature blocking"
+    ]
+  },
+  {
+    "name": "Lady Evangela",
+    "oracleText": "{W}{B}, {T}: Prevent all combat damage that would be dealt by target creature this turn.",
+    "abilities": [
+      "activated:{W}{B}_tap::prevent_combat_damage_by::creature"
+    ]
+  },
+  {
+    "name": "Land Leeches",
+    "oracleText": "First strike",
+    "abilities": [
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Lesser Werewolf",
+    "oracleText": "{B}: If this creature's power is 1 or more, it gets -1/-0 until end of turn and put a -0/-1 counter on target creature blocking or blocked by this creature. Activate only during the declare blockers step.",
+    "abilities": [
+      "activated:{B}:blockers_declared:[this_power>0]add_counters:1 -0/-1:creature fighting_this&[this_power>0]until_end_of_turn:-1/-0:@this"
+    ]
+  },
+  {
+    "name": "Leviathan",
+    "oracleText": "Trample\nThis creature enters tapped and doesn't untap during your untap step.\nAt the beginning of your upkeep, you may sacrifice two Islands. If you do, untap this creature.\nThis creature can't attack unless you sacrifice two Islands. (This cost is paid as attackers are declared.)",
+    "abilities": [
+      "trample",
+      "enters_tapped",
+      "stays_tapped",
+      "when:upkeep you::[count=island you_control>1]may::&[yes]choose:2:island you_control&[yes]sacrifice::@chosen&[yes]untap::@this",
+      "attack_cost:[count=island you_control>1]may::&[yes]choose:2:island you_control&[yes]sacrifice::@chosen&[yes]fact:attack_paid:@this"
+    ]
+  },
+  {
+    "name": "Ley Druid",
+    "oracleText": "{T}: Untap target land.",
+    "abilities": [
+      "activated:tap::untap::land"
+    ]
+  },
+  {
+    "name": "Living Wall",
+    "oracleText": "Defender (This creature can't attack.)\n{1}: Regenerate this creature.",
+    "abilities": [
+      "defender",
+      "activated:1::regenerate::"
+    ]
+  },
+  {
+    "name": "Livonya Silone",
+    "oracleText": "First strike; legendary landwalk (This creature can't be blocked as long as defending player controls a legendary land.)",
+    "abilities": [
+      "first_strike",
+      "landwalk_legendary"
+    ]
+  },
+  {
+    "name": "Lord Magnus",
+    "oracleText": "First strike\nCreatures with plainswalk can be blocked as though they didn't have plainswalk.\nCreatures with forestwalk can be blocked as though they didn't have forestwalk.",
+    "abilities": [
+      "first_strike",
+      "landwalk_can_be_blocked_plains",
+      "landwalk_can_be_blocked_forest"
+    ]
+  },
+  {
+    "name": "Lord of Atlantis",
+    "oracleText": "Other Merfolk get +1/+1 and have islandwalk. (They can't be blocked as long as defending player controls an Island.)",
+    "abilities": [
+      "all_pt:+1/+1:merfolk another",
+      "all_ability:landwalk_island:merfolk another"
+    ]
+  },
+  {
+    "name": "Lord of the Pit",
+    "oracleText": "Flying, trample\nAt the beginning of your upkeep, sacrifice a creature other than this creature. If you can't, this creature deals 7 damage to you.",
+    "abilities": [
+      "flying",
+      "trample",
+      "when:upkeep you::choose:1:creature you_control another&sacrifice::@chosen&[chosen<1]damage:7:@you"
+    ]
+  },
+  {
+    "name": "Lost Soul",
+    "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)",
+    "abilities": [
+      "landwalk_swamp"
+    ]
+  },
+  {
+    "name": "Lurker",
+    "oracleText": "This creature can't be the target of spells unless it attacked or blocked this turn.",
+    "abilities": [
+      "static:this=nonattacked_this_turn nonblocked_this_turn:no_spell_targets:@this"
+    ]
+  },
+  {
+    "name": "Mahamoti Djinn",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Marble Priest",
+    "oracleText": "All Walls able to block this creature do so.\nPrevent all combat damage that would be dealt to this creature by Walls.",
+    "abilities": [
+      "lure=wall",
+      "no_combat_damage_from=wall"
+    ]
+  },
+  {
+    "name": "Marhault Elsdragon",
+    "oracleText": "Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "rampage_1"
+    ]
+  },
+  {
+    "name": "Marsh Goblins",
+    "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)",
+    "abilities": [
+      "landwalk_swamp"
+    ]
+  },
+  {
+    "name": "Marsh Viper",
+    "oracleText": "Whenever this creature deals damage to a player, that player gets two poison counters. (A player with ten or more poison counters loses the game.)",
+    "abilities": [
+      "when:damages this > player::poison:2:@that_player"
+    ]
+  },
+  {
+    "name": "Martyrs of Korlis",
+    "oracleText": "As long as this creature is untapped, all damage that would be dealt to you by artifacts is dealt to this creature instead.",
+    "abilities": [
+      "redirect_to_this=artifact",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Master of the Hunt",
+    "oracleText": "{2}{G}{G}: Create a 1/1 green Wolf creature token named Wolves of the Hunt. It has \"bands with other creatures named Wolves of the Hunt.\" (Any creatures named Wolves of the Hunt can attack in a band as long as at least one has \"bands with other creatures named Wolves of the Hunt.\" Bands are blocked as a group. If at least two creatures named Wolves of the Hunt you control, one of which has \"bands with other creatures named Wolves of the Hunt,\" are blocking or being blocked by the same creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "activated:{2}{G}{G}::create_token:Wolves of the Hunt:"
+    ]
+  },
+  {
+    "name": "Merchant Ship",
+    "oracleText": "This creature can't attack unless defending player controls an Island.\nWhenever this creature attacks and isn't blocked, you gain 2 life.\nWhen you control no Islands, sacrifice this creature.",
+    "abilities": [
+      "attack_needs=island",
+      "sacrifice_without:island",
+      "when:unblocked this::gain_life:2:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Merfolk Assassin",
+    "oracleText": "{T}: Destroy target creature with islandwalk.",
+    "abilities": [
+      "activated:tap::destroy::creature landwalk_island"
+    ]
+  },
+  {
+    "name": "Merfolk of the Pearl Trident",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Mesa Pegasus",
+    "oracleText": "Flying; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "flying",
+      "banding"
+    ]
+  },
+  {
+    "name": "Mijae Djinn",
+    "oracleText": "Whenever this creature attacks, flip a coin. If you lose the flip, remove this creature from combat and tap it.",
+    "abilities": [
+      "when:attacks this::flip_coin::&[no]remove_from_combat::@this&[no]tap::@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Miracle Worker",
+    "oracleText": "{T}: Destroy target Aura attached to a creature you control.",
+    "abilities": [
+      "activated:tap::destroy::aura attached_to_yours=creature"
+    ]
+  },
+  {
+    "name": "Mishra's War Machine",
+    "oracleText": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)\nAt the beginning of your upkeep, this creature deals 3 damage to you unless you discard a card. If it deals damage to you this way, tap it.",
+    "abilities": [
+      "banding",
+      "when:upkeep you::choose_hand:0-1:&discard::@chosen&[chosen<1]damage:3:@you&[chosen<1,dealt>0]tap::@this",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Mold Demon",
+    "oracleText": "When this creature enters, sacrifice it unless you sacrifice two Swamps.",
+    "abilities": [
+      "when:enters this::[count=swamp you_control>1]may::&[no]sacrifice::@this&[yes]choose:2:swamp you_control&[yes]sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Mountain Yeti",
+    "oracleText": "Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)\nProtection from white",
+    "abilities": [
+      "landwalk_mountain",
+      "protection_W"
+    ]
+  },
+  {
+    "name": "Murk Dwellers",
+    "oracleText": "Whenever this creature attacks and isn't blocked, it gets +2/+0 until end of combat.",
+    "abilities": [
+      "when:unblocked this::lasting:combat +2/+0:@this"
+    ]
+  },
+  {
+    "name": "Nafs Asp",
+    "oracleText": "Whenever this creature deals damage to a player, that player loses 1 life at the beginning of their next draw step unless they pay {1} before that draw step.",
+    "abilities": [
+      "when:damages this > player::later:event_draw_step:pay:{1}:@that_player+++[no]lose_life:1:@that_player",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Nameless Race",
+    "oracleText": "Trample\nAs this creature enters, pay any amount of life. The amount you pay can't be more than the total number of white nontoken permanents your opponents control plus the total number of white cards in their graveyards.\nNameless Race's power and toughness are each equal to the life paid as it entered.",
+    "abilities": [
+      "trample",
+      "as_enters:choose_number:against_you=white life:&lose_life:number:&lasting:source size=number/number:@this"
+    ]
+  },
+  {
+    "name": "Nebuchadnezzar",
+    "oracleText": "{X}, {T}: Choose a card name. Target opponent reveals X cards at random from their hand. Then that player discards all cards with that name revealed this way. Activate only during your turn.",
+    "abilities": [
+      "activated:{X}_tap:your_turn:choose_name::&unique:nebuchadnezzar:opponent"
+    ]
+  },
+  {
+    "name": "Necropolis",
+    "oracleText": "Defender (This creature can't attack.)\nExile a creature card from your graveyard: Put X +0/+1 counters on this creature, where X is the exiled card's mana value.",
+    "abilities": [
+      "defender",
+      "activated:grave(creature)::add_counters:paid_mv +0/+1:"
+    ]
+  },
+  {
+    "name": "Nether Shadow",
+    "oracleText": "Haste\nAt the beginning of your upkeep, if this card is in your graveyard with three or more creature cards above it, you may put this card onto the battlefield.",
+    "abilities": [
+      "haste",
+      "from_graveyard:when:upkeep you:above>2:may::&[yes]unique:rise:"
+    ]
+  },
+  {
+    "name": "Nettling Imp",
+    "oracleText": "{T}: Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn. That creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn. Activate only during an opponent's turn, before attackers are declared.",
+    "abilities": [
+      "activated:tap:opponents_turn_before_attack:until_end_of_turn:must_attack:creature nonwall opponent_controls since_turn_began&later:end_step:[!target=attacked_this_turn]destroy::@target"
+    ]
+  },
+  {
+    "name": "Niall Silvain",
+    "oracleText": "{G}{G}{G}{G}, {T}: Regenerate target creature.",
+    "abilities": [
+      "activated:{G}{G}{G}{G}_tap::regenerate::creature"
+    ]
+  },
+  {
+    "name": "Nicol Bolas",
+    "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice Nicol Bolas unless you pay {U}{B}{R}.\nWhenever Nicol Bolas deals damage to an opponent, that player discards their hand.",
+    "abilities": [
+      "flying",
+      "upkeep_pay_or_sacrifice:{U}{B}{R}",
+      "when:damages this > opponent::discard_hand::@that_player"
+    ]
+  },
+  {
+    "name": "Nightmare",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nNightmare's power and toughness are each equal to the number of Swamps you control.",
+    "abilities": [
+      "flying",
+      "count_pt:n/n:swamp you_control"
+    ]
+  },
+  {
+    "name": "Northern Paladin",
+    "oracleText": "{W}{W}, {T}: Destroy target black permanent.",
+    "abilities": [
+      "activated:{W}{W}_tap::destroy::permanent black"
+    ]
+  },
+  {
+    "name": "Obsianus Golem",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Old Man of the Sea",
+    "oracleText": "You may choose not to untap this creature during your untap step.\n{T}: Gain control of target creature with power less than or equal to this creature's power for as long as this creature remains tapped and that creature's power remains less than or equal to this creature's power.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:tap::gain_control:weaker:creature power<=this_power",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Onulet",
+    "oracleText": "When this creature dies, you gain 2 life.",
+    "abilities": [
+      "when:dies this::gain_life:2:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Orc General",
+    "oracleText": "{T}, Sacrifice another Orc or Goblin: Other Orc creatures get +1/+1 until end of turn.",
+    "abilities": [
+      "activated:tap_sac(orc another|goblin another)::until_end_of_turn_all:+1/+1:creature orc another"
+    ]
+  },
+  {
+    "name": "Orcish Artillery",
+    "oracleText": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
+    "abilities": [
+      "activated:tap::damage_and_you:2/3:any"
+    ]
+  },
+  {
+    "name": "Orcish Mechanics",
+    "oracleText": "{T}, Sacrifice an artifact: This creature deals 2 damage to any target.",
+    "abilities": [
+      "activated:tap_sac(artifact)::damage:2:any",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Osai Vultures",
+    "oracleText": "Flying\nAt the beginning of each end step, if a creature died this turn, put a carrion counter on this creature.\nRemove two carrion counters from this creature: This creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "flying",
+      "when:end_step each:died>0:add_counters:1 carrion:@this",
+      "activated:remove(2 carrion)::until_end_of_turn:+1/+1:"
+    ]
+  },
+  {
+    "name": "Palladia-Mors",
+    "oracleText": "Flying, trample\nAt the beginning of your upkeep, sacrifice Palladia-Mors unless you pay {R}{G}{W}.",
+    "abilities": [
+      "flying",
+      "trample",
+      "upkeep_pay_or_sacrifice:{R}{G}{W}"
+    ]
+  },
+  {
+    "name": "Pavel Maliki",
+    "oracleText": "{B}{R}: Pavel Maliki gets +1/+0 until end of turn.",
+    "abilities": [
+      "activated:{B}{R}::until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "People of the Woods",
+    "oracleText": "People of the Woods's toughness is equal to the number of Forests you control.",
+    "abilities": [
+      "count_pt:1/n:forest you_control"
+    ]
+  },
+  {
+    "name": "Personal Incarnation",
+    "oracleText": "{0}: The next 1 damage that would be dealt to this creature this turn is dealt to its owner instead. Only this creature's owner may activate this ability.\nWhen this creature dies, its owner loses half their life, rounded up.",
+    "abilities": [
+      "activated:0:owner_only:unique:personal:",
+      "when:dies this::lose_life:life%2up:@owner"
+    ]
+  },
+  {
+    "name": "Petra Sphinx",
+    "oracleText": "{T}: Target player chooses a card name, then reveals the top card of their library. If that card has the chosen name, that player puts it into their hand. If it doesn't, the player puts it into their graveyard.",
+    "abilities": [
+      "activated:tap::target::player&choose_name::@target&unique:sphinx:@target"
+    ]
+  },
+  {
+    "name": "Phantasmal Forces",
+    "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice this creature unless you pay {U}.",
+    "abilities": [
+      "flying",
+      "upkeep_pay_or_sacrifice:{U}"
+    ]
+  },
+  {
+    "name": "Phantom Monster",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Phyrexian Gremlins",
+    "oracleText": "You may choose not to untap this creature during your untap step.\n{T}: Tap target artifact. It doesn't untap during its controller's untap step for as long as this creature remains tapped.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:tap::tap::artifact&lasting:source_tapped stays_tapped:@target",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Pikemen",
+    "oracleText": "First strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "first_strike",
+      "banding"
+    ]
+  },
+  {
+    "name": "Pirate Ship",
+    "oracleText": "This creature can't attack unless defending player controls an Island.\n{T}: This creature deals 1 damage to any target.\nWhen you control no Islands, sacrifice this creature.",
+    "abilities": [
+      "attack_needs=island",
+      "activated:tap::damage:1:any",
+      "sacrifice_without:island"
+    ]
+  },
+  {
+    "name": "Pit Scorpion",
+    "oracleText": "Whenever this creature deals damage to a player, that player gets a poison counter. (A player with ten or more poison counters loses the game.)",
+    "abilities": [
+      "when:damages this > player::poison:1:@that_player"
+    ]
+  },
+  {
+    "name": "Pixie Queen",
+    "oracleText": "Flying\n{G}{G}{G}, {T}: Target creature gains flying until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:{G}{G}{G}_tap::until_end_of_turn:flying:creature"
+    ]
+  },
+  {
+    "name": "Plague Rats",
+    "oracleText": "Plague Rats's power and toughness are each equal to the number of creatures named Plague Rats on the battlefield.",
+    "abilities": [
+      "count_pt:n/n:creature name=Plague_Rats"
+    ]
+  },
+  {
+    "name": "Pradesh Gypsies",
+    "oracleText": "{1}{G}, {T}: Target creature gets -2/-0 until end of turn.",
+    "abilities": [
+      "activated:{1}{G}_tap::until_end_of_turn:-2/-0:creature"
+    ]
+  },
+  {
+    "name": "Preacher",
+    "oracleText": "You may choose not to untap this creature during your untap step.\n{T}: For as long as this creature remains tapped, gain control of target creature of an opponent's choice they control.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:tap::choose:1:@opponent creature you_control&gain_control:tapped:@chosen"
+    ]
+  },
+  {
+    "name": "Priest of Yawgmoth",
+    "oracleText": "{T}, Sacrifice an artifact: Add an amount of {B} equal to the sacrificed artifact's mana value.",
+    "abilities": [
+      "activated:tap_sac(artifact)::add_mana:paid_mv*B:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Primal Clay",
+    "oracleText": "As this creature enters, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying, or a 1/6 Wall artifact creature with defender in addition to its other types. (A creature with defender can't attack.)",
+    "abilities": [
+      "as_enters:choose_option:3/3|2/2 with flying|1/6 Wall with defender:&lasting:source <=3/3|=2/2;flying|subtype+Wall;=1/6;defender>:@this",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Primordial Ooze",
+    "oracleText": "This creature attacks each combat if able.\nAt the beginning of your upkeep, put a +1/+1 counter on this creature. Then you may pay {X}, where X is the number of +1/+1 counters on it. If you don't, tap this creature and it deals X damage to you.",
+    "abilities": [
+      "must_attack",
+      "when:upkeep you::add_counters:1 +1/+1:@this&pay:{counters=+1/+1}:&[no]tap::@this&[no]damage:counters=+1/+1:@you"
+    ]
+  },
+  {
+    "name": "Princess Lucrezia",
+    "oracleText": "{T}: Add {U}.",
+    "abilities": [
+      "mana_tap:U"
+    ]
+  },
+  {
+    "name": "Prodigal Sorcerer",
+    "oracleText": "{T}: This creature deals 1 damage to any target.",
+    "abilities": [
+      "activated:tap::damage:1:any"
+    ]
+  },
+  {
+    "name": "Psionic Entity",
+    "oracleText": "{T}: This creature deals 2 damage to any target and 3 damage to itself.",
+    "abilities": [
+      "activated:tap::damage:2:any&damage:3:@this"
+    ]
+  },
+  {
+    "name": "Quarum Trench Gnomes",
+    "oracleText": "{T}: If target Plains is tapped for mana, it produces colorless mana instead of white mana. (This effect lasts indefinitely.)",
+    "abilities": [
+      "activated:tap::lasting:forever mana_type:W>C:plains"
+    ]
+  },
+  {
+    "name": "Rabid Wombat",
+    "oracleText": "Vigilance\nThis creature gets +2/+2 for each Aura attached to it.",
+    "abilities": [
+      "vigilance",
+      "static::+2*count=aura attached_to_this/+2*count=aura attached_to_this:@this"
+    ]
+  },
+  {
+    "name": "Radjan Spirit",
+    "oracleText": "{T}: Target creature loses flying until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:-flying:creature"
+    ]
+  },
+  {
+    "name": "Rag Man",
+    "oracleText": "{B}{B}{B}, {T}: Target opponent reveals their hand and discards a creature card at random. Activate only during your turn.",
+    "abilities": [
+      "activated:{B}{B}{B}_tap:your_turn:reveal_hand::opponent&discard_at_random:1 creature:@target"
+    ]
+  },
+  {
+    "name": "Ragnar",
+    "oracleText": "{G}{W}{U}, {T}: Regenerate target creature.",
+    "abilities": [
+      "activated:{G}{W}{U}_tap::regenerate::creature"
+    ]
+  },
+  {
+    "name": "Ramirez DePietro",
+    "oracleText": "First strike",
+    "abilities": [
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Ramses Overdark",
+    "oracleText": "{T}: Destroy target enchanted creature.",
+    "abilities": [
+      "activated:tap::destroy::creature enchanted"
+    ]
+  },
+  {
+    "name": "Rasputin Dreamweaver",
+    "oracleText": "Rasputin enters with seven dream counters on it.\nRemove a dream counter from Rasputin: Add {C}.\nRemove a dream counter from Rasputin: Prevent the next 1 damage that would be dealt to Rasputin this turn.\nAt the beginning of your upkeep, if Rasputin started the turn untapped, put a dream counter on it.\nRasputin can't have more than seven dream counters on it.",
+    "abilities": [
+      "enters_with:7 dream",
+      "activated:remove(1 dream)::add_mana:C:",
+      "activated:remove(1 dream)::prevent_damage:1:@this",
+      "when:upkeep you:this=started_untapped:add_counters:1 dream max=7:@this"
+    ]
+  },
+  {
+    "name": "Repentant Blacksmith",
+    "oracleText": "Protection from red",
+    "abilities": [
+      "protection_R",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Righteous Avengers",
+    "oracleText": "Plainswalk (This creature can't be blocked as long as defending player controls a Plains.)",
+    "abilities": [
+      "landwalk_plains"
+    ]
+  },
+  {
+    "name": "Riven Turnbull",
+    "oracleText": "{T}: Add {B}.",
+    "abilities": [
+      "mana_tap:B"
+    ]
+  },
+  {
+    "name": "Roc of Kher Ridges",
+    "oracleText": "Flying",
+    "abilities": [
+      "flying"
+    ]
+  },
+  {
+    "name": "Rock Hydra",
+    "oracleText": "This creature enters with X +1/+1 counters on it.\nFor each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage.\n{R}: Prevent the next 1 damage that would be dealt to this creature this turn.\n{R}{R}{R}: Put a +1/+1 counter on this creature. Activate only during your upkeep.",
+    "abilities": [
+      "enters_with:X +1/+1",
+      "damage_removes_counters",
+      "activated:{R}::prevent_damage:1:@this",
+      "activated:{R}{R}{R}:your_upkeep:add_counters:1 +1/+1:"
+    ]
+  },
+  {
+    "name": "Rohgahh of Kher Keep",
+    "oracleText": "At the beginning of your upkeep, you may pay {R}{R}{R}. If you don't, tap Rohgahh and all creatures named Kobolds of Kher Keep, then an opponent gains control of them.\nCreatures you control named Kobolds of Kher Keep get +2/+2.",
+    "abilities": [
+      "static::+2/+2:creature name=Kobolds_of_Kher_Keep you_control",
+      "when:upkeep you::pay:{R}{R}{R}:&[no]tap::@all creature this|creature name=Kobolds_of_Kher_Keep&[no]give_control::@all creature this|creature name=Kobolds_of_Kher_Keep"
+    ]
+  },
+  {
+    "name": "Royal Assassin",
+    "oracleText": "{T}: Destroy target tapped creature.",
+    "abilities": [
+      "activated:tap::destroy::creature tapped"
+    ]
+  },
+  {
+    "name": "Rubinia Soulsinger",
+    "oracleText": "You may choose not to untap Rubinia Soulsinger during your untap step.\n{T}: Gain control of target creature for as long as you control Rubinia Soulsinger and Rubinia Soulsinger remains tapped.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:tap::gain_control:source_tapped:creature"
+    ]
+  },
+  {
+    "name": "Rukh Egg",
+    "oracleText": "When this creature dies, create a 4/4 red Bird creature token with flying at the beginning of the next end step.",
+    "abilities": [
+      "when:dies this::later:end_step:create_token:Bird:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Sage of Lat-Nam",
+    "oracleText": "{T}, Sacrifice an artifact: Draw a card.",
+    "abilities": [
+      "activated:tap_sac(artifact)::draw:1:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Samite Healer",
+    "oracleText": "{T}: Prevent the next 1 damage that would be dealt to any target this turn.",
+    "abilities": [
+      "activated:tap::prevent_damage:1:any"
+    ]
+  },
+  {
+    "name": "Savaen Elves",
+    "oracleText": "{G}{G}, {T}: Destroy target Aura attached to a land.",
+    "abilities": [
+      "activated:{G}{G}_tap::destroy::aura attached_to=land"
+    ]
+  },
+  {
+    "name": "Scarecrow",
+    "oracleText": "{6}, {T}: Prevent all damage that would be dealt to you this turn by creatures with flying.",
+    "abilities": [
+      "activated:6_tap::prevent_damage_from:creature flying:"
+    ]
+  },
+  {
+    "name": "Scarwood Bandits",
+    "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)\n{2}{G}, {T}: Unless an opponent pays {2}, gain control of target artifact for as long as this creature remains on the battlefield.",
+    "abilities": [
+      "landwalk_forest",
+      "activated:{2}{G}_tap::pay:{2}:@opponent&[no]gain_control:present:artifact"
+    ]
+  },
+  {
+    "name": "Scarwood Goblins",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Scarwood Hag",
+    "oracleText": "{G}{G}{G}{G}, {T}: Target creature gains forestwalk until end of turn. (It can't be blocked as long as defending player controls a Forest.)\n{T}: Target creature loses forestwalk until end of turn.",
+    "abilities": [
+      "activated:{G}{G}{G}{G}_tap::until_end_of_turn:landwalk_forest:creature",
+      "activated:tap::until_end_of_turn:-landwalk_forest:creature"
+    ]
+  },
+  {
+    "name": "Scavenger Folk",
+    "oracleText": "{G}, {T}, Sacrifice this creature: Destroy target artifact.",
+    "abilities": [
+      "activated:{G}_tap_sacrifice::destroy::artifact"
+    ]
+  },
+  {
+    "name": "Scavenging Ghoul",
+    "oracleText": "At the beginning of each end step, put a corpse counter on this creature for each creature that died this turn.\nRemove a corpse counter from this creature: Regenerate this creature.",
+    "abilities": [
+      "when:end_step each:died>0:add_counters:died corpse:@this",
+      "activated:remove(1 corpse)::regenerate::"
+    ]
+  },
+  {
+    "name": "Sea Serpent",
+    "oracleText": "This creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.",
+    "abilities": [
+      "attack_needs=island",
+      "sacrifice_without:island"
+    ]
+  },
+  {
+    "name": "Sedge Troll",
+    "oracleText": "This creature gets +1/+1 as long as you control a Swamp.\n{B}: Regenerate this creature.",
+    "abilities": [
+      "pt_while:+1/+1:swamp you_control",
+      "activated:{B}::regenerate::"
+    ]
+  },
+  {
+    "name": "Segovian Leviathan",
+    "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)",
+    "abilities": [
+      "landwalk_island"
+    ]
+  },
+  {
+    "name": "Sengir Vampire",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.",
+    "abilities": [
+      "flying",
+      "when:dies creature damaged_by_this::add_counters:1 +1/+1:@this"
+    ]
+  },
+  {
+    "name": "Sentinel",
+    "oracleText": "{0}: This creature's base toughness becomes equal to 1 plus the power of target creature blocking or blocked by this creature. (This effect lasts indefinitely.)",
+    "abilities": [
+      "activated:0::target::creature fighting_this&remember:1+power:size&lasting:forever =_/size:@this"
+    ]
+  },
+  {
+    "name": "Serendib Djinn",
+    "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice a land. If you sacrifice an Island this way, this creature deals 3 damage to you.\nWhen you control no lands, sacrifice this creature.",
+    "abilities": [
+      "flying",
+      "when:upkeep you::remember:0:isle&choose:1:land you_control&[chosen=island]remember:1:isle&sacrifice::@chosen&[isle>0]damage:3:@you",
+      "sacrifice_without:land",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Serendib Efreet",
+    "oracleText": "Flying\nAt the beginning of your upkeep, this creature deals 1 damage to you.",
+    "abilities": [
+      "flying",
+      "upkeep:you:damage:1",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Shanodin Dryads",
+    "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)",
+    "abilities": [
+      "landwalk_forest"
+    ]
+  },
+  {
+    "name": "Shapeshifter",
+    "oracleText": "As this creature enters, choose a number between 0 and 7.\nAt the beginning of your upkeep, you may choose a number between 0 and 7.\nShapeshifter's power is equal to the last chosen number and its toughness is equal to 7 minus that number.",
+    "abilities": [
+      "as_enters:choose_option:0|1|2|3|4|5|6|7:&remember:0|1|2|3|4|5|6|7:note:number=",
+      "when:upkeep you::may::&[yes]choose_option:0|1|2|3|4|5|6|7:&[yes]remember:0|1|2|3|4|5|6|7:note:number=",
+      "static::size=chosen_number/7-chosen_number:@this",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Shelkin Brownie",
+    "oracleText": "{T}: Target creature loses all \"bands with other\" abilities until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:-bands_with*:creature"
+    ]
+  },
+  {
+    "name": "Shimian Night Stalker",
+    "oracleText": "{B}, {T}: All damage that would be dealt to you this turn by target attacking creature is dealt to this creature instead.",
+    "abilities": [
+      "activated:{B}_tap::unique:take_damage_from:creature attacking"
+    ]
+  },
+  {
+    "name": "Shivan Dragon",
+    "oracleText": "Flying\n{R}: This creature gets +1/+0 until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:{R}::until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Sindbad",
+    "oracleText": "{T}: Draw a card and reveal it. If it isn't a land card, discard it.",
+    "abilities": [
+      "activated:tap::unique:draw_and_keep_land:",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Singing Tree",
+    "oracleText": "{T}: Target attacking creature has base power 0 until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:=0/_:creature attacking",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Sir Shandlar of Eberyn",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Sol'kanar the Swamp King",
+    "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)\nWhenever a player casts a black spell, you gain 1 life.",
+    "abilities": [
+      "landwalk_swamp",
+      "when:cast black::gain_life:1:"
+    ]
+  },
+  {
+    "name": "Sorceress Queen",
+    "oracleText": "{T}: Target creature other than this creature has base power and toughness 0/2 until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:=0/2:creature another",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Spinal Villain",
+    "oracleText": "{T}: Destroy target blue creature.",
+    "abilities": [
+      "activated:tap::destroy::creature blue"
+    ]
+  },
+  {
+    "name": "Spitting Slug",
+    "oracleText": "Whenever this creature blocks or becomes blocked, you may pay {1}{G}. If you do, this creature gains first strike until end of turn. Otherwise, each creature blocking or blocked by this creature gains first strike until end of turn.",
+    "abilities": [
+      "when:blocks this > creature::pay:{1}{G}:&[yes]until_end_of_turn:first_strike:@this&[no]until_end_of_turn_all:first_strike:creature fighting_this",
+      "when:becomes_blocked this::pay:{1}{G}:&[yes]until_end_of_turn:first_strike:@this&[no]until_end_of_turn_all:first_strike:creature fighting_this"
+    ]
+  },
+  {
+    "name": "Stangg",
+    "oracleText": "When Stangg enters, create Stangg Twin, a legendary 3/4 red and green Human Warrior creature token. Exile that token when Stangg leaves the battlefield. Sacrifice Stangg when that token leaves the battlefield.",
+    "abilities": [
+      "when:enters this::create_token:Stangg Twin:",
+      "when:leaves this::exile::@all token created_by_this",
+      "when:leaves token created_by_this::sacrifice::@this"
+    ]
+  },
+  {
+    "name": "Stone Giant",
+    "oracleText": "{T}: Target creature you control with toughness less than this creature's power gains flying until end of turn. Destroy that creature at the beginning of the next end step.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:flying:creature you_control toughness<=this_power-1&later:end_step:destroy::@target"
+    ]
+  },
+  {
+    "name": "Su-Chi",
+    "oracleText": "When this creature dies, add {C}{C}{C}{C}.",
+    "abilities": [
+      "when:dies this::add_mana:CCCC:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Sunastian Falconer",
+    "oracleText": "{T}: Add {C}{C}.",
+    "abilities": [
+      "mana_tap:CC"
+    ]
+  },
+  {
+    "name": "Tempest Efreet",
+    "oracleText": "Remove this card from your deck before playing if you're not playing for ante.\n{T}, Sacrifice this creature: Target opponent may pay 10 life. If that player doesn't, they reveal a card at random from their hand. Exchange ownership of the revealed card and Tempest Efreet. Put the revealed card into your hand and Tempest Efreet from anywhere into that player's graveyard. This change in ownership is permanent.",
+    "abilities": [
+      "only_for_ante"
+    ]
+  },
+  {
+    "name": "Tetravus",
+    "oracleText": "Flying\nThis creature enters with three +1/+1 counters on it.\nAt the beginning of your upkeep, you may remove any number of +1/+1 counters from this creature. If you do, create that many 1/1 colorless Tetravite artifact creature tokens. They each have flying and \"This token can't be enchanted.\"\nAt the beginning of your upkeep, you may exile any number of tokens created with this creature. If you do, put that many +1/+1 counters on this creature.",
+    "abilities": [
+      "flying",
+      "enters_with:3 +1/+1",
+      "when:upkeep you::[present]choose_number:counters=+1/+1 counters:&[present]remove_counters:number +1/+1:@this&[present]create_token:number Tetravite:",
+      "when:upkeep you::[present]choose:0-*:token created_by_this&[present]exile::@chosen&[present]add_counters:chosen +1/+1:@this",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Tetsuo Umezawa",
+    "oracleText": "Tetsuo Umezawa can't be the target of Aura spells.\n{U}{B}{B}{R}, {T}: Destroy target tapped or blocking creature.",
+    "abilities": [
+      "no_aura_targets",
+      "activated:{U}{B}{B}{R}_tap::destroy::creature tapped|creature blocking"
+    ]
+  },
+  {
+    "name": "The Fallen",
+    "oracleText": "At the beginning of your upkeep, this creature deals 1 damage to each opponent and planeswalker it has dealt damage to this game.",
+    "abilities": [
+      "when:damages this > opponent::add_counters:1 note_hurt max=1:@this",
+      "when:upkeep you:counters=note_hurt>0:damage:1:@opponent"
+    ]
+  },
+  {
+    "name": "The Wretched",
+    "oracleText": "At end of combat, gain control of all creatures blocking this creature for as long as you control this creature.",
+    "abilities": [
+      "when:end_of_combat each::gain_control:source:@all creature blocking_this"
+    ]
+  },
+  {
+    "name": "Thicket Basilisk",
+    "oracleText": "Whenever this creature blocks or becomes blocked by a non-Wall creature, destroy that creature at end of combat.",
+    "abilities": [
+      "when:fights this > creature nonwall::later:end_of_combat:destroy::@event"
+    ]
+  },
+  {
+    "name": "Thunder Spirit",
+    "oracleText": "Flying, first strike",
+    "abilities": [
+      "flying",
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Timber Wolves",
+    "oracleText": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "banding"
+    ]
+  },
+  {
+    "name": "Time Elemental",
+    "oracleText": "When this creature attacks or blocks, at end of combat, sacrifice it and it deals 5 damage to you.\n{2}{U}{U}, {T}: Return target permanent that isn't enchanted to its owner's hand.",
+    "abilities": [
+      "when:attacks this::later:end_of_combat:sacrifice::@this+++damage:5:@you",
+      "when:blocks this > creature::later:end_of_combat:sacrifice::@this+++damage:5:@you",
+      "activated:{2}{U}{U}_tap::return_to_hand::permanent nonenchanted"
+    ]
+  },
+  {
+    "name": "Tobias Andrion",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Tor Wauki",
+    "oracleText": "{T}: Tor Wauki deals 2 damage to target attacking or blocking creature.",
+    "abilities": [
+      "activated:tap::damage:2:creature attacking|creature blocking"
+    ]
+  },
+  {
+    "name": "Torsten Von Ursus",
+    "oracleText": "",
+    "abilities": []
+  },
+  {
+    "name": "Tracker",
+    "oracleText": "{G}{G}, {T}: This creature deals damage equal to its power to target creature. That creature deals damage equal to its power to this creature.",
+    "abilities": [
+      "activated:{G}{G}_tap::damage:this_power:creature&unique:strike_back:"
+    ]
+  },
+  {
+    "name": "Triskelion",
+    "oracleText": "This creature enters with three +1/+1 counters on it.\nRemove a +1/+1 counter from this creature: It deals 1 damage to any target.",
+    "abilities": [
+      "enters_with:3 +1/+1",
+      "activated:remove(1 +1/+1)::damage:1:any",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Tuknir Deathlock",
+    "oracleText": "Flying\n{R}{G}, {T}: Target creature gets +2/+2 until end of turn.",
+    "abilities": [
+      "flying",
+      "activated:{R}{G}_tap::until_end_of_turn:+2/+2:creature"
+    ]
+  },
+  {
+    "name": "Tundra Wolves",
+    "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)",
+    "abilities": [
+      "first_strike"
+    ]
+  },
+  {
+    "name": "Two-Headed Giant of Foriys",
+    "oracleText": "Trample\nThis creature can block an additional creature each combat.",
+    "abilities": [
+      "trample",
+      "blocks_more=1"
+    ]
+  },
+  {
+    "name": "Uncle Istvan",
+    "oracleText": "Prevent all damage that would be dealt to this creature by creatures.",
+    "abilities": [
+      "no_damage_from=creature"
+    ]
+  },
+  {
+    "name": "Ur-Drago",
+    "oracleText": "First strike\nCreatures with swampwalk can be blocked as though they didn't have swampwalk.",
+    "abilities": [
+      "first_strike",
+      "landwalk_can_be_blocked_swamp"
+    ]
+  },
+  {
+    "name": "Urza's Avenger",
+    "oracleText": "{0}: This creature gets -1/-1 and gains your choice of banding, flying, first strike, or trample until end of turn. (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "activated:0::choose_option:banding|flying|first strike|trample:&until_end_of_turn:-1/-1;<banding|flying|first_strike|trample>:",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Uthden Troll",
+    "oracleText": "{R}: Regenerate this creature.",
+    "abilities": [
+      "activated:{R}::regenerate::"
+    ]
+  },
+  {
+    "name": "Vaevictis Asmadi",
+    "oracleText": "Flying\nAt the beginning of your upkeep, sacrifice Vaevictis Asmadi unless you pay {B}{R}{G}.\n{B}: Vaevictis Asmadi gets +1/+0 until end of turn.\n{R}: Vaevictis Asmadi gets +1/+0 until end of turn.\n{G}: Vaevictis Asmadi gets +1/+0 until end of turn.",
+    "abilities": [
+      "flying",
+      "upkeep_pay_or_sacrifice:{B}{R}{G}",
+      "activated:{B}::until_end_of_turn:+1/+0:",
+      "activated:{R}::until_end_of_turn:+1/+0:",
+      "activated:{G}::until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Vampire Bats",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{B}: This creature gets +1/+0 until end of turn. Activate no more than twice each turn.",
+    "abilities": [
+      "flying",
+      "activated:{B}:twice:until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Verduran Enchantress",
+    "oracleText": "Whenever you cast an enchantment spell, you may draw a card.",
+    "abilities": [
+      "when:cast enchantment you_control::may::&[yes]draw:1:"
+    ]
+  },
+  {
+    "name": "Vesuvan Doppelganger",
+    "oracleText": "You may have this creature enter as a copy of any creature on the battlefield, except it doesn't copy that creature's color and it has \"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability.\"",
+    "abilities": [
+      "enters_as_copy_of_creature",
+      "when:upkeep you::may::&[yes]unique:copy_again:creature another"
+    ]
+  },
+  {
+    "name": "Veteran Bodyguard",
+    "oracleText": "As long as this creature is untapped, all damage that would be dealt to you by unblocked creatures is dealt to this creature instead.",
+    "abilities": [
+      "redirect_to_this=creature unblocked"
+    ]
+  },
+  {
+    "name": "Walking Dead",
+    "oracleText": "{B}: Regenerate this creature.",
+    "abilities": [
+      "activated:{B}::regenerate::"
+    ]
+  },
+  {
+    "name": "Wall of Bone",
+    "oracleText": "Defender (This creature can't attack.)\n{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "abilities": [
+      "defender",
+      "activated:{B}::regenerate::"
+    ]
+  },
+  {
+    "name": "Wall of Brambles",
+    "oracleText": "Defender (This creature can't attack.)\n{G}: Regenerate this creature.",
+    "abilities": [
+      "defender",
+      "activated:{G}::regenerate::"
+    ]
+  },
+  {
+    "name": "Wall of Caltrops",
+    "oracleText": "Defender (This creature can't attack.)\nWhenever this creature blocks a creature, if at least one other Wall creature is blocking that creature and no non-Wall creatures are blocking that creature, this creature gains banding until end of turn. (If any creatures with banding you control are blocking a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by.)",
+    "abilities": [
+      "defender",
+      "when:blocks this > creature:any=creature wall another blocking=event_id,none=creature nonwall blocking=event_id:until_end_of_turn:banding:@this"
+    ]
+  },
+  {
+    "name": "Wall of Dust",
+    "oracleText": "Defender (This creature can't attack.)\nWhenever this creature blocks a creature, that creature can't attack during its controller's next turn.",
+    "abilities": [
+      "defender",
+      "when:blocks this > creature::add_counters:1 note:held_next_turn max=1:@event"
+    ]
+  },
+  {
+    "name": "Wall of Earth",
+    "oracleText": "Defender (This creature can't attack.)",
+    "abilities": [
+      "defender"
+    ]
+  },
+  {
+    "name": "Wall of Fire",
+    "oracleText": "Defender (This creature can't attack.)\n{R}: This creature gets +1/+0 until end of turn.",
+    "abilities": [
+      "defender",
+      "activated:{R}::until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Wall of Heat",
+    "oracleText": "Defender (This creature can't attack.)",
+    "abilities": [
+      "defender"
+    ]
+  },
+  {
+    "name": "Wall of Light",
+    "oracleText": "Defender (This creature can't attack.)\nProtection from black",
+    "abilities": [
+      "defender",
+      "protection_B"
+    ]
+  },
+  {
+    "name": "Wall of Opposition",
+    "oracleText": "Defender (This creature can't attack.)\n{1}: This creature gets +1/+0 until end of turn.",
+    "abilities": [
+      "defender",
+      "activated:1::until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Wall of Putrid Flesh",
+    "oracleText": "Defender (This creature can't attack.)\nProtection from white\nPrevent all damage that would be dealt to this creature by enchanted creatures.",
+    "abilities": [
+      "defender",
+      "protection_W",
+      "no_damage_from=creature enchanted"
+    ]
+  },
+  {
+    "name": "Wall of Shadows",
+    "oracleText": "Defender (This creature can't attack.)\nPrevent all damage that would be dealt to this creature by creatures it's blocking.\nThis creature can't be the target of spells that can target only Walls or of abilities that can target only Walls.",
+    "abilities": [
+      "defender",
+      "no_damage_from=blocked_by_this",
+      "no_wall_targets"
+    ]
+  },
+  {
+    "name": "Wall of Tombstones",
+    "oracleText": "Defender (This creature can't attack.)\nAt the beginning of your upkeep, this creature's base toughness becomes equal to 1 plus the number of creature cards in your graveyard. (This effect lasts indefinitely.)",
+    "abilities": [
+      "defender",
+      "when:upkeep you::lasting:forever =_/1+grave=creature:@this"
+    ]
+  },
+  {
+    "name": "Wall of Vapor",
+    "oracleText": "Defender (This creature can't attack.)\nPrevent all damage that would be dealt to this creature by creatures it's blocking.",
+    "abilities": [
+      "defender",
+      "no_damage_from=blocked_by_this"
+    ]
+  },
+  {
+    "name": "Wall of Water",
+    "oracleText": "Defender (This creature can't attack.)\n{U}: This creature gets +1/+0 until end of turn.",
+    "abilities": [
+      "defender",
+      "activated:{U}::until_end_of_turn:+1/+0:"
+    ]
+  },
+  {
+    "name": "Wall of Wonder",
+    "oracleText": "Defender (This creature can't attack.)\n{2}{U}{U}: This creature gets +4/-4 until end of turn and can attack this turn as though it didn't have defender.",
+    "abilities": [
+      "defender",
+      "activated:{2}{U}{U}::until_end_of_turn:+4/-4;attacks_despite_defender:"
+    ]
+  },
+  {
+    "name": "War Elephant",
+    "oracleText": "Trample; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+    "abilities": [
+      "trample",
+      "banding",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Water Wurm",
+    "oracleText": "This creature gets +0/+1 as long as an opponent controls an Island.",
+    "abilities": [
+      "pt_while:+0/+1:island opponent_controls"
+    ]
+  },
+  {
+    "name": "Whippoorwill",
+    "oracleText": "{G}{G}, {T}: Target creature can't be regenerated this turn. Damage that would be dealt to that creature this turn can't be prevented or dealt instead to another permanent or player. When the creature dies this turn, exile the creature.",
+    "abilities": [
+      "activated:{G}{G}_tap::forbid_regeneration::creature&fact:certain_damage:@target&exile_if_dies::@target"
+    ]
+  },
+  {
+    "name": "Whirling Dervish",
+    "oracleText": "Protection from black\nAt the beginning of each end step, if this creature dealt damage to an opponent this turn, put a +1/+1 counter on it.",
+    "abilities": [
+      "protection_B",
+      "when:end_step each:this=dealt_damage_to_opponent:add_counters:1 +1/+1:@this"
+    ]
+  },
+  {
+    "name": "White Knight",
+    "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from black (This creature can't be blocked, targeted, dealt damage, or enchanted by anything black.)",
+    "abilities": [
+      "first_strike",
+      "protection_B"
+    ]
+  },
+  {
+    "name": "Will-o'-the-Wisp",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "abilities": [
+      "flying",
+      "activated:{B}::regenerate::"
+    ]
+  },
+  {
+    "name": "Willow Satyr",
+    "oracleText": "You may choose not to untap this creature during your untap step.\n{T}: Gain control of target legendary creature for as long as you control this creature and this creature remains tapped.",
+    "abilities": [
+      "may_stay_tapped",
+      "activated:tap::gain_control:source_tapped:creature legendary"
+    ]
+  },
+  {
+    "name": "Witch Hunter",
+    "oracleText": "{T}: This creature deals 1 damage to target player or planeswalker.\n{1}{W}{W}, {T}: Return target creature an opponent controls to its owner's hand.",
+    "abilities": [
+      "activated:tap::damage:1:player",
+      "activated:{1}{W}{W}_tap::return_to_hand::creature opponent_controls"
+    ]
+  },
+  {
+    "name": "Wolverine Pack",
+    "oracleText": "Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "rampage_2"
+    ]
+  },
+  {
+    "name": "Wood Elemental",
+    "oracleText": "As this creature enters, sacrifice any number of untapped Forests.\nWood Elemental's power and toughness are each equal to the number of Forests sacrificed as it entered.",
+    "abilities": [
+      "as_enters:choose:0-*:forest untapped you_control&sacrifice::@chosen&lasting:source size=chosen/chosen:@this"
+    ]
+  },
+  {
+    "name": "Wormwood Treefolk",
+    "oracleText": "{G}{G}: This creature gains forestwalk until end of turn and deals 2 damage to you. (It can't be blocked as long as defending player controls a Forest.)\n{B}{B}: This creature gains swampwalk until end of turn and deals 2 damage to you. (It can't be blocked as long as defending player controls a Swamp.)",
+    "abilities": [
+      "activated:{G}{G}::until_end_of_turn:landwalk_forest:&damage:2:@you",
+      "activated:{B}{B}::until_end_of_turn:landwalk_swamp:&damage:2:@you"
+    ]
+  },
+  {
+    "name": "Wyluli Wolf",
+    "oracleText": "{T}: Target creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:tap::until_end_of_turn:+1/+1:creature",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Xenic Poltergeist",
+    "oracleText": "{T}: Until your next upkeep, target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.",
+    "abilities": [
+      "activated:tap::lasting:upkeep type+Creature;=mv/mv:artifact noncreature",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Xira Arien",
+    "oracleText": "Flying\n{B}{R}{G}, {T}: Target player draws a card.",
+    "abilities": [
+      "flying",
+      "activated:{B}{R}{G}_tap::draw:1:player"
+    ]
+  },
+  {
+    "name": "Yawgmoth Demon",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nFirst strike (This creature deals combat damage before creatures without first strike.)\nAt the beginning of your upkeep, you may sacrifice an artifact. If you don't, tap this creature and it deals 2 damage to you.",
+    "abilities": [
+      "flying",
+      "first_strike",
+      "when:upkeep you::choose:0-1:artifact you_control&sacrifice::@chosen&[chosen<1]tap::@this&[chosen<1]damage:2:@you",
+      "originally_antiquities"
+    ]
+  },
+  {
+    "name": "Ydwen Efreet",
+    "oracleText": "Whenever this creature blocks, flip a coin. If you lose the flip, remove this creature from combat and it can't block this turn. Creatures it was blocking that had become blocked by only this creature this combat become unblocked.",
+    "abilities": [
+      "when:blocks this > creature::flip_coin::&[no]remove_from_combat:unblock:@this&[no]until_end_of_turn:cannot_block:@this",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Zephyr Falcon",
+    "oracleText": "Flying, vigilance",
+    "abilities": [
+      "flying",
+      "vigilance"
+    ]
+  },
+  {
+    "name": "Zombie Master",
+    "oracleText": "Other Zombie creatures have swampwalk. (They can't be blocked as long as defending player controls a Swamp.)\nOther Zombies have \"{B}: Regenerate this permanent.\"",
+    "abilities": [
+      "all_ability:landwalk_swamp:creature zombie another",
+      "all_ability:activated:{B}::regenerate:::zombie another"
     ]
   }
 ]

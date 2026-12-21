@@ -36,7 +36,19 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
  }
  public CardObjectReference objectReference(){return new CardObjectReference(instanceId,zoneChangeCount);}
  public boolean matches(CardObjectReference ref){return ref!=null&&instanceId.equals(ref.instanceId())&&zoneChangeCount==ref.zoneChangeCount();}
- public CardInstance withTapped(boolean newTapped){
+ /** Set on a creature that was cast face down with Illusionary Mask. Its definition is then not the card's own. */
+ public static final String FACE_DOWN="note:masked";
+ public boolean isFaceDown(){return counters(FACE_DOWN)>0;}
+ /** The card itself, with everything that has happened to the permanent (CR 708.8). */
+ public CardInstance turnedUp(){
+  if(!isFaceDown())return this;
+  Map<String,Integer> all=new java.util.HashMap<>(counters);all.remove(FACE_DOWN);
+  return new CardInstance(instanceId,ownDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,all,zoneChangeCount,attachedTo,battlefieldTimestamp,token,null);
+ }
+ /** A face-down creature that would become tapped is turned face up. */
+ public CardInstance withTapped(boolean newTapped){return newTapped&&!tapped?turnedUp().enteringTapped(true):enteringTapped(newTapped);}
+ /** Without becoming tapped, for a permanent that enters that way. */
+ public CardInstance enteringTapped(boolean newTapped){
   if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be tapped or untapped");
   if(tapped==newTapped)return this;
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,newTapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
@@ -44,6 +56,18 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
  public CardInstance withMarkedDamage(int newMarkedDamage){
   if(markedDamage==newMarkedDamage)return this;
   return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,newMarkedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
+ }
+ /** Zero removes the counters of that kind. A kind that begins with "note:" is something the permanent remembers. */
+ public CardInstance withCounters(String kind,int amount){
+  Map<String,Integer> all=new java.util.HashMap<>(counters);
+  if(amount<=0)all.remove(kind);else all.put(kind,amount);
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,controllerId,zone,tapped,markedDamage,all,zoneChangeCount,attachedTo,battlefieldTimestamp,token,ownDefinitionId);
+ }
+ public int counters(String kind){return counters.getOrDefault(kind,0);}
+ /** The timestamp is new, because the new controller has not controlled it since their turn began (CR 302.6). */
+ public CardInstance withController(PlayerId newController,long timestamp){
+  if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can change controller");
+  return new CardInstance(instanceId,cardDefinitionId,ownerId,newController,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,timestamp,token,ownDefinitionId);
  }
  public CardInstance attachTo(CardObjectReference target){return attachTo(target,battlefieldTimestamp);}
  public CardInstance attachTo(CardObjectReference target,long timestamp){
@@ -60,13 +84,18 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   PlayerId controller=newController==null?controllerId:newController;boolean changed=zone!=destination;
   boolean remains=zone==Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD;
   long nextTimestamp=destination==Zone.BATTLEFIELD?(remains?battlefieldTimestamp:timestamp):0;
-  UUID definition=remains||ownDefinitionId==null?cardDefinitionId:ownDefinitionId;
+  boolean keepsText=remains||zone==Zone.STACK&&destination==Zone.BATTLEFIELD;
+  UUID definition=keepsText||ownDefinitionId==null?cardDefinitionId:ownDefinitionId;
   return new CardInstance(instanceId,definition,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
-   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,remains?ownDefinitionId:null);
+   remains?counters:keepsText?textNotes():Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,keepsText?ownDefinitionId:null);
  }
- /** Makes this permanent a copy, until it leaves the battlefield. */
+ /** What a spell with changed text, or that is face down, remembers also as the permanent it becomes. */
+ private Map<String,Integer> textNotes(){
+  Map<String,Integer> notes=new java.util.HashMap<>(counters);notes.keySet().removeIf(kind->!kind.startsWith("note:text")&&!kind.equals(FACE_DOWN));return notes;
+ }
+ /** Makes this permanent a copy, until it leaves the battlefield. A spell can have its text changed, also for the permanent it becomes. */
  public CardInstance asCopy(UUID definitionId){
-  if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be a copy");
+  if(zone!=Zone.BATTLEFIELD&&zone!=Zone.STACK)throw new IllegalStateException("Only a battlefield permanent can be a copy");
   return new CardInstance(instanceId,definitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,
    ownDefinitionId==null?cardDefinitionId:ownDefinitionId);
  }

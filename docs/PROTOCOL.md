@@ -40,10 +40,13 @@ The exact fields are in `GameView.java`. The most important ones:
 - `you`, `players` (you first), `hand`, `stack` (the last object resolves first), `attacks`, `activePlayer`, `step`, `turn`.
 - `phase`: `OPENING_HANDS`, `PLAYING` or `FINISHED`. `winner` is null for a draw.
 - `waitingFor`: the player who must act. `decision` is null when that is not you. Both are null while the server passes for a player; the next update follows at once.
-- `blackjack`: the latest Chaos Orb flip of this turn, or null. Both players see it. See "Chaos Orb".
+- `blackjack`: the latest flip of Chaos Orb or Falling Star of this turn, or null. Cards can be hidden from the other player while they are drawn. See "Chaos Orb and Falling Star".
 - `automation`: your settings for automatic passing. The opponent never sees them.
 - Cards have a stable `id` for the whole game. Use it as the key of the card element.
-- Cards in the opponent's hand and in libraries are never sent, only their number. The exception is `decision.cards` while you search your own library.
+- Cards in the opponent's hand and in libraries are never sent, only their number. The exceptions are `decision.cards`, when a card lets you search or look at them, and `revealed` and `topCard` of a player, which a card says that both players may see.
+- `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
+- `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
+- A face-down creature (Illusionary Mask) looks like a 2/2 without a name. Only its controller gets its real name, in `rulesText`.
 
 ## Decisions
 
@@ -51,19 +54,33 @@ The exact fields are in `GameView.java`. The most important ones:
 
 | `kind` | Use | Answer |
 |---|---|---|
-| `KEEP_OR_MULLIGAN` | | `{"action": "KEEP"}` or `{"action": "MULLIGAN"}` |
-| `PUT_ON_BOTTOM` | choose `minimum` of `options` | `{"action": "PUT_ON_BOTTOM", "cards": [...]}`; the last card ends up lowest |
+| `KEEP_OR_MULLIGAN` | asked again for each new hand of seven cards; `mulligans` of the player says how many cards must be put back after `KEEP` | `{"action": "KEEP"}` or `{"action": "MULLIGAN"}` |
+| `PUT_ON_BOTTOM` | after `KEEP`, one card for each mulligan: choose `minimum` of `options` | `{"action": "PUT_ON_BOTTOM", "cards": [...]}`; the last card ends up lowest |
 | `PRIORITY` | `actions` | `{"action": "PASS"}` or one of the actions below |
 | `DECLARE_ATTACKERS`, `DISCARD_TO_HAND_SIZE`, `LEGEND_RULE`, `UNTAP_ONE_LAND` | choose `minimum` to `maximum` of `options` | `{"action": "CHOOSE", "cards": [...]}` |
 | `SEARCH_LIBRARY` | choose one of `options`; `cards` shows them, sorted by name | `{"action": "CHOOSE", "cards": [...]}` |
+| `CHOOSE_TARGET`, `CHOOSE_COST`, `CHOOSE_PERMANENTS`, `CHOOSE_CARDS`, `CHOOSE_SOURCE` | choose `minimum` to `maximum` of `options`: the target of a triggered ability, what to pay with, what a spell or ability asks for, or a source of damage | `{"action": "CHOOSE", "cards": [...]}` |
+| `MAY` | "You may": the one option means yes, none means no | `{"action": "CHOOSE", "cards": [...]}` |
+| `CHOOSE_OPTION` | choose one of `options`; `labels` says what each means, such as a color, a number or a card name. There can be hundreds of card names | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORDER_CARDS` | all of `options`, with the card that ends up on top first | `{"action": "CHOOSE", "cards": [...]}` |
+| `LOOK_AT_CARDS` | show `options`; there is nothing to choose | `{"action": "CHOOSE"}` |
+| `NEW_TARGETS` | new targets for a copy of a spell, in the order of the old ones, or none to keep them | `{"action": "CHOOSE", "cards": [...]}` |
+| `KEEP_TAPPED`, `UNTAP_ONLY_ONE` | in the untap step: what stays tapped, or the only one that untaps | `{"action": "CHOOSE", "cards": [...]}` |
 | `PAY_COST` | choose one of `options` to pay for the ability on top of the stack, or none to refuse. An option is a permanent to tap, or the source of the ability, which means the mana pool. The question comes again until the cost is covered | `{"action": "CHOOSE", "cards": [...]}` |
 | `CHOOSE_UPKEEP_TARGET` | choose the creature The Abyss destroys | `{"action": "CHOOSE", "cards": [...]}` |
-| `COPY_ARTIFACT` | choose the artifact to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
+| `COPY_ARTIFACT` | choose the permanent to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
 | `SACRIFICE_LANDS`, `DISCARD_CARDS`, `SACRIFICE_CREATURES` | choose what to lose to Balance; `DISCARD_CARDS` is also used by Recall | `{"action": "CHOOSE", "cards": [...]}` |
 | `RETURN_TO_HAND` | choose cards in your graveyard | `{"action": "CHOOSE", "cards": [...]}` |
-| `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_HIT` | see "Chaos Orb" | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_HIT` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
+
+- `prompt` is the rules text of the card that asks, or null. Show it: the kind alone does not say what the choice is for.
+- An option is a card, a player, an object on the stack, or something with a text in `labels`. `cards` shows the options that are not visible anywhere else.
+- `required` has the creatures that must attack or must block if they can. A declaration without them is refused.
+- `blocksEach` says how many attackers a creature may block, if it is more than one. Send all of them in `moreBlocks`: `{"action": "BLOCK", "moreBlocks": {"<blocker>": ["<attacker>", "<attacker>"]}}`.
+- Attackers can be sent in bands: `{"action": "CHOOSE", "cards": [...], "bands": [["<attacker>", "<attacker>"]]}`. In `attacks`, `band` has the other attackers in the same band.
+- The player who answers is not always the one whose card asks. Word of Command makes one player choose for the other, and sends them the cards they need to see.
 
 For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 
@@ -72,24 +89,38 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 | `PLAY_LAND` | `{"action": "PLAY_LAND", "cardId": ...}` |
 | `ADD_MANA` | `{"action": "ADD_MANA", "cardId": ..., "mana": ...}` |
 | `CAST` | `{"action": "CAST", "cardId": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
-| `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "ability": ..., "targetId": ...}` |
+| `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "ability": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 
 - Send a `targetId` from `targets` if that list is not empty. A target can be a player, a permanent, an object on the stack or a card in a graveyard. Send `x` from 0 to `maximumX` if it is not null.
 - `CAST` is only offered when the mana is already in the pool, so lands must be tapped first. The server picks the payment; `mana`, for example `"RRC"`, chooses it exactly.
 - A permanent can have several abilities, one action for each. Send back `ability` as it is; `text` is the rules text to show.
-- `maximumTargets` is above 1 for Fireball. Send the first target as `targetId` and the others as `moreTargets`. Each target after the first makes the highest `x` one lower.
-- In a division, `power` must be dealt in full. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
+- Choose from `minimumTargets` to `maximumTargets` of the targets. Send the first as `targetId` and the others as `moreTargets`. For Fireball, each target after the first makes the highest `x` one lower.
+- `CAST` also has `ability` and `text` for a "choose one" spell, with one action for each choice.
+- In a division, `power` must be dealt in full. `attackerId` is the creature that deals the damage, which can also be a blocker. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
 
-## Chaos Orb
+## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `flipperId`, `gentleman`, `hands` and `totals` by player, and `result` (`PLAYING`, `HIT` or `MISS`).
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `gentleman`, `hands` and `totals` by player, and
+`result` (`PLAYING`, `HIT` or `MISS`).
 
 1. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
    recommend; none means "play alone". If they choose the option, the opponent gets the same question and must also agree.
 2. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
+   While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
+   are shown when they stand or go over 21. Alone, everything is open.
 3. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
-4. `ORB_HIT` asks the flipper for the permanent to destroy. Chaos Orb itself is destroyed anyway.
+4. `ORB_HIT` asks the flipper what is hit. Chaos Orb destroys that permanent, and is itself destroyed anyway. Falling Star
+   deals 3 damage to that creature and taps it if it was dealt damage.
+
+## Shahrazad
+
+A subgame is played on a table of its own. After `SUBGAME_BEGAN` or `SUBGAME_ENDED` the whole view is another one, so
+draw it again from the view instead of animating the difference. These updates have no `CARD_MOVED`. Card ids stay the same.
+
+- The opening hands are settled as in any game, with `phase` `OPENING_HANDS`.
+- `CONCEDE` only gives up the innermost game. `phase` is not `FINISHED` until the outermost game is over.
+- `SUBGAME_LOST` tells who did not win. The loss of life follows from the view.
 
 ## Automatic passing
 
@@ -129,6 +160,9 @@ A player can change this:
 | `TAPPED`, `UNTAPPED` | `cardId` |
 | `SPELL_CAST`, `ABILITY_ACTIVATED`, `BLOCKER_DECLARED` | `cardId`, `targetId` |
 | `STEP_BEGAN` | `playerId` (active player), `step` |
+| `CARD_REVEALED`, `TURNED_FACE_UP` | `playerId`, `cardId`, `name` |
+| `COIN_FLIPPED` | `playerId`, `amount` (1 for heads, which is also winning the flip) |
+| `SUBGAME_BEGAN`, `SUBGAME_LOST`, `SUBGAME_ENDED` | `playerId`; see "Shahrazad" |
 
 - Animate card movement from `CARD_MOVED` only. `CARD_DRAWN`, `CARD_DISCARDED`, `LAND_PLAYED` and similar events give the reason for a move, not another move.
 - `HAND_AND_GRAVEYARD_SHUFFLED` (Timetwister) is followed by `CARD_MOVED` for every card that went into the library and every card drawn, even if the same card was drawn again.

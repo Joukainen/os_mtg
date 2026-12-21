@@ -23,13 +23,14 @@ import java.util.UUID;
  * @param players    you first, then the opponent
  * @param stack      bottom to top; the last object resolves first
  * @param decision   what you can do now; null while the game waits for the opponent or moves on by itself
- * @param blackjack  the latest Chaos Orb flip of this turn; null if there was none
+ * @param blackjack  the latest flip of Chaos Orb or Falling Star of this turn; null if there was none
  * @param automation your own settings for automatic passing
+ * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation) {
+                       BlackjackView blackjack, Automation automation, int subgame) {
 
     /** @param fullControl true to be asked every time you have priority */
     public record Automation(PlayerStopPreferences stops, boolean fullControl) {
@@ -40,38 +41,57 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
 
     public enum Phase { OPENING_HANDS, PLAYING, FINISHED }
 
-    /** @param mulligans the number of mulligans taken so far; only counted during the opening hands */
+    /**
+     * @param mulligans the number of mulligans taken so far; only counted during the opening hands
+     * @param revealed  cards in hand that a card says must be revealed
+     * @param topCard   the top card of the library while it must be revealed; otherwise null
+     */
     public record PlayerInfo(UUID id, String name, int life, int poison, ManaPool mana, int handSize, int librarySize,
-                             int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile) {}
+                             int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile,
+                             List<CardView> revealed, CardView topCard) {}
 
     /** The colors, power, toughness, abilities and controller of a permanent include all current effects. */
     public record CardView(UUID id, UUID oracleId, String name, String manaCost, String typeLine, String rulesText,
                            Set<String> colors, String power, String toughness, Set<String> abilities, UUID ownerId,
-                           UUID controllerId, boolean tapped, int damage, UUID attachedTo, boolean summoningSick) {}
+                           UUID controllerId, boolean tapped, int damage, UUID attachedTo, boolean summoningSick,
+                           Map<String, Integer> counters) {}
 
     /** @param card the spell, or the source of an ability; null if the source is hidden or gone */
     public record StackView(UUID id, StackObjectKind kind, UUID controllerId, CardView card, List<UUID> targets, int x) {}
 
     /**
      * @param gentleman whether both players play
-     * @param hands     the playing cards by player, such as {@code 10♥}; a player who has not started is missing
+     * @param hands     the playing cards by player, such as {@code 10♥}; a player who has not started is missing.
+     *                  In gentleman blackjack, the cards of the other player are {@code ?} until they have finished drawing
+     * @param totals    what each hand is worth; missing for a hand that is hidden
      * @param result    {@code PLAYING}, {@code HIT} or {@code MISS}
+     * @param card      the name of the card that is flipped
      */
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
-                                String result) {}
+                                String result, String card) {}
 
-    public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers) {}
+    /** @param band the other attackers in the same band */
+    public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}
 
     /**
      * @param kind      {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
      * @param actions   for {@code PRIORITY}, everything you may do besides passing
      * @param options   the objects to choose from
-     * @param cards     for {@code SEARCH_LIBRARY}, the cards in {@code options}, which are not shown anywhere else
+     * @param cards     the cards in {@code options} that are not shown anywhere else, for example when a library is searched
      * @param minimum   how many options you must choose at least
      * @param maximum   how many options you may choose at most
      * @param blocks    for {@code DECLARE_BLOCKERS}, the attackers each creature may block
      * @param divisions for {@code ASSIGN_COMBAT_DAMAGE}, the damage to divide
+     * @param labels    what an option means when it is not a card, for example a color
+     * @param prompt    the rules text of the card that asks; null if it does not come from a card
+     * @param required  for {@code DECLARE_ATTACKERS} creatures that must attack, and for {@code DECLARE_BLOCKERS} those that must block
+     * @param blocksEach for {@code DECLARE_BLOCKERS}, how many attackers a creature may block, if it is more than one
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
-                               Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions) {}
+                               Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions, Map<UUID, String> labels,
+                               String prompt, List<UUID> required, Map<UUID, Integer> blocksEach) {
+        DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum) {
+            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of());
+        }
+    }
 }

@@ -15,6 +15,10 @@ public final class ArtifactRulesEngine {
     public static final String RELIC_BARRIER_TAP_ARTIFACT = "relic_barrier_tap_artifact";
     /** On an Aura: "Enchanted creature doesn't untap during its controller's untap step." */
     static final String ENCHANTED_STAYS_TAPPED = "enchanted_stays_tapped";
+    /** "This doesn't untap during your untap step." */
+    static final String STAYS_TAPPED = "stays_tapped";
+    /** What a permanent remembers: how many untap steps it misses, and that its controller keeps it tapped in this one. */
+    static final String MISSES_UNTAP = "note:misses_untap", KEPT_TAPPED = "note:kept_tapped";
 
     /**
      * Activates "{T}: Tap target artifact". Tapping the source is the cost and happens now; the
@@ -90,6 +94,16 @@ public final class ArtifactRulesEngine {
      * zero or one tapped land to untap; all other tapped nonlands still untap normally.
      */
     public GameState performUntapStep(GameState state, PlayerId activePlayer, UUID chosenLandId) {
+        return performUntapStep(state, new ContinuousEffectEngine().project(state, state.untilEndOfTurn()), activePlayer, chosenLandId);
+    }
+
+    /** The tapped permanents that nothing keeps from untapping, apart from limits on how many. */
+    List<UUID> untapping(GameState state, DerivedGameState derived, PlayerId player) {
+        return state.players().get(player).battlefield().stream().filter(id -> state.cardInstances().get(id).tapped()
+            && !staysTapped(state, derived, state.cardInstances().get(id))).toList();
+    }
+
+    GameState performUntapStep(GameState state, DerivedGameState derived, PlayerId activePlayer, UUID chosenLandId) {
         if (state.status() != GameStatus.ACTIVE) throw new GameRuleViolation("The game is not active");
         if (!state.activePlayerId().equals(activePlayer)) throw new GameRuleViolation("Only the active player performs the untap step");
         if (state.step() != GameStep.UNTAP) throw new GameRuleViolation("The game is not in the untap step");
@@ -106,8 +120,11 @@ public final class ArtifactRulesEngine {
 
         Map<UUID,CardInstance> cards = new HashMap<>(state.cardInstances());
         for (CardInstance permanent : state.cardInstances().values()) {
-            if (permanent.zone() != Zone.BATTLEFIELD || !permanent.controllerId().equals(activePlayer) || !permanent.tapped()) continue;
-            if (staysTapped(state, permanent)) continue;
+            if (permanent.zone() != Zone.BATTLEFIELD || !permanent.controllerId().equals(activePlayer)) continue;
+            if (permanent.counters(MISSES_UNTAP) > 0 || permanent.counters(KEPT_TAPPED) > 0) {
+                cards.put(permanent.instanceId(), permanent.withCounters(MISSES_UNTAP, permanent.counters(MISSES_UNTAP) - 1).withCounters(KEPT_TAPPED, 0));
+            }
+            if (!permanent.tapped() || staysTapped(state, derived, permanent)) continue;
             CardDefinition d = definition(state, permanent);
             if (!isLand(d) || !orbRestricts || permanent.instanceId().equals(chosenLandId))
                 cards.put(permanent.instanceId(), permanent.withTapped(false));
@@ -115,7 +132,17 @@ public final class ArtifactRulesEngine {
         return state.next(state.players(), cards, state.stack(), state.step(), state.priority());
     }
 
-    private static boolean staysTapped(GameState state, CardInstance permanent) {
+    /** {@code untap_forbidden=<filter>} is on a permanent that keeps all matching ones tapped, and {@code stays_tapped_while=<filter>} on the permanent itself. */
+    private static boolean staysTapped(GameState state, DerivedGameState derived, CardInstance permanent) {
+        DerivedCharacteristics c = derived.characteristics(permanent.instanceId());
+        if (permanent.counters(MISSES_UNTAP) > 0 || permanent.counters(KEPT_TAPPED) > 0 || permanent.counters("glyph") > 0 || c.abilities().contains(STAYS_TAPPED)) return true;
+        for (CardInstance other : state.cardInstances().values()) {
+            if (other.zone() != Zone.BATTLEFIELD) continue;
+            for (String key : derived.characteristics(other.instanceId()).abilities()) {
+                if (key.startsWith("untap_forbidden=") && Targets.matches(key.substring("untap_forbidden=".length()), other.controllerId(),
+                        other.instanceId(), state, permanent.instanceId(), c)) return true;
+            }
+        }
         return state.cardInstances().values().stream().anyMatch(aura -> aura.zone() == Zone.BATTLEFIELD
             && permanent.matches(aura.attachedTo()) && definition(state, aura).abilities().contains(ENCHANTED_STAYS_TAPPED));
     }

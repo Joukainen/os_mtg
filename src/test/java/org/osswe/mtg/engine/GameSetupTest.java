@@ -88,36 +88,61 @@ class GameSetupTest {
         GameOpening both = setup.mulligan(declared, two);
         assertNotEquals(hand(dealt, one), hand(both, one));
         assertNotEquals(hand(dealt, two), hand(both, two));
-        waitsFor(both, DecisionKind.PUT_ON_BOTTOM, one, 1);
-        GameOpening first = setup.putOnBottom(both, one, hand(both, one).subList(0, 1));
+        // Both see seven cards and choose again before any card is put back.
+        assertEquals(7, hand(both, one).size());
+        waitsFor(both, DecisionKind.KEEP_OR_MULLIGAN, one, 0);
+        GameOpening first = setup.keep(both, one);
+        waitsFor(first, DecisionKind.PUT_ON_BOTTOM, one, 1);
+        first = setup.putOnBottom(first, one, hand(first, one).subList(0, 1));
+        waitsFor(first, DecisionKind.KEEP_OR_MULLIGAN, two, 0);
+        first = setup.keep(first, two);
         waitsFor(first, DecisionKind.PUT_ON_BOTTOM, two, 1);
-        waitsFor(setup.putOnBottom(first, two, hand(first, two).subList(0, 1)), DecisionKind.KEEP_OR_MULLIGAN, one, 0);
+        assertTrue(setup.putOnBottom(first, two, hand(first, two).subList(0, 1)).isComplete());
     }
 
     @Test
     void aMulliganDrawsSevenAndPutsChosenCardsOnTheBottomInOrder() {
         GameOpening opening = setup.mulligan(setup.keep(deal(one), one), two);
         assertEquals(7, hand(opening, two).size());
-        opening = setup.putOnBottom(opening, two, List.of(hand(opening, two).get(3)));
-        assertEquals(6, hand(opening, two).size());
         // The player who kept is not asked again.
         waitsFor(opening, DecisionKind.KEEP_OR_MULLIGAN, two, 0);
         opening = setup.mulligan(opening, two);
+        assertEquals(7, hand(opening, two).size());
+        waitsFor(opening, DecisionKind.KEEP_OR_MULLIGAN, two, 0);
+        opening = setup.keep(opening, two);
         waitsFor(opening, DecisionKind.PUT_ON_BOTTOM, two, 2);
         List<UUID> chosen = List.of(hand(opening, two).get(5), hand(opening, two).get(0));
         opening = setup.putOnBottom(opening, two, chosen);
         assertEquals(chosen, library(opening, two).subList(53, 55));
         assertEquals(5, hand(opening, two).size());
-        assertTrue(setup.keep(opening, two).isComplete());
+        assertTrue(opening.isComplete());
+    }
+
+    /** One player keeps a new hand while the other has already declared another mulligan. */
+    @Test
+    void aKeptHandIsFinishedBeforeTheOtherPlayerDecidesAboutTheirNewOne() {
+        GameOpening opening = setup.mulligan(setup.mulligan(deal(one), one), two);
+        opening = setup.keep(setup.mulligan(opening, one), two);
+        waitsFor(opening, DecisionKind.PUT_ON_BOTTOM, two, 1);
+        opening = setup.putOnBottom(opening, two, hand(opening, two).subList(0, 1));
+        assertEquals(7, hand(opening, one).size());
+        waitsFor(opening, DecisionKind.KEEP_OR_MULLIGAN, one, 0);
+        opening = setup.keep(opening, one);
+        waitsFor(opening, DecisionKind.PUT_ON_BOTTOM, one, 2);
+        opening = setup.putOnBottom(opening, one, hand(opening, one).subList(0, 2));
+        assertTrue(opening.isComplete());
+        assertEquals(List.of(5, 6), List.of(hand(opening, one).size(), hand(opening, two).size()));
     }
 
     @Test
     void theSeventhMulliganLeavesNoCardsAndEndsTheDecisions() {
         GameOpening opening = setup.keep(deal(one), one);
         for (int mulligans = 1; mulligans <= 7; mulligans++) {
+            waitsFor(opening, DecisionKind.KEEP_OR_MULLIGAN, two, 0);
             opening = setup.mulligan(opening, two);
-            opening = setup.putOnBottom(opening, two, hand(opening, two).subList(0, mulligans));
         }
+        waitsFor(opening, DecisionKind.PUT_ON_BOTTOM, two, 7);
+        opening = setup.putOnBottom(opening, two, hand(opening, two));
         assertTrue(hand(opening, two).isEmpty());
         assertEquals(60, library(opening, two).size());
         assertTrue(opening.isComplete());
@@ -131,13 +156,16 @@ class GameSetupTest {
         assertThrows(GameRuleViolation.class, () -> setup.finish(dealt));
         GameOpening kept = setup.keep(dealt, one);
         assertThrows(GameRuleViolation.class, () -> setup.mulligan(kept, one));
-        GameOpening again = setup.mulligan(kept, two);
+        GameOpening dealtAgain = setup.mulligan(kept, two);
+        assertThrows(GameRuleViolation.class, () -> setup.putOnBottom(dealtAgain, two, hand(dealtAgain, two).subList(0, 1)));
+        GameOpening again = setup.keep(dealtAgain, two);
         assertThrows(GameRuleViolation.class, () -> setup.keep(again, two));
+        assertThrows(GameRuleViolation.class, () -> setup.mulligan(again, two));
         assertThrows(GameRuleViolation.class, () -> setup.putOnBottom(again, two, null));
         assertThrows(GameRuleViolation.class, () -> setup.putOnBottom(again, two, List.of()));
         assertThrows(GameRuleViolation.class, () -> setup.putOnBottom(again, two, hand(again, two).subList(0, 2)));
         assertThrows(GameRuleViolation.class, () -> setup.putOnBottom(again, two, hand(again, one).subList(0, 1)));
-        GameOpening done = setup.keep(setup.putOnBottom(again, two, hand(again, two).subList(0, 1)), two);
+        GameOpening done = setup.putOnBottom(again, two, hand(again, two).subList(0, 1));
         assertThrows(GameRuleViolation.class, () -> setup.keep(done, two));
     }
 

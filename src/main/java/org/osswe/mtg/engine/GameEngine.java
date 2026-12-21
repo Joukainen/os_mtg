@@ -79,7 +79,8 @@ public class GameEngine {
         if (!state.stack().isEmpty()) throw new GameRuleViolation("A land may only be played while the stack is empty");
 
         PlayerState player = requirePlayer(state, actor);
-        if (player.landPlaysThisTurn() >= 1) throw new GameRuleViolation("The player has already played a land this turn");
+        if (player.landPlaysThisTurn() >= 1 && player.battlefield().stream().noneMatch(id -> state.cardDefinitions()
+                .get(state.cardInstances().get(id).cardDefinitionId()).abilities().contains("any_number_of_lands"))) throw new GameRuleViolation("The player has already played a land this turn");
         if (!player.hand().contains(cardInstanceId)) throw new GameRuleViolation("The land must be in the player's hand");
         CardInstance card = state.cardInstances().get(cardInstanceId);
         if (card == null || card.zone() != Zone.HAND || !card.ownerId().equals(actor)) {
@@ -88,6 +89,7 @@ public class GameEngine {
         if (TriggeredAbilities.isForbidden(state, state.cardDefinitions().get(card.cardDefinitionId()))) {
             throw new GameRuleViolation("City in a Bottle keeps this land from being played");
         }
+        if (Effects.landsAreBarred(state)) throw new GameRuleViolation("Players cannot play lands");
         CardDefinition definition = state.cardDefinitions().get(card.cardDefinitionId());
         if (definition == null || !definition.isLand()) {
             throw new GameRuleViolation("Only a land card can be played as a land");
@@ -102,7 +104,7 @@ public class GameEngine {
         Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
         players.put(actor, updatedPlayer);
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
-        cards.put(cardInstanceId, card.moveTo(Zone.BATTLEFIELD, actor, state.revision() + 1));
+        cards.put(cardInstanceId, Zones.entering(state, card.moveTo(Zone.BATTLEFIELD, actor, state.revision() + 1)));
         GameState next = state.next(players, cards, state.stack(), state.step(), state.priority());
         EngineEvent event = EngineEvent.of(EngineEvent.EventType.LAND_PLAYED, actor.value(), cardInstanceId);
         return new EngineResult(next, List.of(event));

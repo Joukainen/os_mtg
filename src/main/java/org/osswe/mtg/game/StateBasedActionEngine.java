@@ -2,19 +2,24 @@ package org.osswe.mtg.game;
 import java.util.*;import java.util.function.BiFunction;
 /** Evaluates supported SBAs against one immutable snapshot and applies them as a single transition. */
 public final class StateBasedActionEngine {
+ /** On a card that is kept in exile because the permanent has phased out. */
+ public static final String PHASED="note:phased";
+ /** On an Aura for a card in a graveyard, after it has moved to the permanent that the card became. */
+ public static final String ANIMATED="note:animated";
  private record LegendKey(PlayerId controller,String name){}
  public List<StateBasedAction> evaluate(GameState state,DerivedGameState derived,StateBasedActionContext context){
   List<StateBasedAction> actions=new ArrayList<>();
   StateBasedActionContext facts=context==null?StateBasedActionContext.empty():context;
   for(PlayerState p:state.players().values()){
-   if(p.lifeTotal()<=0)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5a"));
+   if(p.lifeTotal()<=0&&!survivesWithoutLife(state,p))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5a"));
    else if(facts.attemptedDrawFromEmptyLibrary().contains(p.id()))actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5b"));
    else if(p.poisonCounters()>=10)actions.add(new StateBasedAction.PlayerLoses(p.id(),"704.5c"));
   }
   Map<LegendKey,List<CardObjectReference>> legends=new HashMap<>();
   List<CardInstance> worlds=new ArrayList<>();
   for(CardInstance card:state.cardInstances().values()){
-   if(card.token()&&card.zone()!=Zone.BATTLEFIELD){actions.add(new StateBasedAction.CeaseTokenToExist(card.objectReference()));continue;}
+   // A copy of a spell is on the stack, and a token that has phased out is only kept in exile.
+   if(card.token()&&card.zone()!=Zone.BATTLEFIELD&&card.zone()!=Zone.STACK&&card.counters(PHASED)==0){actions.add(new StateBasedAction.CeaseTokenToExist(card.objectReference()));continue;}
    if(card.zone()!=Zone.BATTLEFIELD)continue;
    int plus=card.counters().getOrDefault("+1/+1",0),minus=card.counters().getOrDefault("-1/-1",0);
    if(plus>0&&minus>0)actions.add(new StateBasedAction.AnnihilateCounters(card.objectReference(),Math.min(plus,minus)));
@@ -33,14 +38,32 @@ public final class StateBasedActionEngine {
   addWorldRuleActions(worlds,actions);
   return List.copyOf(actions);
  }
+ /** "You don't lose the game for having 0 or less life." */
+ public static boolean survivesWithoutLife(GameState state,PlayerState player){
+  return player.battlefield().stream().anyMatch(id->state.cardDefinitions().get(state.cardInstances().get(id).cardDefinitionId()).abilities().contains("no_loss_without_life"));
+ }
  private static boolean hasLegalBattlefieldAttachment(GameState state,DerivedGameState derived,CardInstance aura){
   CardObjectReference ref=aura.attachedTo();if(ref==null)return false;
   CardInstance target=state.cardInstances().get(ref.instanceId());
+  if(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText().startsWith("Enchant creature card in a graveyard")&&aura.counters(ANIMATED)==0)
+   return target!=null&&target.matches(ref)&&target.zone()==Zone.GRAVEYARD;
   if(aura.matches(ref)||target==null||!target.matches(ref)||target.zone()!=Zone.BATTLEFIELD)return false;
   DerivedCharacteristics auraCharacteristics=derived.characteristics(aura.instanceId());
   DerivedCharacteristics targetCharacteristics=derived.characteristics(target.instanceId());
   if(auraCharacteristics==null||targetCharacteristics==null)return false;
-  return enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics);
+  if(targetCharacteristics.abilities().contains("no_other_auras")&&state.cardInstances().values().stream().anyMatch(other->other!=aura&&target.matches(other.attachedTo())
+   &&derived.characteristics(other.instanceId()).abilities().contains("enchanted_ability:no_other_auras")&&other.battlefieldTimestamp()>=0
+   &&!auraCharacteristics.abilities().contains("enchanted_ability:no_other_auras")))return false;
+  return enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics)
+   &&auraCharacteristics.colors().stream().map("protection_"::concat).noneMatch(protection->targetCharacteristics.abilities().contains(protection)&&!onlyFrom(state,aura,target,protection));
+ }
+ /** "This effect doesn't remove this Aura": true if nothing else than this Aura gives the protection. */
+ private static boolean onlyFrom(GameState state,CardInstance aura,CardInstance target,String protection){
+  return grants(state,aura,protection)&&!state.cardDefinitions().get(target.cardDefinitionId()).abilities().contains(protection)
+   &&state.cardInstances().values().stream().noneMatch(other->other!=aura&&target.matches(other.attachedTo())&&grants(state,other,protection));
+ }
+ private static boolean grants(GameState state,CardInstance aura,String protection){
+  return state.cardDefinitions().get(aura.cardDefinitionId()).abilities().contains("enchanted_ability:"+protection);
  }
  /** Whether an Aura with this rules text and controller may enchant a permanent with these characteristics (CR 303.4a). */
  public static boolean enchantAllows(String text,PlayerId auraController,DerivedCharacteristics targetCharacteristics){
@@ -81,6 +104,10 @@ public final class StateBasedActionEngine {
   * returns the new battlefield state for a destroyed creature, or null when destruction occurs.
   */
  public GameState apply(GameState state,List<StateBasedAction> batch,BiFunction<GameState,CardInstance,CardInstance> destroyReplacement){
+  return apply(state,batch,destroyReplacement,null);
+ }
+ /** @param derivedFrom the projection the batch was found in; null if no permanent can go anywhere else than to a graveyard */
+ public GameState apply(GameState state,List<StateBasedAction> batch,BiFunction<GameState,CardInstance,CardInstance> destroyReplacement,DerivedGameState derivedFrom){
   if(batch==null||batch.isEmpty())return state;
   Map<PlayerId,PlayerState> players=new HashMap<>(state.players());Map<UUID,CardInstance> cards=new HashMap<>(state.cardInstances());
   Set<UUID> moved=new HashSet<>();boolean playerLost=false;
@@ -89,18 +116,18 @@ public final class StateBasedActionEngine {
    CardInstance c=current(cards,x.object());if(c==null)continue;Map<String,Integer> counters=new HashMap<>(c.counters());
    int n=Math.min(x.count(),Math.min(counters.getOrDefault("+1/+1",0),counters.getOrDefault("-1/-1",0)));
    put(counters,"+1/+1",counters.getOrDefault("+1/+1",0)-n);put(counters,"-1/-1",counters.getOrDefault("-1/-1",0)-n);
-   cards.put(c.instanceId(),new CardInstance(c.instanceId(),c.cardDefinitionId(),c.ownerId(),c.controllerId(),c.zone(),c.tapped(),c.markedDamage(),counters,c.zoneChangeCount(),c.attachedTo(),c.battlefieldTimestamp(),c.token()));
+   cards.put(c.instanceId(),new CardInstance(c.instanceId(),c.cardDefinitionId(),c.ownerId(),c.controllerId(),c.zone(),c.tapped(),c.markedDamage(),counters,c.zoneChangeCount(),c.attachedTo(),c.battlefieldTimestamp(),c.token(),c.ownDefinitionId()));
   }
   for(StateBasedAction a:batch){
    if(a instanceof StateBasedAction.PlayerLoses){playerLost=true;continue;}
    if(a instanceof StateBasedAction.CeaseTokenToExist)continue;
    if(a instanceof StateBasedAction.LegendRuleChoiceRequired)throw new IllegalArgumentException("Legend-rule choice must be resolved by GameSettler before applying the batch");
-   if(a instanceof StateBasedAction.PutPermanentIntoGraveyard x)move(x.object(),cards,players,moved);
+   if(a instanceof StateBasedAction.PutPermanentIntoGraveyard x)move(x.object(),cards,players,moved,state,derivedFrom);
    if(a instanceof StateBasedAction.DestroyCreature x){
     CardInstance c=current(cards,x.object());if(c!=null&&!moved.contains(c.instanceId())){
      CardInstance replacement=destroyReplacement==null?null:destroyReplacement.apply(state,c);
      if(replacement!=null){if(!replacement.matches(c.objectReference())||replacement.zone()!=Zone.BATTLEFIELD)throw new IllegalArgumentException("Destruction replacement must preserve the current battlefield object identity");cards.put(c.instanceId(),replacement);}
-     else move(x.object(),cards,players,moved);
+     else move(x.object(),cards,players,moved,state,derivedFrom);
     }
    }
   }
@@ -123,8 +150,28 @@ public final class StateBasedActionEngine {
  }
  private static CardInstance current(Map<UUID,CardInstance>cards,CardObjectReference ref){CardInstance c=cards.get(ref.instanceId());return c!=null&&c.matches(ref)?c:null;}
  private static void put(Map<String,Integer>m,String k,int v){if(v==0)m.remove(k);else m.put(k,v);}
- private static void move(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players,Set<UUID>moved){
+ /** Where a permanent goes when it would be put into a graveyard. */
+ public static Zone graveyardOrInstead(GameState state,CardInstance permanent,DerivedCharacteristics c){
+  if(state.scheduled().exileIfDies().contains(permanent.objectReference()))return Zone.EXILE;
+  return c!=null&&c.isCreature()&&c.abilities().contains("returns_to_hand_if_dies")?Zone.HAND:Zone.GRAVEYARD;
+ }
+ /** Firestorm Phoenix is revealed and cannot be played until its owner's next turn. */
+ public static CardInstance inHand(CardInstance card,DerivedCharacteristics before){
+  return before!=null&&before.abilities().contains("locked_in_hand")?card.withCounters("note:locked",1):card;
+ }
+ private static void move(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players,Set<UUID>moved,GameState state,DerivedGameState derived){
   CardInstance c=current(cards,ref);if(c==null||c.zone()!=Zone.BATTLEFIELD||!moved.add(c.instanceId()))return;
+  Zone destination=graveyardOrInstead(state,c,derived==null?null:derived.characteristics(c.instanceId()));
+  if(destination!=Zone.GRAVEYARD){
+   PlayerState holder=players.get(c.controllerId());List<UUID> rest=new ArrayList<>(holder.battlefield());rest.remove(c.instanceId());
+   players.put(holder.id(),holder.withZones(holder.library(),holder.hand(),rest,holder.graveyard(),holder.exile(),holder.landPlaysThisTurn()));
+   PlayerState receiver=players.get(c.ownerId());List<UUID> hand=new ArrayList<>(receiver.hand()),exile=new ArrayList<>(receiver.exile());
+   (destination==Zone.HAND?hand:exile).add(c.instanceId());
+   players.put(receiver.id(),receiver.withZones(receiver.library(),hand,receiver.battlefield(),receiver.graveyard(),exile,receiver.landPlaysThisTurn()));
+   CardInstance gone=c.moveTo(destination,c.ownerId());
+   cards.put(c.instanceId(),destination==Zone.HAND?inHand(gone,derived.characteristics(c.instanceId())):gone);
+   return;
+  }
   PlayerState controller=players.get(c.controllerId()),owner=players.get(c.ownerId());
   List<UUID> field=new ArrayList<>(controller.battlefield());field.remove(c.instanceId());List<UUID> grave=new ArrayList<>(owner.graveyard());grave.add(c.instanceId());
   if(controller.id().equals(owner.id()))players.put(owner.id(),new PlayerState(owner.id(),owner.displayName(),owner.lifeTotal(),owner.poisonCounters(),owner.manaPool(),owner.library(),owner.hand(),field,grave,owner.exile(),owner.landPlaysThisTurn()));
