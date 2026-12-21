@@ -15,7 +15,8 @@ public record GameState(
         UUID gameId, long revision, int turnNumber, PlayerId activePlayerId,
         GameStep step, GameStatus status, Map<PlayerId, PlayerState> players,
         Map<UUID, CardDefinition> cardDefinitions, Map<UUID, CardInstance> cardInstances,
-        List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn) {
+        List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn,
+        Map<PlayerId, Long> turnStartRevisions) {
 
     public GameState {
         Objects.requireNonNull(gameId, "gameId is required");
@@ -28,6 +29,7 @@ public record GameState(
         cardDefinitions = Map.copyOf(cardDefinitions == null ? Map.of() : cardDefinitions);
         cardInstances = Map.copyOf(cardInstances == null ? Map.of() : cardInstances);
         stack = List.copyOf(stack == null ? List.of() : stack);
+        turnStartRevisions = Map.copyOf(turnStartRevisions == null ? Map.of() : turnStartRevisions);
         if (players.size() != 2) throw new IllegalArgumentException("A game must contain exactly two players");
         if (!players.containsKey(activePlayerId)) throw new IllegalArgumentException("Active player is not in this game");
         for (Map.Entry<PlayerId, PlayerState> entry : players.entrySet()) {
@@ -54,6 +56,15 @@ public record GameState(
         validateZoneIndexes(players, cardInstances, stack);
     }
 
+    /** Constructor for a state in which no turn start has been recorded. */
+    public GameState(UUID gameId, long revision, int turnNumber, PlayerId activePlayerId,
+                     GameStep step, GameStatus status, Map<PlayerId, PlayerState> players,
+                     Map<UUID, CardDefinition> cardDefinitions, Map<UUID, CardInstance> cardInstances,
+                     List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn) {
+        this(gameId, revision, turnNumber, activePlayerId, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, Map.of());
+    }
+
     /** Convenience constructor for a newly created game before the normal draw. */
     public GameState(UUID gameId, long revision, int turnNumber, PlayerId activePlayerId,
                      GameStep step, GameStatus status, Map<PlayerId, PlayerState> players,
@@ -67,7 +78,7 @@ public record GameState(
                           List<StackObject> newStack, GameStep newStep, PriorityState newPriority) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, newStep,
                 status, newPlayers, cardDefinitions, newCardInstances, newStack, newPriority,
-                normalDrawPerformedThisTurn);
+                normalDrawPerformedThisTurn, turnStartRevisions);
     }
 
     /** Records the normal draw action, including an unsuccessful attempt with an empty library. */
@@ -75,13 +86,28 @@ public record GameState(
                                      Map<UUID, CardInstance> newCardInstances) {
         if (normalDrawPerformedThisTurn) throw new IllegalStateException("The normal draw was already performed this turn");
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status,
-                newPlayers, cardDefinitions, newCardInstances, stack, priority, true);
+                newPlayers, cardDefinitions, newCardInstances, stack, priority, true, turnStartRevisions);
     }
 
     /** Begins the given player's turn in the untap step and resets per-turn bookkeeping. */
     public GameState startNextTurn(PlayerId nextActivePlayer, Map<PlayerId, PlayerState> newPlayers) {
         return new GameState(gameId, revision + 1, turnNumber + 1, nextActivePlayer, GameStep.UNTAP, status,
-                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false);
+                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false, turnStartRevisions)
+                .recordTurnStart();
+    }
+
+    /** Marks this moment as the start of the active player's turn, for the summoning sickness rule (CR 302.6). */
+    public GameState recordTurnStart() {
+        Map<PlayerId, Long> starts = new HashMap<>(turnStartRevisions);
+        starts.put(activePlayerId, revision);
+        return new GameState(gameId, revision, turnNumber, activePlayerId, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, starts);
+    }
+
+    /** True if the permanent has been on the battlefield since its controller's most recent turn began. */
+    public boolean presentSinceControllersTurnBegan(CardInstance permanent) {
+        Long start = turnStartRevisions.get(permanent.controllerId());
+        return start != null && permanent.battlefieldTimestamp() <= start;
     }
 
     private static void validateZoneIndexes(Map<PlayerId, PlayerState> players,
