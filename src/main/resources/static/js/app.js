@@ -216,8 +216,10 @@ function renderCards(root, cards, zone, previousElements) {
 }
 
 function animateMoves(events, beforeRects) {
+  const animated = new Set();
   for (const event of events) {
-    if (event.type !== "CARD_MOVED" || !event.cardId) continue;
+    if (event.type !== "CARD_MOVED" || !event.cardId || animated.has(event.cardId)) continue;
+    animated.add(event.cardId);
     const element = state.cards.get(event.cardId);
     if (!element) continue;
     const from = beforeRects.get(event.cardId);
