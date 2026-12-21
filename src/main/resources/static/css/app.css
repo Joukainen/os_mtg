@@ -152,3 +152,12 @@ body { min-height: 100%; }
 .blackjack-card{width:31px;height:43px;display:grid;place-items:center;border:1px solid #c7b98f;border-radius:4px;background:linear-gradient(145deg,#f3ecd8,#c9bd9b);color:#25271f;font:700 12px Georgia,serif;box-shadow:0 2px 5px #0008}
 .blackjack-card-back{border:2px solid #d1bd83;background:repeating-linear-gradient(45deg,#243e35 0 4px,#b69a5c 4px 6px,#182b25 6px 10px);box-shadow:inset 0 0 0 2px #17241d,inset 0 0 0 4px #c5a968,0 2px 5px #0008}
 .blackjack-total{margin-left:5px;color:var(--text);font-size:11px}
+
+/* Pointer drag from hand to battlefield */
+.hand-row .game-card{touch-action:pan-x;cursor:grab}
+.hand-row .game-card.dragging-card{opacity:.55;transform:scale(.96);cursor:grabbing}
+.card-drag-active{cursor:grabbing;user-select:none}
+.card-drag-active .hand-row{overflow:visible}
+#own-board.drop-ready{outline:2px dashed #e2c67d;outline-offset:-5px;background:linear-gradient(135deg,#d4b56b12,#d4b56b05);border-radius:8px}
+#own-board.drop-ready:after{content:"DROP TO PLAY";position:absolute;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 12px;border:1px solid #d7bd7d;border-radius:5px;background:#111a16e8;color:#f1d99d;font:11px Georgia,serif;letter-spacing:.12em}
+#own-board{position:relative}
