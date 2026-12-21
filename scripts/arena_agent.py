@@ -165,7 +165,7 @@ def main() -> int:
     lines += [f"- **{priority}** — {action}" for priority, action in actions]
     if not actions:
         lines.append("- No action inferred from current PR and CI metadata.")
-    lines += [""] + render_project_map(pulls)
+    lines += [""] + render_project_map(rows)
     lines.append("> Advisory and read-only: no repository files, branches, issues or PRs are modified.")
     summary = "\n".join(lines) + "\n"
     print(summary)
