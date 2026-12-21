@@ -73,7 +73,8 @@ public final class SpellEngine {
         stack.add(StackObject.spell(actor, request.cardId(), targets, x));
         GameState paid = withPlayer(state, player.withManaPool(player.manaPool().minus(payment)));
         GameState onStack = Zones.move(paid, request.cardId(), Zone.STACK, actor, stack);
-        return new EngineResult(keepPriority(onStack, actor), List.of(event(EventType.SPELL_CAST, actor, request.cardId())));
+        return new EngineResult(keepPriority(onStack, actor), List.of(EngineEvent.aimed(EventType.SPELL_CAST,
+                actor.value(), request.cardId(), request.targetId())));
     }
 
     /** Resolves a spell that is on top of the stack. */
@@ -139,6 +140,8 @@ public final class SpellEngine {
         return switch (ability.operation()) {
             case DAMAGE -> {
                 int damage = ability.amount(spell.chosenX());
+                if (damage > 0) events.add(EngineEvent.damage(spell.controllerId().value(), spell.cardInstanceId(),
+                        playerTarget ? player.id().value() : targetId, damage));
                 if (playerTarget) yield withPlayer(state, player.withLifeTotal(player.lifeTotal() - damage));
                 CardInstance creature = state.cardInstances().get(targetId);
                 yield withCard(state, creature.withMarkedDamage(creature.markedDamage() + damage));

@@ -1,0 +1,93 @@
+# Client protocol
+
+The client connects to `/ws/games` with a logged-in session and exchanges JSON text messages. The server decides
+everything: it tells the client which choices exist, and the client answers with one of them. All ids are UUID strings.
+
+## Client to server
+
+```json
+{"type": "DECIDE", "commandId": "<new UUID>", "gameId": "<UUID>", "expectedRevision": 1042, "payload": {"action": "PASS"}}
+```
+
+| `type` | Needs | Answer |
+|---|---|---|
+| `PING` | | `PONG` |
+| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}}` | `GAME_CREATED` with the `gameId` to give to the opponent |
+| `JOIN_GAME` | `gameId` and a deck payload | `GAME_UPDATE` to both players |
+| `SYNC` | | `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
+| `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
+| `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
+
+Leave out fields that are not used, or send null. Unknown fields are rejected.
+
+## Server to client
+
+| `type` | `payload` |
+|---|---|
+| `GAME_UPDATE` | `{"view": ..., "events": [...]}` |
+| `GAME_SNAPSHOT` | `{"view": ...}` |
+| `ERROR` | none; see `code` and `message` |
+
+- A `GAME_UPDATE` with your own `commandId` means that your command was accepted. For the opponent's commands `commandId` is null.
+- An `ERROR` with your `commandId` means that nothing changed. Codes: `ILLEGAL_ACTION`, `STALE_REVISION`, `INVALID_PAYLOAD`, `INVALID_COMMAND`, `INVALID_JSON`, `UNKNOWN_COMMAND`, `UNAUTHENTICATED`, `INTERNAL_ERROR`.
+- Send `SYNC` after connecting, after reconnecting, and after `STALE_REVISION`. Ignore a view with a lower `revision` than the one you have in the same `gameId`.
+
+## The view
+
+The exact fields are in `GameView.java`. The most important ones:
+
+- `you`, `players` (you first), `hand`, `stack` (the last object resolves first), `attacks`, `activePlayer`, `step`, `turn`.
+- `phase`: `OPENING_HANDS`, `PLAYING` or `FINISHED`. `winner` is null for a draw.
+- `waitingFor`: the player who must act. `decision` is null when that is not you.
+- Cards have a stable `id` for the whole game. Use it as the key of the card element.
+- Cards in the opponent's hand and in libraries are never sent, only their number.
+
+## Decisions
+
+`decision.kind` says what to ask the player, and which `action` answers it:
+
+| `kind` | Use | Answer |
+|---|---|---|
+| `KEEP_OR_MULLIGAN` | | `{"action": "KEEP"}` or `{"action": "MULLIGAN"}` |
+| `PUT_ON_BOTTOM` | choose `minimum` of `options` | `{"action": "PUT_ON_BOTTOM", "cards": [...]}`; the last card ends up lowest |
+| `PRIORITY` | `actions` | `{"action": "PASS"}` or one of the actions below |
+| `DECLARE_ATTACKERS`, `DISCARD_TO_HAND_SIZE`, `LEGEND_RULE`, `UNTAP_ONE_LAND` | choose `minimum` to `maximum` of `options` | `{"action": "CHOOSE", "cards": [...]}` |
+| `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
+| `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
+
+For `PRIORITY`, each entry in `actions` can be sent back as it is described:
+
+| `kind` | Answer |
+|---|---|
+| `PLAY_LAND` | `{"action": "PLAY_LAND", "cardId": ...}` |
+| `ADD_MANA` | `{"action": "ADD_MANA", "cardId": ..., "mana": ...}` |
+| `CAST` | `{"action": "CAST", "cardId": ..., "targetId": ..., "x": ...}` |
+| `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "targetId": ...}` |
+
+- Send a `targetId` from `targets` if that list is not empty. Send `x` from 0 to `maximumX` if it is not null.
+- `CAST` is only offered when the mana is already in the pool, so lands must be tapped first. The server picks the payment; `mana`, for example `"RRC"`, chooses it exactly.
+- In a division, `power` must be dealt in full. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
+
+## Events
+
+`events` describe what happened, in the order to animate them. The view is the final result.
+
+| `type` | Fields |
+|---|---|
+| `CARD_MOVED` | `playerId` (owner), `cardId`, `from`, `to` |
+| `DAMAGE_DEALT` | `cardId` (source), `targetId` (creature or player), `amount` |
+| `LIFE_CHANGED` | `playerId`, `amount` (negative for a loss) |
+| `TAPPED`, `UNTAPPED` | `cardId` |
+| `SPELL_CAST`, `ABILITY_ACTIVATED`, `BLOCKER_DECLARED` | `cardId`, `targetId` |
+| `STEP_BEGAN` | `playerId` (active player), `step` |
+
+- Animate card movement from `CARD_MOVED` only. `CARD_DRAWN`, `CARD_DISCARDED`, `LAND_PLAYED` and similar events give the reason for a move, not another move.
+- `cardId` is null when you may not know the card, for example when the opponent draws.
+- Ignore event types you do not know. The other types are in `EngineEvent.EventType`.
+- One command can lead through several steps. Changes of life, tapping and zones are listed after the engine's own events, not between them.
+
+## Trying it on one computer
+
+`OS_SWE_LOCAL_PLAYERS=anna,bo` gives the server one login per name. The password is new at every start and is
+written in the server log. Use two different browsers, or a private window, for the two players. If the page is
+not opened from port 8080, set `OS_SWE_ALLOWED_ORIGINS` to its address.

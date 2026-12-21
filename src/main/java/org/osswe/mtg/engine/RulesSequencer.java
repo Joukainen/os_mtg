@@ -95,7 +95,8 @@ public final class RulesSequencer {
         return afterAction(spells.cast(state, project(state), actor, request), actor);
     }
 
-    DerivedGameState project(GameState state) {
+    /** The current characteristics of every object, with all continuous effects applied. */
+    public DerivedGameState project(GameState state) {
         return layers.project(state, effects.apply(state));
     }
 
@@ -194,7 +195,7 @@ public final class RulesSequencer {
         GameState state = previous.next(previous.players(), previous.cardInstances(), previous.stack(), step,
                 PriorityState.closed());
         PlayerId active = state.activePlayerId();
-        events.add(EngineEvent.of(EngineEvent.EventType.STEP_BEGAN, active.value(), null));
+        events.add(EngineEvent.stepBegan(active.value(), step));
         switch (step) {
             case UNTAP -> {
                 if (pendingChoice(state).isPresent()) return state;

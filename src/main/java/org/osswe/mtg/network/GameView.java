@@ -1,0 +1,57 @@
+package org.osswe.mtg.network;
+
+import org.osswe.mtg.engine.LegalChoices.DamageDivision;
+import org.osswe.mtg.engine.LegalChoices.LegalAction;
+import org.osswe.mtg.game.GameStep;
+import org.osswe.mtg.game.ManaPool;
+import org.osswe.mtg.game.StackObjectKind;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Everything one player is allowed to see. It never contains cards in the opponent's hand or in a library.
+ *
+ * @param revision   increases with every accepted command; a view with a lower revision is outdated
+ * @param you        the id of the player this view is for
+ * @param priority   the player who has priority, if any
+ * @param waitingFor the player who must act now; null when the game is finished
+ * @param winner     the winner of a finished game; null for a draw
+ * @param players    you first, then the opponent
+ * @param stack      bottom to top; the last object resolves first
+ * @param decision   what you can do now; null while the game waits for the opponent
+ */
+public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
+                       UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
+                       List<StackView> stack, List<AttackView> attacks, DecisionView decision) {
+
+    public enum Phase { OPENING_HANDS, PLAYING, FINISHED }
+
+    /** @param mulligans the number of mulligans taken so far; only counted during the opening hands */
+    public record PlayerInfo(UUID id, String name, int life, int poison, ManaPool mana, int handSize, int librarySize,
+                             int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile) {}
+
+    /** The colors, power, toughness, abilities and controller of a permanent include all current effects. */
+    public record CardView(UUID id, UUID oracleId, String name, String manaCost, String typeLine, String rulesText,
+                           Set<String> colors, String power, String toughness, Set<String> abilities, UUID ownerId,
+                           UUID controllerId, boolean tapped, int damage, UUID attachedTo, boolean summoningSick) {}
+
+    /** @param card the spell, or the source of an ability; null if the source is hidden or gone */
+    public record StackView(UUID id, StackObjectKind kind, UUID controllerId, CardView card, List<UUID> targets, int x) {}
+
+    public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers) {}
+
+    /**
+     * @param kind      {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
+     * @param actions   for {@code PRIORITY}, everything you may do besides passing
+     * @param options   the objects to choose from
+     * @param minimum   how many options you must choose at least
+     * @param maximum   how many options you may choose at most
+     * @param blocks    for {@code DECLARE_BLOCKERS}, the attackers each creature may block
+     * @param divisions for {@code ASSIGN_COMBAT_DAMAGE}, the damage to divide
+     */
+    public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum,
+                               Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions) {}
+}
