@@ -222,7 +222,7 @@ function animateMoves(events, beforeRects) {
     if (!element) continue;
     const from = beforeRects.get(event.cardId);
     const to = element.getBoundingClientRect();
-    if (!from || !to.width || matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
+    if (!from || !from.width || !to.width || matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
     const dx = from.left - to.left;
     const dy = from.top - to.top;
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) continue;
@@ -293,7 +293,11 @@ function renderStack(stack) {
   for (const item of [...stack].reverse()) {
     const row = document.createElement("div");
     row.className = "stack-item";
+    row.dataset.stackId = item.id;
     row.textContent = item.card?.name || item.kind;
+    row.addEventListener("click", () => {
+      if (state.pendingAction?.action?.targets?.includes(item.id)) submitTarget(item.id);
+    });
     root.append(row);
   }
 }
@@ -378,8 +382,9 @@ function findVisibleCard(id) {
 function chooseTarget(action, label) {
   state.pendingAction = { action, label };
   showError(\`Choose a target for \${label} by clicking a highlighted target card or player.\`);
-  document.querySelectorAll("[data-card-id]").forEach(element => {
-    if (action.targets.includes(element.dataset.cardId)) element.classList.add("target-available");
+  document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
+    const id = element.dataset.cardId || element.dataset.stackId;
+    if (action.targets.includes(id)) element.classList.add("target-available");
   });
   for (const id of action.targets) {
     const player = state.view.players.find(item => item.id === id);
