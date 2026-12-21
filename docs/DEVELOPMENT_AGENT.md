@@ -17,7 +17,10 @@ implementation work to an isolated worker.
 - Produces advisory next-action suggestions in the Actions job summary.
 - Adds a project-context map based on live PR metadata and explicit project
   ownership boundaries.
-- Includes unit tests for deterministic triage and project-map behavior.
+- Inventories source trees on each active PR head branch, recording file, Java,
+  test and browser-asset counts plus key architecture-document presence.
+- Runs Python syntax compilation and unit tests before the scheduled report.
+- Includes unit tests for deterministic triage, project-map and source-inventory behavior.
 - Uses Python's standard library and remains read-only.
 
 ## Project understanding model
@@ -76,9 +79,10 @@ python -m unittest discover -s tests -v
    dependency detection and evidence-based next-action suggestions.
 2. **Project understanding (first slice implemented):** PR-derived navigation
    map, authority boundaries and tests for deterministic context/triage.
-3. **Deep source indexing:** inspect architecture, protocol, rules, handoffs,
-   build files and test layout on the relevant feature branches; attach exact
-   file/line evidence and identify stale or conflicting documentation.
+3. **Deep source indexing (first slice implemented):** enumerate source trees
+   on active PR head branches. Next, inspect architecture, protocol, rules,
+   handoffs and build files; attach exact file/line evidence and identify stale
+   or conflicting documentation.
 4. **Isolated implementation worker:** run one approved task in a disposable
    worktree/branch, execute focused tests and full verification, and retain
    logs/artifacts. No access to the user's active working tree.
@@ -90,8 +94,10 @@ python -m unittest discover -s tests -v
 - Only the first 100 open PRs and first 100 check runs per commit are read.
 - Dependency detection is direct branch/base matching; it does not infer
   undocumented semantic dependencies.
-- Project context is currently derived from PR descriptions and branch
-  metadata, not a complete source-code semantic index.
+- Source-tree inventory is structural only: it does not yet read or interpret
+  source-file contents, and counts include inherited files on feature branches.
+- Project context still requires human review of exact source and documentation
+  before making semantic or rules-correctness claims.
 - PR-reported local test results are not proof that the current head SHA passed.
 - A green check suite does not prove correctness or rules compliance.
 - A missing check is reported as unknown, never as success.
