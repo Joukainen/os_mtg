@@ -12,10 +12,11 @@ The first client is a dependency-free HTML/CSS/vanilla JavaScript preview served
 
 ## Card data and identity
 
-- `CardDefinition` is Oracle-level logical card data; `CardPrinting` is the printing-specific record.
-- The card resource files under `src/main/resources/cards/` are the source for the preview catalog's names, type lines, power/toughness and available Oracle text.
-- The preview must not invent, paraphrase or reconstruct missing rules text. If a card has no Oracle-text entry in the current resource files, show no rules text and state that the source text is unavailable in the inspector.
-- Every rendered card object has a stable `instanceId`, unique per card instance in the fixture. DOM identity is `card-{instanceId}` and `data-card-instance-id` mirrors it. This identity is deliberately separate from card name/oracle identity and is the future animation key across zones.
+- The preview loads `/data/card-catalog-preview.json`, a static browser resource generated from the four card resources on `feat/claude-card-catalog`.
+- The generated catalog contains all 89 card definitions, including Oracle IDs, mana costs, type lines, colors, power/toughness, source Oracle text and ability keys where available.
+- Card names, type lines, mana costs and stats come from `card-data.json`. Oracle text and ability keys are merged from `ability-keys.json`, `creature-ability-keys.json` and `until-end-of-turn-ability-keys.json`. Conflicting Oracle text entries fail catalog generation rather than being silently selected.
+- No rules text is invented, paraphrased or reconstructed. Cards with no Oracle-text entry render no rules text.
+- Every fixture instance has a stable unique `instanceId`, mirrored in the DOM id and `data-card-instance-id`. This is separate from card name/oracle identity and is the future animation key across zones.
 - When live snapshots are introduced, the server-provided card-instance identity must be used. The client must not generate replacement IDs on each render.
 
 ## Printing images
@@ -25,7 +26,7 @@ The long-term card face should use the exact Old School printing selected by the
 For a later image milestone:
 1. Resolve eligible printings using Scryfall data and match the exact set and collector number.
 2. Use only image URIs returned by the printing record/API; do not construct image URLs from card names or guessed identifiers.
-3. Keep any development image cache outside version control (for example `data/images/cache/<set>/<scryfallId>.<ext>`). A local cache does not itself grant redistribution rights.
+3. Keep any development image cache outside version control. A local cache does not itself grant redistribution rights.
 4. Preserve the complete card frame, artist and copyright line. Do not crop, stretch, recolor, filter, obscure credits or overlay UI on the scan.
 5. A missing image must use a clearly labelled fallback; do not present generated artwork as a genuine card scan.
 6. Confirm applicable source terms and image redistribution rights before public distribution. The repository's AGPL code license does not grant rights to Wizards card art or card scans.
@@ -47,14 +48,14 @@ The hand is a persistent bottom zone within the viewport layout. Battlefield row
 - Each `GAME_UPDATE` should include an ordered, viewer-authorized event list together with the new snapshot. Snapshot diffs alone are insufficient for reliable animation.
 - Never include hidden opponent hand/library card identities in a player view, debug event, or error payload.
 
-Claude has identified that event payloads need sufficient information for animation (for example source, target and amount where authorized), and that `PlayerView` / `VisibleCard` will need richer combat and pending-choice data. These are backend-owned changes.
+Claude owns event payloads and richer `PlayerView` / `VisibleCard` data.
 
 ## Delivery milestones
 
 ### G0 — Shell
 - Responsive battlefield composition, inspector and persistent hand.
 - Stable per-instance DOM identity.
-- Preview data uses card resource data and only source-backed rules text.
+- Preview loads all 89 source-backed card definitions from one static JSON resource.
 - No gameplay actions or backend changes.
 
 ### G1 — Protocol handshake
@@ -77,11 +78,11 @@ Claude has identified that event payloads need sufficient information for animat
 ### G4 — Polish
 - Animations, sound, deck selection, lobby and reconnect UX.
 
-## Verification record for this PR update
+## Verification record
 
-- Reviewed Claude's PR #13 comment and implemented findings 2–5.
-- Source inspection: `card-data.json`, `ability-keys.json`, `creature-ability-keys.json` and `until-end-of-turn-ability-keys.json` on `feat/claude-card-catalog`.
-- Static source checks: fixture names are present in the catalog; displayed rules text is copied from the card resource Oracle-text entries; each fixture instance has a unique stable ID.
-- Responsive CSS was updated for the 1280px desktop and 375px mobile targets.
-- **Not tested in a running browser at 1280x900 or 375x812 in this environment.** No browser automation/runtime is available through the current GitHub editing connection. No claim of visual verification is made.
-- `mvn verify` was not run. Claude owns the login/security fix (finding 1), which is intentionally untouched.
+- Source files inspected: the four card resource JSON files on `feat/claude-card-catalog`.
+- Catalog merge: 89 unique card names; Oracle text conflicts checked across the three text-bearing resources.
+- Runtime startup validates schema version, declared card count, unique catalog names, unique fixture instance IDs and fixture-to-catalog references.
+- Browser viewport tests at 1280x900 and 375x812 are still not run in this environment. Do not treat CSS breakpoints as visual test evidence.
+- `mvn verify` is not run for this frontend-only change.
+- Login/security (Claude's finding 1) is intentionally untouched.
