@@ -236,6 +236,58 @@ function inspectCard(card, zone) {
   $("inspector-toggle").setAttribute("aria-expanded", "true");
 }
 
+function installHandDragAndDrop() {
+  const hand = $("hand"), battlefield = $("own-board");
+  let drag = null;
+
+  hand.addEventListener("pointerdown", event => {
+    const card = event.target.closest(".game-card");
+    if (!card || !hand.contains(card) || event.button !== 0 || state.pendingAction) return;
+    const cardId = card.dataset.cardId;
+    const legal = (state.view?.decision?.actions || []).filter(action =>
+      action.cardId === cardId && ["PLAY_LAND", "CAST"].includes(action.kind));
+    if (!legal.length) return;
+    drag = { cardId, startX: event.clientX, startY: event.clientY, legal, source: card, moved: false };
+  });
+
+  window.addEventListener("pointermove", event => {
+    if (!drag) return;
+    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (!drag.moved && distance < 7) return;
+    drag.moved = true;
+    drag.source.classList.add("dragging-card");
+    document.body.classList.add("card-drag-active");
+    const over = document.elementFromPoint(event.clientX, event.clientY);
+    battlefield.classList.toggle("drop-ready", Boolean(over && (over === battlefield || battlefield.contains(over))));
+  });
+
+  window.addEventListener("pointerup", event => {
+    if (!drag) return;
+    const current = drag;
+    drag = null;
+    drag.source.classList.remove("dragging-card");
+    document.body.classList.remove("card-drag-active");
+    battlefield.classList.remove("drop-ready");
+    if (!current.moved) return;
+    event.preventDefault();
+    const over = document.elementFromPoint(event.clientX, event.clientY);
+    if (!over || !(over === battlefield || battlefield.contains(over))) return;
+    const action = current.legal.find(item => item.kind === "PLAY_LAND") || current.legal.find(item => item.kind === "CAST");
+    if (!action) return;
+    const label = action.kind === "PLAY_LAND" ? `Play ${findVisibleCard(current.cardId)?.name || "land"}` : `Cast ${findVisibleCard(current.cardId)?.name || "spell"}`;
+    if (action.targets?.length) chooseTarget(action, label);
+    else finishAction(action, label, []);
+  });
+
+  window.addEventListener("pointercancel", () => {
+    if (!drag) return;
+    drag.source.classList.remove("dragging-card");
+    drag = null;
+    document.body.classList.remove("card-drag-active");
+    battlefield.classList.remove("drop-ready");
+  });
+}
+
 function renderCards(root, cards, zone, previousElements) {
   const nodes = cards.map(card => {
     let element = state.cards.get(card.id);
@@ -862,7 +914,8 @@ async function initialize() {
     try { await navigator.clipboard.writeText(state.gameId || ""); $("copy-code").textContent = "Copied"; }
     catch { showError("Could not access clipboard. Select and copy the game code manually."); }
   });
-  connect();
+  installHandDragAndDrop();
+connect();
 }
 
 initialize().catch(error => {
