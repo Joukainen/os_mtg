@@ -82,6 +82,8 @@ function handleMessage(message) {
   }
   if (message.type === "GAME_CREATED") {
     state.gameId = message.gameId;
+    state.revision = -1;
+    state.view = null;
     $("game-code").textContent = message.gameId || "Waiting for code…";
     $("game-code-panel").hidden = !message.gameId;
     $("lobby-status").textContent = "Game created. Share the code with the other player.";
@@ -90,7 +92,10 @@ function handleMessage(message) {
   if (message.type === "GAME_SNAPSHOT" || message.type === "GAME_UPDATE") {
     const view = message.payload?.view;
     if (!view) { showError(\`\${message.type} did not contain payload.view\`); return; }
-    if (state.gameId && view.gameId !== state.gameId) return;
+    if (state.gameId && view.gameId !== state.gameId) {
+      if (message.type !== "GAME_SNAPSHOT") return;
+      state.revision = -1;
+    }
     if (view.gameId === state.gameId && view.revision < state.revision) return;
     const previous = state.view;
     state.gameId = view.gameId;
@@ -115,14 +120,26 @@ function deckPayload() {
   return { deck };
 }
 
+function resetForNewGame() {
+  state.gameId = null;
+  state.revision = -1;
+  state.view = null;
+  state.cards.clear();
+  state.pendingAction = null;
+  state.selected.clear();
+  $("game-code-panel").hidden = true;
+  $("lobby").hidden = false;
+  $("game").hidden = true;
+  clearError();
+}
 function createGame() {
-  try { clearError(); send("CREATE_GAME", { payload: deckPayload() }); }
+  try { resetForNewGame(); send("CREATE_GAME", { payload: deckPayload() }); }
   catch (error) { showError(error.message); }
 }
 
 function joinGame() {
   try {
-    clearError();
+    resetForNewGame();
     const gameId = $("join-code").value.trim();
     if (!gameId) throw new Error("Enter the game code first.");
     send("JOIN_GAME", { gameId, payload: deckPayload() });
@@ -240,7 +257,6 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
   $("game").hidden = false;
-  $("preview-banner").hidden = true;
   $("match-meta").textContent = \`GAME \${view.gameId.slice(0, 8)} · REV \${view.revision}\`;
   $("turn-value").textContent = view.turn;
   $("step-value").textContent = view.step || "—";
@@ -313,9 +329,13 @@ function renderDecision(decision, view) {
   if (!decision) {
     root.textContent = "Waiting for the opponent…";
     $("end-button").disabled = true;
+    $("pass-button").disabled = true;
+    $("pass-turn-button").disabled = true;
     return;
   }
   $("end-button").disabled = decision.kind !== "PRIORITY";
+  $("pass-button").disabled = decision.kind !== "PRIORITY";
+  $("pass-turn-button").disabled = decision.kind !== "PRIORITY";
   const heading = document.createElement("h3");
   heading.textContent = decision.kind.replaceAll("_", " ");
   root.append(heading);
@@ -539,6 +559,15 @@ async function initialize() {
   });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
+  $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));
+  $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS" }));
+  $("new-game-button").addEventListener("click", resetForNewGame);
+  $("full-control-button").addEventListener("click", () => {
+    const button = $("full-control-button");
+    const enabled = button.getAttribute("aria-pressed") !== "true";
+    button.setAttribute("aria-pressed", String(enabled));
+    button.textContent = enabled ? "Full control: ON" : "Full control: OFF";
+  });
   $("concede-button").addEventListener("click", () => {
     if (state.gameId && confirm("Concede this game?")) send("CONCEDE", { gameId: state.gameId });
   });
