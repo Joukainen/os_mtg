@@ -2,6 +2,9 @@ name: Arena Agent — Repository Watch
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/arena-development-agent
   schedule:
     - cron: "17 7 * * *"
 
