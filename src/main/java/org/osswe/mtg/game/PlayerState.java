@@ -20,6 +20,9 @@ public record PlayerState(PlayerId id,String displayName,int lifeTotal,int poiso
  public PlayerState withPoisonCounters(int newPoisonCounters){
   return new PlayerState(id,displayName,lifeTotal,newPoisonCounters,manaPool,library,hand,battlefield,graveyard,exile,landPlaysThisTurn);
  }
+ public PlayerState withLifeTotal(int newLifeTotal){
+  return new PlayerState(id,displayName,newLifeTotal,poisonCounters,manaPool,library,hand,battlefield,graveyard,exile,landPlaysThisTurn);
+ }
  public PlayerState withManaPool(ManaPool newManaPool){
   return new PlayerState(id,displayName,lifeTotal,poisonCounters,newManaPool,library,hand,battlefield,graveyard,exile,landPlaysThisTurn);
  }

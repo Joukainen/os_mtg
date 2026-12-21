@@ -40,7 +40,10 @@ public final class StateBasedActionEngine {
   DerivedCharacteristics auraCharacteristics=derived.characteristics(aura.instanceId());
   DerivedCharacteristics targetCharacteristics=derived.characteristics(target.instanceId());
   if(auraCharacteristics==null||targetCharacteristics==null)return false;
-  String text=state.cardDefinitions().get(aura.cardDefinitionId()).oracleText();
+  return enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics);
+ }
+ /** Whether an Aura with this rules text and controller may enchant a permanent with these characteristics (CR 303.4a). */
+ public static boolean enchantAllows(String text,PlayerId auraController,DerivedCharacteristics targetCharacteristics){
   String restriction=text.lines().map(String::trim).filter(line->line.regionMatches(true,0,"Enchant ",0,8)).findFirst().orElse("");
   if(restriction.isBlank())return false;
   String q=restriction.substring(8).replaceAll("[.]+$","").toLowerCase(Locale.ROOT);
@@ -58,8 +61,8 @@ public final class StateBasedActionEngine {
   if(q.contains("nonwhite")&&targetCharacteristics.colors().contains("W"))return false;
   if(q.contains("white")&&!q.contains("nonwhite")&&!targetCharacteristics.colors().contains("W"))return false;
   if(q.contains("black")&&!q.contains("nonblack")&&!targetCharacteristics.colors().contains("B"))return false;
-  if(q.contains("you control")&&!targetCharacteristics.controllerId().equals(auraCharacteristics.controllerId()))return false;
-  if(q.contains("opponent controls")&&targetCharacteristics.controllerId().equals(auraCharacteristics.controllerId()))return false;
+  if(q.contains("you control")&&!targetCharacteristics.controllerId().equals(auraController))return false;
+  if(q.contains("opponent controls")&&targetCharacteristics.controllerId().equals(auraController))return false;
   if(q.contains("nonbasic")&&targetCharacteristics.supertypes().contains("Basic"))return false;
   if(q.contains("basic")&&!q.contains("nonbasic")&&!targetCharacteristics.supertypes().contains("Basic"))return false;
   return q.contains("creature")||q.contains("artifact")||q.contains("land")||q.contains("enchantment")||q.contains("permanent")
@@ -101,7 +104,7 @@ public final class StateBasedActionEngine {
     }
    }
   }
-  return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn());
+  return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn(),state.turnStartRevisions());
  }
  private static void ceaseToken(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players){
   CardInstance token=cards.get(ref.instanceId());if(token==null||!token.matches(ref)||!token.token()||token.zone()==Zone.BATTLEFIELD)return;

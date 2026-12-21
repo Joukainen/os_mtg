@@ -12,7 +12,7 @@ import java.util.function.Function;
  * {@link #pendingChoice} names a required choice, or the game is over. Pending choices are derived
  * from the state itself, so a saved state can always be resumed.
  *
- * <p>Not supported yet: casting and resolving spells, mana abilities, and declaring attackers. The
+ * <p>Spells are limited to what {@link SpellEngine} supports. Declaring attackers is not supported yet: the
  * declare attackers step therefore always proceeds as if no attackers were declared (CR 508.8).
  */
 public final class RulesSequencer {
@@ -27,6 +27,7 @@ public final class RulesSequencer {
 
     private final GameEngine actions = new GameEngine();
     private final ArtifactRulesEngine artifacts = new ArtifactRulesEngine();
+    private final SpellEngine spells = new SpellEngine();
     private final PriorityRulesEngine priority = new PriorityRulesEngine();
     private final ContinuousEffectEngine layers = new ContinuousEffectEngine();
     private final StateBasedActionEngine sbas = new StateBasedActionEngine();
@@ -34,7 +35,7 @@ public final class RulesSequencer {
     private final Function<GameState, List<ContinuousEffect>> effects;
 
     public RulesSequencer() {
-        this(state -> List.of());
+        this(StaticEffects::collect);
     }
 
     public RulesSequencer(Function<GameState, List<ContinuousEffect>> effects) {
@@ -48,7 +49,7 @@ public final class RulesSequencer {
             throw new GameRuleViolation("The sequence starts in an untap step with an empty stack and no priority");
         }
         List<EngineEvent> events = new ArrayList<>();
-        return result(beginStep(state, GameStep.UNTAP, events), events);
+        return result(beginStep(state.recordTurnStart(), GameStep.UNTAP, events), events);
     }
 
     public EngineResult pass(GameState state, PlayerId actor) {
@@ -68,6 +69,24 @@ public final class RulesSequencer {
 
     public EngineResult activateRelicBarrier(GameState state, PlayerId actor, UUID barrierId, UUID targetId) {
         return afterAction(artifacts.activateRelicBarrier(state, actor, barrierId, targetId), actor);
+    }
+
+    /** Mana abilities of a permanent, whether or not they can be activated right now. */
+    public List<ManaAbility> manaAbilities(GameState state, UUID permanentId) {
+        return spells.manaAbilities(state, project(state), permanentId);
+    }
+
+    /** Mana abilities resolve immediately without using the stack (CR 605.3b). */
+    public EngineResult activateManaAbility(GameState state, PlayerId actor, UUID permanentId, ManaAbility ability) {
+        return afterAction(spells.activateManaAbility(state, project(state), actor, permanentId, ability), actor);
+    }
+
+    public EngineResult castSpell(GameState state, PlayerId actor, SpellEngine.CastRequest request) {
+        return afterAction(spells.cast(state, project(state), actor, request), actor);
+    }
+
+    private DerivedGameState project(GameState state) {
+        return layers.project(state, effects.apply(state));
     }
 
     /** The choice blocking the game, if any. */
@@ -177,6 +196,11 @@ public final class RulesSequencer {
 
     private GameState resolveTop(GameState state, List<EngineEvent> events) {
         StackObject top = state.stack().getLast();
+        if (top.kind() == StackObjectKind.SPELL) {
+            EngineResult spell = spells.resolve(state, project(state), top);
+            events.addAll(spell.events());
+            return givePriority(spell.state(), state.activePlayerId(), List.of(), failedDraws(spell), events);
+        }
         GameState popped = state.next(state.players(), state.cardInstances(),
                 state.stack().subList(0, state.stack().size() - 1), state.step(), state.priority());
         PlayerId active = state.activePlayerId();
@@ -265,7 +289,7 @@ public final class RulesSequencer {
     }
 
     private List<StateBasedAction.LegendRuleChoiceRequired> legendChoices(GameState state) {
-        return sbas.evaluate(state, layers.project(state, effects.apply(state)), StateBasedActionContext.empty()).stream()
+        return sbas.evaluate(state, project(state), StateBasedActionContext.empty()).stream()
                 .filter(StateBasedAction.LegendRuleChoiceRequired.class::isInstance)
                 .map(StateBasedAction.LegendRuleChoiceRequired.class::cast)
                 .toList();
