@@ -1,0 +1,8 @@
+[Unit]
+Description=Copy the accounts of the OS SWE MTG game server
+
+[Service]
+Type=oneshot
+User=osswe
+Group=osswe
+ExecStart=/opt/osswe/backup.sh

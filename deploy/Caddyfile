@@ -1,4 +1,8 @@
-# Example for docs/ONLINE.md. Set OS_SWE_DOMAIN to the address of the server, for example arena.example.org.
+# Used by deploy/install.sh. See docs/ONLINE.md. OS_SWE_DOMAIN is the address of the server, for example arena.example.org.
 {$OS_SWE_DOMAIN} {
 	reverse_proxy 127.0.0.1:8080
+}
+
+www.{$OS_SWE_DOMAIN} {
+	redir https://{$OS_SWE_DOMAIN}{uri} permanent
 }
