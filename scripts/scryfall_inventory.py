@@ -10,6 +10,7 @@ import argparse
 import gzip
 import io
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -17,7 +18,9 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SETS = {"lea", "leb", "2ed", "arn", "atq", "3ed", "leg", "drk"}
+# The order decides which set a card is shown from by default.
+SET_PRIORITY = ("lea", "leb", "2ed", "arn", "atq", "3ed", "leg", "drk")
+SETS = set(SET_PRIORITY)
 BULK_META = "https://api.scryfall.com/bulk-data"
 USER_AGENT = "OS-SWE-MTG-CardInventory/1.0 (local metadata importer)"
 EXCLUDED_LAYOUTS = {"token", "double_faced_token", "emblem", "planar", "scheme", "vanguard", "art_series"}
@@ -68,13 +71,20 @@ def iter_cards(path: Path):
 
 
 def load_catalog(path: Path):
+    """Return catalog rows by name from a JSON list, or from an object with a "cards" list."""
     if not path.exists():
+        print(f"WARNING: catalog not found, so every card is reported as missing from it: {path}", file=sys.stderr)
         return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    rows = data if isinstance(data, list) else data.get("cards", [])
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Invalid JSON in {path}: {exc}") from exc
+    rows = data.get("cards") if isinstance(data, dict) else data
     if not isinstance(rows, list):
-        raise RuntimeError(f"Unsupported catalog structure in {path}")
-    return {row["name"]: row for row in rows if isinstance(row, dict) and row.get("name")}
+        raise RuntimeError(f"Unsupported catalog structure in {path}: expected a list or an object with a \"cards\" list")
+    if any(not isinstance(row, dict) or not row.get("name") for row in rows):
+        raise RuntimeError(f"Every card in {path} must be an object with a name")
+    return {row["name"]: row for row in rows}
 
 
 def image_uri(card):
@@ -88,12 +98,44 @@ def image_uri(card):
     return None
 
 
-def load_catalog(path: Path):
-    if not path.exists():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    rows = data if isinstance(data, list) else data.get("cards", [])
-    return {row["name"]: row for row in rows}
+def collector_key(printing):
+    """Order collector numbers by number, then plain before suffixed: 9, 11, 11†, 80a, 80b."""
+    number = printing["collectorNumber"] or ""
+    match = re.fullmatch(r"(\d+)(.*)", number)
+    if not match:
+        raise RuntimeError(f"Unexpected collector number {number!r} for {printing['name']} ({printing['setCode']})")
+    return int(match.group(1)), match.group(2)
+
+
+def mark_default_printings(printings):
+    """Set isDefaultPrinting on exactly one printing of each card: the earliest set, then the lowest collector number."""
+    defaults = {}
+    for row in printings:
+        key = (SET_PRIORITY.index(row["setCode"]), collector_key(row))
+        if row["oracleId"] not in defaults or key < defaults[row["oracleId"]][0]:
+            defaults[row["oracleId"]] = (key, row)
+    for row in printings:
+        row["isDefaultPrinting"] = defaults[row["oracleId"]][1] is row
+
+
+def default_variants(printings):
+    """List the cards whose default was chosen among several printings in the same set."""
+    result = []
+    for row in printings:
+        if not row["isDefaultPrinting"]:
+            continue
+        others = [x for x in printings if x is not row
+                  and x["oracleId"] == row["oracleId"] and x["setCode"] == row["setCode"]]
+        if others:
+            result.append({"name": row["name"], "setCode": row["setCode"], "default": row["collectorNumber"],
+                           "alternatives": [x["collectorNumber"] for x in sorted(others, key=collector_key)]})
+    return sorted(result, key=lambda x: x["name"])
+
+
+def display_path(path: Path):
+    """A path for the committed report. It never shows folders outside the repository."""
+    resolved = path.resolve()
+    return resolved.relative_to(ROOT).as_posix() if resolved.is_relative_to(ROOT) else path.name
 
 
 def main():
@@ -136,8 +178,6 @@ def main():
             "manaCost": card.get("mana_cost"),
             "typeLine": card.get("type_line"),
             "printedTypeLine": card.get("printed_type_line"),
-            "oracleText": card.get("oracle_text"),
-            "printedText": card.get("printed_text"),
             "colors": card.get("colors") or [],
             "power": card.get("power"),
             "toughness": card.get("toughness"),
@@ -146,6 +186,7 @@ def main():
         })
 
     selected.sort(key=lambda x: (x["setCode"], x["collectorNumber"] or "", x["name"] or ""))
+    mark_default_printings(selected)
     names = {x["name"] for x in selected}
     oracle_ids = {x["oracleId"] for x in selected if x["oracleId"]}
     catalog_path = args.catalog or ROOT / "src/main/resources/cards/card-data.json"
@@ -158,12 +199,14 @@ def main():
         "source": "Scryfall default_cards bulk data",
         "scope": {"sets": sorted(SETS), "language": "en", "game": "paper",
                   "excludedLayouts": sorted(EXCLUDED_LAYOUTS)},
-        "bulkFile": str(bulk),
-        "comparisonCatalog": str(catalog_path),
+        "bulkFile": bulk.name,
+        "comparisonCatalog": display_path(catalog_path),
         "countsBySet": {code: counts[code] for code in sorted(SETS)},
         "printingCount": len(selected),
         "uniqueNameCount": len(names),
         "uniqueOracleIdCount": len(oracle_ids),
+        "defaultPrintingCount": sum(x["isDefaultPrinting"] for x in selected),
+        "defaultsChosenAmongVariants": default_variants(selected),
         "excludedSpecialLayoutsByType": dict(sorted(excluded_layouts.items())),
         "missingImageCount": len(no_image),
         "missingImagePrintings": [{"name": x["name"], "setCode": x["setCode"],
@@ -209,10 +252,10 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "printings-alpha-the-dark.json").write_text(
         json.dumps({"schemaVersion": 1, "printings": selected}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8")
+        encoding="utf-8", newline="\n")
     report_path = ROOT / "docs/card-inventory-report.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     print(f"\nWrote metadata: {output_dir / 'printings-alpha-the-dark.json'}")
     print(f"Wrote report:   {report_path}")
