@@ -663,11 +663,17 @@ function ask(question, yes) {
   dialog.append(text, buttons);
   document.body.append(dialog);
   return new Promise(answer => {
-    addActionButton(buttons, "Cancel", () => dialog.close(), "secondary").autofocus = true;
-    addActionButton(buttons, yes, () => dialog.close("yes"));
-    dialog.addEventListener("close", () => {
+    const finish = result => {
+      dialog.close();
       dialog.remove();
-      answer(dialog.returnValue === "yes");
+      answer(result);
+    };
+    addActionButton(buttons, "Cancel", () => finish(false), "secondary").autofocus = true;
+    addActionButton(buttons, yes, () => finish(true));
+    // The Escape key.
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      finish(false);
     });
     dialog.showModal();
   });
