@@ -4,7 +4,7 @@
 - Branch: `feat/claude-combat`
 - Base branch: `feat/claude-casting-and-mana` (PR 7). This branch depends on it.
 - Rules source: Comprehensive Rules of November 6, 2026
-- Tests: `mvn verify` PASS locally (Java 21, Windows), 115 tests
+- Tests: `mvn verify` PASS locally (Java 21, Windows), 116 tests
 
 ## What works now
 
@@ -36,16 +36,16 @@ New ability keys: `flying`, `reach`, `first_strike`, `trample`, `vigilance`, `de
 |---|---|
 | Last known information can be stale when a source changes and leaves in one transition | **Fixed here.** `Zones.move` records the source's state as it leaves. Test: `lastKnownInformationIsTakenWhenTheSourceLeaves`. Nothing in the engine could trigger it yet. |
 | A legend-rule choice can be hidden by the Winter Orb choice | **No defect.** The untap step has no state-based action check (502.4, 704.3). The legend choice follows in the upkeep. Now covered by `legendRuleChoiceFollowsAnUntapChoice`. |
-| Winter Orb must allow untapping zero lands | **Not changed; needs discussion.** See below. |
+| Winter Orb must allow untapping zero lands | **Not changed.** The project owner decided that one land must untap. Test: `winterOrbDoesNotAllowUntappingZeroLands`. See below. |
 | Cleanup triggers are not collected | **Agreed**, a known limitation until general triggers exist. |
 | Swedish Old School has no mana burn | **Agreed.** No change needed. |
 
 **Winter Orb.** CR 502.3 says the active player determines which permanents untap, but also that normally
 all of them untap and that effects can keep some from untapping. If that rule let a player freely leave
 permanents tapped, "You may choose not to untap Rubinia Soulsinger during your untap step" would have no
-function. We read it as: untap as many as the restriction allows, and choose which. No official ruling
-that settles this for Winter Orb was found, so the status is **uncertain**, not confirmed. A ruling or a
-judge answer would settle it.
+function. We read it as: untap as many as the restriction allows, and choose which. The project owner
+confirmed this reading on December 21, 2026: Winter Orb overrides "untap all", but one land must still
+untap. This is a project decision; no official ruling specific to Winter Orb was found.
 
 ## Known limitations
 

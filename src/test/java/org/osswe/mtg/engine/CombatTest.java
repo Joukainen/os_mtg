@@ -210,6 +210,20 @@ class CombatTest {
         assertEquals(t.one, holder(state));
     }
 
+    /** Raised in the review of PR 6. Winter Orb limits untapping to one land; it does not make it optional. */
+    @Test
+    void winterOrbDoesNotAllowUntappingZeroLands() {
+        t.permanent(t.two, "Winter Orb", "Artifact", ArtifactRulesEngine.WINTER_ORB, false);
+        UUID first = t.permanent(t.one, "Forest", "Basic Land", null, true);
+        GameState single = sequencer.start(t.state(1, GameStep.UNTAP)).state();
+        assertEquals(GameStep.UPKEEP, single.step());
+        assertFalse(single.cardInstances().get(first).tapped());
+
+        t.permanent(t.one, "Island", "Basic Land", null, true);
+        GameState waiting = sequencer.start(t.state(1, GameStep.UNTAP)).state();
+        assertThrows(GameRuleViolation.class, () -> sequencer.choose(waiting, t.one, List.of()));
+    }
+
     /** Raised in the review of PR 6: a source may be tapped and leave within a single transition. */
     @Test
     void lastKnownInformationIsTakenWhenTheSourceLeaves() {
