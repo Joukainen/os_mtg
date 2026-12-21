@@ -1,0 +1,46 @@
+package org.osswe.mtg.network;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The payload of {@code DECIDE}. Only the fields that belong to the action are used.
+ *
+ * @param cardId   the card or permanent to use
+ * @param targetId the target of {@code CAST} or {@code USE_ABILITY}
+ * @param x        the value of X for {@code CAST}
+ * @param mana     for {@code ADD_MANA} the mana to add; for {@code CAST} an optional exact payment
+ * @param cards    the chosen objects for {@code CHOOSE} and {@code PUT_ON_BOTTOM}
+ * @param blocks   for {@code BLOCK}, the attacker by blocker
+ * @param damage   for {@code ASSIGN_DAMAGE}, the damage by recipient, by attacker
+ */
+public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
+                             Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage) {
+    public enum Action {
+        KEEP, MULLIGAN, PUT_ON_BOTTOM,
+        PASS, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
+        CHOOSE, BLOCK, ASSIGN_DAMAGE
+    }
+
+    public PlayerDecision {
+        if (action == null) throw new IllegalArgumentException("An action is required");
+        cards = cards == null ? List.of() : cards;
+        blocks = blocks == null ? Map.of() : blocks;
+        damage = damage == null ? Map.of() : damage;
+        if (cards.stream().anyMatch(id -> id == null) || hasNull(blocks) || hasNull(damage)
+                || damage.values().stream().anyMatch(PlayerDecision::hasNull)) {
+            throw new IllegalArgumentException("Lists and maps cannot contain null");
+        }
+        boolean needsCard = switch (action) {
+            case PLAY_LAND, CAST, ADD_MANA, USE_ABILITY -> true;
+            default -> false;
+        };
+        if (needsCard && cardId == null) throw new IllegalArgumentException("cardId is required for " + action);
+        if (action == Action.ADD_MANA && mana == null) throw new IllegalArgumentException("mana is required for " + action);
+    }
+
+    private static boolean hasNull(Map<?, ?> map) {
+        return map.entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getValue() == null);
+    }
+}

@@ -1,0 +1,246 @@
+package org.osswe.mtg.network;
+
+import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.ManaCost;
+import org.osswe.mtg.engine.*;
+import org.osswe.mtg.engine.EngineEvent.EventType;
+import org.osswe.mtg.engine.GameOpening.DecisionKind;
+import org.osswe.mtg.engine.SpellEngine.CastRequest;
+import org.osswe.mtg.game.*;
+import org.osswe.mtg.network.GameView.*;
+
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.random.RandomGenerator;
+
+/**
+ * One game between two logged-in players. It passes their decisions to the engine and shows each of them
+ * only what they may see. All methods are safe to call from several threads.
+ */
+final class GameRoom {
+    /** What one player receives after a change. */
+    record Update(GameView view, List<EventView> events) {}
+
+    /** The client acted on an outdated view. */
+    static final class StaleRevision extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        StaleRevision() { super("The game has changed since this decision was made"); }
+    }
+
+    private final UUID gameId;
+    private final Map<String, PlayerId> seats = new LinkedHashMap<>();
+    private final GameSetup setup;
+    private final RulesSequencer sequencer = new RulesSequencer();
+    private final LegalChoices choices = new LegalChoices(sequencer);
+    private final List<EngineEvent> firstDeal;
+    private final Set<UUID> losers = new HashSet<>();
+    /** Null once both players have kept their hands. */
+    private GameOpening opening;
+    private GameState state;
+
+    GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, RandomGenerator random) {
+        if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
+        this.gameId = gameId;
+        PlayerId first = PlayerId.create(), second = PlayerId.create();
+        seats.put(one, first);
+        seats.put(two, second);
+        setup = new GameSetup(random);
+        opening = setup.deal(new GameSetup.Seat(first, one, deckOne), new GameSetup.Seat(second, two, deckTwo),
+                setup.flipCoin(first, second));
+        firstDeal = opening.events();
+        state = opening.table();
+    }
+
+    UUID gameId() { return gameId; }
+
+    synchronized boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
+
+    synchronized GameView view(String player) { return viewOf(seats.get(player)); }
+
+    /** Sends the first hands. Like every change, it is published while the room is locked, so updates keep their order. */
+    synchronized void begin(BiConsumer<String, Update> publish) {
+        seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
+    }
+
+    synchronized void decide(String player, long expectedRevision, PlayerDecision decision, BiConsumer<String, Update> publish) {
+        PlayerId actor = seats.get(player);
+        if (isFinished()) throw new GameRuleViolation("The game is finished");
+        if (expectedRevision != state.revision()) throw new StaleRevision();
+        GameState before = state;
+        if (opening == null) {
+            finish(before, List.of(), decideGame(actor, decision), publish);
+            return;
+        }
+        GameOpening next = decideOpening(actor, decision);
+        if (next.isComplete()) {
+            EngineResult started = sequencer.start(setup.finish(next));
+            opening = null;
+            // The opening events already describe cards put back by this decision.
+            finish(next.table(), next.events(), started, publish);
+        } else {
+            opening = next;
+            state = next.table();
+            seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(next.events(), before, id))));
+        }
+    }
+
+    /** Gives up the game at any time, also when the game waits for the opponent (CR 104.3a). */
+    synchronized void concede(String player, BiConsumer<String, Update> publish) {
+        if (isFinished()) throw new GameRuleViolation("The game is finished");
+        GameState now = state;
+        GameState over = new GameState(now.gameId(), now.revision() + 1, now.turnNumber(), now.activePlayerId(),
+                now.step(), GameStatus.COMPLETED, now.players(), now.cardDefinitions(), now.cardInstances(),
+                now.stack(), PriorityState.closed(), now.normalDrawPerformedThisTurn(), now.turnStartRevisions(),
+                now.combat(), now.untilEndOfTurn());
+        opening = null;
+        EngineEvent lost = EngineEvent.of(EventType.PLAYER_LOST, seats.get(player).value(), null);
+        finish(now, List.of(), new EngineResult(over, List.of(lost)), publish);
+    }
+
+    /** Stores the result of a command and publishes it. */
+    private void finish(GameState before, List<EngineEvent> openingEvents, EngineResult result, BiConsumer<String, Update> publish) {
+        if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
+        state = result.state();
+        result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
+        seats.forEach((name, id) -> {
+            List<EventView> events = new ArrayList<>(EventView.ofOpening(openingEvents, null, id));
+            events.addAll(EventView.ofGame(result.events(), before, state, id));
+            publish.accept(name, new Update(viewOf(id), events));
+        });
+    }
+
+    private GameOpening decideOpening(PlayerId actor, PlayerDecision decision) {
+        return switch (decision.action()) {
+            case KEEP -> setup.keep(opening, actor);
+            case MULLIGAN -> setup.mulligan(opening, actor);
+            case PUT_ON_BOTTOM -> setup.putOnBottom(opening, actor, decision.cards());
+            default -> throw new GameRuleViolation("The opening hands are not settled yet");
+        };
+    }
+
+    private EngineResult decideGame(PlayerId actor, PlayerDecision decision) {
+        return switch (decision.action()) {
+            case KEEP, MULLIGAN, PUT_ON_BOTTOM -> throw new GameRuleViolation("The opening hands are already settled");
+            case PASS -> sequencer.pass(state, actor);
+            case PLAY_LAND -> sequencer.playLand(state, actor, decision.cardId());
+            case CAST -> cast(actor, decision);
+            case ADD_MANA -> sequencer.activateManaAbility(state, actor, decision.cardId(),
+                    sequencer.manaAbilities(state, decision.cardId()).stream()
+                            .filter(ability -> ability.mana().equals(decision.mana())).findFirst()
+                            .orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana")));
+            case USE_ABILITY -> sequencer.activateRelicBarrier(state, actor, decision.cardId(), decision.targetId());
+            case CHOOSE -> sequencer.choose(state, actor, decision.cards());
+            case BLOCK -> sequencer.declareBlockers(state, actor, decision.blocks());
+            case ASSIGN_DAMAGE -> sequencer.assignCombatDamage(state, actor, decision.damage());
+        };
+    }
+
+    private EngineResult cast(PlayerId actor, PlayerDecision decision) {
+        PlayerState player = state.players().get(actor);
+        // Checked first, so that an error message never says anything about a hidden card.
+        if (!player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
+        int x = decision.x() == null ? 0 : decision.x();
+        ManaPool payment = decision.mana() != null ? ManaPool.of(decision.mana())
+                : player.manaPool().suggestPayment(definition(decision.cardId()).manaCost(), x)
+                        .orElseThrow(() -> new GameRuleViolation("There is not enough mana in the mana pool"));
+        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, payment));
+    }
+
+    private GameView viewOf(PlayerId viewer) {
+        PlayerId opponent = state.players().keySet().stream().filter(id -> !id.equals(viewer)).findFirst().orElseThrow();
+        DerivedGameState derived = sequencer.project(state);
+        PlayerId deciding = deciding();
+        boolean finished = isFinished();
+        UUID winner = !finished || losers.size() != 1 ? null
+                : losers.contains(viewer.value()) ? opponent.value() : viewer.value();
+        Phase phase = finished ? Phase.FINISHED : opening != null ? Phase.OPENING_HANDS : Phase.PLAYING;
+        return new GameView(gameId, state.revision(), viewer.value(), phase, state.turnNumber(),
+                state.activePlayerId().value(), state.step(), state.priority().playerWithPriority().map(PlayerId::value).orElse(null),
+                deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived), player(opponent, derived)),
+                cards(state.players().get(viewer).hand(), derived),
+                state.stack().stream().map(object -> onStack(object, derived)).toList(), attacks(),
+                viewer.equals(deciding) ? decision(viewer) : null);
+    }
+
+    /** The player the game waits for, or null when it is finished. */
+    private PlayerId deciding() {
+        if (isFinished()) return null;
+        if (opening != null) return setup.pendingDecision(opening).orElseThrow().playerId();
+        return state.priority().playerWithPriority()
+                .orElseGet(() -> sequencer.pendingChoice(state).orElseThrow().playerId());
+    }
+
+    private DecisionView decision(PlayerId viewer) {
+        if (opening != null) {
+            GameOpening.Decision decision = setup.pendingDecision(opening).orElseThrow();
+            boolean bottom = decision.kind() == DecisionKind.PUT_ON_BOTTOM;
+            return new DecisionView(decision.kind().name(), List.of(), bottom ? state.players().get(viewer).hand() : List.of(),
+                    decision.cardsToPutBack(), decision.cardsToPutBack(), Map.of(), List.of());
+        }
+        if (state.priority().isOpen()) {
+            return new DecisionView("PRIORITY", choices.actions(state, viewer), List.of(), 0, 0, Map.of(), List.of());
+        }
+        RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        return new DecisionView(choice.kind().name(), List.of(), choice.options(), choice.minimum(), choice.maximum(),
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocks(state) : Map.of(),
+                choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of());
+    }
+
+    private PlayerInfo player(PlayerId id, DerivedGameState derived) {
+        PlayerState player = state.players().get(id);
+        return new PlayerInfo(id.value(), player.displayName(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+                player.hand().size(), player.library().size(), opening == null ? 0 : opening.hands().get(id).mulligans(),
+                cards(player.battlefield(), derived), cards(player.graveyard(), derived), cards(player.exile(), derived));
+    }
+
+    private List<AttackView> attacks() {
+        CombatState combat = state.combat();
+        return combat == null ? List.of() : combat.attackers().stream().map(attacker -> new AttackView(attacker.instanceId(),
+                combat.blocked().contains(attacker),
+                combat.blockersOf(attacker).stream().map(CardObjectReference::instanceId).toList())).toList();
+    }
+
+    private StackView onStack(StackObject object, DerivedGameState derived) {
+        UUID card = object.cardInstanceId() != null ? object.cardInstanceId() : object.sourceCardInstanceId();
+        CardInstance source = card == null ? null : state.cardInstances().get(card);
+        // A source that has gone back to a hand or library is hidden again.
+        boolean visible = source != null && source.zone() != Zone.HAND && source.zone() != Zone.LIBRARY;
+        return new StackView(object.objectId(), object.kind(), object.controllerId().value(), visible ? card(card, derived) : null,
+                object.targets().stream().map(StackObject.TargetReference::targetId).toList(), object.chosenX());
+    }
+
+    private List<CardView> cards(List<UUID> ids, DerivedGameState derived) {
+        return ids.stream().map(id -> card(id, derived)).toList();
+    }
+
+    private CardView card(UUID id, DerivedGameState derived) {
+        CardInstance card = state.cardInstances().get(id);
+        CardDefinition printed = definition(id);
+        boolean permanent = card.zone() == Zone.BATTLEFIELD;
+        DerivedCharacteristics now = permanent ? derived.characteristics(id) : null;
+        return new CardView(id, printed.oracleId(), printed.name(), symbols(printed), printed.typeLine(), printed.oracleText(),
+                permanent ? now.colors() : printed.colors(),
+                permanent ? text(now.power()) : printed.power(), permanent ? text(now.toughness()) : printed.toughness(),
+                permanent ? now.abilities() : printed.abilities(), card.ownerId().value(),
+                (permanent ? now.controllerId() : card.controllerId()).value(), card.tapped(), card.markedDamage(),
+                card.attachedTo() == null ? null : card.attachedTo().instanceId(),
+                permanent && now.isCreature() && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card));
+    }
+
+    private CardDefinition definition(UUID id) {
+        return state.cardDefinitions().get(state.cardInstances().get(id).cardDefinitionId());
+    }
+
+    private static String text(Integer value) { return value == null ? null : value.toString(); }
+
+    /** The mana cost as text, for example {@code {X}{2}{R}}; empty for a land. */
+    private static String symbols(CardDefinition card) {
+        if (card.isLand()) return "";
+        ManaCost cost = card.manaCost();
+        String symbols = "{X}".repeat(cost.xSymbols()) + (cost.generic() > 0 ? "{" + cost.generic() + "}" : "")
+                + "{W}".repeat(cost.white()) + "{U}".repeat(cost.blue()) + "{B}".repeat(cost.black())
+                + "{R}".repeat(cost.red()) + "{G}".repeat(cost.green()) + "{C}".repeat(cost.colorless());
+        return symbols.isEmpty() ? "{0}" : symbols;
+    }
+}

@@ -65,7 +65,7 @@ final class CombatEngine {
                 throw new GameRuleViolation("A chosen creature cannot block that attacker");
             }
             blocks.put(state.cardInstances().get(blockerId).objectReference(), attacker);
-            events.add(EngineEvent.of(EventType.BLOCKER_DECLARED, defender(state).value(), blockerId));
+            events.add(EngineEvent.aimed(EventType.BLOCKER_DECLARED, defender(state).value(), blockerId, attackerId));
         });
         return new EngineResult(advance(state).withCombat(state.combat().withBlocks(blocks)), events);
     }
@@ -126,22 +126,26 @@ final class CombatEngine {
             Map<UUID, Integer> division = divisions.get(attacker.instanceId());
             if (division != null) {
                 checkDivision(state, derived, attacker, blockers, division);
-                division.forEach((recipient, amount) -> damage.merge(recipient, amount, Integer::sum));
             } else if (!blockers.isEmpty()) {
-                damage.merge(blockers.getFirst().instanceId(), power, Integer::sum);
+                division = Map.of(blockers.getFirst().instanceId(), power);
             } else if (!combat.blocked().contains(attacker) || tramples(state, derived, attacker)) {
                 // Unblocked, or trampling over blockers that are gone (CR 702.19d).
-                damage.merge(defendingPlayer, power, Integer::sum);
+                division = Map.of(defendingPlayer, power);
             } else {
                 continue;
             }
             events.add(EngineEvent.of(EventType.COMBAT_DAMAGE_DEALT, state.activePlayerId().value(), attacker.instanceId()));
+            division.forEach((recipient, amount) -> {
+                damage.merge(recipient, amount, Integer::sum);
+                if (amount > 0) events.add(EngineEvent.damage(state.activePlayerId().value(), attacker.instanceId(), recipient, amount));
+            });
         }
         combat.blocks().forEach((blocker, attacker) -> {
             int power = power(derived, blocker);
             if (!dealsDamageNow(combat, blocker) || power <= 0 || !combat.attackers().contains(attacker)) return;
             damage.merge(attacker.instanceId(), power, Integer::sum);
             events.add(EngineEvent.of(EventType.COMBAT_DAMAGE_DEALT, defendingPlayer, blocker.instanceId()));
+            events.add(EngineEvent.damage(defendingPlayer, blocker.instanceId(), attacker.instanceId(), power));
         });
 
         Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
@@ -173,13 +177,16 @@ final class CombatEngine {
         // CR 702.19b. Each blocker blocks a single attacker, so no other attacker adds to its damage.
         if (division.getOrDefault(defendingPlayer, 0) > 0) {
             for (CardObjectReference blocker : blockers) {
-                Integer toughness = derived.characteristics(blocker.instanceId()).toughness();
-                int lethal = (toughness == null ? 0 : toughness) - state.cardInstances().get(blocker.instanceId()).markedDamage();
-                if (division.getOrDefault(blocker.instanceId(), 0) < lethal) {
+                if (division.getOrDefault(blocker.instanceId(), 0) < lethalDamage(state, derived, blocker)) {
                     throw new GameRuleViolation("Every blocker must be assigned lethal damage before the player");
                 }
             }
         }
+    }
+
+    static int lethalDamage(GameState state, DerivedGameState derived, CardObjectReference creature) {
+        Integer toughness = derived.characteristics(creature.instanceId()).toughness();
+        return (toughness == null ? 0 : toughness) - state.cardInstances().get(creature.instanceId()).markedDamage();
     }
 
     private static Stream<CardObjectReference> fighters(CombatState combat) {
@@ -190,7 +197,7 @@ final class CombatEngine {
         return (combat.damageStep() == DamageStep.FIRST_STRIKE) == combat.firstStrikers().contains(creature);
     }
 
-    private static boolean canBlock(DerivedGameState derived, CardInstance blocker, CardObjectReference attacker) {
+    static boolean canBlock(DerivedGameState derived, CardInstance blocker, CardObjectReference attacker) {
         return !blocker.tapped() && (!derived.characteristics(attacker.instanceId()).abilities().contains(FLYING)
                 || has(derived, blocker, FLYING) || has(derived, blocker, REACH));
     }
@@ -211,16 +218,16 @@ final class CombatEngine {
         return derived.characteristics(card.instanceId()).abilities().contains(ability);
     }
 
-    private static boolean tramples(GameState state, DerivedGameState derived, CardObjectReference ref) {
+    static boolean tramples(GameState state, DerivedGameState derived, CardObjectReference ref) {
         return has(derived, state.cardInstances().get(ref.instanceId()), TRAMPLE);
     }
 
-    private static int power(DerivedGameState derived, CardObjectReference ref) {
+    static int power(DerivedGameState derived, CardObjectReference ref) {
         Integer power = derived.characteristics(ref.instanceId()).power();
         return power == null ? 0 : power;
     }
 
-    private static PlayerId defender(GameState state) {
+    static PlayerId defender(GameState state) {
         return state.players().keySet().stream().filter(id -> !id.equals(state.activePlayerId())).findFirst().orElseThrow();
     }
 

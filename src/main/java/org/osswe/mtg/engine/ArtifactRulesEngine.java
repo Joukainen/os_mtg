@@ -40,7 +40,7 @@ public final class ArtifactRulesEngine {
             RELIC_BARRIER_TAP_ARTIFACT, List.of(StackObject.TargetReference.card("artifact", target))));
         // CR 117.3c: the activating player receives priority again and earlier passes no longer count.
         GameState next = state.next(state.players(), cards, stack, state.step(), PriorityState.forPlayer(actor));
-        return new EngineResult(next, List.of(EngineEvent.of(EngineEvent.EventType.ABILITY_ACTIVATED, actor.value(), barrierId)));
+        return new EngineResult(next, List.of(EngineEvent.aimed(EngineEvent.EventType.ABILITY_ACTIVATED, actor.value(), barrierId, targetId)));
     }
 
     /** Resolves a Relic Barrier-style ability; it does nothing if its target became illegal (CR 608.2b). */
