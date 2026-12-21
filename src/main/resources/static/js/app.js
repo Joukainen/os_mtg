@@ -311,7 +311,7 @@ function renderDecision(decision, view) {
     $("end-button").disabled = true;
     return;
   }
-  $("end-button").disabled = false;
+  $("end-button").disabled = decision.kind !== "PRIORITY";
   const heading = document.createElement("h3");
   heading.textContent = decision.kind.replaceAll("_", " ");
   root.append(heading);
@@ -363,7 +363,11 @@ function renderLegalAction(root, action) {
     }
     const payload = { action: action.kind, cardId: action.cardId };
     if (action.mana) payload.mana = action.mana;
-    if (action.maximumX != null) payload.x = 0;
+    if (action.maximumX != null) {
+      const x = Number(prompt(`Choose X (0–${action.maximumX})`, "0"));
+      if (!Number.isInteger(x) || x < 0 || x > action.maximumX) return;
+      payload.x = x;
+    }
     decide(payload);
   });
 }
@@ -393,7 +397,7 @@ function chooseTarget(action, label) {
 
 function chooseCardForAction(cardId) {
   if (!state.pendingAction) return;
-  if (state.pendingAction.action.targets.includes(cardId)) submitTarget(cardId);
+  if (state.pendingAction.action?.targets?.includes(cardId)) submitTarget(cardId);
   else if (state.pendingAction.options?.includes(cardId)) toggleSelected(cardId);
 }
 
@@ -405,7 +409,11 @@ function submitTarget(targetId) {
   const action = pending.action;
   const payload = { action: action.kind, cardId: action.cardId, targetId };
   if (action.mana) payload.mana = action.mana;
-  if (action.maximumX != null) payload.x = 0;
+  if (action.maximumX != null) {
+    const x = Number(prompt(`Choose X (0–${action.maximumX})`, "0"));
+    if (!Number.isInteger(x) || x < 0 || x > action.maximumX) return;
+    payload.x = x;
+  }
   decide(payload);
 }
 
