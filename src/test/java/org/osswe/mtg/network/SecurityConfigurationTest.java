@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** The client's own files are public; everything else still needs a login. Runs without a network. */
+/** The login page and the client's styles and scripts are public; everything else still needs a login. Runs without a network. */
 @SpringBootTest
 class SecurityConfigurationTest {
     @Autowired private WebApplicationContext context;
@@ -27,7 +27,7 @@ class SecurityConfigurationTest {
     void setUp() { mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build(); }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/index.html", "/css/app.css", "/js/app.js", "/actuator/health"})
+    @ValueSource(strings = {"/login.html", "/css/app.css", "/js/app.js", "/actuator/health"})
     void clientFilesNeedNoLogin(String path) throws Exception {
         // The files belong to the client branch, so "not found" is fine here; being stopped is not.
         int status = mvc.perform(get(path)).andReturn().getResponse().getStatus();
@@ -35,13 +35,13 @@ class SecurityConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json"})
+    @ValueSource(strings = {"/", "/index.html", "/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json"})
     void everythingElseNeedsALogin(String path) throws Exception {
         assertEquals(401, mvc.perform(get(path)).andReturn().getResponse().getStatus());
     }
 
     @Test
     void publicFilesCannotBePostedTo() throws Exception {
-        assertEquals(403, mvc.perform(post("/index.html")).andReturn().getResponse().getStatus());
+        assertEquals(403, mvc.perform(post("/login.html")).andReturn().getResponse().getStatus());
     }
 }

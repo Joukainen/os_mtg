@@ -22,8 +22,8 @@ import java.time.Clock;
 import java.util.Set;
 
 /**
- * Lets anyone load the browser client's own files, log in and create an account. Everything else, including
- * the game connection, requires a login.
+ * Lets anyone log in and create an account. Everything else, including the game page and the game connection,
+ * requires a login.
  */
 @Configuration
 public class SecurityConfiguration {
@@ -39,7 +39,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         // A missing file should answer 404 instead of redirecting to the login page.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/css/**", "/js/**", "/actuator/health",
+                        .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/actuator/health",
                                 "/login", "/login.html", "/api/account").permitAll()
                         .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER).permitAll()
                         .anyRequest().authenticated())

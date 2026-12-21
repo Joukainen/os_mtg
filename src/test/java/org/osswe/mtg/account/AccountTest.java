@@ -175,7 +175,7 @@ class AccountTest {
 
     @Test
     void browsersAreSentToTheLoginPage() throws Exception {
-        MockHttpServletResponse page = send(get("/data/something").accept("text/html"));
+        MockHttpServletResponse page = send(get("/").accept("text/html"));
         assertEquals(302, page.getStatus());
         assertTrue(page.getRedirectedUrl().endsWith("/login"));
         assertEquals("/login.html", send(get("/login")).getForwardedUrl());

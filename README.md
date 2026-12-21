@@ -38,7 +38,7 @@ mvn --batch-mode verify
 mvn spring-boot:run
 ```
 
-The WebSocket endpoint is `/ws/games`. Two players can create, join and play a game with the messages in `docs/PROTOCOL.md`. Spring Security's default development authentication is active for everything except the browser client's static files; do not expose this build publicly. Production identity, authorization, session lifecycle and deployment security are future requirements.
+The WebSocket endpoint is `/ws/games`. Two players can create, join and play a game with the messages in `docs/PROTOCOL.md`. Players create an account and log in at `/login`; see `docs/handoff/claude-accounts.md`. Do not expose the server to the internet without HTTPS.
 
 ## Branch strategy
 
