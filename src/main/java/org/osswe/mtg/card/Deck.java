@@ -13,6 +13,7 @@ import java.util.TreeMap;
 public record Deck(List<CardDefinition> cards) {
     public static final int MINIMUM_SIZE = 60;
     public static final int MAXIMUM_COPIES = 4;
+    public static final int MAXIMUM_SIDEBOARD_SIZE = 15;
     /** Ability key of a card that says "Remove this card from your deck before playing if you're not playing for ante." */
     public static final String ONLY_FOR_ANTE = "only_for_ante";
 
@@ -50,6 +51,21 @@ public record Deck(List<CardDefinition> cards) {
         });
         reject(problems);
         return new Deck(cards);
+    }
+
+    /** What is wrong with a sideboard: it has at most 15 cards, and the limit of four copies counts both together (CR 100.4a). */
+    public static List<String> sideboardProblems(CardCatalog catalog, Map<String, Integer> main, Map<String, Integer> sideboard) {
+        List<String> problems = new ArrayList<>();
+        int size = sideboard.values().stream().mapToInt(Integer::intValue).sum();
+        if (size > MAXIMUM_SIDEBOARD_SIZE) problems.add("The sideboard has " + size + " cards; at most " + MAXIMUM_SIDEBOARD_SIZE + " are allowed");
+        new TreeMap<>(sideboard).forEach((name, count) -> {
+            int inDeck = main.getOrDefault(name, 0), total = count + inDeck;
+            // Too many in the deck alone is reported with the deck.
+            if (total > MAXIMUM_COPIES && inDeck <= MAXIMUM_COPIES && catalog.find(name).filter(Deck::isBasicLand).isEmpty()) {
+                problems.add(total + " copies of " + name + " in the deck and sideboard together; at most " + MAXIMUM_COPIES + " are allowed");
+            }
+        });
+        return problems;
     }
 
     private static boolean isBasicLand(CardDefinition card) { return card.typeLine().startsWith("Basic Land"); }

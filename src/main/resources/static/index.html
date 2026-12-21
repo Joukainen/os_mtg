@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/app.js" defer></script>
+  <script src="/js/saved-decks.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
@@ -26,10 +27,18 @@
         <p>Paste a deck list, then create a game or join using the other player's code.</p>
       </div>
       <div class="deck-editor">
+        <div class="saved-decks">
+          <select id="saved-decks" aria-label="Saved decks"><option value="">Loading saved decks…</option></select>
+          <input id="deck-name" maxlength="60" autocomplete="off" placeholder="Deck name" aria-label="Deck name">
+          <button class="decision-button" id="save-deck">Save deck</button>
+          <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
+          <button class="decision-button secondary" id="import-deck">Import file</button>
+          <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
+        </div>
         <label for="deck-list">Deck list · one card per line, such as 4 Lightning Bolt</label>
         <textarea id="deck-list" spellcheck="false" rows="14"></textarea>
         <small id="deck-status" role="status"></small>
-        <small>At least 60 cards. The sideboard is ignored.</small>
+        <small>At least 60 cards. Write the sideboard after a line with "Sideboard". It is saved, but not used in games yet.</small>
       </div>
       <div class="lobby-actions">
         <button class="decision-button" id="create-game" disabled>Create game</button>

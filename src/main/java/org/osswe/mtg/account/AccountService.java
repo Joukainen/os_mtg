@@ -74,7 +74,8 @@ public class AccountService implements UserDetailsService {
                 .optional().orElseThrow(() -> new UsernameNotFoundException("Unknown player"));
     }
 
-    static String key(String name) {
+    /** The form of a name that is the same in upper and lower case. */
+    public static String key(String name) {
         return Normalizer.normalize(name.strip(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 }
