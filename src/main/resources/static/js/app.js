@@ -299,6 +299,89 @@ function isManaSource(card) {
   return /\bLand\b/.test(type) || /\bArtifact\b/.test(type) && !/\bCreature\b/.test(type) && /\{T\}[^\n:]*: Add /.test(card.rulesText || cardData(card).oracleText || "");
 }
 
+function installHandDragAndDrop() {
+  const hand = $("hand"), battlefield = $("own-board");
+  let drag = null;
+
+  const clearDrag = (current) => {
+    current?.source?.classList.remove("dragging-card");
+    document.body.classList.remove("card-drag-active");
+    battlefield.classList.remove("drop-ready");
+    current?.ghost?.remove();
+  };
+
+  hand.addEventListener("pointerdown", event => {
+    const card = event.target.closest(".game-card");
+    if (!card || !hand.contains(card) || event.button !== 0 || state.pendingAction) return;
+    const cardId = card.dataset.cardId;
+    const legal = (state.view?.decision?.actions || []).filter(action =>
+      action.cardId === cardId && ["PLAY_LAND", "CAST"].includes(action.kind));
+    if (!legal.length) return;
+    drag = { cardId, startX: event.clientX, startY: event.clientY, legal, source: card, moved: false };
+  });
+
+  window.addEventListener("pointermove", event => {
+    if (!drag) return;
+    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (!drag.moved && distance < 7) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      const rect = drag.source.getBoundingClientRect();
+      const ghost = drag.source.cloneNode(true);
+      ghost.removeAttribute("id");
+      ghost.classList.add("drag-ghost");
+      ghost.setAttribute("aria-hidden", "true");
+      Object.assign(ghost.style, {
+        position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`,
+        width: `${rect.width}px`, height: `${rect.height}px`,
+        margin: "0", pointerEvents: "none", zIndex: "10000"
+      });
+      document.body.append(ghost);
+      drag.ghost = ghost;
+      drag.offsetX = event.clientX - rect.left;
+      drag.offsetY = event.clientY - rect.top;
+      drag.source.classList.add("dragging-card");
+      document.body.classList.add("card-drag-active");
+    }
+    drag.ghost.style.left = `${event.clientX - drag.offsetX}px`;
+    drag.ghost.style.top = `${event.clientY - drag.offsetY}px`;
+    const over = document.elementFromPoint(event.clientX, event.clientY);
+    battlefield.classList.toggle("drop-ready", Boolean(over && (over === battlefield || battlefield.contains(over))));
+  });
+
+  window.addEventListener("pointerup", event => {
+    if (!drag) return;
+    const current = drag;
+    drag = null;
+    const over = document.elementFromPoint(event.clientX, event.clientY);
+    const validDrop = current.moved && over && (over === battlefield || battlefield.contains(over));
+    clearDrag(current);
+    if (!current.moved) return;
+    event.preventDefault();
+    if (!validDrop) {
+      current.source.animate([
+        { transform: "translate(0,0) scale(1)" },
+        { transform: "translate(0,-7px) scale(1.025)" },
+        { transform: "translate(0,0) scale(1)" }
+      ], { duration: 210, easing: "ease-out" });
+      return;
+    }
+    const action = current.legal.find(item => item.kind === "PLAY_LAND") || current.legal.find(item => item.kind === "CAST");
+    if (!action) return;
+    const label = action.kind === "PLAY_LAND" ? `Play ${findVisibleCard(current.cardId)?.name || "land"}` : `Cast ${findVisibleCard(current.cardId)?.name || "spell"}`;
+    if (action.targets?.length) chooseTarget(action, label);
+    else finishAction(action, label, []);
+  });
+
+  window.addEventListener("pointercancel", () => {
+    if (!drag) return;
+    const current = drag;
+    drag = null;
+    clearDrag(current);
+  });
+}
+
+
 function renderCards(root, cards, zone, previousElements) {
   const nodes = cards.map(card => {
     let element = state.cards.get(card.id);
@@ -328,6 +411,41 @@ function renderCards(root, cards, zone, previousElements) {
     return element;
   });
   root.replaceChildren(...nodes);
+}
+
+
+function renderBattlefieldCards(root, cards, side) {
+  const groups = [
+    { key: "creatures", label: "Creatures", match: card => /\\bCreature\\b/i.test(card.typeLine || "") },
+    { key: "noncreatures", label: "Artifacts & enchantments", match: card => /\\bArtifact\\b|\\bEnchantment\\b/i.test(card.typeLine || "") },
+    { key: "lands", label: "Lands", match: card => /\\bLand\\b/i.test(card.typeLine || "") },
+    { key: "other", label: "Other permanents", match: () => true }
+  ];
+  const assigned = new Set();
+  const lanes = groups.map(group => {
+    const laneCards = cards.filter(card => {
+      if (assigned.has(card.id) || !group.match(card)) return false;
+      assigned.add(card.id);
+      return true;
+    });
+    return { ...group, cards: laneCards };
+  }).filter(group => group.cards.length);
+  if (side === "opponent") lanes.reverse();
+  const fragment = document.createDocumentFragment();
+  for (const lane of lanes) {
+    const section = document.createElement("section");
+    section.className = "battlefield-lane";
+    section.dataset.lane = lane.key;
+    const heading = document.createElement("h3");
+    heading.className = "battlefield-lane-label";
+    heading.textContent = lane.label;
+    const row = document.createElement("div");
+    row.className = "battlefield-lane-cards";
+    renderCards(row, lane.cards, side + " " + lane.label.toLowerCase());
+    section.append(heading, row);
+    fragment.append(section);
+  }
+  root.replaceChildren(fragment);
 }
 
 function animateMoves(events, beforeRects) {
@@ -366,8 +484,8 @@ function renderGame(view, events = [], previous = null) {
   const opponent = view.players[1];
   renderPlayer(opponent, "opponent");
   renderPlayer(you, "own");
-  renderCards($("opponent-board"), opponent.battlefield || [], "opponent battlefield");
-  renderCards($("own-board"), you.battlefield || [], "your battlefield");
+  renderBattlefieldCards($("opponent-board"), opponent.battlefield || [], "opponent");
+  renderBattlefieldCards($("own-board"), you.battlefield || [], "own");
   renderCards($("hand"), view.hand || [], "your hand");
   renderStack(view.stack || []);
   renderBlackjack(view);
@@ -1018,6 +1136,7 @@ async function initialize() {
     try { await navigator.clipboard.writeText(state.gameId || ""); $("copy-code").textContent = "Copied"; }
     catch { showError("Could not access clipboard. Select and copy the game code manually."); }
   });
+  installHandDragAndDrop();
   connect();
 }
 

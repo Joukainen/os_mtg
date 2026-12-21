@@ -214,3 +214,66 @@ body { background-attachment: fixed; }
 .pile-cards .decision-button { text-align: left; }
 button.stack-item { display: block; width: 100%; background: none; color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
 .game-card.acting { box-shadow: 0 0 0 3px #e5c16e, 0 0 14px #e5c16e; }
+
+
+/* Phase A: readable permanent lanes, ordered toward the shared combat line. */
+.game-view .player-zone { min-height: 0; }
+.game-view .player-zone .card-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+  padding: 3px 5px;
+  background: linear-gradient(90deg, #07100bd9, #0b1510a8 50%, #07100bd9);
+  border-radius: 7px;
+}
+.battlefield-lane { display: grid; grid-template-columns: 82px minmax(0,1fr); align-items: center; gap: 6px; min-height: 0; }
+.battlefield-lane-label {
+  margin: 0;
+  color: #b9ad8c;
+  font: 700 8px/1.15 Georgia, serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.battlefield-lane-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, .55vw, 10px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.battlefield-lane-cards .game-card {
+  width: clamp(54px, 5.1vw, 94px);
+  min-width: 0;
+  flex: 0 1 94px;
+  max-height: 100%;
+}
+.battlefield-lane-cards .game-card.tapped { transform: rotate(90deg) scale(.78); margin-inline: 3px; }
+.game-view .player-zone .player-bar { flex: 0 0 auto; }
+.game-view .player-zone .mana-row { flex: 0 0 auto; }
+@media (max-height: 850px) {
+  .game-view .table { min-height: 0; height: min(59dvh, 540px); grid-template-rows: minmax(0,1fr) auto minmax(0,1fr); padding-block: 6px; gap: 5px; }
+  .game-view .player-zone { min-height: 0; }
+  .game-view .player-zone .card-row { flex: 1 1 auto; }
+  .battlefield-lane { grid-template-columns: 66px minmax(0,1fr); }
+  .battlefield-lane-label { font-size: 7px; }
+}
+@media (max-width: 900px) {
+  .game-view .table { height: auto; min-height: 0; grid-template-rows: minmax(150px,1fr) auto minmax(150px,1fr); }
+  .game-view .player-zone .card-row { overflow: hidden; }
+  .battlefield-lane { grid-template-columns: 54px minmax(0,1fr); gap: 3px; }
+  .battlefield-lane-cards { justify-content: flex-start; overflow-x: auto; padding: 3px 0; }
+  .battlefield-lane-cards .game-card { flex: 0 0 64px; width: 64px; }
+}
+@media (max-width: 520px) {
+  .game-view .table { grid-template-rows: minmax(126px,1fr) auto minmax(126px,1fr); gap: 4px; }
+  .battlefield-lane { grid-template-columns: 42px minmax(0,1fr); }
+  .battlefield-lane-label { font-size: 6px; letter-spacing: .03em; }
+  .battlefield-lane-cards .game-card { flex-basis: 54px; width: 54px; }
+}
