@@ -137,3 +137,6 @@ body { min-height: 100%; }
 .game-view .table{grid-template-columns:minmax(0,1fr)}
 .game-view .player-zone .card-row,.game-view .hand-row{justify-content:safe center;overflow-x:auto}
 .game-view .hand-row{height:auto}
+
+/* A long rules text must not squeeze the name away. */
+.card-name,.card-type{flex-shrink:0}

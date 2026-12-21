@@ -345,9 +345,20 @@ final class GameRoom {
 
     /** Only the controller of a face-down creature may look at it (CR 708.5), until it is shown when the game ends (CR 708.9). */
     private String rulesText(CardInstance card, CardDefinition printed, PlayerId controller, PlayerId viewer) {
-        if (!card.isFaceDown() || !controller.equals(viewer) && !isFinished()) return printed.oracleText();
+        if (!card.isFaceDown()) return printed.oracleText() + chosen(card);
+        if (!controller.equals(viewer) && !isFinished()) return printed.oracleText();
         CardDefinition own = state.cardDefinitions().get(card.ownDefinitionId());
         return "This is " + own.name() + " " + symbols(own) + ". " + own.typeLine() + ". " + own.oracleText();
+    }
+
+    /** The color or land type that was chosen for a permanent. Both players know it. */
+    private static String chosen(CardInstance card) {
+        StringBuilder text = new StringBuilder();
+        for (String kind : new TreeSet<>(card.counters().keySet())) {
+            if (kind.startsWith("note:color=")) text.append("\nChosen color: ").append(List.of("white", "blue", "black", "red", "green").get("WUBRG".indexOf(kind.substring("note:color=".length())))).append('.');
+            if (kind.startsWith("note:land=")) text.append("\nChosen land type: ").append(kind.substring("note:land=".length())).append('.');
+        }
+        return text.toString();
     }
 
     /** Without what the engine only uses to remember something about a permanent. */

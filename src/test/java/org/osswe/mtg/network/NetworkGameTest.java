@@ -610,6 +610,35 @@ class NetworkGameTest {
         assertTrue(deepest > 0 && conceded > 0 && events.containsAll(Set.of("SUBGAME_BEGAN", "SUBGAME_LOST", "SUBGAME_ENDED")), events.toString());
     }
 
+    /** What was chosen for a permanent is open information. */
+    @Test
+    void bothPlayersSeeTheChosenColor() {
+        Map<String, Integer> deck = Map.of("Mountain", 20, "Plains", 20, "Mox Ruby", 4, "Mox Pearl", 4, "Black Lotus", 4, "Jihad", 4, "Psychic Allergy", 4);
+        String seen = null;
+        for (int seed = 0; seed < 40 && seen == null; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            for (int commands = 0; seen == null && !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                for (JsonNode owner : view("anna").get("players")) for (JsonNode card : owner.get("battlefield")) {
+                    // While nobody has priority, the color may still have to be chosen.
+                    if (card.get("name").asString().equals("Jihad") && !view("anna").get("priority").isNull()) seen = card.get("id").asString();
+                }
+            }
+        }
+        assertNotNull(seen);
+        for (String player : List.of("anna", "bo")) {
+            for (JsonNode owner : view(player).get("players")) for (JsonNode card : owner.get("battlefield")) {
+                if (card.get("id").asString().equals(seen)) assertTrue(card.get("rulesText").asString().contains("\nChosen color: "), card.toString());
+            }
+        }
+    }
+
     @Test
     void theAbyssAsksTheActivePlayerOverTheNetwork() {
         Map<String, Integer> deck = new HashMap<>(Map.of("Swamp", 16, "Forest", 16, "The Abyss", 4, "Black Lotus", 4, "Mox Jet", 4));
