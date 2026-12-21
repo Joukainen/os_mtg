@@ -116,6 +116,25 @@ def render_project_map(prs: list[dict]) -> list[str]:
     return lines
 
 
+def summarize_branch_tree(pr: dict, tree_payload: dict) -> dict:
+    """Extract deterministic source inventory from a PR head tree."""
+    paths = [item["path"] for item in tree_payload.get("tree", []) if item.get("type") == "blob"]
+    docs = [p for p in paths if p.startswith("docs/") and p.lower().endswith((".md", ".txt"))]
+    java = [p for p in paths if p.startswith("src/main/java/") and p.endswith(".java")]
+    tests = [p for p in paths if p.startswith("src/test/") or p.startswith("tests/")]
+    static = [p for p in paths if p.startswith("src/main/resources/static/")]
+    markers = ["docs/ARCHITECTURE.md", "docs/PROTOCOL.md", "docs/RULES_ENGINE_DESIGN.md", "docs/GUI_ARCHITECTURE.md", "pom.xml"]
+    return {"number": pr["number"], "branch": pr["head"], "sha": pr["head_sha"], "path_count": len(paths), "docs": docs, "java_count": len(java), "test_count": len(tests), "static_count": len(static), "markers": [p for p in markers if p in paths]}
+
+def render_branch_inventory(inventories: list[dict]) -> list[str]:
+    """Render source-tree evidence gathered from active PR head branches."""
+    lines = ["## Source tree inventory (live PR head branches)", "", "| PR | Branch | Files | Java | Tests | Browser assets | Key documents |", "|---:|---|---:|---:|---:|---:|---|"]
+    for item in sorted(inventories, key=lambda row: row["number"]):
+        docs = ", ".join(item["markers"]) if item["markers"] else "none of the standard markers"
+        lines.append("| #{} | {} | {} | {} | {} | {} | {} |".format(item["number"], item["branch"], item["path_count"], item["java_count"], item["test_count"], item["static_count"], docs))
+    lines += ["", "Counts are path inventories, not test results or quality scores. Feature branches may contain inherited files from their base branch.", ""]
+    return lines
+
 def main() -> int:
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
@@ -127,10 +146,17 @@ def main() -> int:
         ci = inspect_ci(pr["head"]["sha"], token)
         rows.append({
             "number": pr["number"], "title": pr["title"], "url": pr["html_url"],
-            "draft": pr["draft"], "head": pr["head"]["ref"], "base": pr["base"]["ref"],
+            "draft": pr["draft"], "head": pr["head"]["ref"], "head_sha": pr["head"]["sha"], "base": pr["base"]["ref"],
             "ci_state": ci["state"], "contexts": ci["contexts"], "check_runs": ci["check_runs"],
         })
     rows.sort(key=lambda item: item["number"])
+    inventories = []
+    for pr in rows:
+        try:
+            tree_path = "/repos/{}/{}/git/trees/{}?recursive=1".format(OWNER, REPO, pr["head"])
+            inventories.append(summarize_branch_tree(pr, get_json(tree_path, token)))
+        except Exception as error:
+            inventories.append({"number": pr["number"], "branch": pr["head"], "sha": pr["head_sha"], "path_count": 0, "docs": [], "java_count": 0, "test_count": 0, "static_count": 0, "markers": [], "error": type(error).__name__})
     counts = {state: sum(p["ci_state"] == state for p in rows)
               for state in ("failure", "pending", "success", "unknown")}
     lines = [
@@ -166,6 +192,7 @@ def main() -> int:
     if not actions:
         lines.append("- No action inferred from current PR and CI metadata.")
     lines += [""] + render_project_map(rows)
+    lines += [""] + render_branch_inventory(inventories)
     lines.append("> Advisory and read-only: no repository files, branches, issues or PRs are modified.")
     summary = "\n".join(lines) + "\n"
     print(summary)
