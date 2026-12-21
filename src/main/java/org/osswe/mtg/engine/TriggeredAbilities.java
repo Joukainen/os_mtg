@@ -184,6 +184,18 @@ final class TriggeredAbilities {
         }));
     }
 
+    /** Whether an ability would trigger if this permanent was tapped for mana now. */
+    static boolean triggersWhenTappedForMana(GameState state, DerivedGameState derived, UUID id) {
+        Map<UUID, LastSeen> now = new HashMap<>();
+        for (PlayerState player : state.players().values()) {
+            for (UUID each : player.battlefield()) now.put(each, new LastSeen(state.cardInstances().get(each), derived.characteristics(each)));
+        }
+        Observer observer = new Observer(state, derived, now, now);
+        observer.fire("tapped", id, null, null, 0);
+        observer.fire("tapped_for_mana", id, null, derived.characteristics(id).controllerId(), 0);
+        return !observer.triggers.isEmpty();
+    }
+
     /** On a card in exile that is phased out, and on a permanent that has phased in again. */
     static final String PHASED = StateBasedActionEngine.PHASED, PHASED_IN = "note:phased_in";
     /** A Cyclopean Tomb that has gone to a graveyard. */

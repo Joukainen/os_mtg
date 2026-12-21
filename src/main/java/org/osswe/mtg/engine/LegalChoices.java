@@ -1,6 +1,7 @@
 package org.osswe.mtg.engine;
 
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.game.*;
 
 import java.util.*;
@@ -27,19 +28,23 @@ public final class LegalChoices {
      *                 effects of a "choose one" spell
      * @param text     the rules text of that ability or effect
      * @param minimumTargets how many targets must be chosen at least
+     * @param taps     what would be tapped automatically for the lowest cost; empty if the mana pool is enough
      */
     public record LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
-                              int maximumTargets, String ability, String text, int minimumTargets) {
+                              int maximumTargets, String ability, String text, int minimumTargets, List<UUID> taps) {
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
                     int maximumTargets, String ability, String text) {
-            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets));
+            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets), List.of());
         }
 
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice) {
             this(kind, cardId, targets, maximumX, mana, sacrifice, targets.isEmpty() ? 0 : 1, null, null);
         }
 
-        public LegalAction { targets = List.copyOf(targets); }
+        public LegalAction {
+            targets = List.copyOf(targets);
+            taps = List.copyOf(taps);
+        }
     }
 
     /**
@@ -59,18 +64,24 @@ public final class LegalChoices {
     public LegalChoices(RulesSequencer sequencer) { this.sequencer = Objects.requireNonNull(sequencer); }
 
     /** The actions of the player who has priority; empty for anyone else. Only mana already in the pool counts. */
-    public List<LegalAction> actions(GameState state, PlayerId actor) {
+    public List<LegalAction> actions(GameState state, PlayerId actor) { return actions(state, actor, false); }
+
+    /** The same, but also with mana that {@link AutoTap} can make. */
+    public List<LegalAction> actionsWithAutoTap(GameState state, PlayerId actor) { return actions(state, actor, true); }
+
+    private List<LegalAction> actions(GameState state, PlayerId actor, boolean tapping) {
         if (state.status() != GameStatus.ACTIVE || state.priority().playerWithPriority().filter(actor::equals).isEmpty()) {
             return List.of();
         }
         DerivedGameState derived = sequencer.project(state);
         PlayerState player = state.players().get(actor);
+        AutoTap tapper = tapping ? new AutoTap(spells, sequencer::project, state, derived, actor) : null;
         List<LegalAction> result = new ArrayList<>();
         for (UUID card : player.hand()) {
             if (isLegal(() -> lands.playLand(state, actor, card))) {
                 result.add(new LegalAction(ActionKind.PLAY_LAND, card, List.of(), null, null, false));
             }
-            result.addAll(casts(state, derived, player, card));
+            result.addAll(casts(state, derived, player, card, tapper));
         }
         for (UUID permanent : player.battlefield()) {
             for (ManaAbility ability : spells.manaAbilities(state, derived, permanent)) {
@@ -86,12 +97,12 @@ public final class LegalChoices {
         }
         for (UUID permanent : onBattlefield(state, actor)) {
             for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(permanent).abilities())) {
-                if (SpellEngine.mayUse(derived, actor, permanent, ability)) ability(state, derived, player, permanent, ability).ifPresent(result::add);
+                if (SpellEngine.mayUse(derived, actor, permanent, ability)) ability(state, derived, player, permanent, ability, tapper).ifPresent(result::add);
             }
         }
         for (Scheduled.Fact fact : state.scheduled().facts()) {
             if (!fact.key().startsWith("granted ") || !fact.player().equals(actor)) continue;
-            ability(state, derived, player, fact.card().instanceId(), ActivatedAbility.parse(fact.key().substring("granted ".length()))).ifPresent(result::add);
+            ability(state, derived, player, fact.card().instanceId(), ActivatedAbility.parse(fact.key().substring("granted ".length())), tapper).ifPresent(result::add);
         }
         return result;
     }
@@ -186,39 +197,64 @@ public final class LegalChoices {
                 state.players().get(Effects.opponentOf(state, actor)).battlefield().stream()).toList();
     }
 
-    private List<LegalAction> casts(GameState state, DerivedGameState derived, PlayerState player, UUID card) {
+    private List<LegalAction> casts(GameState state, DerivedGameState derived, PlayerState player, UUID card, AutoTap tapper) {
         CardDefinition definition = definition(state, card);
         if (definition.isLand() || !SpellEngine.isSupported(definition)) return List.of();
         List<String> modes = SpellEngine.isInstantOrSorcery(definition) ? SpellAbility.keys(definition.abilities()) : List.of();
         List<LegalAction> result = new ArrayList<>();
-        for (String mode : modes.size() < 2 ? java.util.Collections.<String>singletonList(null) : modes) cast(state, derived, player, card, mode).ifPresent(result::add);
+        for (String mode : modes.size() < 2 ? java.util.Collections.<String>singletonList(null) : modes) cast(state, derived, player, card, mode, tapper).ifPresent(result::add);
         return result;
     }
 
-    private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card, String mode) {
+    private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card, String mode, AutoTap tapper) {
         CardDefinition definition = definition(state, card);
         SpellAbility step = SpellEngine.targetStep(definition, mode);
         String text = mode == null ? null : SpellAbility.text(definition.oracleText(), mode, definition.abilities());
         return action(spells, state, derived, step, SpellEngine.isAura(definition), definition.manaCost().xSymbols() > 0,
                 x -> StackObject.spell(player.id(), card, mode, List.of(), x),
                 (targets, x) -> {
-                    ManaPool payment = SpellEngine.suggest(SpellEngine.available(state, player.id(), card, derived),
-                            SpellEngine.spellCosts(state, derived, player.id(), card, mode, targets.size(), x)).orElseThrow(() -> new GameRuleViolation("Not enough mana"));
-                    spells.cast(state, derived, player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
+                    List<ManaCost> costs = SpellEngine.spellCosts(state, derived, player.id(), card, mode, targets.size(), x);
+                    AutoTap.Paid paid = tapped(state, derived, tapper, costs, card, null, targets);
+                    ManaPool payment = SpellEngine.suggest(SpellEngine.available(paid.state(), player.id(), card, paid.derived()), costs)
+                            .orElseThrow(() -> new GameRuleViolation("Not enough mana"));
+                    spells.cast(paid.state(), paid.derived(), player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
                             targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
-                }, player.manaPool().total())
-                .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum()));
+                }, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
+                .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum(),
+                        taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
+                                x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null)));
     }
 
-    private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability) {
+    private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability, AutoTap given) {
         CardInstance card = state.cardInstances().get(permanent);
+        AutoTap tapper = AutoTap.isLeftToThePlayer(ability) ? null : given;
         boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
+        UUID never = ability.tap() ? permanent : null;
         return action(spells, state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
                 x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
-                (targets, x) -> spells.activateAbility(state, derived, player.id(), permanent, ability.key(), targets, x, TRIAL),
-                counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total())
+                (targets, x) -> {
+                    AutoTap.Paid paid = tapped(state, derived, tapper, SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, ability.fixedX() ? card.counters("pin") : x),
+                            null, never, targets);
+                    spells.activateAbility(paid.state(), paid.derived(), player.id(), permanent, ability.key(), targets, x, TRIAL);
+                },
+                counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
                 .map(found -> new LegalAction(ActionKind.USE_ABILITY, permanent, found.targets(), found.maximumX(), null, ability.sacrifice(),
-                        found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText(), derived.characteristics(permanent).abilities()), found.minimum()));
+                        found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText(), derived.characteristics(permanent).abilities()), found.minimum(),
+                        taps(tapper, found, ability.fixedX() ? Integer.valueOf(card.counters("pin")) : SpellEngine.impliedX(state, derived, ability.effect(), first(found)),
+                                x -> SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, x), null, never)));
+    }
+
+    /** The game after enough has been tapped for the cost; the same game if only the mana pool counts. */
+    private static AutoTap.Paid tapped(GameState state, DerivedGameState derived, AutoTap tapper, List<ManaCost> costs, UUID card, UUID never, List<UUID> targets) {
+        return tapper == null ? new AutoTap.Paid(state, derived, List.of())
+                : tapper.tap(tapper.taps(costs, card, never, targets).orElseThrow(() -> new GameRuleViolation("Not enough mana")));
+    }
+
+    private static List<UUID> first(Found found) { return found.targets().subList(0, Math.min(found.minimum(), found.targets().size())); }
+
+    private static List<UUID> taps(AutoTap tapper, Found found, Integer impliedX, java.util.function.IntFunction<List<ManaCost>> costs, UUID card, UUID never) {
+        if (tapper == null) return List.of();
+        return tapper.taps(costs.apply(impliedX == null ? 0 : impliedX), card, never, first(found)).orElse(List.of()).stream().map(AutoTap.Tap::cardId).toList();
     }
 
     /** Trying an action must not use up random numbers of the game. */

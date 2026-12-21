@@ -138,6 +138,13 @@ body { min-height: 100%; }
 .game-view .player-zone .card-row,.game-view .hand-row{justify-content:safe center;overflow-x:auto}
 .game-view .hand-row{height:auto}
 
+/* Lands and artifacts that make mana are only turned halfway when they are tapped. Everything else is turned 90 degrees. */
+.game-card.half-turn.tapped{transform:rotate(45deg) scale(.82);margin:0 21px}
+.game-card.half-turn.tapped:hover,.game-card.half-turn.tapped:focus-visible{transform:rotate(45deg) scale(.86)}
+
+/* What the server would tap for the action under the pointer, or for the payment that is being confirmed. */
+.game-card.will-tap{outline:3px dashed #7fb3d5;outline-offset:2px}
+
 /* A long rules text must not squeeze the name away. */
 .card-name,.card-type{flex-shrink:0}
 

@@ -51,7 +51,9 @@ final class RandomPlayer {
 
     /** Does something from the list that a client gets, also with several targets and X. */
     private Optional<EngineResult> useListedAction(GameState state, PlayerId actor) {
-        List<LegalChoices.LegalAction> actions = new LegalChoices(sequencer).actions(state, actor).stream()
+        boolean tapping = random.nextBoolean();
+        LegalChoices choices = new LegalChoices(sequencer);
+        List<LegalChoices.LegalAction> actions = (tapping ? choices.actionsWithAutoTap(state, actor) : choices.actions(state, actor)).stream()
                 .filter(action -> action.kind() == LegalChoices.ActionKind.CAST || action.kind() == LegalChoices.ActionKind.USE_ABILITY).toList();
         if (actions.isEmpty()) return Optional.empty();
         LegalChoices.LegalAction action = pick(actions);
@@ -63,6 +65,11 @@ final class RandomPlayer {
             OptionalInt implied = action.targets().isEmpty() ? OptionalInt.empty() : sequencer.impliedX(state, action.cardId(), action.ability(), chosen);
             int x = implied.isPresent() ? implied.getAsInt() : action.maximumX() == null ? 0 : random.nextInt(action.maximumX() + 1);
             Optional<EngineResult> done = attempt(() -> {
+                if (tapping) {
+                    List<AutoTap.Tap> taps = sequencer.planPayment(state, actor, action.cardId(), action.ability(), chosen, x).taps();
+                    return action.kind() == LegalChoices.ActionKind.USE_ABILITY ? sequencer.activateAbility(state, actor, action.cardId(), action.ability(), chosen, x, taps)
+                            : sequencer.castSpell(state, actor, action.cardId(), action.ability(), chosen, x, taps);
+                }
                 if (action.kind() == LegalChoices.ActionKind.USE_ABILITY) return sequencer.activateAbility(state, actor, action.cardId(), action.ability(), chosen, x);
                 ManaPool payment = sequencer.suggestPayment(state, actor, action.cardId(), action.ability(), chosen.size(), x).orElseThrow(() -> new GameRuleViolation("Not enough mana"));
                 return sequencer.castSpell(state, actor, new CastRequest(action.cardId(), chosen.isEmpty() ? null : chosen.getFirst(), x, payment,
