@@ -61,6 +61,11 @@ public class GameCommandDispatcher {
                             payload(command, PlayerDecision.class), publisher(authenticatedPlayer, command, push));
                     yield Optional.empty();
                 }
+                case "SET_AUTOMATION" -> {
+                    room(authenticatedPlayer, command).automate(authenticatedPlayer, payload(command, GameView.Automation.class),
+                            view -> push.accept(authenticatedPlayer, snapshot(command, view)));
+                    yield Optional.empty();
+                }
                 case "CONCEDE" -> {
                     room(authenticatedPlayer, command).concede(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
                     yield Optional.empty();
@@ -84,11 +89,12 @@ public class GameCommandDispatcher {
     private ServerMessage sync(String player, ClientCommand command) {
         Optional<UUID> invitation = lobby.invitationOf(player);
         if (invitation.isPresent()) return ServerMessage.game("GAME_CREATED", command.commandId(), invitation.get(), null, null);
-        return lobby.roomOf(player).map(room -> {
-            GameView view = room.view(player);
-            return ServerMessage.game("GAME_SNAPSHOT", command.commandId(), view.gameId(), view.revision(),
-                    jsonMapper.valueToTree(Map.of("view", view)));
-        }).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
+        return lobby.roomOf(player).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
+    }
+
+    private ServerMessage snapshot(ClientCommand command, GameView view) {
+        return ServerMessage.game("GAME_SNAPSHOT", command.commandId(), view.gameId(), view.revision(),
+                jsonMapper.valueToTree(Map.of("view", view)));
     }
 
     private GameRoom room(String player, ClientCommand command) {

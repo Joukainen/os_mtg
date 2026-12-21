@@ -68,6 +68,35 @@ public final class LegalChoices {
         return result;
     }
 
+    /**
+     * True if the player could play a land, use an ability or cast a spell now, also with mana they have not
+     * made yet. Making mana does not count as doing something.
+     */
+    public boolean canAct(GameState state, PlayerId actor) {
+        return possiblePools(state, actor).stream().anyMatch(pool -> {
+            Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+            players.put(actor, players.get(actor).withManaPool(pool));
+            GameState paid = state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
+            return actions(paid, actor).stream().anyMatch(action -> action.kind() != ActionKind.ADD_MANA);
+        });
+    }
+
+    /** What the mana pool can hold after using every mana source once, for each way to choose colors. */
+    private Set<ManaPool> possiblePools(GameState state, PlayerId actor) {
+        DerivedGameState derived = sequencer.project(state);
+        Set<ManaPool> pools = Set.of(state.players().get(actor).manaPool());
+        for (UUID permanent : state.players().get(actor).battlefield()) {
+            List<ManaPool> added = spells.manaAbilities(state, derived, permanent).stream()
+                    .filter(ability -> isLegal(() -> spells.activateManaAbility(state, derived, actor, permanent, ability)))
+                    .map(ability -> ManaPool.of(ability.mana())).toList();
+            if (added.isEmpty()) continue;
+            Set<ManaPool> next = new HashSet<>();
+            for (ManaPool pool : pools) added.forEach(mana -> next.add(pool.plus(mana)));
+            pools = next;
+        }
+        return pools;
+    }
+
     /** The attackers each creature may block, while blockers are being declared. */
     public Map<UUID, List<UUID>> blocks(GameState state) {
         DerivedGameState derived = sequencer.project(state);
