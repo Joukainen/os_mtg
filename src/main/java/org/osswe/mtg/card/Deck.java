@@ -3,12 +3,13 @@ package org.osswe.mtg.card;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
  * A constructed main deck that follows the general deck rules (CR 100.2a).
  *
- * <p>Banned and restricted lists are not checked here; they need a source approved by the project owner.
+ * <p>Restricted cards may appear once, counting the sideboard too. Ante cards are refused, since no game is played for ante.
  */
 public record Deck(List<CardDefinition> cards) {
     public static final int MINIMUM_SIZE = 60;
@@ -16,6 +17,16 @@ public record Deck(List<CardDefinition> cards) {
     public static final int MAXIMUM_SIDEBOARD_SIZE = 15;
     /** Ability key of a card that says "Remove this card from your deck before playing if you're not playing for ante." */
     public static final String ONLY_FOR_ANTE = "only_for_ante";
+    /**
+     * The Swedish Old School restricted list, as given on the format's rules page,
+     * http://oldschool-mtg.blogspot.com/p/banrestriction.html (read 2026-12-21; the page has no date of its own and says
+     * the list is reviewed after each World Championship). The page also lists the ante cards Contract from Below,
+     * Darkpact and Tempest Efreet as restricted; they are refused anyway, as {@link #ONLY_FOR_ANTE}.
+     */
+    public static final Set<String> RESTRICTED = Set.of("Ancestral Recall", "Balance", "Black Lotus", "Braingeyser", "Channel",
+            "Chaos Orb", "Demonic Tutor", "Library of Alexandria", "Mana Drain", "Mind Twist", "Mishra's Workshop", "Mox Emerald",
+            "Mox Jet", "Mox Pearl", "Mox Ruby", "Mox Sapphire", "Regrowth", "Sol Ring", "Strip Mine", "Time Walk", "Timetwister",
+            "Wheel of Fortune");
 
     public Deck {
         cards = List.copyOf(cards);
@@ -32,6 +43,7 @@ public record Deck(List<CardDefinition> cards) {
         }
         copies.forEach((name, count) -> {
             if (count > MAXIMUM_COPIES) problems.add(count + " copies of " + name + "; at most " + MAXIMUM_COPIES + " are allowed");
+            else if (count > 1 && RESTRICTED.contains(name)) problems.add(count + " copies of " + name + "; it is restricted, so only one is allowed");
         });
         reject(problems);
     }
@@ -59,10 +71,10 @@ public record Deck(List<CardDefinition> cards) {
         int size = sideboard.values().stream().mapToInt(Integer::intValue).sum();
         if (size > MAXIMUM_SIDEBOARD_SIZE) problems.add("The sideboard has " + size + " cards; at most " + MAXIMUM_SIDEBOARD_SIZE + " are allowed");
         new TreeMap<>(sideboard).forEach((name, count) -> {
-            int inDeck = main.getOrDefault(name, 0), total = count + inDeck;
+            int inDeck = main.getOrDefault(name, 0), total = count + inDeck, allowed = RESTRICTED.contains(name) ? 1 : MAXIMUM_COPIES;
             // Too many in the deck alone is reported with the deck.
-            if (total > MAXIMUM_COPIES && inDeck <= MAXIMUM_COPIES && catalog.find(name).filter(Deck::isBasicLand).isEmpty()) {
-                problems.add(total + " copies of " + name + " in the deck and sideboard together; at most " + MAXIMUM_COPIES + " are allowed");
+            if (total > allowed && inDeck <= allowed && catalog.find(name).filter(Deck::isBasicLand).isEmpty()) {
+                problems.add(total + " copies of " + name + " in the deck and sideboard together; at most " + allowed + (allowed == 1 ? " is" : " are") + " allowed");
             }
         });
         return problems;

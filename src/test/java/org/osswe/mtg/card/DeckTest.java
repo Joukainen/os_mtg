@@ -40,6 +40,28 @@ class DeckTest {
         }
     }
 
+    @Test
+    void restrictedCardsMayAppearOnce() {
+        assertEquals(60, Deck.of(CATALOG, Map.of("Mountain", 58, "Black Lotus", 1, "Sol Ring", 1)).cards().size());
+        String message = rejected(Map.of("Mountain", 57, "Black Lotus", 2, "Lightning Bolt", 1));
+        assertTrue(message.contains("2 copies of Black Lotus; it is restricted, so only one is allowed"), message);
+        assertFalse(message.contains("Lightning Bolt"), message);
+    }
+
+    @Test
+    void aRestrictedCardCountsTheSideboardToo() {
+        assertEquals(java.util.List.of("2 copies of Channel in the deck and sideboard together; at most 1 is allowed"),
+                Deck.sideboardProblems(CATALOG, Map.of("Channel", 1, "Forest", 59), Map.of("Channel", 1)));
+        assertEquals(java.util.List.of(), Deck.sideboardProblems(CATALOG, Map.of("Forest", 60), Map.of("Channel", 1, "Lightning Bolt", 4)));
+    }
+
+    /** A misspelt name in the list would silently allow four copies. */
+    @Test
+    void everyRestrictedNameIsACard() {
+        for (String name : Deck.RESTRICTED) assertTrue(CATALOG.find(name).filter(card -> card.name().equals(name)).isPresent(), name);
+        assertEquals(22, Deck.RESTRICTED.size());
+    }
+
     private static String rejected(Map<String, Integer> cards) {
         return assertThrows(IllegalArgumentException.class, () -> Deck.of(CATALOG, cards)).getMessage();
     }

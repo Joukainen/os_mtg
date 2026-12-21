@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.engine.SpellEngine;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -120,10 +121,29 @@ class NetworkGameTest {
 
     private void startAutomatic(Map<String, Integer> anna, Map<String, Integer> bo) {
         received.values().forEach(List::clear);
-        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", anna), null);
+        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(anna)), null);
         assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
         gameId = created.get("gameId").asString();
-        assertNull(send("bo", "JOIN_GAME", Map.of("deck", bo), null));
+        assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo)), null));
+    }
+
+    /**
+     * Many decks here were written with four of a restricted card, so that it is drawn often. The server allows one,
+     * so the other copies become basic lands of the deck.
+     */
+    private static final CardCatalog RULES_CATALOG = CardCatalog.load();
+
+    private static Map<String, Integer> legal(Map<String, Integer> deck) {
+        Map<String, Integer> result = new TreeMap<>(deck);
+        String land = deck.keySet().stream().filter(name -> RULES_CATALOG.find(name).orElseThrow().typeLine().startsWith("Basic Land"))
+                .sorted().findFirst().orElse(null);
+        for (String name : deck.keySet()) {
+            int extra = deck.get(name) - 1;
+            if (extra <= 0 || !Deck.RESTRICTED.contains(name)) continue;
+            result.put(name, 1);
+            if (land != null) result.merge(land, extra, Integer::sum);
+        }
+        return result;
     }
 
     private String decider() { return view("anna").get("decision").isNull() ? "bo" : "anna"; }
