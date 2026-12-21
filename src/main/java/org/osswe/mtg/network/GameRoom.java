@@ -482,7 +482,10 @@ final class GameRoom {
 
     /** Only the controller of a face-down creature may look at it (CR 708.5), until it is shown when the game ends (CR 708.9). */
     private String rulesText(CardInstance card, CardDefinition printed, PlayerId controller, PlayerId viewer) {
-        if (!card.isFaceDown()) return printed.oracleText() + chosen(card);
+        if (!card.isFaceDown()) {
+            String real = card.token() || card.ownDefinitionId() == null ? printed.name() : state.cardDefinitions().get(card.ownDefinitionId()).name();
+            return printed.oracleText() + chosen(card) + (real.equals(printed.name()) ? "" : "\n(This card is " + real + ", a copy of " + printed.name() + ".)");
+        }
         if (!controller.equals(viewer) && !isFinished()) return printed.oracleText();
         CardDefinition own = state.cardDefinitions().get(card.ownDefinitionId());
         return "This is " + own.name() + " " + symbols(own) + ". " + own.typeLine() + ". " + own.oracleText();

@@ -33,7 +33,7 @@ public final class AutoTap {
     public enum Doubt {
         /** Another way leaves more of a color that the player may need this turn. */
         COLORS,
-        /** Another way leaves a creature, or a permanent with another ability, untapped. */
+        /** Another way leaves a creature, or a permanent with another ability, untapped, or a land that has become a creature is tapped. */
         OTHER_USE,
         /** Something happens because a permanent is tapped, such as damage, or it does not untap. */
         CONSEQUENCE,
@@ -52,8 +52,11 @@ public final class AutoTap {
     /** The game after the permanents have been tapped. */
     record Paid(GameState state, DerivedGameState derived, List<EngineEvent> events) {}
 
-    /** One mana ability, and what it really makes. {@code special} is a permanent the player may want for something else. */
-    private record Option(UUID permanent, ManaAbility ability, ManaPool mana, Set<Character> colors, boolean special, boolean consequence) {
+    /** One mana ability, and what it really makes. {@code otherUse} is higher the more likely the player wants the permanent for something else. */
+    private record Option(UUID permanent, ManaAbility ability, ManaPool mana, Set<Character> colors, int otherUse, boolean consequence) {
+        boolean special() { return otherUse > 0; }
+
+
         /** What must be avoided before anything else is considered. */
         long base() { return (ability.sacrifice() ? 100_000_000L : 0) + (consequence ? 1_000_000L : 0) + 1_000L * mana.total(); }
     }
@@ -64,6 +67,7 @@ public final class AutoTap {
     private record Solution(ManaCost cost, long price, List<Option> options) {}
 
     private static final String COLORS = "WUBRG";
+    private static final int ANIMATED = 20;
 
     private final SpellEngine spells;
     private final Function<GameState, DerivedGameState> project;
@@ -83,11 +87,13 @@ public final class AutoTap {
             List<ManaAbility> abilities = spells.manaAbilities(state, derived, id).stream().filter(ability -> spells.canMakeMana(state, derived, player, id, ability)).toList();
             if (abilities.isEmpty()) continue;
             DerivedCharacteristics c = derived.characteristics(id);
-            boolean special = c.isCreature() || !ActivatedAbility.all(c.abilities()).isEmpty();
+            List<ActivatedAbility> others = ActivatedAbility.all(c.abilities());
+            // The player has paid to make it a creature, and it could not attack or block if it were tapped.
+            int otherUse = c.isCreature() && others.stream().anyMatch(ActivatedAbility::makesCreature) ? ANIMATED : c.isCreature() || !others.isEmpty() ? 4 : 0;
             boolean consequence = c.abilities().contains(ArtifactRulesEngine.STAYS_TAPPED) || TriggeredAbilities.triggersWhenTappedForMana(state, derived, id);
             Set<Character> colors = new HashSet<>();
             abilities.forEach(ability -> letters(spells.producedMana(state, derived, id, ability)).forEach((letter, count) -> colors.add(letter)));
-            sources.add(abilities.stream().map(ability -> new Option(id, ability, spells.producedMana(state, derived, id, ability), colors, special,
+            sources.add(abilities.stream().map(ability -> new Option(id, ability, spells.producedMana(state, derived, id, ability), colors, otherUse,
                     consequence || ability.damage() > 0)).toList());
         }
     }
@@ -118,7 +124,8 @@ public final class AutoTap {
         List<Option> used = best.get().options();
         if (used.stream().anyMatch(option -> option.ability().sacrifice())) doubts.add(Doubt.SACRIFICE);
         if (used.stream().anyMatch(Option::consequence)) doubts.add(Doubt.CONSEQUENCE);
-        if (isMoreThanNeeded(best.get(), ways, card, usable, option -> option.special() || avoid.contains(option.permanent()))) doubts.add(Doubt.OTHER_USE);
+        if (used.stream().anyMatch(option -> option.otherUse() == ANIMATED)
+                || isMoreThanNeeded(best.get(), ways, card, usable, option -> option.special() || avoid.contains(option.permanent()))) doubts.add(Doubt.OTHER_USE);
         demand(card).forEach((color, wanted) -> {
             long left = usable.stream().filter(options -> options.getFirst().colors().contains(color)
                     && used.stream().noneMatch(option -> option.permanent().equals(options.getFirst().permanent()))).count();
@@ -164,7 +171,7 @@ public final class AutoTap {
         Map<Character, Integer> demand = demand(card);
         return solve(ways, card, usable(card, never), option -> {
             int colors = option.colors().stream().filter(color -> COLORS.indexOf(color) >= 0).mapToInt(color -> 1 + Math.min(3, demand.getOrDefault(color, 0))).sum();
-            return option.base() + colors + (option.special() ? 4 : 0) + (avoid.contains(option.permanent()) ? 30 : 0);
+            return option.base() + colors + option.otherUse() + (avoid.contains(option.permanent()) ? 30 : 0);
         });
     }
 

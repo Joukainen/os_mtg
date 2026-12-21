@@ -238,11 +238,13 @@ function cardNotes(card) {
   if (card.damage) notes.push(`${card.damage} damage`);
   const host = card.attachedTo && findVisibleCard(card.attachedTo);
   if (host) notes.push(`on ${host.name}`);
+  if (card.summoningSick) notes.push("summoning sick");
   return notes;
 }
 
 function inspectCard(card, zone) {
-  const detail = $("card-detail");
+  const detail = $("card-detail"), pile = state.pile;
+  state.pile = null;
   detail.replaceChildren();
   const title = document.createElement("h3");
   title.textContent = card.name;
@@ -255,8 +257,40 @@ function inspectCard(card, zone) {
   location.className = "detail-meta";
   location.textContent = `${zone} · ${card.id}`;
   detail.append(title, meta, text, location);
+  if (pile) addActionButton(detail, `Back to ${pile.title}`, () => showPile(pile.title, pile.cardsIn), "secondary");
+  openInspector();
+}
+
+function openInspector() {
   $("inspector").hidden = false;
   $("inspector-toggle").setAttribute("aria-expanded", "true");
+}
+
+/** Lists the cards of a pile that both players may look at, such as a graveyard. It follows the game while it is open. */
+function showPile(title, cardsIn) {
+  const detail = $("card-detail"), cards = [...cardsIn(state.view)].reverse(), heading = document.createElement("h3"), meta = document.createElement("div");
+  state.pile = null;
+  heading.textContent = title;
+  meta.className = "detail-meta";
+  meta.textContent = cards.length ? `${cards.length} card${cards.length === 1 ? "" : "s"}, the last one first. Click a card to read it.` : "No cards.";
+  detail.replaceChildren(heading, meta);
+  const list = document.createElement("div");
+  list.className = "pile-cards";
+  detail.append(list);
+  for (const card of cards) {
+    addActionButton(list, card.name, () => {
+      state.pile = { title, cardsIn };
+      inspectCard(card, title);
+    }, "secondary");
+  }
+  state.pile = { title, cardsIn, isList: true };
+  openInspector();
+}
+
+/** The graveyard or the exile pile of the player at this place in the view: 0 is you. */
+function showPlayersPile(index, zone) {
+  const name = index ? `${shownName(state.view.players[1])}'s` : "Your";
+  showPile(`${name} ${zone}`, view => view.players[index][zone] || []);
 }
 
 /** Lands, and artifacts that are tapped for mana, are only turned halfway. An artifact that is a creature is turned like other creatures. */
@@ -273,8 +307,10 @@ function renderCards(root, cards, zone, previousElements) {
     element.classList.toggle("half-turn", isManaSource(card));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
     element.onclick = () => {
-      if (state.pendingAction) chooseCardForAction(card.id);
-      else inspectCard(card, zone);
+      if (state.pendingAction) { chooseCardForAction(card.id); return; }
+      state.pile = null;
+      inspectCard(card, zone);
+      showActionsOf(card);
     };
     element.querySelector(".card-name").textContent = card.name;
     element.querySelector(".card-type").textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
@@ -336,6 +372,7 @@ function renderGame(view, events = [], previous = null) {
   renderStack(view.stack || []);
   renderBlackjack(view);
   renderShown(view);
+  if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
   renderDecision(view.decision, view);
   renderFullControl(view.automation.fullControl);
   setClock(view.clock);
@@ -422,13 +459,16 @@ function renderStack(stack) {
 
 /** Cards that both players may see, but that have no place on the table yet. */
 function renderShown(view) {
-  const lines = view.players.flatMap(player => [["Revealed", player.revealed || []], ["Top of library", player.topCard ? [player.topCard] : []], ["Exile", player.exile || []]]
-    .filter(([, cards]) => cards.length).map(([zone, cards]) => `${player.name}, ${zone}: ${cards.map(card => card.name).join(", ")}`));
+  const lines = view.players.flatMap((player, index) => [["Revealed", player.revealed || []], ["Top of library", player.topCard ? [player.topCard] : []], ["Exile", player.exile || []]]
+    .filter(([, cards]) => cards.length).map(([zone, cards]) => [`${player.name}, ${zone}: ${cards.map(card => card.name).join(", ")}`, zone === "Exile" ? () => showPlayersPile(index, "exile")
+      : () => { state.pile = null; inspectCard(cards[0], zone); }]));
   $("shown-panel").hidden = !lines.length;
-  $("shown-cards").replaceChildren(...lines.map(text => {
-    const line = document.createElement("div");
+  $("shown-cards").replaceChildren(...lines.map(([text, open]) => {
+    const line = document.createElement("button");
+    line.type = "button";
     line.className = "stack-item";
     line.textContent = text;
+    line.addEventListener("click", open);
     return line;
   }));
 }
@@ -626,15 +666,32 @@ function renderLegalAction(root, action) {
     if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);
   });
-  if (!taps.length) return;
-  button.title = `Taps ${taps.map(describe).join(", ")}`;
-  for (const event of ["mouseenter", "focus"]) button.addEventListener(event, () => showTaps(taps));
+  if (taps.length) button.title = `Taps ${taps.map(describe).join(", ")}`;
+  for (const event of ["mouseenter", "focus"]) button.addEventListener(event, () => showTaps(taps, action.cardId));
   for (const event of ["mouseleave", "blur"]) button.addEventListener(event, () => showTaps([]));
 }
 
-/** Marks what would be tapped for an action. */
-function showTaps(ids) {
-  document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("will-tap", ids.includes(element.dataset.cardId)));
+/** Marks what would be tapped for an action, and the card that does it, because there can be several with the same name. */
+function showTaps(ids, acting = null) {
+  document.querySelectorAll("[data-card-id]").forEach(element => {
+    element.classList.toggle("will-tap", ids.includes(element.dataset.cardId));
+    element.classList.toggle("acting", element.dataset.cardId === acting);
+  });
+}
+
+/** After a click on a card: only what this card can do. */
+function showActionsOf(card) {
+  const decision = state.view?.decision, root = $("decision-panel");
+  if (decision?.kind !== "PRIORITY") return;
+  const actions = (decision.actions || []).filter(action => action.cardId === card.id);
+  if (!actions.length) { renderDecision(decision, state.view); return; }
+  root.replaceChildren();
+  showTaps([], card.id);
+  const heading = document.createElement("h3");
+  heading.textContent = card.name;
+  root.append(heading);
+  for (const action of actions) renderLegalAction(root, action);
+  addActionButton(root, "Show everything", () => renderDecision(state.view.decision, state.view), "secondary");
 }
 
 const paymentReasons = {
@@ -939,6 +996,7 @@ async function initialize() {
     $("inspector").hidden = !$("inspector").hidden;
     $("inspector-toggle").setAttribute("aria-expanded", String(!$("inspector").hidden));
   });
+  for (const [prefix, index] of [["own", 0], ["opponent", 1]]) $(`${prefix}-graveyard`).addEventListener("click", () => { if (state.view) showPlayersPile(index, "graveyard"); });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));

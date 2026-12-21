@@ -6,7 +6,9 @@ const whatsNew = {
     "Players online: see who is here and challenge them. You both choose your decks after the challenge is accepted.",
     "Clan: write the name of your clan or team, and it is shown as [Clan]Name.",
     "A new clock: every decision has 30 free seconds, up to 3 minutes in one turn. After that it uses your saved time, and quick turns save more.",
-    "Decks for everyone: choose a ready deck by Baronen, LeifisLeif, Monomachos or Joukainen in the deck menu. Save it to get your own copy that you can change."
+    "Decks for everyone: choose a ready deck by Baronen, LeifisLeif, Monomachos or Joukainen in the deck menu. Save it to get your own copy that you can change.",
+    "Click a card on the table to see what it can do. Click GRAVEYARD to see the cards in it, yours or your opponent's.",
+    "Mishra's Factory no longer taps itself to become a creature, and you are only asked about it when it could attack or block."
   ]
 };
 

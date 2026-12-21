@@ -207,3 +207,11 @@ body { background-attachment: fixed; }
   .hand-dock { padding-top: 0; }
   .hand-dock .dock-heading { align-items: center; }
 }
+
+/* A pile that can be opened, and the card that an action belongs to. */
+.pile-button { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dotted var(--gold); padding: 0; text-align: inherit; cursor: pointer; }
+.pile-button b { display: block; }
+.pile-cards { display: grid; gap: 6px; margin-top: 10px; }
+.pile-cards .decision-button { text-align: left; }
+button.stack-item { display: block; width: 100%; background: none; color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
+.game-card.acting { box-shadow: 0 0 0 3px #e5c16e, 0 0 14px #e5c16e; }

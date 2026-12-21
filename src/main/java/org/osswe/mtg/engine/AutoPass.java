@@ -23,7 +23,7 @@ public final class AutoPass {
     public boolean passes(GameState state, PlayerId player, PlayerStopPreferences stops) {
         if (!state.stack().isEmpty()) {
             // Your own spell or ability resolves unless you hold priority to respond to it.
-            return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() : !choices.canAct(state, player);
+            return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() : !choices.canActUsefully(state, player);
         }
         boolean ownTurn = player.equals(state.activePlayerId());
         if (stops.wantsStop(ownTurn, state.step())) return false;
@@ -31,12 +31,12 @@ public final class AutoPass {
         if (state.players().get(player).manaPool().total() > 0) return false;
         boolean usual = (ownTurn ? OWN_TURN : OPPONENTS_TURN).contains(state.step())
                 || !ownTurn && state.step() == GameStep.DECLARE_ATTACKERS && state.combat() != null && state.combat().attackDeclared();
-        return !usual || !choices.canAct(state, player);
+        return !usual || !choices.canActUsefully(state, player);
     }
 
     /** The same question for a player who has chosen to pass the rest of the turn. */
     public boolean passesRestOfTurn(GameState state, PlayerId player) {
-        return state.stack().isEmpty() || topIsControlledBy(state, player) || !choices.canAct(state, player);
+        return state.stack().isEmpty() || topIsControlledBy(state, player) || !choices.canActUsefully(state, player);
     }
 
     private static boolean topIsControlledBy(GameState state, PlayerId player) {

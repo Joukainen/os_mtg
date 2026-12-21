@@ -111,7 +111,27 @@ public final class LegalChoices {
      * True if the player could play a land, use an ability or cast a spell now, also with mana they have not
      * made yet. Making mana does not count as doing something.
      */
-    public boolean canAct(GameState state, PlayerId actor) {
+    public boolean canAct(GameState state, PlayerId actor) { return canAct(state, actor, action -> true); }
+
+    /** The same, but without what a player would hardly want to do at this moment, so that they need not be asked. */
+    boolean canActUsefully(GameState state, PlayerId actor) {
+        DerivedGameState derived = sequencer.project(state);
+        return canAct(state, actor, action -> action.ability() == null || !ActivatedAbility.isKey(action.ability())
+                || !ActivatedAbility.parse(action.ability()).makesCreature() || isTimeToMakeCreature(state, derived, actor, action));
+    }
+
+    /** A land becomes a creature to attack or to block. It must be able to, and something else must pay for it. */
+    private boolean isTimeToMakeCreature(GameState state, DerivedGameState derived, PlayerId actor, LegalAction action) {
+        CardInstance permanent = state.cardInstances().get(action.cardId());
+        if (!state.stack().isEmpty() || permanent.tapped() || derived.characteristics(action.cardId()).isCreature()) return false;
+        boolean ownTurn = actor.equals(state.activePlayerId());
+        if (ownTurn ? state.step().compareTo(GameStep.DECLARE_ATTACKERS) >= 0 || !state.presentSinceControllersTurnBegan(permanent)
+                : state.step().compareTo(GameStep.DECLARE_BLOCKERS) >= 0) return false;
+        return new AutoTap(spells, sequencer::project, state, derived, actor)
+                .taps(SpellEngine.abilityCosts(state, derived, actor, action.cardId(), ActivatedAbility.parse(action.ability()), 0), null, action.cardId(), List.of()).isPresent();
+    }
+
+    private boolean canAct(GameState state, PlayerId actor, java.util.function.Predicate<LegalAction> counts) {
         // One pool that can pay for each cost is enough, because nothing else depends on which mana it is.
         Set<ManaPool> pools = possiblePools(state, actor), useful = new LinkedHashSet<>();
         useful.add(pools.iterator().next());
@@ -127,7 +147,7 @@ public final class LegalChoices {
             Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
             players.put(actor, players.get(actor).withManaPool(pool));
             GameState paid = state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
-            return actions(paid, actor).stream().anyMatch(action -> action.kind() != ActionKind.ADD_MANA);
+            return actions(paid, actor).stream().anyMatch(action -> action.kind() != ActionKind.ADD_MANA && counts.test(action));
         });
     }
 
