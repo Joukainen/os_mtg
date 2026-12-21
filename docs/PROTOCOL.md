@@ -27,6 +27,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 |---|---|
 | `GAME_UPDATE` | `{"view": ..., "events": [...]}` |
 | `GAME_SNAPSHOT` | `{"view": ...}` |
+| `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
 
 - A `GAME_UPDATE` with your own `commandId` means that your command was accepted. One command can give several updates with the same `commandId`. For the opponent's commands `commandId` is null.
@@ -92,11 +93,39 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 | `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "ability": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 
 - Send a `targetId` from `targets` if that list is not empty. A target can be a player, a permanent, an object on the stack or a card in a graveyard. Send `x` from 0 to `maximumX` if it is not null.
-- `CAST` is only offered when the mana is already in the pool, so lands must be tapped first. The server picks the payment; `mana`, for example `"RRC"`, chooses it exactly.
+- `CAST` and `USE_ABILITY` are offered when the mana pool and what can be tapped are enough. `taps` has the permanents that would be tapped for the lowest cost, and is empty if the pool is enough. Another X or more targets can need more.
+- For `CAST`, `mana`, for example `"RRC"`, says exactly what to spend from the pool. Nothing is then tapped automatically.
 - A permanent can have several abilities, one action for each. Send back `ability` as it is; `text` is the rules text to show.
 - Choose from `minimumTargets` to `maximumTargets` of the targets. Send the first as `targetId` and the others as `moreTargets`. For Fireball, each target after the first makes the highest `x` one lower.
 - `CAST` also has `ability` and `text` for a "choose one" spell, with one action for each choice.
 - In a division, `power` must be dealt in full. `attackerId` is the creature that deals the damage, which can also be a blocker. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
+
+## Automatic tapping
+
+A `CAST` or `USE_ABILITY` without `taps` lets the server find out what to tap. Lands can still be tapped first with `ADD_MANA`;
+the mana in the pool is always spent before anything more is tapped. The server avoids, in this order: sacrificing, permanents
+with a price for being tapped, making more mana than needed, and tapping what you may need for something else, such as colors for
+the other cards in your hand, creatures, and permanents with other abilities.
+
+If there is only one sensible way, the action happens at once. If there is a doubt, or if you have `fullControl`, only you get
+`CONFIRM_PAYMENT`, and nothing has happened:
+
+`{"cost": "{1}{R}", "taps": [{"cardId": ..., "mana": "R"}, ...], "sources": [{"cardId": ..., "mana": ["B", "R"]}, ...], "reasons": ["COLORS"]}`
+
+- `sources` is everything you could tap instead, with the mana to choose from.
+- Send the same decision again with `taps`, either the ones you got or others from `sources`. An empty list uses only the mana pool.
+- To cancel, send nothing. The question is not repeated in a snapshot.
+- What you send is checked like any other action. Mana that is left over stays in the pool.
+
+| Reason | Meaning |
+|---|---|
+| `COLORS` | another way leaves more of a color that a card in your hand or an ability of yours needs |
+| `OTHER_USE` | another way leaves a creature, or a permanent with another ability, untapped |
+| `CONSEQUENCE` | tapping it has a price, such as the damage from City of Brass, or it does not untap |
+| `SACRIFICE` | something is sacrificed |
+
+`reasons` is empty if you are only asked because of `fullControl`. Abilities that need a choice before they make mana, and
+Illusionary Mask, are never paid for or used automatically.
 
 ## Chaos Orb and Falling Star
 

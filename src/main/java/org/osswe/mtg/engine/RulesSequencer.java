@@ -252,6 +252,56 @@ public final class RulesSequencer {
                         SpellEngine.spellCosts(state, derived, actor, cardId, mode, targets, chosenX));
     }
 
+    /**
+     * What to tap for a spell or an ability before it is cast or activated. Nothing if the mana pool is enough, or if it cannot be paid.
+     *
+     * @param key the effect of a "choose one" spell or null, or the ability of a permanent
+     */
+    public AutoTap.Plan planPayment(GameState state, PlayerId actor, UUID cardId, String key, List<UUID> targets, int x) {
+        DerivedGameState derived = project(state);
+        if (x < 0 || x > 1000 || !state.cardInstances().containsKey(cardId)) return AutoTap.Plan.NONE;
+        AutoTap tapper = new AutoTap(spells, this::project, state, derived, actor);
+        if (state.players().get(actor).hand().contains(cardId)) {
+            return Effects.definition(state, cardId).isLand() ? AutoTap.Plan.NONE
+                    : tapper.plan(SpellEngine.spellCosts(state, derived, actor, cardId, key, targets.size(), x), cardId, null, targets).orElse(AutoTap.Plan.NONE);
+        }
+        List<ActivatedAbility> granted = SpellEngine.granted(state, actor, cardId);
+        List<ActivatedAbility> abilities = (granted.isEmpty() ? ActivatedAbility.all(derived.characteristics(cardId).abilities()) : granted).stream()
+                .filter(ability -> key == null || ability.key().equals(key)).toList();
+        if (abilities.size() != 1 || AutoTap.isLeftToThePlayer(abilities.getFirst())) return AutoTap.Plan.NONE;
+        ActivatedAbility ability = abilities.getFirst();
+        int paidX = ability.fixedX() ? state.cardInstances().get(cardId).counters("pin") : x;
+        return tapper.plan(SpellEngine.abilityCosts(state, derived, actor, cardId, ability, paidX), null, ability.tap() ? cardId : null, targets).orElse(AutoTap.Plan.NONE);
+    }
+
+    /** Uses mana abilities and casts a spell with the mana. Abilities that trigger go on the stack above the spell (CR 601.2g, 603.3). */
+    public EngineResult castSpell(GameState given, PlayerId actor, UUID cardId, String mode, List<UUID> targets, int x, List<AutoTap.Tap> taps) {
+        GameState state = looked(given);
+        if (state.priority().playerWithPriority().filter(actor::equals).isEmpty()) throw new GameRuleViolation("The player does not have priority");
+        if (x < 0 || x > 1000) throw new GameRuleViolation("Invalid value for X");
+        AutoTap.Paid paid = new AutoTap(spells, this::project, state, project(state), actor).tap(taps);
+        ManaPool payment = suggestPayment(paid.state(), actor, cardId, mode, targets.size(), x)
+                .orElseThrow(() -> new GameRuleViolation("There is not enough mana"));
+        EngineResult cast = spells.cast(paid.state(), paid.derived(), actor, new SpellEngine.CastRequest(cardId, targets.isEmpty() ? null : targets.getFirst(), x, payment,
+                targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
+        EventLog events = new EventLog();
+        events.addAll(paid.events());
+        events.addAll(cast.events());
+        return result(unlessPaused(cast.state(), actor, events), events);
+    }
+
+    /** Uses mana abilities and activates another ability with the mana. */
+    public EngineResult activateAbility(GameState given, PlayerId actor, UUID permanentId, String ability, List<UUID> targets, int x, List<AutoTap.Tap> taps) {
+        if (taps.isEmpty()) return activateAbility(given, actor, permanentId, ability, targets, x);
+        GameState state = looked(given);
+        if (state.priority().playerWithPriority().filter(actor::equals).isEmpty()) throw new GameRuleViolation("The player does not have priority");
+        AutoTap.Paid paid = new AutoTap(spells, this::project, state, project(state), actor).tap(taps);
+        EngineResult used = spells.activateAbility(paid.state(), paid.derived(), actor, permanentId, ability, targets, x, random);
+        List<EngineEvent> events = new ArrayList<>(paid.events());
+        events.addAll(used.events());
+        return afterCosts(new EngineResult(used.state(), events), actor);
+    }
+
     /** The value X must have because of the targets of a spell or ability, if they decide it. */
     public OptionalInt impliedX(GameState state, UUID cardId, String key, List<UUID> targets) {
         SpellAbility step = key != null && ActivatedAbility.isKey(key) ? ActivatedAbility.parse(key).effect()

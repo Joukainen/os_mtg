@@ -74,6 +74,8 @@ public class GameCommandDispatcher {
             };
         } catch (GameRoom.StaleRevision stale) {
             return error(command, "STALE_REVISION", stale.getMessage());
+        } catch (GameRoom.ConfirmPayment ask) {
+            return Optional.of(ServerMessage.game("CONFIRM_PAYMENT", command.commandId(), command.gameId(), command.expectedRevision(), jsonMapper.valueToTree(ask.payment())));
         } catch (GameRuleViolation illegal) {
             return error(command, "ILLEGAL_ACTION", illegal.getMessage());
         } catch (JacksonException malformed) {

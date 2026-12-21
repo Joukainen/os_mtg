@@ -1,5 +1,7 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.engine.AutoTap;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,11 +20,12 @@ import java.util.UUID;
  *                 effect of a "choose one" spell
  * @param moreTargets the targets after the first
  * @param bands    for {@code CHOOSE} of attackers, groups of them that attack as bands
+ * @param taps     for {@code CAST} and {@code USE_ABILITY}, what to tap for mana first; null to let the server find it
  * @param moreBlocks for {@code BLOCK}, all attackers by blocker for creatures that block several
  */
 public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
-                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks) {
+                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps) {
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
@@ -41,6 +44,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
             throw new IllegalArgumentException("Lists and maps cannot contain null");
         }
         damage = damage == null ? Map.of() : damage;
+        if (taps != null && taps.stream().anyMatch(tap -> tap == null)) throw new IllegalArgumentException("Lists and maps cannot contain null");
         if (cards.stream().anyMatch(id -> id == null) || moreTargets.stream().anyMatch(id -> id == null) || hasNull(blocks) || hasNull(damage)
                 || damage.values().stream().anyMatch(PlayerDecision::hasNull)) {
             throw new IllegalArgumentException("Lists and maps cannot contain null");

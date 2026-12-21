@@ -12,6 +12,7 @@ import org.osswe.mtg.network.GameView.*;
 
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.random.RandomGenerator;
 
 /**
@@ -186,7 +187,7 @@ final class GameRoom {
                 List<UUID> targets = targets(decision);
                 int x = decision.x() != null ? decision.x() : decision.ability() == null || !state.cardInstances().containsKey(decision.cardId()) ? 0
                         : sequencer.impliedX(state, decision.cardId(), decision.ability(), targets).orElse(0);
-                yield sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x);
+                yield paid(actor, decision, targets, x, taps -> sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x, taps));
             }
             case CHOOSE -> decision.bands().isEmpty() ? sequencer.choose(state, actor, decision.cards())
                     : sequencer.declareAttackers(state, actor, decision.cards(), decision.bands());
@@ -206,10 +207,32 @@ final class GameRoom {
         List<UUID> targets = targets(decision);
         String mode = decision.ability();
         int x = decision.x() != null ? decision.x() : sequencer.impliedX(state, decision.cardId(), mode, targets).orElse(0);
-        ManaPool payment = decision.mana() != null ? ManaPool.of(decision.mana())
-                : sequencer.suggestPayment(state, actor, decision.cardId(), mode, targets.size(), x)
-                        .orElseThrow(() -> new GameRuleViolation("There is not enough mana in the mana pool"));
-        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, payment, decision.moreTargets(), mode));
+        if (decision.mana() == null) return paid(actor, decision, targets, x, taps -> sequencer.castSpell(state, actor, decision.cardId(), mode, targets, x, taps));
+        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, ManaPool.of(decision.mana()), decision.moreTargets(), mode));
+    }
+
+    /** What the player is asked before the server taps anything that could also have been done in another way. Nothing has changed yet. */
+    static final class ConfirmPayment extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final transient GameView.PaymentView payment;
+
+        private ConfirmPayment(GameView.PaymentView payment) {
+            super("The player must confirm the payment", null, false, false);
+            this.payment = payment;
+        }
+
+        GameView.PaymentView payment() { return payment; }
+    }
+
+    /** Taps what the player has chosen, or otherwise what the server finds. With full control, the player always sees that first. */
+    private EngineResult paid(PlayerId actor, PlayerDecision decision, List<UUID> targets, int x, Function<List<AutoTap.Tap>, EngineResult> action) {
+        if (decision.taps() != null) return action.apply(decision.taps());
+        AutoTap.Plan plan = sequencer.planPayment(state, actor, decision.cardId(), decision.ability(), targets, x);
+        EngineResult result = action.apply(plan.taps());
+        if (!plan.taps().isEmpty() && (automation.get(actor).fullControl() || !plan.doubts().isEmpty())) {
+            throw new ConfirmPayment(new GameView.PaymentView(plan.cost(), plan.taps(), plan.sources(), plan.doubts()));
+        }
+        return result;
     }
 
     private static List<UUID> targets(PlayerDecision decision) {
@@ -250,7 +273,7 @@ final class GameRoom {
                     decision.cardsToPutBack(), decision.cardsToPutBack());
         }
         if (state.priority().isOpen()) {
-            return new DecisionView("PRIORITY", choices.actions(state, viewer), List.of(), 0, 0);
+            return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), 0, 0);
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),

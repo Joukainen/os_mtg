@@ -163,6 +163,37 @@ class NetworkGameTest {
     }
 
     @Test
+    void aSpellTapsLandsByItselfAndAsksOnlyWithFullControl() {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna"));
+        JsonNode bolt = action(view("anna").get("decision"), "CAST").orElseThrow();
+        String land = bolt.get("taps").get(0).asString();
+        assertEquals(1, bolt.get("taps").size());
+        automate("anna", List.of(), List.of(), false, true);
+        JsonNode before = view("anna");
+        JsonNode question = decide("anna", castBolt("anna"));
+        assertEquals("CONFIRM_PAYMENT", question.get("type").asString());
+        assertEquals("{R}", question.get("payload").get("cost").asString());
+        assertEquals(land, question.get("payload").get("taps").get(0).get("cardId").asString());
+        assertEquals(0, question.get("payload").get("reasons").size());
+        assertEquals(before, send("anna", "SYNC", null, null).get("payload").get("view"), "Asking changes nothing");
+        // Lands of the other player cannot pay.
+        List<String> theirs = ids(view("anna").get("players").get(1).get("battlefield"));
+        Map<String, Object> cheating = new HashMap<>(castBolt("anna"));
+        if (!theirs.isEmpty()) {
+            cheating.put("taps", List.of(Map.of("cardId", theirs.getFirst(), "mana", "R")));
+            assertError("ILLEGAL_ACTION", decide("anna", cheating));
+        }
+        cheating.put("taps", Arrays.asList((Object) null));
+        assertError("INVALID_PAYLOAD", decide("anna", cheating));
+        automate("anna", List.of(), List.of(), false, false);
+        assertNull(decide("anna", castBolt("anna")), "There is only one sensible way to pay");
+        JsonNode tapped = StreamSupport.stream(view("anna").get("players").get(0).get("battlefield").spliterator(), false)
+                .filter(card -> card.get("id").asString().equals(land)).findFirst().orElseThrow();
+        assertTrue(tapped.get("tapped").asBoolean());
+    }
+
+    @Test
     void wrongCommandsAreRejectedAndChangeNothing() {
         assertError("ILLEGAL_ACTION", send("anna", "JOIN_GAME", Map.of("deck", DECK), null, UUID.randomUUID()));
         assertError("INVALID_PAYLOAD", send("anna", "CREATE_GAME", Map.of("deck", Map.of("Mountain", 10)), null));
@@ -727,6 +758,17 @@ class NetworkGameTest {
         JsonNode offered = view(player).get("decision");
         received.values().forEach(List::clear);
         JsonNode answer = decide(player, decision);
+        if (answer != null && answer.get("type").asString().equals("CONFIRM_PAYMENT")) {
+            assertTrue(received.values().stream().allMatch(List::isEmpty), "Nothing has happened yet");
+            JsonNode payment = answer.get("payload");
+            assertFalse(payment.get("taps").isEmpty());
+            List<String> own = ids(view(player).get("players").get(0).get("battlefield"));
+            payment.get("sources").forEach(source -> assertTrue(own.contains(source.get("cardId").asString()), source.toString()));
+            Map<String, Object> confirmed = new HashMap<>(decision);
+            confirmed.put("taps", payment.get("taps"));
+            accept(player, confirmed);
+            return;
+        }
         // Several targets must fit together, and X can have a rule of its own. Only the server knows that.
         if (answer != null && (decision.containsKey("moreTargets") || Integer.valueOf(0).equals(decision.get("x")))) {
             assertError("ILLEGAL_ACTION", answer);

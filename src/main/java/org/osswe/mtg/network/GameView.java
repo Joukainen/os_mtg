@@ -1,5 +1,6 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.engine.AutoTap;
 import org.osswe.mtg.engine.LegalChoices.DamageDivision;
 import org.osswe.mtg.engine.LegalChoices.LegalAction;
 import org.osswe.mtg.game.GameStep;
@@ -94,4 +95,14 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
             this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of());
         }
     }
+
+    /**
+     * The payload of {@code CONFIRM_PAYMENT}.
+     *
+     * @param cost    what is paid, such as {@code {2}{R}}
+     * @param taps    what the server suggests
+     * @param sources everything that could be tapped instead, with the mana to choose from
+     * @param reasons why the player is asked; empty if it is only because of full control
+     */
+    public record PaymentView(String cost, List<AutoTap.Tap> taps, List<AutoTap.Source> sources, Set<AutoTap.Doubt> reasons) {}
 }

@@ -82,6 +82,10 @@ function handleMessage(message) {
     if (message.code === "STALE_REVISION") send("SYNC");
     return;
   }
+  if (message.type === "CONFIRM_PAYMENT") {
+    if (message.revision === state.revision) renderPayment(message.payload);
+    return;
+  }
   if (message.type === "NO_GAME") {
     state.gameId = null;
     state.revision = -1;
@@ -415,6 +419,7 @@ const orderedChoices = ["PUT_ON_BOTTOM", "ORDER_CARDS", "NEW_TARGETS"];
 
 function renderDecision(decision, view) {
   clearTargets();
+  showTaps([]);
   const root = $("decision-panel");
   root.replaceChildren();
   state.pendingAction = null;
@@ -561,10 +566,57 @@ function renderLegalAction(root, action) {
     : action.kind === "ADD_MANA" ? `Tap ${card?.name || "source"} for ${action.mana}`
     : action.kind === "USE_ABILITY" ? `Activate ${card?.name || "ability"}${abilityText(action, card)}`
     : `Cast ${card?.name || "spell"}${action.text ? `: ${action.text}` : ""}`;
-  addActionButton(root, label, () => {
+  const taps = action.taps || [];
+  const button = addActionButton(root, label + (taps.length ? ` · taps ${taps.length}` : ""), () => {
+    showTaps([]);
     if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);
   });
+  if (!taps.length) return;
+  button.title = `Taps ${taps.map(describe).join(", ")}`;
+  for (const event of ["mouseenter", "focus"]) button.addEventListener(event, () => showTaps(taps));
+  for (const event of ["mouseleave", "blur"]) button.addEventListener(event, () => showTaps([]));
+}
+
+/** Marks what would be tapped for an action. */
+function showTaps(ids) {
+  document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("will-tap", ids.includes(element.dataset.cardId)));
+}
+
+const paymentReasons = {
+  COLORS: "You may need the colors for something else.", OTHER_USE: "It taps something you may want to use in another way.",
+  CONSEQUENCE: "Tapping this has a price: read the cards.", SACRIFICE: "Something is sacrificed."
+};
+
+/** The server suggests what to tap, and the player can change it by clicking the buttons or the cards on the table. */
+function renderPayment({ cost, taps, sources, reasons }) {
+  const payload = state.sentPayload, root = $("decision-panel"), chosen = new Map(taps.map(tap => [tap.cardId, tap.mana])), buttons = new Map();
+  clearTargets();
+  root.replaceChildren();
+  const heading = document.createElement("h3");
+  heading.textContent = `Pay ${cost} for ${findVisibleCard(payload.cardId)?.name || "this"}`;
+  root.append(heading);
+  addHint(root, `${reasons.map(reason => paymentReasons[reason]).join(" ")} Click a card to change what is tapped.`.trim());
+  const show = () => {
+    showTaps([...chosen.keys()]);
+    buttons.forEach((button, id) => {
+      button.textContent = chosen.has(id) ? `✓ ${describe(id)}: ${chosen.get(id)}` : describe(id);
+      button.setAttribute("aria-pressed", String(chosen.has(id)));
+    });
+  };
+  // Each click goes on to the next kind of mana, and at last to not tapping it.
+  const change = id => {
+    const mana = sources.find(source => source.cardId === id)?.mana;
+    if (!mana) return;
+    const next = mana[mana.indexOf(chosen.get(id)) + 1];
+    if (next) chosen.set(id, next); else chosen.delete(id);
+    show();
+  };
+  for (const source of sources) buttons.set(source.cardId, addActionButton(root, "", () => change(source.cardId), "secondary"));
+  state.pendingAction = { payment: change };
+  addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }));
+  addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
+  show();
 }
 
 /** Only needed when the permanent has several abilities. */
@@ -637,7 +689,8 @@ function chooseTarget(action, label, chosen = []) {
 
 function chooseCardForAction(cardId) {
   if (!state.pendingAction) return;
-  if (state.pendingAction.action?.targets?.includes(cardId)) submitTarget(cardId);
+  if (state.pendingAction.payment) state.pendingAction.payment(cardId);
+  else if (state.pendingAction.action?.targets?.includes(cardId)) submitTarget(cardId);
   else if (state.pendingAction.options?.includes(cardId)) toggleSelected(cardId);
 }
 
@@ -806,6 +859,7 @@ function renderDamageChoice(root, decision) {
 function decide(payload) {
   if (!state.view || !state.gameId) return;
   clearError();
+  state.sentPayload = payload;
   send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload });
 }
 
