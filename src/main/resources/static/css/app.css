@@ -140,3 +140,15 @@ body { min-height: 100%; }
 
 /* A long rules text must not squeeze the name away. */
 .card-name,.card-type{flex-shrink:0}
+
+/* Decision prompts and blackjack cards */
+#decision-panel .decision-prompt{padding:9px 12px;margin:4px 0 8px;border-left:3px solid var(--gold);border-radius:0 5px 5px 0;background:#090f0bd9;color:#eee2bd;line-height:1.45;font:12px/1.45 Georgia,serif}
+.game-card.target-available{outline:3px solid #f0ce78;outline-offset:3px;filter:brightness(1.12);box-shadow:0 0 0 5px #e5c16e22,0 12px 24px #000a}
+.game-card.target-available:hover{transform:translateY(-8px) scale(1.025)}
+#blackjack-hands{display:grid;gap:7px;margin-top:7px}
+.blackjack-title{font:12px Georgia,serif;color:var(--gold);letter-spacing:.04em}
+.blackjack-player{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.blackjack-player-name{min-width:76px;color:var(--muted);font-size:10px}
+.blackjack-card{width:31px;height:43px;display:grid;place-items:center;border:1px solid #c7b98f;border-radius:4px;background:linear-gradient(145deg,#f3ecd8,#c9bd9b);color:#25271f;font:700 12px Georgia,serif;box-shadow:0 2px 5px #0008}
+.blackjack-card-back{border:2px solid #d1bd83;background:repeating-linear-gradient(45deg,#243e35 0 4px,#b69a5c 4px 6px,#182b25 6px 10px);box-shadow:inset 0 0 0 2px #17241d,inset 0 0 0 4px #c5a968,0 2px 5px #0008}
+.blackjack-total{margin-left:5px;color:var(--text);font-size:11px}

@@ -381,18 +381,38 @@ function renderBlackjack(view) {
   $("blackjack-panel").hidden = !round;
   root.replaceChildren();
   if (!round) return;
-  const addLine = text => {
-    const line = document.createElement("div");
-    line.className = "stack-item";
-    line.textContent = text;
-    root.append(line);
-  };
-  for (const player of view.players) {
-    if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id] ?? "?"}`);
-  }
-  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? `${round.card} hits` : `${round.card} misses`);
-}
 
+  const title = document.createElement("div");
+  title.className = "blackjack-title";
+  title.textContent = `${round.card || "Flip"} · ${round.result === "PLAYING" ? "Blackjack in progress" : round.result === "HIT" ? "Hit" : "Miss"}`;
+  root.append(title);
+
+  for (const player of view.players) {
+    const cards = round.hands?.[player.id];
+    if (!cards) continue;
+    const row = document.createElement("div");
+    row.className = "blackjack-player";
+    const name = document.createElement("span");
+    name.className = "blackjack-player-name";
+    name.textContent = player.name || (player.id === view.you ? "You" : "Opponent");
+    row.append(name);
+    for (const value of cards) {
+      const tile = document.createElement("span");
+      tile.className = value === "?" ? "blackjack-card blackjack-card-back" : "blackjack-card";
+      tile.setAttribute("aria-label", value === "?" ? "Hidden card" : value);
+      tile.title = value === "?" ? "Hidden card" : value;
+      if (value !== "?") tile.textContent = value;
+      row.append(tile);
+    }
+    if (Object.hasOwn(round.totals || {}, player.id)) {
+      const total = document.createElement("strong");
+      total.className = "blackjack-total";
+      total.textContent = `= ${round.totals[player.id]}`;
+      row.append(total);
+    }
+    root.append(row);
+  }
+}
 const choiceTitles = {
   DECLARE_ATTACKERS: "Choose attackers", DECLARE_BLOCKERS: "Choose blockers", ASSIGN_COMBAT_DAMAGE: "Divide the damage",
   DISCARD_TO_HAND_SIZE: "Discard down to your hand size", LEGEND_RULE: "Legend rule", UNTAP_ONE_LAND: "Choose the land to untap",
@@ -432,6 +452,12 @@ function renderDecision(decision, view) {
   const heading = document.createElement("h3");
   heading.textContent = choiceTitles[decision.kind] || decision.kind.replaceAll("_", " ");
   root.append(heading);
+  if (decision.prompt) {
+    const prompt = document.createElement("p");
+    prompt.className = "decision-prompt";
+    prompt.textContent = decision.prompt;
+    root.append(prompt);
+  }
   if (decision.kind === "KEEP_OR_MULLIGAN") {
     addActionButton(root, "Keep hand", () => decide({ action: "KEEP" }));
     addActionButton(root, "Mulligan", () => decide({ action: "MULLIGAN" }));
@@ -474,7 +500,6 @@ function describe(id) {
 function renderChoice(root, decision, view) {
   const options = decision.options || [];
   const choose = cards => decide({ action: decision.kind === "PUT_ON_BOTTOM" ? "PUT_ON_BOTTOM" : "CHOOSE", cards });
-  if (decision.prompt) addHint(root, decision.prompt);
   if (decision.kind === "MAY") {
     addActionButton(root, "Yes", () => choose(options));
     addActionButton(root, "No", () => choose([]), "secondary");
