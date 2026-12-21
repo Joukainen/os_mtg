@@ -171,7 +171,7 @@ class RulesSequencerTest {
         GameState cleanup = passBoth(state);
         var choice = sequencer.pendingChoice(cleanup).orElseThrow();
         assertEquals(ChoiceKind.DISCARD_TO_HAND_SIZE, choice.kind());
-        assertEquals(2, choice.count());
+        assertEquals(2, choice.maximum());
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(cleanup, t.one, choice.options().subList(0, 1)));
         UUID same = choice.options().getFirst();
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(cleanup, t.one, List.of(same, same)));
@@ -277,7 +277,7 @@ class RulesSequencerTest {
         if (choice.isPresent()) {
             List<UUID> options = new ArrayList<>(choice.get().options());
             Collections.shuffle(options, random);
-            return sequencer.choose(state, choice.get().playerId(), options.subList(0, choice.get().count())).state();
+            return sequencer.choose(state, choice.get().playerId(), options.subList(0, choice.get().maximum())).state();
         }
         PlayerId actor = holder(state);
         List<UUID> field = new ArrayList<>(state.players().get(actor).battlefield());
@@ -313,7 +313,7 @@ class RulesSequencerTest {
 
     private static GameState passBoth(RulesSequencer sequencer, GameState state) {
         GameState first = sequencer.pass(state, holder(state)).state();
-        return sequencer.pass(first, holder(first)).state();
+        return TestTable.declineToAttack(sequencer, sequencer.pass(first, holder(first)).state());
     }
 
     private static PlayerId holder(GameState state) {

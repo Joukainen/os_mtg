@@ -31,7 +31,7 @@ final class TestTable {
         UUID definition = UUID.randomUUID(), id = UUID.randomUUID();
         definitions.put(definition, new CardDefinition(definition, name, ManaCost.parse(cost), type, text,
                 colors.isEmpty() ? Set.of() : Set.of(colors.split("")), power == null ? null : power.toString(),
-                toughness == null ? null : toughness.toString(), Set.of(abilities)));
+                toughness == null ? null : toughness.toString(), Set.copyOf(List.of(abilities))));
         put(p, zone, definition, id, false, 0);
         return id;
     }
@@ -50,6 +50,12 @@ final class TestTable {
         cards.put(id, new CardInstance(id, definition, p, p, zone, tapped, damage, Map.of(), 0, null,
                 zone == Zone.BATTLEFIELD ? cards.size() + 1 : 0, false));
         zones.computeIfAbsent(p, k -> new EnumMap<>(Zone.class)).computeIfAbsent(zone, k -> new ArrayList<>()).add(id);
+    }
+
+    /** Declares no attackers if that is the pending choice, so tests about other rules can pass through combat. */
+    static GameState declineToAttack(RulesSequencer sequencer, GameState state) {
+        return sequencer.pendingChoice(state).filter(c -> c.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS)
+                .map(c -> sequencer.choose(state, c.playerId(), List.of()).state()).orElse(state);
     }
 
     GameState state(int turn, GameStep step) {

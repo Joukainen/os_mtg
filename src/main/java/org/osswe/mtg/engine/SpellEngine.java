@@ -118,7 +118,8 @@ public final class SpellEngine {
         DerivedCharacteristics characteristics = derived.characteristics(permanentId);
         if (!characteristics.controllerId().equals(actor)) throw new GameRuleViolation("Only its controller may activate this ability");
         if (permanent.tapped()) throw new GameRuleViolation("The permanent is already tapped");
-        if (characteristics.isCreature() && !state.presentSinceControllersTurnBegan(permanent)) {
+        if (characteristics.isCreature() && !characteristics.abilities().contains(CombatEngine.HASTE)
+                && !state.presentSinceControllersTurnBegan(permanent)) {
             throw new GameRuleViolation("This creature has not been under its controller's control since their turn began");
         }
         PlayerState player = state.players().get(actor);
