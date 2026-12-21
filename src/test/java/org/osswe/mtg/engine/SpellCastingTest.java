@@ -275,6 +275,7 @@ class SpellCastingTest {
     @Test
     void randomGamesWithSpellsAlwaysReachALegalEnd() {
         Map<EventType, Integer> seen = new EnumMap<>(EventType.class);
+        Set<String> effectTurns = new HashSet<>();
         for (int seed = 0; seed < 12; seed++) {
             Random random = new Random(seed);
             TestTable table = new TestTable();
@@ -288,18 +289,22 @@ class SpellCastingTest {
                 result.events().forEach(e -> seen.merge(e.type(), 1, Integer::sum));
                 state = result.state();
                 assertEquals(cards, state.cardInstances().keySet());
+                if (!state.untilEndOfTurn().isEmpty()) effectTurns.add(seed + ":" + state.turnNumber());
+                if (state.step() == GameStep.UPKEEP && state.stack().isEmpty() && result.events().stream()
+                        .anyMatch(e -> e.type() == EventType.STEP_BEGAN)) assertTrue(state.untilEndOfTurn().isEmpty());
             }
         }
         for (EventType type : List.of(EventType.SPELL_CAST, EventType.SPELL_RESOLVED, EventType.SPELL_COUNTERED,
                 EventType.ATTACKER_DECLARED, EventType.BLOCKER_DECLARED, EventType.COMBAT_DAMAGE_DEALT, EventType.PLAYER_LOST)) {
             assertTrue(seen.getOrDefault(type, 0) > 0, "Never exercised: " + type);
         }
+        assertFalse(effectTurns.isEmpty());
     }
 
     private static void fillDeck(TestTable table, PlayerId p, Random random) {
         for (int i = 0; i < 40; i++) {
             Zone zone = i < 7 ? Zone.HAND : Zone.LIBRARY;
-            switch (random.nextInt(9)) {
+            switch (random.nextInt(11)) {
                 case 0 -> bolt(table, p, zone);
                 case 1 -> table.card(p, zone, "Counterspell", "{U}", "Instant", "Counter target spell.", "U", null, null, "spell:counter::spell");
                 case 2 -> {
@@ -310,6 +315,8 @@ class SpellCastingTest {
                 case 3 -> table.card(p, zone, "Unsummon", "{U}", "Instant", "Return target creature to its owner's hand.", "U", null, null, "spell:return_to_hand::creature");
                 case 4 -> table.card(p, zone, "Weakness", "{B}", "Enchantment — Aura", "Enchant creature\nEnchanted creature gets -2/-1.", "B", null, null, "enchanted_pt:-2/-1");
                 case 5 -> table.card(p, zone, "Legend", "{1}", "Legendary Creature — Human", "", "", 1, 1);
+                case 6 -> table.card(p, zone, "Giant Growth", "{G}", "Instant", "Target creature gets +3/+3 until end of turn.", "G", null, null, "spell:until_end_of_turn:+3/+3:creature");
+                case 7 -> table.card(p, zone, "Hell Swarm", "{B}", "Instant", "All creatures get -1/-0 until end of turn.", "B", null, null, "spell:until_end_of_turn_all:-1/-0:creature");
                 default -> table.card(p, zone, "Rainbow Land", "", "Land", "{T}: Add one mana of any color.", "", null, null, "mana_tap:W|U|B|R|G");
             }
         }
@@ -368,8 +375,8 @@ class SpellCastingTest {
     }
 
     /** Puts all damage on one blocker, which is always a legal division. */
-    private static Map<UUID, Map<UUID, Integer>> randomDivisions(GameState state, List<UUID> attackers, Random random) {
-        DerivedGameState derived = new ContinuousEffectEngine().project(state, StaticEffects.collect(state));
+    private Map<UUID, Map<UUID, Integer>> randomDivisions(GameState state, List<UUID> attackers, Random random) {
+        DerivedGameState derived = sequencer.project(state);
         Map<UUID, Map<UUID, Integer>> divisions = new HashMap<>();
         for (UUID attacker : attackers) {
             List<CardObjectReference> blockers = state.combat().blockersOf(state.cardInstances().get(attacker).objectReference());
@@ -381,7 +388,7 @@ class SpellCastingTest {
 
     private static UUID randomTarget(GameState state, String name, Random random) {
         List<UUID> targets = new ArrayList<>();
-        if (name.equals("Bear") || name.equals("Legend")) return null;
+        if (name.equals("Bear") || name.equals("Legend") || name.equals("Hell Swarm")) return null;
         if (name.equals("Counterspell")) state.stack().forEach(o -> targets.add(o.objectId()));
         else state.players().values().forEach(p -> { targets.addAll(p.battlefield()); targets.add(p.id().value()); });
         return targets.isEmpty() ? null : targets.get(random.nextInt(targets.size()));

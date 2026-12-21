@@ -6,8 +6,10 @@ import org.osswe.mtg.game.StackObject.TargetReference;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Finds and rechecks targets.
@@ -15,13 +17,14 @@ import java.util.function.Predicate;
  * <p>Filters: {@code any} (creature or player), {@code player}, {@code spell}, or a description of a
  * permanent. A description lists words that must all match, with {@code |} between alternatives. A word is
  * a card type, a color, a subtype or {@code permanent}, and {@code non} in front of a type or color negates it.
+ * The words {@code attacking}, {@code blocking} and {@code you_control} describe the current situation.
  */
 final class Targets {
     private static final Map<String, String> COLORS = Map.of("white", "W", "blue", "U", "black", "B", "red", "R", "green", "G");
 
     private Targets() {}
 
-    static Optional<TargetReference> find(String filter, GameState state, DerivedGameState derived, UUID id) {
+    static Optional<TargetReference> find(String filter, PlayerId controller, GameState state, DerivedGameState derived, UUID id) {
         if (filter.equals("spell")) {
             return state.stack().stream().filter(o -> o.objectId().equals(id) && isSpell(o)).findFirst()
                     .map(o -> new TargetReference("spell", id));
@@ -29,7 +32,15 @@ final class Targets {
         if ((filter.equals("any") || filter.equals("player")) && state.players().containsKey(new PlayerId(id))) {
             return Optional.of(new TargetReference("player", id));
         }
-        return permanent(state, derived, id, c -> matches(filter, c));
+        return permanent(state, derived, id, c -> matches(filter, controller, state, id, c));
+    }
+
+    /** All permanents that match a filter right now, without targeting them. */
+    static Set<CardObjectReference> all(String filter, PlayerId controller, GameState state, DerivedGameState derived) {
+        return state.cardInstances().values().stream()
+                .filter(card -> card.zone() == Zone.BATTLEFIELD
+                        && matches(filter, controller, state, card.instanceId(), derived.characteristics(card.instanceId())))
+                .map(CardInstance::objectReference).collect(Collectors.toSet());
     }
 
     /** The target of an Aura spell is defined by its enchant ability (CR 303.4a). */
@@ -54,11 +65,18 @@ final class Targets {
         return object.kind() == StackObjectKind.SPELL || object.kind() == StackObjectKind.SPELL_COPY;
     }
 
-    private static boolean matches(String filter, DerivedCharacteristics c) {
+    private static boolean matches(String filter, PlayerId controller, GameState state, UUID id, DerivedCharacteristics c) {
         if (filter.equals("any")) return c.isCreature();
         if (filter.equals("player")) return false;
         return Arrays.stream(filter.split("\\|"))
-                .anyMatch(option -> Arrays.stream(option.split(" ")).allMatch(word -> matchesWord(word, c)));
+                .anyMatch(option -> Arrays.stream(option.split(" ")).allMatch(word -> switch (word) {
+                    case "attacking" -> state.combat() != null
+                            && state.combat().attackers().contains(state.cardInstances().get(id).objectReference());
+                    case "blocking" -> state.combat() != null
+                            && state.combat().blocks().containsKey(state.cardInstances().get(id).objectReference());
+                    case "you_control" -> c.controllerId().equals(controller);
+                    default -> matchesWord(word, c);
+                }));
     }
 
     private static boolean matchesWord(String word, DerivedCharacteristics c) {

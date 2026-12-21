@@ -44,7 +44,12 @@ public final class RulesSequencer {
     }
 
     public RulesSequencer(Function<GameState, List<ContinuousEffect>> effects) {
-        this.effects = Objects.requireNonNull(effects, "effects are required");
+        Objects.requireNonNull(effects, "effects are required");
+        this.effects = state -> {
+            List<ContinuousEffect> all = new ArrayList<>(effects.apply(state));
+            all.addAll(state.untilEndOfTurn());
+            return all;
+        };
     }
 
     /** Starts the turn sequence of a game that is waiting at the beginning of an untap step. */
@@ -90,7 +95,7 @@ public final class RulesSequencer {
         return afterAction(spells.cast(state, project(state), actor, request), actor);
     }
 
-    private DerivedGameState project(GameState state) {
+    DerivedGameState project(GameState state) {
         return layers.project(state, effects.apply(state));
     }
 
@@ -251,7 +256,8 @@ public final class RulesSequencer {
 
     /** CR 514.2-514.3a. Players only get priority if a state-based action was performed or is awaiting a choice. */
     private GameState finishCleanup(GameState state, List<EngineEvent> events) {
-        GameState healed = removeDamage(state);
+        // Damage and "until end of turn" effects end simultaneously, before state-based actions (CR 514.2).
+        GameState healed = removeDamage(state).endUntilEndOfTurn();
         Settlement settlement = settle(healed, List.of(), Set.of());
         if (settlement.awaitingChoice() || settlement.state() != healed) {
             return openPriority(settlement, state.activePlayerId(), Set.of(), events);
