@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/{card-data,ability-keys,creature-ability-keys,until-end-of-turn-ability-keys}.json",
-  "cardCount": 881,
+  "cardCount": 882,
   "cards": [
     {
       "name": "Abomination",
@@ -9449,6 +9449,20 @@
       "abilities": [
         "flying",
         "vigilance"
+      ]
+    },
+    {
+      "name": "Shahrazad",
+      "oracleId": "fc04f621-338b-4d4c-bf57-5e5a00d990f0",
+      "manaCost": "{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Players play a Magic subgame, using their libraries as their decks. Each player who doesn't win the subgame loses half their life, rounded up.",
+      "abilities": [
+        "spell:unique:subgame:",
+        "originally_arabian_nights"
       ]
     },
     {

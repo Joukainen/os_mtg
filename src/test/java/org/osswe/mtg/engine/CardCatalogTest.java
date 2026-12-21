@@ -38,7 +38,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(881, CATALOG.all().size());
+        assertEquals(882, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -163,8 +163,8 @@ class CardCatalogTest {
         assertTrue(cast > 0, "No legal way to cast " + name);
     }
 
-    /** Spells with a target that this table does not have. {@link MoreCardsRulesTest} and {@link LastCardsRulesTest} cast them. */
-    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust", "Glyph of Delusion", "Glyph of Reincarnation", "Reverberation", "Enchantment Alteration");
+    /** Spells with a target that this table does not have, and the one that plays a whole game first. Other tests cast them. */
+    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust", "Glyph of Delusion", "Glyph of Reincarnation", "Reverberation", "Enchantment Alteration", "Shahrazad");
 
     /**
      * Casts the spell with every effect it has and at every target, and lets it resolve.
@@ -286,8 +286,11 @@ class CardCatalogTest {
                 }
                 assertTrue(result.state().revision() > state.revision(), "Every change needs a new revision, seed " + seed);
                 state = result.state();
-                Set<UUID> without = new HashSet<>(state.cardInstances().keySet());
-                without.removeAll(state.cardInstances().values().stream().filter(CardInstance::token).map(CardInstance::instanceId).toList());
+                // Shahrazad: the cards that are not in the subgame are in the game that waits.
+                GameState outermost = state;
+                while (outermost.scheduled().outer() != null) outermost = outermost.scheduled().outer();
+                Set<UUID> without = new HashSet<>(outermost.cardInstances().keySet());
+                without.removeAll(outermost.cardInstances().values().stream().filter(CardInstance::token).map(CardInstance::instanceId).toList());
                 assertEquals(cards, without);
                 for (EngineEvent event : result.events()) {
                     if (event.type() == EventType.SPELL_RESOLVED) {

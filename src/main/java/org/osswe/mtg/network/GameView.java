@@ -25,11 +25,12 @@ import java.util.UUID;
  * @param decision   what you can do now; null while the game waits for the opponent or moves on by itself
  * @param blackjack  the latest Chaos Orb flip of this turn; null if there was none
  * @param automation your own settings for automatic passing
+ * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation) {
+                       BlackjackView blackjack, Automation automation, int subgame) {
 
     /** @param fullControl true to be asked every time you have priority */
     public record Automation(PlayerStopPreferences stops, boolean fullControl) {

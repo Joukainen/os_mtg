@@ -37,7 +37,6 @@ public final class GameSetup {
         Map<PlayerId, PlayerState> players = new HashMap<>();
         Map<UUID, CardDefinition> definitions = new HashMap<>();
         Map<UUID, CardInstance> cards = new HashMap<>();
-        Map<PlayerId, Hand> hands = new HashMap<>();
         for (Seat seat : List.of(one, two)) {
             PlayerId id = seat.playerId();
             List<UUID> library = new ArrayList<>();
@@ -48,12 +47,21 @@ public final class GameSetup {
                 library.add(card);
             }
             players.put(id, PlayerState.empty(id, seat.displayName()).withZones(library, List.of(), List.of(), List.of(), List.of(), 0));
-            hands.put(id, new Hand(Progress.DECIDING, 0));
         }
         GameState table = new GameState(UUID.randomUUID(), 0, 1, startingPlayer, GameStep.UNTAP, GameStatus.ACTIVE,
                 players, definitions, cards, List.of(), PriorityState.closed());
+        return open(table);
+    }
+
+    /** Shuffles the libraries of a table where nothing has happened yet, and deals the first hands. */
+    GameOpening open(GameState given) {
+        GameState table = given;
         List<EngineEvent> events = new ArrayList<>();
-        for (PlayerId player : turnOrder(table)) table = shuffleAndDraw(table, player, events);
+        Map<PlayerId, Hand> hands = new HashMap<>();
+        for (PlayerId player : turnOrder(given)) {
+            table = shuffleAndDraw(table, player, events);
+            hands.put(player, new Hand(Progress.DECIDING, 0));
+        }
         return new GameOpening(table, hands, events);
     }
 
@@ -66,7 +74,7 @@ public final class GameSetup {
                 if (hand.progress() != progress) continue;
                 return Optional.of(progress == Progress.DECIDING
                         ? new Decision(DecisionKind.KEEP_OR_MULLIGAN, player, 0)
-                        : new Decision(DecisionKind.PUT_ON_BOTTOM, player, hand.mulligans()));
+                        : new Decision(DecisionKind.PUT_ON_BOTTOM, player, Math.min(hand.mulligans(), opening.table().players().get(player).hand().size())));
             }
         }
         return Optional.empty();
@@ -100,7 +108,7 @@ public final class GameSetup {
         // With no cards left there is nothing to decide and no further mulligan (CR 103.5).
         Progress next = hand.isEmpty() ? Progress.KEPT : Progress.DECIDING;
         return new GameOpening(rearrange(opening.table(), actor, library, hand),
-                with(opening.hands(), actor, new Hand(next, count)), events);
+                with(opening.hands(), actor, new Hand(next, opening.hands().get(actor).mulligans())), events);
     }
 
     /** The state to give to {@link RulesSequencer#start} once both players have kept. */
@@ -134,16 +142,17 @@ public final class GameSetup {
         return decision;
     }
 
-    /** Shuffles the hand into the library and draws a full starting hand. */
+    /** Shuffles the hand into the library and draws a full starting hand, or everything there is in a small library. */
     private GameState shuffleAndDraw(GameState table, PlayerId id, List<EngineEvent> events) {
         PlayerState player = table.players().get(id);
         List<UUID> library = new ArrayList<>(player.library());
         library.addAll(player.hand());
         Collections.shuffle(library, random);
-        List<UUID> hand = List.copyOf(library.subList(0, STARTING_HAND_SIZE));
+        int size = Math.min(STARTING_HAND_SIZE, library.size());
+        List<UUID> hand = List.copyOf(library.subList(0, size));
         events.add(EngineEvent.of(EventType.LIBRARY_SHUFFLED, id.value(), null));
         hand.forEach(card -> events.add(EngineEvent.of(EventType.CARD_DRAWN, id.value(), card)));
-        return rearrange(table, id, library.subList(STARTING_HAND_SIZE, library.size()), hand);
+        return rearrange(table, id, library.subList(size, library.size()), hand);
     }
 
     private static GameState rearrange(GameState table, PlayerId id, List<UUID> library, List<UUID> hand) {

@@ -523,6 +523,124 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertTrue(state.stack().isEmpty());
     }
 
+    // Shahrazad
+
+    private void library(PlayerId player, int count, String card) { for (int i = 0; i < count; i++) t.card(player, Zone.LIBRARY, CATALOG.find(card).orElseThrow()); }
+
+    /** Resolves Shahrazad; the opening hands of the subgame are then dealt. */
+    private GameState subgame(UUID shahrazad) { return resolveTop(cast(main(), t.one, shahrazad, null)); }
+
+    private GameState keepBoth(GameState state) {
+        GameState next = state;
+        while (sequencer.pendingChoice(next).filter(choice -> choice.kind() == ChoiceKind.KEEP_OR_MULLIGAN).isPresent()) next = choose(next, option(next, "Keep"));
+        return next;
+    }
+
+    @Test
+    void aSubgameIsPlayedWithTheLibraries() {
+        UUID shahrazad = hand(t.one, "Shahrazad"), lions = mine("Savannah Lions"), bolt = hand(t.two, "Lightning Bolt");
+        library(t.one, 12, "Plains");
+        library(t.two, 15, "Island");
+        GameState before = main();
+        GameState dealt = resolveTop(cast(before, t.one, shahrazad, null));
+        assertEquals(1, RulesSequencer.subgames(dealt));
+        GameState game = keepBoth(dealt);
+        assertEquals(1, game.turnNumber());
+        assertEquals(GameStep.UPKEEP, game.step());
+        for (PlayerId player : List.of(t.one, t.two)) {
+            PlayerState inside = game.players().get(player);
+            assertEquals(7, inside.hand().size());
+            assertEquals(before.players().get(player).library().size() - 7, inside.library().size());
+            assertEquals(20, inside.lifeTotal());
+            assertTrue(inside.battlefield().isEmpty() && inside.graveyard().isEmpty());
+        }
+        EngineResult conceded = sequencer.concede(game, t.two);
+        GameState after = conceded.state();
+        assertEquals(0, RulesSequencer.subgames(after));
+        assertTrue(after.revision() > game.revision());
+        assertEquals(20, life(after, t.one));
+        assertEquals(10, life(after, t.two));
+        assertEquals(Zone.GRAVEYARD, zone(after, shahrazad));
+        assertEquals(Zone.BATTLEFIELD, zone(after, lions));
+        assertEquals(Zone.HAND, zone(after, bolt));
+        for (PlayerId player : List.of(t.one, t.two)) {
+            assertEquals(Set.copyOf(before.players().get(player).library()), Set.copyOf(after.players().get(player).library()));
+        }
+        assertTrue(conceded.events().stream().noneMatch(event -> event.type() == EngineEvent.EventType.PLAYER_LOST));
+        assertEquals(t.one, after.priority().playerWithPriority().orElseThrow());
+    }
+
+    /** CR 729.3: with fewer than seven cards a player loses in the first upkeep. Half of an odd life total is rounded up. */
+    @Test
+    void aSmallLibraryLosesTheSubgameAtOnce() {
+        UUID shahrazad = hand(t.one, "Shahrazad");
+        library(t.two, 20, "Island");
+        GameState start = main();
+        for (UUID card : List.copyOf(start.players().get(t.one).library()).stream().skip(3).toList()) start = Zones.move(start, card, Zone.GRAVEYARD, null, start.stack());
+        start = Zones.withPlayer(start, start.players().get(t.one).withLifeTotal(15));
+        GameState after = keepBoth(resolveTop(cast(start, t.one, shahrazad, null)));
+        assertEquals(0, RulesSequencer.subgames(after));
+        assertEquals(7, life(after, t.one));
+        assertEquals(20, life(after, t.two));
+    }
+
+    /** Nobody wins a drawn subgame, so both players lose half their life. */
+    @Test
+    void aDrawnSubgameHurtsBothPlayers() {
+        UUID shahrazad = hand(t.one, "Shahrazad");
+        GameState start = main();
+        for (PlayerId player : List.of(t.one, t.two)) {
+            for (UUID card : List.copyOf(start.players().get(player).library())) start = Zones.move(start, card, Zone.GRAVEYARD, null, start.stack());
+        }
+        GameState after = keepBoth(resolveTop(cast(start, t.one, shahrazad, null)));
+        assertEquals(10, life(after, t.one));
+        assertEquals(10, life(after, t.two));
+    }
+
+    @Test
+    void aMulliganInASubgamePutsACardOnTheBottom() {
+        UUID shahrazad = hand(t.one, "Shahrazad");
+        library(t.one, 10, "Plains");
+        library(t.two, 10, "Island");
+        GameState state = subgame(shahrazad);
+        PlayerId first = sequencer.pendingChoice(state).orElseThrow().playerId();
+        state = choose(state, option(state, "Mulligan"));
+        state = choose(state, option(state, "Keep"));
+        PendingChoice bottom = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(ChoiceKind.PUT_ON_BOTTOM, bottom.kind());
+        assertEquals(first, bottom.playerId());
+        assertEquals(7, bottom.options().size());
+        UUID card = bottom.options().getFirst();
+        state = keepBoth(choose(state, card));
+        assertEquals(6, state.players().get(first).hand().size());
+        assertEquals(card, state.players().get(first).library().getLast());
+    }
+
+    /** CR 729.6: a subgame can have a subgame of its own. */
+    @Test
+    void aShahrazadInASubgameStartsAnotherOne() {
+        UUID shahrazad = hand(t.one, "Shahrazad");
+        library(t.one, 30, "Shahrazad");
+        library(t.two, 30, "Island");
+        GameState state = keepBoth(subgame(shahrazad));
+        while (!state.activePlayerId().equals(t.one) || state.step() != GameStep.PRECOMBAT_MAIN) state = onwards(state);
+        UUID inner = state.players().get(t.one).hand().stream().filter(id -> state(id).equals("Shahrazad")).findFirst().orElseThrow();
+        state = resolveTop(cast(state, t.one, inner, null));
+        assertEquals(2, RulesSequencer.subgames(state));
+        state = sequencer.concede(keepBoth(state), t.two).state();
+        assertEquals(1, RulesSequencer.subgames(state));
+        assertEquals(10, life(state, t.two));
+        assertEquals(Zone.GRAVEYARD, zone(state, inner));
+        state = sequencer.concede(state, t.one).state();
+        assertEquals(0, RulesSequencer.subgames(state));
+        assertEquals(10, life(state, t.one));
+        assertEquals(20, life(state, t.two));
+        assertEquals(Zone.LIBRARY, zone(state, inner));
+    }
+
+    /** The name of a card, wherever it is. */
+    private String state(UUID card) { return t.state(1, GameStep.UNTAP).cardDefinitions().get(t.state(1, GameStep.UNTAP).cardInstances().get(card).cardDefinitionId()).name(); }
+
     // Helpers
 
     GameState useKey(GameState state, PlayerId player, UUID permanent, String part, UUID target) {

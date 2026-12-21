@@ -111,17 +111,12 @@ final class GameRoom {
         }
     }
 
-    /** Gives up the game at any time, also when the game waits for the opponent (CR 104.3a). */
+    /** Gives up the game at any time, also when the game waits for the opponent (CR 104.3a). In a subgame, only that one is lost. */
     synchronized void concede(String player, BiConsumer<String, Update> publish) {
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         GameState now = state;
-        GameState over = new GameState(now.gameId(), now.revision() + 1, now.turnNumber(), now.activePlayerId(),
-                now.step(), GameStatus.COMPLETED, now.players(), now.cardDefinitions(), now.cardInstances(),
-                now.stack(), PriorityState.closed(), now.normalDrawPerformedThisTurn(), now.turnStartRevisions(),
-                now.combat(), now.untilEndOfTurn(), now.scheduled());
         opening = null;
-        EngineEvent lost = EngineEvent.of(EventType.PLAYER_LOST, seats.get(player).value(), null);
-        finish(now, List.of(), new EngineResult(over, List.of(lost)), publish);
+        finish(now, List.of(), sequencer.concede(now, seats.get(player)), publish);
     }
 
     /** Stores and publishes the result of a command, and then of every step the server takes for the players. */
@@ -154,6 +149,7 @@ final class GameRoom {
         if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
         state = result.state();
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
+        if (RulesSequencer.subgames(before) != RulesSequencer.subgames(state)) passingTurn.clear();
         movingOn = shouldMoveOn();
         seats.forEach((name, id) -> {
             List<EventView> events = new ArrayList<>(EventView.ofOpening(openingEvents, null, id));
@@ -173,7 +169,12 @@ final class GameRoom {
 
     private EngineResult decideGame(PlayerId actor, PlayerDecision decision) {
         return switch (decision.action()) {
-            case KEEP, MULLIGAN, PUT_ON_BOTTOM -> throw new GameRuleViolation("The opening hands are already settled");
+            case KEEP, MULLIGAN, PUT_ON_BOTTOM -> {
+                if (!RulesSequencer.isOpeningSubgame(state)) throw new GameRuleViolation("The opening hands are already settled");
+                yield sequencer.choose(state, actor, decision.action() == PlayerDecision.Action.PUT_ON_BOTTOM ? decision.cards()
+                        : sequencer.pendingChoice(state).orElseThrow().labels().entrySet().stream()
+                                .filter(option -> option.getValue().equalsIgnoreCase(decision.action().name())).map(Map.Entry::getKey).toList());
+            }
             case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> sequencer.pass(state, actor);
             case PLAY_LAND -> sequencer.playLand(state, actor, decision.cardId());
             case CAST -> cast(actor, decision);
@@ -224,13 +225,13 @@ final class GameRoom {
         boolean finished = isFinished();
         UUID winner = !finished || losers.size() != 1 ? null
                 : losers.contains(viewer.value()) ? opponent.value() : viewer.value();
-        Phase phase = finished ? Phase.FINISHED : opening != null ? Phase.OPENING_HANDS : Phase.PLAYING;
+        Phase phase = finished ? Phase.FINISHED : opening != null || RulesSequencer.isOpeningSubgame(state) ? Phase.OPENING_HANDS : Phase.PLAYING;
         return new GameView(gameId, state.revision(), viewer.value(), phase, state.turnNumber(),
                 state.activePlayerId().value(), state.step(), state.priority().playerWithPriority().map(PlayerId::value).orElse(null),
                 deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived, viewer), player(opponent, derived, viewer)),
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
-                viewer.equals(deciding) ? decision(viewer) : null, blackjack(), automation.get(viewer));
+                viewer.equals(deciding) ? decision(viewer) : null, blackjack(), automation.get(viewer), RulesSequencer.subgames(state));
     }
 
     /** The player the game waits for, or null when it is finished. */
@@ -281,7 +282,7 @@ final class GameRoom {
     private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
         PlayerState player = state.players().get(id);
         return new PlayerInfo(id.value(), player.displayName(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
-                player.hand().size(), player.library().size(), opening == null ? 0 : opening.hands().get(id).mulligans(),
+                player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),
                 cards(player.hand().stream().filter(card -> state.cardInstances().get(card).counters("note:locked") > 0 || isInPlay("hands_revealed")).toList(), derived, viewer),
                 player.library().isEmpty() || !isInPlay("tops_revealed") ? null : card(player.library().getFirst(), derived, viewer));

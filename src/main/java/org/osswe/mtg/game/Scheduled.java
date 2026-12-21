@@ -30,6 +30,7 @@ import java.util.function.Consumer;
  * @param waiting         triggered abilities that have not been put on the stack yet
  * @param seen            the battlefield as it was when triggered abilities were last looked for; null before the game starts
  * @param paused          the choice a player must make before something can go on; otherwise null
+ * @param outer           the game that waits while this one is played because of Shahrazad; otherwise null
  * @param blackjack       the latest Chaos Orb flip of this turn, or null; it stays so that both players can see the result
  */
 public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana, Set<CardObjectReference> noCombatDamage,
@@ -37,9 +38,9 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
                         Set<CardObjectReference> noRegeneration, Set<CardObjectReference> exileIfDies, boolean noCombat,
                         List<Shield> shields, List<Fact> facts, List<Delayed> delayed, List<ControlEffect> control,
                         Map<CardObjectReference, PlayerId> baseControllers, List<Lasting> lasting,
-                        List<StackObject> waiting, Seen seen, Pause paused, Blackjack blackjack) {
+                        List<StackObject> waiting, Seen seen, Pause paused, Blackjack blackjack, GameState outer) {
     private static final Scheduled NOTHING = new Scheduled(List.of(), List.of(), Set.of(), Set.of(), List.of(), Set.of(), Set.of(),
-            false, List.of(), List.of(), List.of(), List.of(), Map.of(), List.of(), List.of(), null, null, null);
+            false, List.of(), List.of(), List.of(), List.of(), Map.of(), List.of(), List.of(), null, null, null, null);
 
     /** @param sourceId the card that created the delayed ability */
     public record DelayedMana(PlayerId controllerId, UUID sourceId, int amount) {}
@@ -128,7 +129,9 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         /** The first waiting triggered ability needs a target. The number is 1 if the other player gets priority afterwards. */
         TRIGGER_TARGET,
         /** The untap step: the active player chooses what stays tapped. The number is which rule asks. */
-        UNTAP
+        UNTAP,
+        /** Shahrazad is resolving, and goes on when the subgame is over. */
+        SUBGAME
     }
 
     /** @param number what it means depends on the reason */
@@ -159,7 +162,7 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         change.accept(edit);
         return new Scheduled(edit.extraTurns, edit.delayedMana, edit.noCombatDamage, edit.noDamageBy, edit.regeneration, edit.noRegeneration,
                 edit.exileIfDies, edit.noCombat, edit.shields, edit.facts, edit.delayed, edit.control, edit.baseControllers, edit.lasting,
-                edit.waiting, edit.seen, edit.paused, edit.blackjack);
+                edit.waiting, edit.seen, edit.paused, edit.blackjack, edit.outer);
     }
 
     /** The parts of a copy that is being made. */
@@ -179,6 +182,7 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         public Seen seen;
         public Pause paused;
         public Blackjack blackjack;
+        public GameState outer;
 
         private Edit(Scheduled from) {
             extraTurns = new ArrayList<>(from.extraTurns);
@@ -199,6 +203,7 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
             seen = from.seen;
             paused = from.paused;
             blackjack = from.blackjack;
+            outer = from.outer;
         }
     }
 

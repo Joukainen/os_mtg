@@ -36,5 +36,7 @@ public record EngineEvent(EventType type, UUID playerId, UUID cardInstanceId, UU
         LIBRARY_SHUFFLED, CARD_REVEALED,
         /** The amount is 1 for heads, which is also winning the flip. */
         COIN_FLIPPED,
+        /** Shahrazad: a game inside the game, with the player who goes first in it. The table is another one until it has ended. */
+        SUBGAME_BEGAN, SUBGAME_LOST, SUBGAME_ENDED,
         MULLIGAN_DECLARED, CARD_PUT_ON_BOTTOM, HAND_KEPT }
 }

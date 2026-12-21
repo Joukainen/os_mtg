@@ -115,6 +115,9 @@ final class UniqueEffects {
         List<UUID> chosen = object.memory().chosen();
         boolean present = object.source() != null && state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
         return switch (name(step)) {
+            // Shahrazad. RulesSequencer starts the subgame.
+            case "subgame" -> state.withScheduled(state.scheduled().pause(Scheduled.PauseReason.SUBGAME, you, 0));
+
             // Word of Command
             case "command_hand" -> Command.showHand(state, object);
             case "command_targets" -> Command.offerTargets(state, derived, object);

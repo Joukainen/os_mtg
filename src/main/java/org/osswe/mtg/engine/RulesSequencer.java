@@ -62,7 +62,11 @@ public final class RulesSequencer {
         /** In the untap step: permanents that you want to stay tapped. */
         KEEP_TAPPED,
         /** In the untap step: the one permanent of this kind that untaps. */
-        UNTAP_ONLY_ONE }
+        UNTAP_ONLY_ONE,
+        /** The opening hand of a subgame. */
+        KEEP_OR_MULLIGAN,
+        /** After a mulligan in a subgame. The last card ends up lowest. */
+        PUT_ON_BOTTOM }
 
     /** Ability key for "Players skip their untap steps." */
     static final String SKIP_UNTAP_STEPS = "skip_untap_steps";
@@ -108,6 +112,8 @@ public final class RulesSequencer {
     private final Function<GameState, List<ContinuousEffect>> effects;
     private final RandomGenerator random;
     private final PausedEffects pausedEffects;
+    /** Only for subgames. */
+    private final GameSetup openings;
 
     public RulesSequencer() { this(new SecureRandom()); }
 
@@ -119,6 +125,7 @@ public final class RulesSequencer {
     private RulesSequencer(Function<GameState, List<ContinuousEffect>> effects, RandomGenerator random) {
         this.random = Objects.requireNonNull(random, "random is required");
         pausedEffects = new PausedEffects(spells, random, this::project);
+        openings = new GameSetup(random);
         Objects.requireNonNull(effects, "effects are required");
         this.effects = state -> {
             List<ContinuousEffect> all = new ArrayList<>(effects.apply(state));
@@ -148,6 +155,25 @@ public final class RulesSequencer {
         };
         return result(next, events);
     }
+
+    /** Gives up the game at any time, or only the subgame if one is being played (CR 104.3a). */
+    public EngineResult concede(GameState now, PlayerId actor) {
+        requireActive(now);
+        EventLog events = new EventLog();
+        events.add(EngineEvent.of(EngineEvent.EventType.PLAYER_LOST, actor.value(), null));
+        return result(new GameState(now.gameId(), now.revision() + 1, now.turnNumber(), now.activePlayerId(), now.step(), GameStatus.COMPLETED, now.players(),
+                now.cardDefinitions(), now.cardInstances(), now.stack(), PriorityState.closed(), now.normalDrawPerformedThisTurn(), now.turnStartRevisions(),
+                now.combat(), now.untilEndOfTurn(), now.scheduled()), events);
+    }
+
+    /** How many games wait for this one to finish; zero for an ordinary game. */
+    public static int subgames(GameState state) { return Subgame.depth(state); }
+
+    /** Whether the opening hands of a subgame are being settled. */
+    public static boolean isOpeningSubgame(GameState state) { return Subgame.isOpening(state); }
+
+    /** How many mulligans the player has taken while the opening hands of a subgame are being settled. */
+    public static int subgameMulligans(GameState state, PlayerId player) { return Subgame.mulligans(state, player); }
 
     public EngineResult playLand(GameState given, PlayerId actor, UUID cardId) {
         GameState state = looked(given);
@@ -243,6 +269,7 @@ public final class RulesSequencer {
     public Optional<PendingChoice> pendingChoice(GameState state) {
         if (state.status() != GameStatus.ACTIVE || state.priority().isOpen()) return Optional.empty();
         PlayerId active = state.activePlayerId();
+        if (Subgame.isOpening(state)) return Optional.of(Subgame.pending(state, openings));
         if (state.scheduled().paused() != null) {
             return Optional.of(switch (state.scheduled().paused().reason()) {
                 case UNTAP -> untapChoice(state);
@@ -359,6 +386,11 @@ public final class RulesSequencer {
             case CHOOSE_TARGET -> {
                 PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
                 yield givePriority(aim(PausedEffects.resume(state), chosen.getFirst(), events), receiver, List.of(), events);
+            }
+            case KEEP_OR_MULLIGAN, PUT_ON_BOTTOM -> {
+                GameState dealt = Subgame.answer(state, actor, choice.kind(), chosen, openings, events);
+                events.fresh();
+                yield Subgame.isOpening(dealt) ? dealt : beginStep(dealt.recordTurnStart(), GameStep.UNTAP, events);
             }
             case KEEP_TAPPED, UNTAP_ONLY_ONE -> untap(keepTapped(PausedEffects.resume(state), choice, chosen), state.scheduled().paused().number() + 1, events);
             case CHOOSE_UPKEEP_TARGET -> beginUpkeep(PausedEffects.resume(state), chosen.getFirst(), events);
@@ -870,6 +902,15 @@ public final class RulesSequencer {
     private EngineResult result(GameState state, EventLog events) {
         // Something can happen before a choice in the middle of an effect. What triggers then waits until it is finished.
         List<EngineEvent> fresh = events.fresh();
-        return new EngineResult(state.status() == GameStatus.ACTIVE && !state.priority().isOpen() ? TriggeredAbilities.observe(state, this::project, fresh) : state, events);
+        if (state.status() != GameStatus.ACTIVE && state.scheduled().outer() != null) {
+            GameState outer = Subgame.end(state, random, events);
+            // Nothing that happened in the subgame triggers anything outside it.
+            events.fresh();
+            return result(proceed(pausedEffects.afterSubgame(outer, events), outer.activePlayerId(), events), events);
+        }
+        if (state.status() != GameStatus.ACTIVE || state.priority().isOpen()) return new EngineResult(state, events);
+        GameState waiting = TriggeredAbilities.observe(state, this::project, fresh);
+        if (waiting.scheduled().paused() == null || waiting.scheduled().paused().reason() != Scheduled.PauseReason.SUBGAME) return new EngineResult(waiting, events);
+        return new EngineResult(Subgame.begin(waiting, openings, events), events);
     }
 }

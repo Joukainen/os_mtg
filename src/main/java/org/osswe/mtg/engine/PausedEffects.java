@@ -136,6 +136,9 @@ final class PausedEffects {
         return next == state ? state : afterSteps(next, events);
     }
 
+    /** Goes on with Shahrazad when the subgame is over. */
+    GameState afterSubgame(GameState state, List<EngineEvent> events) { return afterSteps(resume(state), events); }
+
     /** A permanent spell becomes a permanent. */
     private GameState enter(GameState state, List<EngineEvent> events) {
         StackObject spell = Effects.top(state);
@@ -214,7 +217,7 @@ final class PausedEffects {
                 List<UUID> targets = spells.triggerTargets(state, project.apply(state), state.scheduled().waiting().getFirst());
                 yield new PendingChoice(ChoiceKind.CHOOSE_TARGET, player, targets, 1, 1);
             }
-            case UNTAP -> throw new IllegalStateException("Answered by RulesSequencer");
+            case UNTAP, SUBGAME -> throw new IllegalStateException("Answered by RulesSequencer");
             case COPY_ARTIFACT -> new PendingChoice(ChoiceKind.COPY_ARTIFACT, player, copies(state, Effects.top(state).cardInstanceId()).orElse(List.of()), 0, 1);
             case CHOOSE_UPKEEP_TARGET -> new PendingChoice(ChoiceKind.CHOOSE_UPKEEP_TARGET, player,
                     TriggeredAbilities.upkeepTargets(state, project.apply(state)), 1, 1);
@@ -249,7 +252,7 @@ final class PausedEffects {
                 GameState entered = finishSpell(state, Zone.BATTLEFIELD, events);
                 yield asEnters(chosen.isEmpty() ? entered : copy(entered, top.cardInstanceId(), chosen.getFirst(), true), top, events);
             }
-            case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET -> throw new IllegalStateException("Nothing is resolving");
+            case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET, SUBGAME -> throw new IllegalStateException("Nothing is resolving");
             case BALANCE -> advance(pause(lose(state, player, paused.number(), chosen, events), PauseReason.BALANCE, player, paused.number() + 1), events);
             case ORB_GENTLEMAN -> {
                 PlayerId flipper = top.controllerId();
@@ -321,7 +324,7 @@ final class PausedEffects {
                 boolean done = round.total(player) >= (player.equals(round.flipper()) ? 21 : round.total(round.flipper()));
                 yield done ? stand(next, events) : next;
             }
-            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, ORB_HIT, COST, TRIGGER_TARGET, UNTAP -> state;
+            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, ORB_HIT, COST, TRIGGER_TARGET, UNTAP, SUBGAME -> state;
         };
     }
 

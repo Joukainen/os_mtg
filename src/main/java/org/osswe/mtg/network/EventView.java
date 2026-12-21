@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.osswe.mtg.engine.EngineEvent;
 import org.osswe.mtg.engine.EngineEvent.EventType;
+import org.osswe.mtg.engine.RulesSequencer;
 import org.osswe.mtg.game.*;
 
 import java.util.ArrayList;
@@ -43,13 +44,16 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
     /** The engine's events, followed by what changed on the table. A lost game comes last. */
     static List<EventView> ofGame(List<EngineEvent> events, GameState before, GameState after, PlayerId viewer) {
         List<EventView> result = new ArrayList<>();
+        // Shahrazad: the table is another one, so there is nothing to compare. The view shows everything on it.
+        if (RulesSequencer.subgames(before) != RulesSequencer.subgames(after)) return events.stream().map(event -> of(event, viewer)).toList();
         events.stream().filter(event -> event.type() != EventType.PLAYER_LOST).forEach(event -> result.add(event.type() != EventType.CARD_REVEALED ? hidden(of(event, viewer), before, after, viewer)
                 : shown("CARD_REVEALED", after, new PlayerId(event.playerId()), event.cardInstanceId())));
         after.players().forEach((id, player) -> {
             int change = player.lifeTotal() - before.players().get(id).lifeTotal();
             if (change != 0) result.add(new EventView("LIFE_CHANGED", id.value(), null, null, change, null, null, null));
         });
-        Set<PlayerId> shuffled = events.stream().filter(event -> event.type() == EventType.HAND_AND_GRAVEYARD_SHUFFLED)
+        Set<PlayerId> shuffled = events.stream().filter(event -> event.type() == EventType.HAND_AND_GRAVEYARD_SHUFFLED
+                        || event.type() == EventType.LIBRARY_SHUFFLED && RulesSequencer.isOpeningSubgame(before))
                 .map(event -> new PlayerId(event.playerId())).collect(Collectors.toSet());
         List<EventView> moves = new ArrayList<>();
         // Every card is shown going into the library and every card in hand coming out of it. Showing only the

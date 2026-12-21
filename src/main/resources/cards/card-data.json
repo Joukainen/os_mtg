@@ -678,6 +678,7 @@
   {"name": "Serendib Efreet", "oracleId": "dd520d83-297a-487f-b8f3-4997bbc056e0", "manaCost": "{2}{U}", "typeLine": "Creature — Efreet", "colors": ["U"], "power": "3", "toughness": "4"},
   {"name": "Serpent Generator", "oracleId": "0e3a11f4-c880-4932-bc7e-7aea8a9472bc", "manaCost": "{6}", "typeLine": "Artifact", "colors": []},
   {"name": "Serra Angel", "oracleId": "4b7ac066-e5c7-43e6-9e7e-2739b24a905d", "manaCost": "{3}{W}{W}", "typeLine": "Creature — Angel", "colors": ["W"], "power": "4", "toughness": "4"},
+  {"name": "Shahrazad", "oracleId": "fc04f621-338b-4d4c-bf57-5e5a00d990f0", "manaCost": "{W}{W}", "typeLine": "Sorcery", "colors": ["W"]},
   {"name": "Shanodin Dryads", "oracleId": "998484cc-fefc-4da5-9987-5d6e89599c34", "manaCost": "{G}", "typeLine": "Creature — Nymph Dryad", "colors": ["G"], "power": "1", "toughness": "1"},
   {"name": "Shapeshifter", "oracleId": "82a6d89d-9215-4540-b7d5-26cdd6afb05b", "manaCost": "{6}", "typeLine": "Artifact Creature — Shapeshifter", "colors": [], "power": "*", "toughness": "7-*"},
   {"name": "Shatter", "oracleId": "84d32e68-72b9-432d-a023-7bc6a26b8ad0", "manaCost": "{1}{R}", "typeLine": "Instant", "colors": ["R"]},

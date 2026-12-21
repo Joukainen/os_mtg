@@ -573,6 +573,43 @@ class NetworkGameTest {
         assertTrue(shown >= 5 && searchedForAnother > 0, shown + " and " + searchedForAnother);
     }
 
+    /** Whole games with a game inside the game. Conceding the inner game does not end the outer one. */
+    @Test
+    void aSubgameCanBePlayedAndConcededOverTheNetwork() {
+        Map<String, Integer> deck = Map.of("Plains", 24, "Shahrazad", 4, "Savannah Lions", 4, "White Knight", 4, "Mesa Pegasus", 4,
+                "Sol Ring", 4, "Mox Pearl", 4, "Black Lotus", 4, "Holy Strength", 4, "Swords to Plowshares", 4);
+        Set<String> events = new TreeSet<>();
+        int deepest = 0, conceded = 0, finished = 0;
+        for (int seed = 0; seed < 25 && (finished < 2 || conceded == 0 || deepest < 1); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            Map<String, Set<String>> hands = new HashMap<>(Map.of("anna", new HashSet<>(), "bo", new HashSet<>()));
+            follow(hands, events);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                int depth = view("anna").get("subgame").asInt();
+                assertEquals(depth, view("bo").get("subgame").asInt());
+                deepest = Math.max(deepest, depth);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                if (depth > 0 && random.nextInt(60) == 0) {
+                    received.values().forEach(List::clear);
+                    assertNull(send(player, "CONCEDE", null, null));
+                    conceded++;
+                    assertEquals(depth - 1, view("anna").get("subgame").asInt());
+                } else {
+                    accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                }
+                assertHandsAreSecret();
+                follow(hands, events);
+            }
+            if (deepest > 0) finished++;
+        }
+        assertTrue(deepest > 0 && conceded > 0 && events.containsAll(Set.of("SUBGAME_BEGAN", "SUBGAME_LOST", "SUBGAME_ENDED")), events.toString());
+    }
+
     @Test
     void theAbyssAsksTheActivePlayerOverTheNetwork() {
         Map<String, Integer> deck = new HashMap<>(Map.of("Swamp", 16, "Forest", 16, "The Abyss", 4, "Black Lotus", 4, "Mox Jet", 4));
@@ -694,6 +731,11 @@ class NetworkGameTest {
             for (JsonNode event : received.get(player).stream().map(message -> message.get("payload").get("events"))
                     .filter(Objects::nonNull).flatMap(events -> StreamSupport.stream(events.spliterator(), false)).toList()) {
                 types.add(event.get("type").asString());
+                // Shahrazad changes the whole table, so the client starts again from the view.
+                if (Set.of("SUBGAME_BEGAN", "SUBGAME_ENDED").contains(event.get("type").asString())) {
+                    hand.clear();
+                    hand.addAll(ids(view(player).get("hand")));
+                }
                 if (!event.get("type").asString().equals("CARD_MOVED") || !event.get("playerId").asString().equals(you)) continue;
                 String card = event.get("cardId").asString();
                 if (event.get("from").asString().equals("HAND")) assertTrue(hand.remove(card), "Moved from hand twice");
