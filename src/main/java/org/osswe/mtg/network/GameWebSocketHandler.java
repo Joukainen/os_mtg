@@ -1,15 +1,23 @@
 package org.osswe.mtg.network;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+
 @Component
 public class GameWebSocketHandler extends TextWebSocketHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(GameWebSocketHandler.class);
+
     private final JsonMapper jsonMapper;
     private final GameCommandDispatcher dispatcher;
     private final PlayerConnections connections;
@@ -27,10 +35,38 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         connections.open(session.getPrincipal().getName(), session);
+        connectionChanged(session);
+    }
+
+    /** The other player is told whether this one is there. */
+    private void connectionChanged(WebSocketSession session) {
+        if (session.getPrincipal() == null) return;
+        String player = session.getPrincipal().getName();
+        dispatcher.connectionChanged(player, () -> connections.isConnected(player), connections::sendToPlayer);
     }
 
     @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) { connections.close(session); }
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        connections.close(session);
+        connectionChanged(session);
+    }
+
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) { connections.heardFrom(session); }
+
+    /** Finds connections that were lost without being closed, for example when a computer goes to sleep. It also keeps a proxy from closing quiet ones. */
+    @Scheduled(fixedDelay = 20_000)
+    void checkConnections() {
+        for (WebSocketSession silent : connections.pingAll()) {
+            connections.close(silent);
+            connectionChanged(silent);
+            try {
+                silent.close(CloseStatus.SESSION_NOT_RELIABLE);
+            } catch (IOException | RuntimeException alreadyGone) {
+                LOG.debug("Could not close connection {}", silent.getId(), alreadyGone);
+            }
+        }
+    }
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {

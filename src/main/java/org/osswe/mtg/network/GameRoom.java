@@ -9,9 +9,13 @@ import org.osswe.mtg.engine.GameOpening.DecisionKind;
 import org.osswe.mtg.engine.SpellEngine.CastRequest;
 import org.osswe.mtg.game.*;
 import org.osswe.mtg.network.GameView.*;
+import org.osswe.mtg.network.SavedGame.PassingTurn;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
 
@@ -20,6 +24,8 @@ import java.util.random.RandomGenerator;
  * only what they may see. All methods are safe to call from several threads.
  */
 final class GameRoom {
+    private static final Logger LOG = LoggerFactory.getLogger(GameRoom.class);
+
     /** What one player receives after a change. */
     record Update(GameView view, List<EventView> events) {}
 
@@ -39,16 +45,17 @@ final class GameRoom {
     private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
     private final List<EngineEvent> firstDeal;
     private final Set<UUID> losers = new HashSet<>();
+    private final GameClock clock;
+    private final GameStore store;
+    /** What the players receive when the current command is finished and saved. */
+    private final List<Map.Entry<String, Update>> outbox = new ArrayList<>();
     /** Null once both players have kept their hands. */
     private GameOpening opening;
     private GameState state;
     /** True while the server is about to act for the player it would otherwise wait for. */
     private boolean movingOn;
 
-    /** A player passes for the rest of this turn; {@code responses} is true if they still want to respond to the opponent. */
-    private record PassingTurn(int turn, boolean responses) {}
-
-    GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, RandomGenerator random) {
+    GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, RandomGenerator random, GameClock clock, GameStore store) {
         if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
         this.gameId = gameId;
         PlayerId first = PlayerId.create(), second = PlayerId.create();
@@ -63,9 +70,35 @@ final class GameRoom {
                 setup.flipCoin(first, second));
         firstDeal = opening.events();
         state = opening.table();
+        this.clock = clock;
+        this.store = store;
+        clock.waitFor(deciding());
+    }
+
+    /** Goes on with a game that was being played when the server stopped. Nobody loses time while it is stopped. */
+    GameRoom(SavedGame saved, RandomGenerator random, GameClock clock, GameStore store) {
+        gameId = saved.gameId();
+        saved.seats().forEach(seat -> seats.put(seat.name(), seat.id()));
+        automation.putAll(saved.automation());
+        passingTurn.putAll(saved.passingTurn());
+        losers.addAll(saved.losers());
+        setup = new GameSetup(random);
+        sequencer = new RulesSequencer(random);
+        choices = new LegalChoices(sequencer);
+        autoPass = new AutoPass(choices);
+        opening = saved.opening();
+        firstDeal = List.of();
+        state = saved.state();
+        this.clock = clock;
+        this.store = store;
+        clock.restore(saved.usedMillis());
+        clock.waitFor(deciding());
     }
 
     UUID gameId() { return gameId; }
+
+    /** The names of the players. */
+    Set<String> players() { return seats.keySet(); }
 
     synchronized boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
 
@@ -73,19 +106,35 @@ final class GameRoom {
 
     /** Sends the first hands. Like every change, it is published while the room is locked, so updates keep their order. */
     synchronized void begin(BiConsumer<String, Update> publish) {
+        save();
         seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
     }
 
     /** Changes when the server passes for a player. It takes effect the next time they receive priority. */
     synchronized void automate(String player, Automation settings, java.util.function.Consumer<GameView> publish) {
         automation.put(seats.get(player), settings);
+        save();
         publish.accept(view(player));
+    }
+
+    /** Remembers whether the player has a connection. The opponent is told, but nothing in the game changes. */
+    synchronized void connected(String player, BooleanSupplier connected, BiConsumer<String, ClockView> publish) {
+        PlayerId id = seats.get(player);
+        // Asked here, since several connections of a player can change at the same time.
+        boolean now = connected.getAsBoolean();
+        if (clock.isConnected(id) == now) return;
+        clock.connected(id, now);
+        if (!isFinished()) seats.forEach((name, other) -> { if (!other.equals(id)) publish.accept(name, clockView(other)); });
     }
 
     synchronized void decide(String player, long expectedRevision, PlayerDecision decision, BiConsumer<String, Update> publish) {
         PlayerId actor = seats.get(player);
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         if (expectedRevision != state.revision()) throw new StaleRevision();
+        saveAndPublish(publish, () -> carryOut(actor, decision));
+    }
+
+    private void carryOut(PlayerId actor, PlayerDecision decision) {
         GameState before = state;
         if (opening == null) {
             EngineResult result = decideGame(actor, decision);
@@ -96,7 +145,7 @@ final class GameRoom {
                 case CHOOSE, BLOCK, ASSIGN_DAMAGE -> { }
                 default -> passingTurn.remove(actor);
             }
-            finish(before, List.of(), result, publish);
+            finish(before, List.of(), result);
             return;
         }
         GameOpening next = decideOpening(actor, decision);
@@ -104,26 +153,64 @@ final class GameRoom {
             EngineResult started = sequencer.start(setup.finish(next));
             opening = null;
             // The opening events already describe cards put back by this decision.
-            finish(next.table(), next.events(), started, publish);
+            finish(next.table(), next.events(), started);
         } else {
             opening = next;
             state = next.table();
-            seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(next.events(), before, id))));
+            clock.waitFor(deciding());
+            seats.forEach((name, id) -> outbox.add(Map.entry(name, new Update(viewOf(id), EventView.ofOpening(next.events(), before, id)))));
         }
     }
 
     /** Gives up the game at any time, also when the game waits for the opponent (CR 104.3a). In a subgame, only that one is lost. */
     synchronized void concede(String player, BiConsumer<String, Update> publish) {
         if (isFinished()) throw new GameRuleViolation("The game is finished");
-        GameState now = state;
-        opening = null;
-        finish(now, List.of(), sequencer.concede(now, seats.get(player)), publish);
+        saveAndPublish(publish, () -> lose(seats.get(player)));
     }
 
-    /** Stores and publishes the result of a command, and then of every step the server takes for the players. */
-    private void finish(GameState before, List<EngineEvent> openingEvents, EngineResult result, BiConsumer<String, Update> publish) {
-        apply(before, openingEvents, result, publish);
-        while (movingOn) apply(state, List.of(), moveOn(), publish);
+    private void lose(PlayerId player) {
+        GameState now = state;
+        opening = null;
+        finish(now, List.of(), sequencer.concede(now, player));
+    }
+
+    /** Wins the whole game, with all subgames, because the opponent has used too much time. */
+    synchronized void claimWin(String player, BiConsumer<String, Update> publish) {
+        if (isFinished()) throw new GameRuleViolation("The game is finished");
+        PlayerId slow = deciding();
+        if (slow == null || slow.equals(seats.get(player)) || !clock.untilClaim().isZero()) {
+            throw new GameRuleViolation("Your opponent still has time");
+        }
+        saveAndPublish(publish, () -> { while (!isFinished()) lose(slow); });
+    }
+
+    /** Players only see what has been saved, so a restart never takes back something they have seen. A refused command changes nothing. */
+    private void saveAndPublish(BiConsumer<String, Update> publish, Runnable command) {
+        try {
+            command.run();
+        } finally {
+            List<Map.Entry<String, Update>> updates = List.copyOf(outbox);
+            outbox.clear();
+            if (!updates.isEmpty()) save();
+            updates.forEach(update -> publish.accept(update.getKey(), update.getValue()));
+        }
+    }
+
+    /** The game goes on even if it cannot be saved. */
+    private void save() {
+        try {
+            if (isFinished()) store.delete(gameId);
+            else store.save(gameId, new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
+                    opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.usedMillis()).toJson());
+        } catch (RuntimeException failure) {
+            LOG.error("Game {} could not be saved", gameId, failure);
+        }
+    }
+
+    /** Keeps the result of a command, and then of every step the server takes for the players. */
+    private void finish(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
+        apply(before, openingEvents, result);
+        while (movingOn) apply(state, List.of(), moveOn());
     }
 
     private EngineResult moveOn() {
@@ -146,16 +233,17 @@ final class GameRoom {
         return !settings.fullControl() && autoPass.passes(state, player, settings.stops());
     }
 
-    private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result, BiConsumer<String, Update> publish) {
+    private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
         if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
         state = result.state();
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
         if (RulesSequencer.subgames(before) != RulesSequencer.subgames(state)) passingTurn.clear();
         movingOn = shouldMoveOn();
+        clock.waitFor(movingOn ? null : deciding());
         seats.forEach((name, id) -> {
             List<EventView> events = new ArrayList<>(EventView.ofOpening(openingEvents, null, id));
             events.addAll(EventView.ofGame(result.events(), before, state, id));
-            publish.accept(name, new Update(viewOf(id), events));
+            outbox.add(Map.entry(name, new Update(viewOf(id), events)));
         });
     }
 
@@ -254,7 +342,15 @@ final class GameRoom {
                 deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived, viewer), player(opponent, derived, viewer)),
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
-                viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state));
+                viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
+                finished ? null : clockView(viewer));
+    }
+
+    private ClockView clockView(PlayerId viewer) {
+        PlayerId opponent = seats.values().stream().filter(id -> !id.equals(viewer)).findFirst().orElseThrow();
+        java.time.Duration claim = clock.untilClaim();
+        return new ClockView(clock.left(viewer).toSeconds(), clock.left(opponent).toSeconds(), clock.isConnected(opponent),
+                claim == null ? null : claim.plusMillis(999).toSeconds());
     }
 
     /** The player the game waits for, or null when it is finished. */

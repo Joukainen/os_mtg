@@ -1,0 +1,4 @@
+# Example for docs/ONLINE.md. Set OS_SWE_DOMAIN to the address of the server, for example arena.example.org.
+{$OS_SWE_DOMAIN} {
+	reverse_proxy 127.0.0.1:8080
+}

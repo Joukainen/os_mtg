@@ -8,6 +8,7 @@ const state = {
   selected: new Set(),
   pendingAction: null,
   reconnectTimer: null,
+  clock: null,
   manuallyClosed: false
 };
 
@@ -67,6 +68,7 @@ function connect() {
     if (event.code === 1008) { location.href = "/login"; return; }
     setStatus("Connection lost · reconnecting…", "offline");
     enableLobby(false);
+    goToLoginIfNeeded();
     if (!state.manuallyClosed) {
       clearTimeout(state.reconnectTimer);
       state.reconnectTimer = setTimeout(connect, 1200);
@@ -75,8 +77,20 @@ function connect() {
   socket.addEventListener("error", () => setStatus("WebSocket error · check login and server", "offline"));
 }
 
+/** A restart of the server ends all logins. The game itself goes on after logging in again. */
+async function goToLoginIfNeeded() {
+  try {
+    const { name } = await (await fetch("/api/account", { cache: "no-store" })).json();
+    if (name === null) location.href = "/login";
+  } catch { /* The server is not running yet. */ }
+}
+
 function handleMessage(message) {
   if (message.type === "PONG") return;
+  if (message.type === "CLOCK") {
+    if (message.gameId === state.gameId) setClock(message.payload);
+    return;
+  }
   if (message.type === "ERROR") {
     showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
     if (message.code === "STALE_REVISION") send("SYNC");
@@ -317,6 +331,7 @@ function renderGame(view, events = [], previous = null) {
   renderShown(view);
   renderDecision(view.decision, view);
   renderFullControl(view.automation.fullControl);
+  setClock(view.clock);
   $("new-game-button").hidden = view.phase !== "FINISHED";
   $("concede-button").hidden = view.phase === "FINISHED";
   $("winner-banner").hidden = view.phase !== "FINISHED";
@@ -328,6 +343,28 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) {
     if (!liveIds.has(id) && !element.isConnected) state.cards.delete(id);
   }
+}
+
+function setClock(clock) {
+  state.clock = clock && { ...clock, receivedAt: performance.now() };
+  renderClock();
+}
+
+/** Counts down from what the server sent last. The server alone decides whether a claim is accepted. */
+function renderClock() {
+  const { clock, view } = state;
+  $("claim-button").hidden = true;
+  $("clock").textContent = "";
+  if (!clock || !view) return;
+  const passed = Math.floor((performance.now() - clock.receivedAt) / 1000);
+  const yours = view.waitingFor === view.you, theirs = Boolean(view.waitingFor) && !yours;
+  const time = seconds => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, "0")}`;
+  const claimIn = clock.claimIn === null ? null : Math.max(0, clock.claimIn - passed);
+  const parts = [`You ${time(clock.yourTime - (yours ? passed : 0))}`, `Opponent ${time(clock.opponentsTime - (theirs ? passed : 0))}`];
+  if (!clock.opponentConnected) parts.push(theirs && claimIn ? `Opponent is offline, you can claim the win in ${time(claimIn)}` : "Opponent is offline");
+  if (yours && claimIn !== null && claimIn <= 120) parts.push(claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now");
+  $("clock").textContent = parts.join(" · ");
+  $("claim-button").hidden = !theirs || claimIn !== 0;
 }
 
 function renderFullControl(enabled) {
@@ -904,6 +941,10 @@ async function initialize() {
   $("concede-button").addEventListener("click", () => {
     if (state.gameId && confirm(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : "Concede this game?")) send("CONCEDE", { gameId: state.gameId });
   });
+  $("claim-button").addEventListener("click", () => {
+    if (state.gameId && confirm("Your opponent has used too much time. Claim the win and end the whole game?")) send("CLAIM_WIN", { gameId: state.gameId });
+  });
+  setInterval(renderClock, 1000);
   $("copy-code").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(state.gameId || ""); $("copy-code").textContent = "Copied"; }
     catch { showError("Could not access clipboard. Select and copy the game code manually."); }

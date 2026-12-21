@@ -1,0 +1,15 @@
+# For a server that is reached over the internet, behind a proxy on the same computer that handles HTTPS. See docs/ONLINE.md.
+server:
+  # Only the proxy can reach the server, so nobody can play or log in without encryption.
+  address: ${OS_SWE_ADDRESS:127.0.0.1}
+  # Uses the player's own address from the proxy. Otherwise all players would share the limits on login attempts.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+os-swe:
+  websocket:
+    # Without a default, the server does not start until this is set, for example to https://arena.example.org.
+    allowed-origins: ${OS_SWE_ALLOWED_ORIGINS}

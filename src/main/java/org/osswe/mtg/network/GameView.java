@@ -27,11 +27,23 @@ import java.util.UUID;
  * @param blackjack  the latest flip of Chaos Orb or Falling Star of this turn; null if there was none
  * @param automation your own settings for automatic passing
  * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
+ * @param clock      how much time is left; null when the game is finished
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation, int subgame) {
+                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock) {
+
+    /**
+     * Also the payload of {@code CLOCK}. All numbers are seconds when the message was sent.
+     *
+     * @param yourTime          how long you may still think in this game
+     * @param opponentsTime     how long the opponent may still think
+     * @param opponentConnected whether the opponent has a connection to the server
+     * @param claimIn           when the player in {@code waitingFor} has used too much time for this decision, so that the other one
+     *                          may send {@code CLAIM_WIN}; null while the server moves on by itself
+     */
+    public record ClockView(long yourTime, long opponentsTime, boolean opponentConnected, Long claimIn) {}
 
     /** @param fullControl true to be asked every time you have priority */
     public record Automation(PlayerStopPreferences stops, boolean fullControl) {

@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
@@ -11,6 +12,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSocket
+@EnableScheduling
 public class GameWebSocketConfiguration implements WebSocketConfigurer {
     private final GameWebSocketHandler handler;
     private final List<String> allowedOrigins;
