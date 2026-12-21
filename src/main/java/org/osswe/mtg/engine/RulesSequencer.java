@@ -12,22 +12,27 @@ import java.util.function.Function;
  * {@link #pendingChoice} names a required choice, or the game is over. Pending choices are derived
  * from the state itself, so a saved state can always be resumed.
  *
- * <p>Spells are limited to what {@link SpellEngine} supports. Declaring attackers is not supported yet: the
- * declare attackers step therefore always proceeds as if no attackers were declared (CR 508.8).
+ * <p>Spells are limited to what {@link SpellEngine} supports, and combat to what {@link CombatEngine} supports.
  */
 public final class RulesSequencer {
     public static final int MAXIMUM_HAND_SIZE = 7;
 
-    public enum ChoiceKind { UNTAP_ONE_LAND, DISCARD_TO_HAND_SIZE, LEGEND_RULE }
+    public enum ChoiceKind { UNTAP_ONE_LAND, DISCARD_TO_HAND_SIZE, LEGEND_RULE,
+        DECLARE_ATTACKERS, DECLARE_BLOCKERS, ASSIGN_COMBAT_DAMAGE }
 
-    /** A choice the player must make before the game continues: pick {@code count} of {@code options}. */
-    public record PendingChoice(ChoiceKind kind, PlayerId playerId, List<UUID> options, int count) {
+    /**
+     * A choice the player must make before the game continues: pick {@code minimum} to {@code maximum} of the
+     * options with {@link #choose}. Two kinds need more detail and have their own command: blockers use
+     * {@link #declareBlockers}, and dividing damage among several recipients uses {@link #assignCombatDamage}.
+     */
+    public record PendingChoice(ChoiceKind kind, PlayerId playerId, List<UUID> options, int minimum, int maximum) {
         public PendingChoice { options = List.copyOf(options); }
     }
 
     private final GameEngine actions = new GameEngine();
     private final ArtifactRulesEngine artifacts = new ArtifactRulesEngine();
     private final SpellEngine spells = new SpellEngine();
+    private final CombatEngine combat = new CombatEngine();
     private final PriorityRulesEngine priority = new PriorityRulesEngine();
     private final ContinuousEffectEngine layers = new ContinuousEffectEngine();
     private final StateBasedActionEngine sbas = new StateBasedActionEngine();
@@ -96,30 +101,64 @@ public final class RulesSequencer {
         if (state.step() == GameStep.UNTAP) {
             List<UUID> lands = artifacts.tappedLands(state, active);
             return artifacts.winterOrbRestricts(state) && lands.size() > 1
-                    ? Optional.of(new PendingChoice(ChoiceKind.UNTAP_ONE_LAND, active, lands, 1))
+                    ? Optional.of(new PendingChoice(ChoiceKind.UNTAP_ONE_LAND, active, lands, 1, 1))
                     : Optional.empty();
         }
         List<UUID> hand = state.players().get(active).hand();
         if (state.step() == GameStep.CLEANUP && hand.size() > MAXIMUM_HAND_SIZE) {
             return Optional.of(new PendingChoice(ChoiceKind.DISCARD_TO_HAND_SIZE, active, hand,
-                    hand.size() - MAXIMUM_HAND_SIZE));
+                    hand.size() - MAXIMUM_HAND_SIZE, hand.size() - MAXIMUM_HAND_SIZE));
+        }
+        if (state.step() == GameStep.DECLARE_ATTACKERS && state.combat() == null) {
+            List<UUID> attackers = combat.possibleAttackers(state, project(state));
+            return Optional.of(new PendingChoice(ChoiceKind.DECLARE_ATTACKERS, active, attackers, 0, attackers.size()));
+        }
+        if (state.step() == GameStep.DECLARE_BLOCKERS && !state.combat().blockersDeclared()) {
+            List<UUID> blockers = combat.possibleBlockers(state, project(state));
+            return Optional.of(new PendingChoice(ChoiceKind.DECLARE_BLOCKERS, opponentOf(state, active), blockers, 0, blockers.size()));
+        }
+        if (state.step() == GameStep.COMBAT_DAMAGE && !state.combat().damageDealt()) {
+            List<UUID> attackers = combat.attackersNeedingDivision(state, project(state));
+            return Optional.of(new PendingChoice(ChoiceKind.ASSIGN_COMBAT_DAMAGE, active, attackers, attackers.size(), attackers.size()));
         }
         // The active player chooses first when both players have a legend-rule choice (CR 101.4).
         return legendChoices(state).stream()
                 .min(Comparator.comparing((StateBasedAction.LegendRuleChoiceRequired c) -> !c.controllerId().equals(active))
                         .thenComparing(StateBasedAction.LegendRuleChoiceRequired::name))
                 .map(c -> new PendingChoice(ChoiceKind.LEGEND_RULE, c.controllerId(),
-                        c.permanents().stream().map(CardObjectReference::instanceId).toList(), 1));
+                        c.permanents().stream().map(CardObjectReference::instanceId).toList(), 1, 1));
     }
 
-    /** Answers the pending choice: the land to untap, the cards to discard, or the legend to keep. */
+    /** Declares blockers as a map from each blocking creature to the attacker it blocks; empty for no blocks. */
+    public EngineResult declareBlockers(GameState state, PlayerId actor, Map<UUID, UUID> attackerByBlocker) {
+        requireChoice(state, actor, ChoiceKind.DECLARE_BLOCKERS);
+        return afterCombatAction(combat.declareBlockers(state, project(state), attackerByBlocker));
+    }
+
+    /** Divides the damage of each attacker listed in the pending choice, as a map from recipient to amount. */
+    public EngineResult assignCombatDamage(GameState state, PlayerId actor, Map<UUID, Map<UUID, Integer>> divisions) {
+        requireChoice(state, actor, ChoiceKind.ASSIGN_COMBAT_DAMAGE);
+        return afterCombatAction(combat.dealDamage(state, project(state), divisions));
+    }
+
+    private void requireChoice(GameState state, PlayerId actor, ChoiceKind kind) {
+        PendingChoice choice = pendingChoice(state).orElseThrow(() -> new GameRuleViolation("No choice is pending"));
+        if (choice.kind() != kind) throw new GameRuleViolation("The pending choice is " + choice.kind());
+        if (!choice.playerId().equals(actor)) throw new GameRuleViolation("Another player must make this choice");
+    }
+
+    private EngineResult afterCombatAction(EngineResult action) {
+        return afterAction(action, action.state().activePlayerId());
+    }
+
+    /** Answers a pending choice: the land to untap, cards to discard, legend to keep, or creatures to attack with. */
     public EngineResult choose(GameState state, PlayerId actor, List<UUID> chosen) {
         PendingChoice choice = pendingChoice(state)
                 .orElseThrow(() -> new GameRuleViolation("No choice is pending"));
-        if (!choice.playerId().equals(actor)) throw new GameRuleViolation("Another player must make this choice");
-        if (chosen == null || chosen.size() != choice.count() || new HashSet<>(chosen).size() != chosen.size()
+        requireChoice(state, actor, choice.kind());
+        if (chosen == null || chosen.size() < choice.minimum() || chosen.size() > choice.maximum() || new HashSet<>(chosen).size() != chosen.size()
                 || !choice.options().containsAll(chosen)) {
-            throw new GameRuleViolation("Choose exactly " + choice.count() + " of the listed objects");
+            throw new GameRuleViolation("Choose " + choice.minimum() + " to " + choice.maximum() + " of the listed objects");
         }
         List<EngineEvent> events = new ArrayList<>();
         GameState next = switch (choice.kind()) {
@@ -128,8 +167,16 @@ public final class RulesSequencer {
             case DISCARD_TO_HAND_SIZE -> finishCleanup(discard(state, actor, chosen, events), events);
             case LEGEND_RULE -> givePriority(keepLegend(state, choice, chosen.getFirst()),
                     state.activePlayerId(), List.of(), Set.of(), events);
+            case DECLARE_ATTACKERS -> continueWith(combat.declareAttackers(state, project(state), chosen), events);
+            case DECLARE_BLOCKERS, ASSIGN_COMBAT_DAMAGE ->
+                    throw new GameRuleViolation("This choice needs its own command: " + choice.kind());
         };
         return result(next, events);
+    }
+
+    private GameState continueWith(EngineResult action, List<EngineEvent> events) {
+        events.addAll(action.events());
+        return givePriority(action.state(), action.state().activePlayerId(), List.of(), Set.of(), events);
     }
 
     private EngineResult afterAction(EngineResult action, PlayerId actor) {
@@ -157,6 +204,22 @@ public final class RulesSequencer {
                 events.addAll(draw.events());
                 return givePriority(draw.state(), active, triggers, failedDraws(draw), events);
             }
+            // Combat choices with only one possible answer are made automatically.
+            case DECLARE_ATTACKERS -> {
+                return combat.possibleAttackers(state, project(state)).isEmpty()
+                        ? continueWith(combat.declareAttackers(state, project(state), List.of()), events) : state;
+            }
+            case DECLARE_BLOCKERS -> {
+                GameState fighting = combat.removeFromCombat(state, project(state));
+                return combat.possibleBlockers(fighting, project(fighting)).isEmpty()
+                        ? continueWith(combat.declareBlockers(fighting, project(fighting), Map.of()), events) : fighting;
+            }
+            case COMBAT_DAMAGE -> {
+                GameState fighting = combat.removeFromCombat(state, project(state));
+                GameState begun = combat.beginDamageStep(fighting, project(fighting));
+                return combat.attackersNeedingDivision(begun, project(begun)).isEmpty()
+                        ? continueWith(combat.dealDamage(begun, project(begun), Map.of()), events) : begun;
+            }
             case CLEANUP -> {
                 return pendingChoice(state).isPresent() ? state : finishCleanup(state, events);
             }
@@ -170,6 +233,7 @@ public final class RulesSequencer {
         GameState ended = emptyManaPools(state);
         // After a cleanup step in which players had priority, another cleanup step begins (CR 514.3a).
         if (state.step() == GameStep.CLEANUP) return beginStep(ended, GameStep.CLEANUP, events);
+        if (state.step() == GameStep.END_COMBAT) ended = ended.withCombat(null);
         return beginStep(ended, stepAfter(state), events);
     }
 
@@ -177,7 +241,11 @@ public final class RulesSequencer {
         // CR 103.8a: the player who plays first skips the draw step of their first turn.
         if (state.step() == GameStep.UPKEEP && state.turnNumber() == 1) return GameStep.PRECOMBAT_MAIN;
         // CR 508.8: with no attackers, the declare blockers and combat damage steps are skipped.
-        if (state.step() == GameStep.DECLARE_ATTACKERS) return GameStep.END_COMBAT;
+        if (state.step() == GameStep.DECLARE_ATTACKERS && !state.combat().attackDeclared()) return GameStep.END_COMBAT;
+        // CR 510.4: first strike adds a second combat damage step.
+        if (state.step() == GameStep.COMBAT_DAMAGE && state.combat().damageStep() == CombatState.DamageStep.FIRST_STRIKE) {
+            return GameStep.COMBAT_DAMAGE;
+        }
         return GameStep.values()[state.step().ordinal() + 1];
     }
 

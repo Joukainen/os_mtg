@@ -16,7 +16,7 @@ public record GameState(
         GameStep step, GameStatus status, Map<PlayerId, PlayerState> players,
         Map<UUID, CardDefinition> cardDefinitions, Map<UUID, CardInstance> cardInstances,
         List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn,
-        Map<PlayerId, Long> turnStartRevisions) {
+        Map<PlayerId, Long> turnStartRevisions, CombatState combat) {
 
     public GameState {
         Objects.requireNonNull(gameId, "gameId is required");
@@ -62,7 +62,7 @@ public record GameState(
                      Map<UUID, CardDefinition> cardDefinitions, Map<UUID, CardInstance> cardInstances,
                      List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn) {
         this(gameId, revision, turnNumber, activePlayerId, step, status, players,
-                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, Map.of());
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, Map.of(), null);
     }
 
     /** Convenience constructor for a newly created game before the normal draw. */
@@ -78,7 +78,7 @@ public record GameState(
                           List<StackObject> newStack, GameStep newStep, PriorityState newPriority) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, newStep,
                 status, newPlayers, cardDefinitions, newCardInstances, newStack, newPriority,
-                normalDrawPerformedThisTurn, turnStartRevisions);
+                normalDrawPerformedThisTurn, turnStartRevisions, combat);
     }
 
     /** Records the normal draw action, including an unsuccessful attempt with an empty library. */
@@ -86,13 +86,13 @@ public record GameState(
                                      Map<UUID, CardInstance> newCardInstances) {
         if (normalDrawPerformedThisTurn) throw new IllegalStateException("The normal draw was already performed this turn");
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status,
-                newPlayers, cardDefinitions, newCardInstances, stack, priority, true, turnStartRevisions);
+                newPlayers, cardDefinitions, newCardInstances, stack, priority, true, turnStartRevisions, combat);
     }
 
     /** Begins the given player's turn in the untap step and resets per-turn bookkeeping. */
     public GameState startNextTurn(PlayerId nextActivePlayer, Map<PlayerId, PlayerState> newPlayers) {
         return new GameState(gameId, revision + 1, turnNumber + 1, nextActivePlayer, GameStep.UNTAP, status,
-                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false, turnStartRevisions)
+                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false, turnStartRevisions, null)
                 .recordTurnStart();
     }
 
@@ -101,7 +101,13 @@ public record GameState(
         Map<PlayerId, Long> starts = new HashMap<>(turnStartRevisions);
         starts.put(activePlayerId, revision);
         return new GameState(gameId, revision, turnNumber, activePlayerId, step, status, players,
-                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, starts);
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, starts, combat);
+    }
+
+    /** Replaces the combat information; null outside combat. */
+    public GameState withCombat(CombatState newCombat) {
+        return new GameState(gameId, revision, turnNumber, activePlayerId, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, newCombat);
     }
 
     /** True if the permanent has been on the battlefield since its controller's most recent turn began. */

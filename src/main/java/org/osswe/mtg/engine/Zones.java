@@ -33,7 +33,13 @@ final class Zones {
                     reindex(p.exile(), cardId, receives && destination == Zone.EXILE),
                     p.landPlaysThisTurn()));
         }
-        return state.next(players, cards, newStack, state.step(), state.priority());
+        return state.next(players, cards, rememberSource(newStack, card), state.step(), state.priority());
+    }
+
+    /** Last known information is the source's state right before it leaves its zone (CR 113.7a, 608.2h). */
+    private static List<StackObject> rememberSource(List<StackObject> stack, CardInstance leaving) {
+        return stack.stream().map(object -> object.source() == null || !leaving.matches(object.source().object()) ? object
+                : object.withSource(new StackObject.SourceSnapshot(leaving.objectReference(), leaving.tapped()))).toList();
     }
 
     private static List<UUID> reindex(List<UUID> zone, UUID cardId, boolean add) {

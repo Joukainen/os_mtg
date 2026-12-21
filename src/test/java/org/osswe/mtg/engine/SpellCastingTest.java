@@ -291,7 +291,7 @@ class SpellCastingTest {
             }
         }
         for (EventType type : List.of(EventType.SPELL_CAST, EventType.SPELL_RESOLVED, EventType.SPELL_COUNTERED,
-                EventType.PLAYER_LOST)) {
+                EventType.ATTACKER_DECLARED, EventType.BLOCKER_DECLARED, EventType.COMBAT_DAMAGE_DEALT, EventType.PLAYER_LOST)) {
             assertTrue(seen.getOrDefault(type, 0) > 0, "Never exercised: " + type);
         }
     }
@@ -302,7 +302,11 @@ class SpellCastingTest {
             switch (random.nextInt(9)) {
                 case 0 -> bolt(table, p, zone);
                 case 1 -> table.card(p, zone, "Counterspell", "{U}", "Instant", "Counter target spell.", "U", null, null, "spell:counter::spell");
-                case 2 -> table.card(p, zone, "Bear", "{1}{G}", "Creature — Bear", "", "G", 2, 2);
+                case 2 -> {
+                    List<String> keywords = List.of("flying", "reach", "first_strike", "trample", "vigilance", "haste", "defender");
+                    table.card(p, zone, "Bear", "{1}{G}", "Creature - Bear", "", "G", 2, 2,
+                            keywords.get(random.nextInt(keywords.size())), keywords.get(random.nextInt(6)));
+                }
                 case 3 -> table.card(p, zone, "Unsummon", "{U}", "Instant", "Return target creature to its owner's hand.", "U", null, null, "spell:return_to_hand::creature");
                 case 4 -> table.card(p, zone, "Weakness", "{B}", "Enchantment — Aura", "Enchant creature\nEnchanted creature gets -2/-1.", "B", null, null, "enchanted_pt:-2/-1");
                 case 5 -> table.card(p, zone, "Legend", "{1}", "Legendary Creature — Human", "", "", 1, 1);
@@ -314,9 +318,15 @@ class SpellCastingTest {
     private EngineResult randomCommand(GameState state, Random random) {
         var choice = sequencer.pendingChoice(state);
         if (choice.isPresent()) {
+            PlayerId chooser = choice.get().playerId();
             List<UUID> options = new ArrayList<>(choice.get().options());
             Collections.shuffle(options, random);
-            return sequencer.choose(state, choice.get().playerId(), options.subList(0, choice.get().count()));
+            return switch (choice.get().kind()) {
+                case DECLARE_BLOCKERS -> randomBlocks(state, chooser, options, random);
+                case ASSIGN_COMBAT_DAMAGE -> sequencer.assignCombatDamage(state, chooser, randomDivisions(state, options, random));
+                default -> sequencer.choose(state, chooser, options.subList(0,
+                        random.nextInt(choice.get().minimum(), choice.get().maximum() + 1)));
+            };
         }
         PlayerId actor = holder(state);
         PlayerState player = state.players().get(actor);
@@ -342,6 +352,31 @@ class SpellCastingTest {
             }
         }
         return sequencer.pass(state, actor);
+    }
+
+    private EngineResult randomBlocks(GameState state, PlayerId chooser, List<UUID> blockers, Random random) {
+        List<CardObjectReference> attackers = state.combat().attackers();
+        Map<UUID, UUID> blocks = new HashMap<>();
+        for (UUID blocker : blockers) {
+            if (random.nextBoolean()) blocks.put(blocker, attackers.get(random.nextInt(attackers.size())).instanceId());
+        }
+        try {
+            return sequencer.declareBlockers(state, chooser, blocks);
+        } catch (GameRuleViolation illegal) {
+            return sequencer.declareBlockers(state, chooser, Map.of());
+        }
+    }
+
+    /** Puts all damage on one blocker, which is always a legal division. */
+    private static Map<UUID, Map<UUID, Integer>> randomDivisions(GameState state, List<UUID> attackers, Random random) {
+        DerivedGameState derived = new ContinuousEffectEngine().project(state, StaticEffects.collect(state));
+        Map<UUID, Map<UUID, Integer>> divisions = new HashMap<>();
+        for (UUID attacker : attackers) {
+            List<CardObjectReference> blockers = state.combat().blockersOf(state.cardInstances().get(attacker).objectReference());
+            divisions.put(attacker, Map.of(blockers.get(random.nextInt(blockers.size())).instanceId(),
+                    derived.characteristics(attacker).power()));
+        }
+        return divisions;
     }
 
     private static UUID randomTarget(GameState state, String name, Random random) {
@@ -388,7 +423,7 @@ class SpellCastingTest {
 
     private GameState passBoth(GameState state) {
         GameState first = sequencer.pass(state, holder(state)).state();
-        return sequencer.pass(first, holder(first)).state();
+        return TestTable.declineToAttack(sequencer, sequencer.pass(first, holder(first)).state());
     }
 
     private static PlayerId holder(GameState state) {
