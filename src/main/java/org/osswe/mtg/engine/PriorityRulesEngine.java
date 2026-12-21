@@ -74,8 +74,8 @@ public final class PriorityRulesEngine {
     }
 
     /**
-     * A successful non-mana spell cast or activated ability resets pass history and
-     * gives the opponent priority. The caller must supply the already-updated stack.
+     * After a player casts a spell or activates a non-mana ability, that same player
+     * receives priority again (CR 117.3c). The caller supplies the already-updated stack.
      */
     public GameState afterStackAction(GameState state, PlayerId actor) {
         Objects.requireNonNull(state, "state is required");
@@ -85,12 +85,8 @@ public final class PriorityRulesEngine {
         if (!holder.equals(actor)) {
             throw new GameRuleViolation("Only the player with priority may take a stack action");
         }
-        PlayerId opponent = state.players().keySet().stream()
-                .filter(id -> !id.equals(actor))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("A two-player game must have an opponent"));
         return state.next(state.players(), state.cardInstances(), state.stack(), state.step(),
-                PriorityState.forPlayer(opponent));
+                PriorityState.forPlayer(actor));
     }
 
     /** A special action such as playing a land retains priority and clears pass history. */
