@@ -61,7 +61,10 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         public Shield withAmount(int left) { return new Shield(recipient, card, left, once, sourceFilter, source, result, other); }
     }
 
-    /** @param key what happened, such as {@code damage} or {@code attacked}; {@code card} and {@code target} may be null */
+    /**
+     * @param key what happened, such as {@code damage} or {@code attacked}; {@code card} and {@code target} may be null. A key
+     *            that begins with {@code kept:} is not forgotten at the end of the turn
+     */
     public record Fact(String key, PlayerId player, CardObjectReference card, UUID target, int amount) {}
 
     /**
@@ -70,8 +73,15 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
      * @param player  whose step it must be; null for the next one of any player
      * @param created the turn in which it was created
      * @param notThisTurn whether it waits for a later turn
+     * @param event   what it waits for instead of a step, only this turn: {@code dies}, {@code leaves} or
+     *                {@code damaged_by_attacker}; null for a step
+     * @param about   the permanent the event must happen to
      */
-    public record Delayed(GameStep step, PlayerId player, StackObject ability, int created, boolean notThisTurn) {}
+    public record Delayed(GameStep step, PlayerId player, StackObject ability, int created, boolean notThisTurn, String event, CardObjectReference about) {
+        public Delayed(GameStep step, PlayerId player, StackObject ability, int created, boolean notThisTurn) {
+            this(step, player, ability, created, notThisTurn, null, null);
+        }
+    }
 
     /**
      * @param source   the permanent whose ability this is; null if the effect does not depend on one
@@ -216,7 +226,9 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
     /** Without what only lasts for this turn. */
     public Scheduled endOfTurn() {
         return with(e -> {
-            for (var perTurn : List.of(e.noCombatDamage, e.noDamageBy, e.regeneration, e.noRegeneration, e.exileIfDies, e.shields, e.facts)) perTurn.clear();
+            for (var perTurn : List.of(e.noCombatDamage, e.noDamageBy, e.regeneration, e.noRegeneration, e.exileIfDies, e.shields)) perTurn.clear();
+            e.facts.removeIf(fact -> !fact.key().startsWith("kept:"));
+            e.delayed.removeIf(waiting -> waiting.event() != null);
             e.noCombat = false;
             e.control.removeIf(effect -> effect.duration().equals("turn"));
             e.blackjack = null;

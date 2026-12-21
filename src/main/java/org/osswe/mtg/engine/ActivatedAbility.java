@@ -31,7 +31,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
     private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|remove)\\(([^)]*)\\))(_|$)");
     private static final Map<String, ActivatedAbility> PARSED = new ConcurrentHashMap<>();
 
-    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard} or {@code grave}. */
+    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard} or {@code grave}. A negative count is any number. */
     record Choice(String how, int count, String filter) {}
 
     static boolean isKey(String key) { return key.startsWith(PREFIX); }
@@ -64,7 +64,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
             else if (part.equals("discard(random)")) discardRandom = true;
             else {
                 int star = argument.indexOf('*');
-                choices.add(new Choice(cost.group(2), star < 0 ? 1 : Integer.parseInt(argument.substring(0, star)), argument.substring(star + 1)));
+                choices.add(new Choice(cost.group(2), star < 0 ? 1 : argument.startsWith("any*") ? -1 : Integer.parseInt(argument.substring(0, star)), argument.substring(star + 1)));
             }
         }
         if (end != parts[0].length() || end == 0) throw new IllegalStateException("Malformed cost: " + key);
@@ -80,15 +80,21 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         return steps.stream().anyMatch(step -> step.operation() == SpellAbility.Operation.ADD_MANA) && steps.stream().noneMatch(SpellAbility::targeted);
     }
 
-    boolean anyPlayer() { return Arrays.asList(condition.split(",")).contains("any_player"); }
+    boolean has(String word) { return Arrays.asList(condition.split(",")).contains(word); }
 
-    boolean onlyOpponents() { return Arrays.asList(condition.split(",")).contains("opponents_only"); }
+    /** Whether a permanent decides X, so that the player does not choose it. */
+    boolean fixedX() { return has("x_is_pins"); }
+
+    boolean anyPlayer() { return has("any_player"); }
+
+    boolean onlyOpponents() { return has("opponents_only"); }
 
     /** Why the ability cannot be used right now, or null if its conditions are met. */
     String unmetCondition(GameState state, DerivedGameState derived, PlayerId actor, CardInstance permanent) {
         for (String one : condition.split(",")) {
             String unmet = switch (one) {
-                case "", "any_player", "opponents_only" -> null;
+                case "", "any_player", "opponents_only", "x_is_pins", "x_not_zero" -> null;
+                case "owner_only" -> permanent.ownerId().equals(actor) ? null : "Only its owner may activate this ability";
                 case "once", "twice" -> used(state, permanent) < (one.equals("once") ? 1 : 2) ? null
                         : "This ability cannot be activated again this turn";
                 case "since_your_turn" -> state.presentSinceControllersTurnBegan(permanent) ? null

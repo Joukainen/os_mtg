@@ -3,7 +3,9 @@ package org.osswe.mtg.engine;
 import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.game.*;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -26,10 +28,16 @@ import java.util.UUID;
  * <li>{@code least_power}, the least power among creatures
  * <li>any other word is a number that the object remembers
  * </ul>
+ * <li>{@code above}, how many creature cards lie above the source in its owner's graveyard, {@code fours}, a quarter of the
+ *     player's life, and {@code white_against_you} for Nameless Race
  * They can be combined as {@code 3+<amount>}, {@code 2*<amount>}, {@code 4-<amount>}, {@code <amount>-1}, {@code <amount>%2} for
  * half of it rounded down, and {@code <amount>%2up}.
  */
 final class Amounts {
+    /** Numbers that are zero until something sets them. */
+    private static final Set<String> FROM_ZERO = Set.of("yes", "chosen", "destroyed", "moved", "dealt", "paid_power", "noted", "noted_mv", "aura", "moves",
+            "price", "able", "left", "took", "number", "option");
+
     private Amounts() {}
 
     /** @param target what the step is about; may be null  @param player the player the step is about */
@@ -41,6 +49,10 @@ final class Amounts {
         if (text.matches("[a-zX_]+-\\d+")) {
             int minus = text.indexOf('-');
             return value(text.substring(0, minus), state, derived, object, target, player) - Integer.parseInt(text.substring(minus + 1));
+        }
+        if (text.matches("[a-zX_]+-[a-zX_]+")) {
+            int minus = text.indexOf('-');
+            return value(text.substring(0, minus), state, derived, object, target, player) - value(text.substring(minus + 1), state, derived, object, target, player);
         }
         if (text.matches("\\d+[-+*].+")) {
             int at = text.replaceAll("^(\\d+).*", "$1").length();
@@ -67,6 +79,14 @@ final class Amounts {
             case "hand" -> (int) state.players().get(player).hand().stream().filter(id -> rest.isEmpty()
                     || Targets.matches(rest, player, source, state, id, derived.characteristics(id))).count();
             case "opponent_life" -> state.players().get(Effects.opponentOf(state, player)).lifeTotal();
+            case "above" -> {
+                List<UUID> graveyard = state.players().get(state.cardInstances().get(source).ownerId()).graveyard();
+                yield (int) graveyard.stream().skip(graveyard.indexOf(source) + 1L).filter(id -> derived.characteristics(id).isCreature()).count();
+            }
+            case "fours" -> Math.max(0, state.players().get(player).lifeTotal()) / 4;
+            // "You may pay any amount of life", so no more than there is.
+            case "white_against_you" -> Math.min(Math.max(0, state.players().get(player).lifeTotal()), Targets.all("white nontoken opponent_controls", player, source, state, derived).size() + (int) state.players()
+                    .get(Effects.opponentOf(state, player)).graveyard().stream().filter(id -> derived.characteristics(id).colors().contains("W")).count());
             case "died" -> state.scheduled().facts("died").size();
             case "uses" -> (int) state.scheduled().facts("activated " + object.abilityKey()).stream().filter(fact -> object.source().object().equals(fact.card())).count();
             case "damage_from" -> state.scheduled().facts("damage").stream().filter(fact -> source.equals(fact.target())
@@ -85,7 +105,7 @@ final class Amounts {
             case "fact" -> state.scheduled().facts(rest).stream().filter(fact -> fact.player().equals(player)).mapToInt(Scheduled.Fact::amount).sum();
             default -> {
                 Integer remembered = object.memory().numbers().get(word);
-                if (remembered == null && java.util.Set.of("yes", "chosen", "destroyed", "moved").contains(word)) yield 0;
+                if (remembered == null && FROM_ZERO.contains(word)) yield 0;
                 if (remembered == null) throw new IllegalStateException("Unknown amount: " + text);
                 yield remembered;
             }
@@ -99,7 +119,8 @@ final class Amounts {
      * {@code your_turn} asks whose turn it is, and {@code present} whether the source is still there. {@code enchanted=<filter>} is
      * about what the source is attached to, {@code chosen=<filter>} about what was chosen, {@code by_opponent} about the player of
      * the event, and {@code shares_color} asks whether the spell shares a color with a creature the controller has. {@code ~} in
-     * front of a trigger's condition says that it is not checked again when the ability resolves.
+     * front of a trigger's condition says that it is not checked again when the ability resolves. {@code noted_player} asks
+     * whether it is the turn of the player that the source remembers.
      */
     static boolean holds(String text, GameState state, DerivedGameState derived, StackObject object, UUID target, PlayerId player) {
         String condition = text.startsWith("~") ? text.substring(1) : text;
@@ -114,12 +135,13 @@ final class Amounts {
         }
         if (condition.equals("by_opponent")) return !object.controllerId().equals(player);
         if (condition.equals("shares_color")) return sharesColor(state, derived, object);
+        if (condition.equals("noted_player")) return state.cardInstances().get(source(object)).counters("note:player=" + state.activePlayerId().value()) > 0;
         if (condition.equals("your_turn")) return state.activePlayerId().equals(object.controllerId());
         UUID source = source(object);
         if (condition.equals("present")) return state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
         for (String word : new String[] {"any=", "none=", "this=", "target=", "enchanted=", "chosen="}) {
             if (!condition.startsWith(word)) continue;
-            String filter = condition.substring(word.length());
+            String filter = Effects.fill(condition.substring(word.length()), state, derived, object);
             if (word.equals("any=")) return !Targets.all(filter, object.controllerId(), source, state, derived).isEmpty();
             if (word.equals("none=")) return Targets.all(filter, object.controllerId(), source, state, derived).isEmpty();
             CardInstance aura = state.cardInstances().get(source);
@@ -160,8 +182,13 @@ final class Amounts {
         CardInstance card = state.cardInstances().get(id);
         Scheduled.LastSeen seen = state.scheduled().lastSeen(id);
         if (seen != null && (card == null || card.zone() != Zone.BATTLEFIELD && card.zone() != Zone.STACK)) return seen.characteristics();
-        return derived.characteristics(id);
+        DerivedCharacteristics now = derived.characteristics(id);
+        return now != null || card != null ? now : GONE;
     }
+
+    /** A copy of a spell that has ceased to exist. */
+    private static final DerivedCharacteristics GONE = new DerivedCharacteristics(new PlayerId(new UUID(0, 0)), "", ManaCost.zero(), Set.of(), Set.of(), Set.of(),
+            Set.of(), Set.of(), null, null, "");
 
     /** The card that a spell is, or whose ability it is. */
     static UUID source(StackObject object) {
@@ -176,7 +203,7 @@ final class Amounts {
 
     private static int counters(GameState state, UUID id, String kind) {
         CardInstance card = state.cardInstances().get(id);
-        if (card != null && card.zone() == Zone.BATTLEFIELD) return card.counters().getOrDefault(kind, 0);
+        if (card != null && (card.zone() == Zone.BATTLEFIELD || card.zone() == Zone.EXILE && card.counters(kind) > 0)) return card.counters(kind);
         Scheduled.LastSeen seen = state.scheduled().lastSeen(id);
         return (seen == null ? Map.<String, Integer>of() : seen.card().counters()).getOrDefault(kind, 0);
     }

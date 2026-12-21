@@ -70,9 +70,61 @@ final class PausedEffects {
         return afterSteps(effects.run(next, 0, events), events);
     }
 
-    /** Finishes the object if its steps are done. */
-    private GameState afterSteps(GameState state, List<EngineEvent> events) {
-        if (state.scheduled().paused() != null) return advance(state, events);
+    /** Carries out steps at once for a permanent or card, without waiting on the stack for a player to respond. */
+    GameState now(GameState state, UUID card, String steps, PlayerId player, List<EngineEvent> events) {
+        return atOnce(state, StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, player, state.cardInstances().get(card), Effects.AS_ENTERS + steps, List.of()), events);
+    }
+
+    private GameState atOnce(GameState state, StackObject object, List<EngineEvent> events) {
+        List<StackObject> stack = new ArrayList<>(state.stack());
+        stack.add(object);
+        return afterSteps(effects.run(Zones.withStack(state, stack), 0, events), events);
+    }
+
+    /** Draws because of the rules of the game or another ability than those with steps. Paused if something about a draw is asked. */
+    GameState draw(GameState state, PlayerId player, int count, List<EngineEvent> events) {
+        return !effects.replacesDraw(state, player) && count == 1 ? effects.draw(state, player, 1, events)
+                : atOnce(state, new StackObject(UUID.randomUUID(), StackObjectKind.TRIGGERED_ABILITY, player, null, null,
+                        Effects.AS_ENTERS + "draw:" + count + ":", List.of(), null, null, 0), events);
+    }
+
+    /** Permanents that make the player sacrifice a land when they play one now: Land Equilibrium. */
+    List<UUID> landLimits(GameState state, PlayerId player) {
+        PlayerId opponent = Effects.opponentOf(state, player);
+        if (state.players().get(opponent).battlefield().stream().noneMatch(id -> Effects.definition(state, id).abilities().contains("land_equilibrium"))) return List.of();
+        DerivedGameState derived = project.apply(state);
+        if (lands(state, derived, player) < lands(state, derived, opponent)) return List.of();
+        return state.players().get(opponent).battlefield().stream().filter(id -> derived.characteristics(id).abilities().contains("land_equilibrium")).toList();
+    }
+
+    private static long lands(GameState state, DerivedGameState derived, PlayerId player) {
+        return state.players().get(player).battlefield().stream().filter(id -> derived.characteristics(id).isLand()).count();
+    }
+
+    GameState sacrificeForLand(GameState state, PlayerId player, UUID source, List<EngineEvent> events) {
+        return now(state, source, "choose:1:land you_control&sacrifice::@chosen", player, events);
+    }
+
+    /** Finishes the object if its steps are done, after everything that must happen in the middle of it. */
+    private GameState afterSteps(GameState given, List<EngineEvent> events) {
+        GameState state = given;
+        while (true) {
+            if (state.scheduled().paused() != null) return advance(state, events);
+            Map<String, Integer> numbers = Effects.top(state).memory().numbers();
+            if (Effects.queued(state)) {
+                state = effects.startQueued(state, events);
+            } else if (numbers.getOrDefault("resume_at", -1) >= 0) {
+                state = effects.run(Effects.remember(state, memory -> memory.with("resume_at", -1)), numbers.get("resume_at"), events);
+            } else if (numbers.getOrDefault("then", -1) >= 0) {
+                PlayerId player = Effects.top(state).memory().player();
+                state = Effects.remember(state, memory -> memory.with("then", -1));
+                state = state.withScheduled(state.scheduled().pause(PauseReason.values()[numbers.get("then")], player, numbers.get("then_number")));
+            } else if (Effects.top(state).kind() == StackObjectKind.TRIGGERED_ABILITY && Effects.top(state).abilityKey().startsWith(Effects.NESTED)) {
+                state = Zones.withStack(state, state.stack().subList(0, state.stack().size() - 1));
+            } else {
+                break;
+            }
+        }
         StackObject top = Effects.top(state);
         if (top.kind() != StackObjectKind.SPELL && top.kind() != StackObjectKind.SPELL_COPY) return finishAbility(state, events);
         return finishSpell(state, top.memory().numbers().containsKey("exiled") ? Zone.EXILE : Zone.GRAVEYARD, events);
@@ -102,7 +154,9 @@ final class PausedEffects {
     private GameState finishSpell(GameState state, Zone destination, List<EngineEvent> events) {
         StackObject spell = Effects.top(state);
         events.add(EngineEvent.of(EventType.SPELL_RESOLVED, spell.controllerId().value(), Amounts.source(spell)));
-        return SpellEngine.leaveStack(resume(state), spell, destination);
+        GameState left = SpellEngine.leaveStack(resume(state), spell, destination);
+        int counters = destination == Zone.EXILE && spell.cardInstanceId() != null ? spell.memory().numbers().getOrDefault("scream", 0) : 0;
+        return counters == 0 ? left : Zones.withCard(left, left.cardInstances().get(spell.cardInstanceId()).withCounters("scream", counters));
     }
 
     private static GameState finishAbility(GameState state, List<EngineEvent> events) {
@@ -138,14 +192,17 @@ final class PausedEffects {
                     case CHOOSE -> ChoiceKind.CHOOSE_PERMANENTS;
                     case CHOOSE_TOP -> ChoiceKind.ORDER_CARDS;
                     case LOOK -> ChoiceKind.LOOK_AT_CARDS;
-                    case CHOOSE_OPTION -> ChoiceKind.CHOOSE_OPTION;
+                    case CHOOSE_OPTION, CHOOSE_NUMBER, CHOOSE_NAME -> ChoiceKind.CHOOSE_OPTION;
+                    case ORDER -> ChoiceKind.ORDER_CARDS;
+                    case NEW_TARGETS -> ChoiceKind.NEW_TARGETS;
                     case CHOOSE_SOURCE -> ChoiceKind.CHOOSE_SOURCE;
                     default -> ChoiceKind.CHOOSE_CARDS;
                 }, player, question.options(), question.minimum(), question.maximum(), question.labels());
             }
             case COST -> {
                 ActivatedAbility.Choice cost = spells.costChoice(state);
-                yield new PendingChoice(ChoiceKind.CHOOSE_COST, player, spells.costOptions(state, project.apply(state), Effects.top(state), cost), cost.count(), cost.count());
+                List<UUID> options = spells.costOptions(state, project.apply(state), Effects.top(state), cost);
+                yield new PendingChoice(ChoiceKind.CHOOSE_COST, player, options, Math.max(0, cost.count()), cost.count() < 0 ? options.size() : cost.count());
             }
             case TRIGGER_TARGET -> {
                 List<UUID> targets = spells.triggerTargets(state, project.apply(state), state.scheduled().waiting().getFirst());
@@ -164,7 +221,8 @@ final class PausedEffects {
             case ORB_DRAW -> new PendingChoice(ChoiceKind.ORB_DRAW, player, List.of(orb(state)), 0, 1);
             case ORB_HIT -> new PendingChoice(ChoiceKind.ORB_HIT, player, canBeHit(state), 1, 1);
             case RECALL_DISCARD -> new PendingChoice(ChoiceKind.DISCARD_CARDS, player, chooser.hand(), paused.number(), paused.number());
-            case RECALL_RETURN -> new PendingChoice(ChoiceKind.RETURN_TO_HAND, player, chooser.graveyard(), paused.number(), paused.number());
+            case RECALL_RETURN -> new PendingChoice(ChoiceKind.RETURN_TO_HAND, player, chooser.graveyard(),
+                    Math.min(paused.number(), chooser.graveyard().size()), Math.min(paused.number(), chooser.graveyard().size()));
         };
     }
 
@@ -186,8 +244,7 @@ final class PausedEffects {
                 yield asEnters(chosen.isEmpty() ? entered : copy(entered, top.cardInstanceId(), chosen.getFirst(), true), top, events);
             }
             case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET -> throw new IllegalStateException("Nothing is resolving");
-            case BALANCE -> advance(lose(state, player, paused.number(), chosen, events)
-                    .withScheduled(state.scheduled().pause(PauseReason.BALANCE, player, paused.number() + 1)), events);
+            case BALANCE -> advance(pause(lose(state, player, paused.number(), chosen, events), PauseReason.BALANCE, player, paused.number() + 1), events);
             case ORB_GENTLEMAN -> {
                 PlayerId flipper = top.controllerId();
                 if (!chosen.isEmpty() && player.equals(flipper)) {
@@ -199,8 +256,7 @@ final class PausedEffects {
             case ORB_DRAW -> chosen.isEmpty() ? stand(state, events)
                     : advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().draw(player, random))), events);
             case ORB_HIT -> finishFlip(Destruction.destroy(state, project.apply(state), chosen.getFirst()), events);
-            case RECALL_DISCARD -> Zones.discard(state, player, chosen, events)
-                    .withScheduled(state.scheduled().pause(PauseReason.RECALL_RETURN, player, chosen.size()));
+            case RECALL_DISCARD -> advance(pause(effects.discard(state, player, chosen, events), PauseReason.RECALL_RETURN, player, chosen.size()), events);
             case RECALL_RETURN -> {
                 GameState next = state;
                 for (UUID card : chosen) next = Zones.move(next, card, Zone.HAND, null, next.stack());
@@ -209,9 +265,18 @@ final class PausedEffects {
         };
     }
 
+    private static GameState pause(GameState state, PauseReason reason, PlayerId player, int number) {
+        return state.withScheduled(state.scheduled().pause(reason, player, number));
+    }
+
     /** Goes on until a player really has something to choose. The result is only paused if they do. */
     private GameState advance(GameState state, List<EngineEvent> events) {
         Scheduled.Pause paused = state.scheduled().paused();
+        if (Effects.queued(state)) {
+            // Something must happen first, and then the game pauses for the same reason again.
+            return afterSteps(Effects.remember(resume(state), memory -> new StackObject.Memory(memory.numbers(), memory.chosen(), memory.event(), paused.playerId())
+                    .with("then", paused.reason().ordinal()).with("then_number", paused.number())), events);
+        }
         return switch (paused.reason()) {
             case STEP -> Effects.pausedStep(state).operation() != SpellAbility.Operation.PAY || canPay(state, paused.playerId()) ? state
                     : afterSteps(effects.resume(state, List.of(), events), events);
@@ -237,6 +302,7 @@ final class PausedEffects {
                         yield next.withScheduled(next.scheduled().pause(PauseReason.BALANCE, loser, round));
                     }
                     next = lose(next, loser, round, group, events);
+                    if (Effects.queued(next)) yield advance(pause(next, PauseReason.BALANCE, loser, round + 1), events);
                 }
                 yield finishSpell(next, Zone.GRAVEYARD, events);
             }
@@ -294,7 +360,7 @@ final class PausedEffects {
     }
 
     private GameState lose(GameState state, PlayerId player, int round, List<UUID> cards, List<EngineEvent> events) {
-        if (BALANCE.get(round) == ChoiceKind.DISCARD_CARDS) return Zones.discard(state, player, cards, events);
+        if (BALANCE.get(round) == ChoiceKind.DISCARD_CARDS) return effects.discard(state, player, cards, events);
         DerivedGameState derived = project.apply(state);
         GameState next = state;
         for (UUID card : cards) next = Effects.sacrifice(next, derived, card);

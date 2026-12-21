@@ -187,8 +187,13 @@ final class GameRoom {
                         : sequencer.impliedX(state, decision.cardId(), decision.ability(), targets).orElse(0);
                 yield sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x);
             }
-            case CHOOSE -> sequencer.choose(state, actor, decision.cards());
-            case BLOCK -> sequencer.declareBlockers(state, actor, decision.blocks());
+            case CHOOSE -> decision.bands().isEmpty() ? sequencer.choose(state, actor, decision.cards())
+                    : sequencer.declareAttackers(state, actor, decision.cards(), decision.bands());
+            case BLOCK -> {
+                Map<UUID, List<UUID>> blocks = new HashMap<>(decision.moreBlocks());
+                decision.blocks().forEach((blocker, attacker) -> blocks.putIfAbsent(blocker, List.of(attacker)));
+                yield sequencer.declareBlocks(state, actor, blocks);
+            }
             case ASSIGN_DAMAGE -> sequencer.assignCombatDamage(state, actor, decision.damage());
         };
     }
@@ -252,7 +257,8 @@ final class GameRoom {
                 choice.minimum(), choice.maximum(),
                 choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocks(state) : Map.of(),
                 choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of(),
-                choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state) : List.of());
+                choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state) : List.of(),
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of());
     }
 
     /** Cards in a library, or in the opponent's hand, are only shown to the player who may choose among them. */
@@ -275,7 +281,13 @@ final class GameRoom {
         PlayerState player = state.players().get(id);
         return new PlayerInfo(id.value(), player.displayName(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
                 player.hand().size(), player.library().size(), opening == null ? 0 : opening.hands().get(id).mulligans(),
-                cards(player.battlefield(), derived), cards(player.graveyard(), derived), cards(player.exile(), derived));
+                cards(player.battlefield(), derived), cards(player.graveyard(), derived), cards(player.exile(), derived),
+                cards(player.hand().stream().filter(card -> state.cardInstances().get(card).counters("note:locked") > 0 || isInPlay("hands_revealed")).toList(), derived),
+                player.library().isEmpty() || !isInPlay("tops_revealed") ? null : card(player.library().getFirst(), derived));
+    }
+
+    private boolean isInPlay(String ability) {
+        return opening == null && state.players().values().stream().flatMap(player -> player.battlefield().stream()).anyMatch(id -> definition(id).abilities().contains(ability));
     }
 
     private BlackjackView blackjack() {
@@ -294,7 +306,8 @@ final class GameRoom {
         CombatState combat = state.combat();
         return combat == null ? List.of() : combat.attackers().stream().map(attacker -> new AttackView(attacker.instanceId(),
                 combat.blocked().contains(attacker),
-                combat.blockersOf(attacker).stream().map(CardObjectReference::instanceId).toList())).toList();
+                combat.blockersOf(attacker).stream().map(CardObjectReference::instanceId).toList(),
+                combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker)).map(CardObjectReference::instanceId).toList())).toList();
     }
 
     private StackView onStack(StackObject object, DerivedGameState derived) {
@@ -313,6 +326,9 @@ final class GameRoom {
     private CardView card(UUID id, DerivedGameState derived) {
         CardInstance card = state.cardInstances().get(id);
         CardDefinition printed = definition(id);
+        if (card.zone() == Zone.EXILE && card.counters("note:face_down") > 0) {
+            return new CardView(id, null, "Face-down card", "", "", "", Set.of(), null, null, Set.of(), card.ownerId().value(), card.controllerId().value(), false, 0, null, false, Map.of());
+        }
         boolean permanent = card.zone() == Zone.BATTLEFIELD;
         DerivedCharacteristics now = permanent ? derived.characteristics(id) : null;
         return new CardView(id, printed.oracleId(), printed.name(), symbols(printed), permanent ? typeLine(printed, now) : printed.typeLine(), printed.oracleText(),

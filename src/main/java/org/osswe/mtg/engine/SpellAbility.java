@@ -94,11 +94,24 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
         FLIP_COIN,
         /** A rule that only one card has; the amount is its name in {@link UniqueEffects}. */
         UNIQUE,
+        /** The amount is {@code <event> <who>}, and the filter whole steps as for {@code LATER}, for when it happens this turn. */
+        WATCH,
+        /** Starts again with the first step. */
+        AGAIN,
 
         /** The steps from here on ask a player for something. */
         MAY, PAY,
         /** Shows cards to the controller: {@code hand}, or a number of cards from the top of the library, of the target player. */
-        LOOK, CHOOSE, CHOOSE_HAND, CHOOSE_GRAVEYARD, CHOOSE_LIBRARY, CHOOSE_TOP, CHOOSE_OPTION, CHOOSE_SOURCE,
+        LOOK, CHOOSE, CHOOSE_HAND, CHOOSE_GRAVEYARD, CHOOSE_LIBRARY, CHOOSE_TOP, CHOOSE_OPTION,
+        /** Some of the cards that were chosen or listed before, and all of them in an order. */
+        CHOOSE_AMONG, ORDER,
+        /** A number from zero to the amount, remembered as {@code number}. Words after the amount say what is counted. */
+        CHOOSE_NUMBER,
+        /** The name of any card, remembered as {@code option}, its place in {@code CardCatalog.names}. */
+        CHOOSE_NAME,
+        /** New targets for the spell that was just copied; none to keep them. */
+        NEW_TARGETS,
+        CHOOSE_SOURCE,
 
         /** Resolved by {@link PausedEffects}, because players make choices. */
         BALANCE, RECALL, FLIP_ORB }
@@ -142,7 +155,7 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
             if (parts.length != 3) throw new IllegalStateException("Malformed ability: " + text);
             Operation operation = Operation.valueOf(parts[0].toUpperCase(Locale.ROOT));
             // "later" contains a whole step, and gained abilities can contain colons.
-            if (operation != Operation.LATER && operation != Operation.REMEMBER && parts[2].contains(":")) {
+            if (operation != Operation.LATER && operation != Operation.WATCH && operation != Operation.REMEMBER && parts[2].contains(":")) {
                 int last = step.lastIndexOf(':');
                 parts = new String[] {parts[0], step.substring(parts[0].length() + 1, last), step.substring(last + 1)};
             }
@@ -160,7 +173,8 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
     static final String ENCHANTED = "@enchanted";
     private static final Set<Operation> WITHOUT_TARGET = Set.of(Operation.UNTIL_END_OF_TURN_ALL, Operation.DESTROY_ALL,
             Operation.BURY_ALL, Operation.TAP_ALL, Operation.UNTAP_ALL, Operation.DAMAGE_ALL, Operation.DAMAGE_ALL_AND_PLAYERS,
-            Operation.LATER, Operation.REMEMBER, Operation.LOOK, Operation.CHOOSE_OPTION, Operation.CHOOSE, Operation.CHOOSE_HAND, Operation.CHOOSE_GRAVEYARD,
+            Operation.LATER, Operation.WATCH, Operation.AGAIN, Operation.REMEMBER, Operation.LOOK, Operation.CHOOSE_AMONG, Operation.ORDER,
+            Operation.CHOOSE_NUMBER, Operation.CHOOSE_NAME, Operation.NEW_TARGETS, Operation.CHOOSE_OPTION, Operation.CHOOSE, Operation.CHOOSE_HAND, Operation.CHOOSE_GRAVEYARD,
             Operation.CHOOSE_LIBRARY, Operation.CHOOSE_TOP, Operation.CHOOSE_SOURCE);
 
     boolean targeted() { return !targetFilter.isEmpty() && !targetFilter.startsWith("@") && !WITHOUT_TARGET.contains(operation); }

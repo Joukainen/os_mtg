@@ -94,6 +94,14 @@
     ]
   },
   {
+    "name": "Blaze of Glory",
+    "oracleText": "Cast this spell only during combat before blockers are declared.\nTarget creature defending player controls can block any number of creatures this turn. It blocks each attacking creature this turn if able.",
+    "abilities": [
+      "cast_only=combat_before_blockers",
+      "spell:until_end_of_turn:blocks_more=99;blocks_all:creature defending"
+    ]
+  },
+  {
     "name": "Dwarven Song",
     "oracleText": "One or more target creatures become red until end of turn.",
     "abilities": [

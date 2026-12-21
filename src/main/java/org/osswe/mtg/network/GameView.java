@@ -40,9 +40,14 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
 
     public enum Phase { OPENING_HANDS, PLAYING, FINISHED }
 
-    /** @param mulligans the number of mulligans taken so far; only counted during the opening hands */
+    /**
+     * @param mulligans the number of mulligans taken so far; only counted during the opening hands
+     * @param revealed  cards in hand that a card says must be revealed
+     * @param topCard   the top card of the library while it must be revealed; otherwise null
+     */
     public record PlayerInfo(UUID id, String name, int life, int poison, ManaPool mana, int handSize, int librarySize,
-                             int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile) {}
+                             int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile,
+                             List<CardView> revealed, CardView topCard) {}
 
     /** The colors, power, toughness, abilities and controller of a permanent include all current effects. */
     public record CardView(UUID id, UUID oracleId, String name, String manaCost, String typeLine, String rulesText,
@@ -61,7 +66,8 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
                                 String result) {}
 
-    public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers) {}
+    /** @param band the other attackers in the same band */
+    public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}
 
     /**
      * @param kind      {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
@@ -75,12 +81,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param labels    what an option means when it is not a card, for example a color
      * @param prompt    the rules text of the card that asks; null if it does not come from a card
      * @param required  for {@code DECLARE_ATTACKERS}, creatures that must attack
+     * @param blocksEach for {@code DECLARE_BLOCKERS}, how many attackers a creature may block, if it is more than one
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
                                Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions, Map<UUID, String> labels,
-                               String prompt, List<UUID> required) {
+                               String prompt, List<UUID> required, Map<UUID, Integer> blocksEach) {
         DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum) {
-            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of());
+            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of());
         }
     }
 }

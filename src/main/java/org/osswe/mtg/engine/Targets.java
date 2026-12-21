@@ -26,6 +26,12 @@ import java.util.stream.Collectors;
  * in the same way, also with {@code this_power} instead of the number. {@code mv=2} asks for a mana value, {@code name=Plague_Rats}
  * asks for a name, and the name of a keyword, such as {@code flying}, for that ability.
  *
+ * <p>{@code defending} is a permanent of the player who is attacked, {@code could_attack}, {@code spared}, {@code left_pile},
+ * {@code left_attacker} and {@code drawn_this_turn} ask for a fact about it, {@code created_by_this} and {@code mired_by_this}
+ * about what the source has done, and {@code greatest=<type>} is one with the greatest mana value among those of its controller.
+ * {@code enchantable_by=<id>} is what an Aura could be attached to, {@code enchantable_by_this} the same for the source, and
+ * {@code other_host=<id>} another permanent of the same type as the one the Aura is on.
+ *
  * <p>Words with the id of an object or player are filled in while an ability resolves: {@code controlled_by=}, {@code owned_by=},
  * {@code blocking=} and {@code blocked_this_turn_by=}. {@code attached_to_yours=<type>} is about Auras on a permanent you control.
  *
@@ -50,7 +56,7 @@ final class Targets {
         }
         if (filter.startsWith(SPELL)) {
             return state.stack().stream().filter(o -> o.objectId().equals(id) && isSpell(o))
-                    .filter(o -> filter.equals(SPELL) || o.cardInstanceId() != null && isSuch(o, filter.substring(SPELL.length() + 1), controller, source, state, derived))
+                    .filter(o -> filter.equals(SPELL) || Amounts.source(o) != null && isSuch(o, filter.substring(SPELL.length() + 1), controller, source, state, derived))
                     .findFirst().map(o -> new TargetReference("spell", id));
         }
         if (filter.startsWith(IN_GRAVEYARD)) {
@@ -85,9 +91,16 @@ final class Targets {
 
     /** The mana value of a spell includes the chosen X (CR 202.3e). */
     private static boolean isSuch(StackObject spell, String filter, PlayerId controller, UUID source, GameState state, DerivedGameState derived) {
-        DerivedCharacteristics c = derived.characteristics(spell.cardInstanceId());
-        return Arrays.stream(filter.split(" ")).allMatch(word -> word.matches("mv[<>]?=\\d+") ? compare(c.manaCost().manaValueOnStack(spell.chosenX()), word.substring(2))
-                : matches(word, controller, source, state, spell.cardInstanceId(), c));
+        UUID card = Amounts.source(spell);
+        DerivedCharacteristics c = derived.characteristics(card);
+        return Arrays.stream(filter.split(" ")).allMatch(word -> word.matches("half_mv=\\d+") ? compare(2 * c.manaCost().manaValueOnStack(spell.chosenX()), word.substring(7))
+                : word.equals("targets_only_you") ? spell.targets().size() == 1 && spell.targets().getFirst().targetId().equals(controller.value())
+                // Goblin Artisans
+                : word.equals("not_targeted_by_namesakes") ? state.stack().stream().noneMatch(other -> other.kind() != StackObjectKind.SPELL && Amounts.source(other) != null
+                        && !source.equals(Amounts.source(other)) && other.targets().stream().anyMatch(target -> target.targetId().equals(spell.objectId()))
+                        && Amounts.characteristics(state, derived, Amounts.source(other)).name().equals(Amounts.characteristics(state, derived, source).name()))
+                : word.matches("mv[<>]?=\\d+") ? compare(c.manaCost().manaValueOnStack(spell.chosenX()), word.substring(2))
+                : matches(word, controller, source, state, card, c));
     }
 
     private static boolean isNotForPermanents(String option) { return option.startsWith(SPELL) || option.startsWith(IN_GRAVEYARD) || option.startsWith(ABILITY); }
@@ -103,6 +116,7 @@ final class Targets {
     /** The target of an Aura spell is defined by its enchant ability (CR 303.4a). */
     static Optional<TargetReference> findEnchantable(String auraText, PlayerId auraController, UUID aura, GameState state,
                                                      DerivedGameState derived, UUID id) {
+        if (auraText.startsWith("Enchant creature card in a graveyard")) return find(ANY_GRAVEYARD + "creature", auraController, aura, state, derived, id);
         return permanent(state, derived, id, c -> StateBasedActionEngine.enchantAllows(auraText, auraController, c)
                 && Protection.canBeTargeted(state, c, id, aura, derived.characteristics(aura)) && !c.abilities().contains("no_other_auras")
                 && !c.abilities().contains("cannot_be_enchanted"));
@@ -168,6 +182,14 @@ final class Targets {
                             && !fact.player().equals(controller));
                     case "since_turn_began" -> state.presentSinceControllersTurnBegan(state.cardInstances().get(id));
                     case "attacked_last_turn" -> state.cardInstances().get(id).counters("note:attacked_last_turn") > 0;
+                    case "defending" -> !c.controllerId().equals(state.activePlayerId());
+                    case "could_attack", "spared", "left_pile", "left_attacker" -> happened(state, word, id);
+                    case "drawn_this_turn" -> happened(state, "drew", id);
+                    case "created_by_this" -> remembers(state, id, "note:created_by=" + source);
+                    case "mired_by_this" -> remembers(state, id, "note:mired_by=" + source);
+                    case "enchantable_by_this" -> canEnchant(state, source, id, c);
+                    // The mark is about the name, so it stays when a permanent loses its abilities.
+                    case "originally_antiquities" -> state.cardDefinitions().get(state.cardInstances().get(id).cardDefinitionId()).abilities().contains(word);
                     case "started_untapped" -> happened(state, "started_untapped", id);
                     case "sacrificed" -> state.scheduled().facts("sacrificed").stream().anyMatch(fact -> fact.card().instanceId().equals(id));
                     case "damaged_this" -> state.scheduled().facts("damage").stream().anyMatch(fact -> source.equals(fact.target())
@@ -184,10 +206,12 @@ final class Targets {
                             case "attached_to" -> attachedTo(state, id, rest);
                             case "attached_to_yours" -> attachedTo(state, id, rest)
                                     && state.cardInstances().get(state.cardInstances().get(id).attachedTo().instanceId()).controllerId().equals(controller);
+                            case "greatest" -> hasGreatestManaValue(state, id, c, rest);
+                            case "enchantable_by" -> !rest.equals("null") && canEnchant(state, UUID.fromString(rest), id, c);
+                            case "other_host" -> !rest.equals("null") && otherHost(state, UUID.fromString(rest), id, c);
                             case "controlled_by" -> c.controllerId().value().toString().equals(rest);
                             case "owned_by" -> state.cardInstances().get(id).ownerId().value().toString().equals(rest);
-                            case "blocking" -> state.combat() != null && state.combat().blocks().entrySet().stream()
-                                    .anyMatch(block -> block.getKey().instanceId().equals(id) && block.getValue().instanceId().toString().equals(rest));
+                            case "blocking" -> state.combat() != null && !rest.equals("null") && state.combat().isBlocking(id, UUID.fromString(rest));
                             case "blocked_this_turn_by" -> state.scheduled().facts("blocked").stream()
                                     .anyMatch(fact -> id.equals(fact.target()) && fact.card().instanceId().toString().equals(rest));
                             default -> matchesWord(word, c);
@@ -196,18 +220,45 @@ final class Targets {
                 }));
     }
 
+    /** Also for a permanent that has just left the battlefield. */
+    private static boolean remembers(GameState state, UUID id, String note) {
+        if (state.cardInstances().get(id).counters(note) > 0) return true;
+        Scheduled.LastSeen last = state.cardInstances().get(id).zone() == Zone.BATTLEFIELD ? null : state.scheduled().lastSeen(id);
+        return last != null && last.card().counters(note) > 0;
+    }
+
+    /** Whether the Aura could be attached to the permanent, which is not the same as being able to target it. */
+    private static boolean canEnchant(GameState state, UUID aura, UUID id, DerivedCharacteristics c) {
+        var card = state.cardDefinitions().get(state.cardInstances().get(aura).cardDefinitionId());
+        return state.cardInstances().get(id).zone() == Zone.BATTLEFIELD && !id.equals(aura) && !Protection.isProtected(c, card.colors())
+                && !c.abilities().contains("no_other_auras") && !c.abilities().contains("cannot_be_enchanted")
+                && StateBasedActionEngine.enchantAllows(card.oracleText(), state.cardInstances().get(aura).controllerId(), c);
+    }
+
+    private static boolean otherHost(GameState state, UUID aura, UUID id, DerivedCharacteristics c) {
+        CardObjectReference host = state.cardInstances().get(aura).attachedTo();
+        return host != null && !host.instanceId().equals(id) && canEnchant(state, aura, id, c)
+                && (attachedTo(state, aura, "creature") && c.isCreature() || attachedTo(state, aura, "land") && c.isLand());
+    }
+
+    private static boolean hasGreatestManaValue(GameState state, UUID id, DerivedCharacteristics c, String type) {
+        int value = c.manaCost().manaValue();
+        return state.cardInstances().get(id).zone() == Zone.BATTLEFIELD && matchesWord(type, c)
+                && state.players().get(c.controllerId()).battlefield().stream().map(other -> state.cardDefinitions().get(state.cardInstances().get(other).cardDefinitionId()))
+                        .filter(other -> Arrays.stream(other.typeLine().split(" ")).anyMatch(type::equalsIgnoreCase)).allMatch(other -> other.manaCost().manaValue() <= value);
+    }
+
     private static boolean hasManaAbility(DerivedCharacteristics c) {
         return !ManaAbility.of(c).isEmpty() || c.abilities().stream().anyMatch(key -> key.startsWith("mana_tap") || key.startsWith("mana_instead")
                 || ActivatedAbility.isKey(key) && ActivatedAbility.parse(key).makesMana());
     }
 
-    private static boolean happened(GameState state, String key, UUID id) {
+    static boolean happened(GameState state, String key, UUID id) {
         return state.scheduled().facts(key).stream().anyMatch(fact -> state.cardInstances().get(id).matches(fact.card()));
     }
 
     private static boolean blocks(GameState state, UUID blocker, UUID attacker) {
-        return state.combat() != null && state.combat().blocks().entrySet().stream()
-                .anyMatch(block -> block.getKey().instanceId().equals(blocker) && block.getValue().instanceId().equals(attacker));
+        return state.combat() != null && state.combat().isBlocking(blocker, attacker);
     }
 
     /** Whether an Aura is on a permanent with this printed type. */

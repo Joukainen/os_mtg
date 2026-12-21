@@ -42,7 +42,10 @@ public final class LegalChoices {
         public LegalAction { targets = List.copyOf(targets); }
     }
 
-    /** Damage an attacker's controller must divide. {@code lethal} has the damage each blocker needs before the player can get any. */
+    /**
+     * Damage a player must divide. {@code attackerId} is the creature that deals it, which can also be a blocker, and
+     * {@code lethal} has the damage each creature needs before the player can get any.
+     */
     public record DamageDivision(UUID attackerId, int power, Map<UUID, Integer> lethal, UUID tramplesOver) {
         public DamageDivision { lethal = Map.copyOf(lethal); }
     }
@@ -85,6 +88,10 @@ public final class LegalChoices {
             for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(permanent).abilities())) {
                 if (SpellEngine.mayUse(derived, actor, permanent, ability)) ability(state, derived, player, permanent, ability).ifPresent(result::add);
             }
+        }
+        for (Scheduled.Fact fact : state.scheduled().facts()) {
+            if (!fact.key().startsWith("granted ") || !fact.player().equals(actor)) continue;
+            ability(state, derived, player, fact.card().instanceId(), ActivatedAbility.parse(fact.key().substring("granted ".length()))).ifPresent(result::add);
         }
         return result;
     }
@@ -134,9 +141,18 @@ public final class LegalChoices {
         DerivedGameState derived = sequencer.project(state);
         Map<UUID, List<UUID>> result = new HashMap<>();
         for (UUID blocker : combat.possibleBlockers(state, derived)) {
-            result.put(blocker, state.combat().attackers().stream()
-                    .filter(attacker -> CombatEngine.canBlock(state, derived, state.cardInstances().get(blocker), attacker))
-                    .map(CardObjectReference::instanceId).toList());
+            result.put(blocker, combat.blockable(state, derived, blocker));
+        }
+        return result;
+    }
+
+    /** How many attackers each creature may block, for those that may block more than one. */
+    public Map<UUID, Integer> blocksEach(GameState state) {
+        DerivedGameState derived = sequencer.project(state);
+        Map<UUID, Integer> result = new HashMap<>();
+        for (UUID blocker : combat.possibleBlockers(state, derived)) {
+            int most = Math.min(CombatEngine.blocksEach(derived, blocker), state.combat().attackers().size());
+            if (most > 1) result.put(blocker, most);
         }
         return result;
     }
@@ -147,14 +163,13 @@ public final class LegalChoices {
     /** The divisions to make while combat damage is being assigned. */
     public List<DamageDivision> divisions(GameState state) {
         DerivedGameState derived = sequencer.project(state);
-        List<UUID> dividing = combat.attackersNeedingDivision(state, derived);
-        return state.combat().attackers().stream().filter(attacker -> dividing.contains(attacker.instanceId())).map(attacker -> {
+        return combat.divisions(state, derived).stream().map(division -> {
             Map<UUID, Integer> lethal = new HashMap<>();
-            for (CardObjectReference blocker : state.combat().blockersOf(attacker)) {
-                lethal.put(blocker.instanceId(), Math.max(0, CombatEngine.lethalDamage(state, derived, blocker)));
+            for (CardObjectReference recipient : division.recipients()) {
+                lethal.put(recipient.instanceId(), Math.max(0, CombatEngine.lethalDamage(state, derived, recipient)));
             }
-            return new DamageDivision(attacker.instanceId(), CombatEngine.power(derived, attacker), lethal,
-                    CombatEngine.tramples(state, derived, attacker) ? CombatEngine.defender(state).value() : null);
+            return new DamageDivision(division.creature().instanceId(), CombatEngine.power(derived, division.creature()), lethal,
+                    division.tramples() ? CombatEngine.defender(state).value() : null);
         }).toList();
     }
 
@@ -191,7 +206,7 @@ public final class LegalChoices {
     private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability) {
         CardInstance card = state.cardInstances().get(permanent);
         boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
-        return action(state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0,
+        return action(state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
                 x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
                 (targets, x) -> spells.activateAbility(state, derived, player.id(), permanent, ability.key(), targets, x, TRIAL),
                 counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total())
@@ -211,7 +226,7 @@ public final class LegalChoices {
                                    java.util.function.IntFunction<StackObject> object, Trial trial, int highestX) {
         boolean targeted = step != null || aura;
         if (!targeted) {
-            if (!isLegal(() -> trial.perform(List.of(), 0))) return Optional.empty();
+            if (!isLegal(() -> trial.perform(List.of(), 0)) && !(choosesX && isLegal(() -> trial.perform(List.of(), 1)))) return Optional.empty();
             return Optional.of(new Found(List.of(), choosesX ? highestX(x -> trial.perform(List.of(), x), highestX) : null, 0, 0));
         }
         boolean perX = !aura && step.targetCount().equals("X"), decided = !aura && step.targetFilter().contains("mv=X");
@@ -228,7 +243,13 @@ public final class LegalChoices {
         boolean any = !aura && (step.dividesDamage() || step.targetCount().equals("+"));
         int minimum = aura || any ? 1 : Integer.parseInt(step.targetCount());
         if (targets.size() < minimum) return Optional.empty();
-        List<UUID> first = targets.subList(0, minimum);
+        List<UUID> first = minimum == 2 ? legalPair(targets, trial) : targets.subList(0, minimum);
+        if (first.isEmpty()) return Optional.empty();
+        if (!aura && step.amount().equals("divide_four")) return Optional.of(new Found(targets, null, 1, 4));
+        if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && any) {
+            int most = (int) state.players().values().stream().mapToLong(player -> targets.stream().filter(player.graveyard()::contains).count()).max().orElse(1);
+            return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, most));
+        }
         if (!decided && !isLegal(() -> trial.perform(first, 0))) return Optional.empty();
         int maximum = minimum;
         while (any && maximum < targets.size()) {
@@ -237,6 +258,14 @@ public final class LegalChoices {
             maximum++;
         }
         return Optional.of(new Found(targets, choosesX && !decided ? highestX(x -> trial.perform(first, x), highestX) : null, minimum, maximum));
+    }
+
+    /** Two targets that go together; empty if there are none. */
+    private static List<UUID> legalPair(List<UUID> targets, Trial trial) {
+        for (UUID one : targets) {
+            for (UUID two : targets) if (!one.equals(two) && isLegal(() -> trial.perform(List.of(one, two), 0))) return List.of(one, two);
+        }
+        return List.of();
     }
 
     private static boolean isLegal(int x, Trial trial, List<UUID> targets) { return isLegal(() -> trial.perform(targets.subList(0, x), x)); }

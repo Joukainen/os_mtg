@@ -83,6 +83,14 @@ public final class CardCatalog {
         return Map.copyOf(tokens);
     }
 
+    /** Loaded the first time a player must name a card. */
+    private static final class Names {
+        private static final List<String> ALL = List.copyOf(load().cards.keySet());
+    }
+
+    /** The names of all cards, in alphabetical order. */
+    public static List<String> names() { return Names.ALL; }
+
     /** All cards, ordered by name. */
     public Collection<CardDefinition> all() { return List.copyOf(cards.values()); }
 

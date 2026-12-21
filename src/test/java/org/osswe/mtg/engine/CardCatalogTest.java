@@ -37,7 +37,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(771, CATALOG.all().size());
+        assertEquals(870, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -57,6 +57,15 @@ class CardCatalogTest {
         }
     }
 
+    /** The same for Golgothian Sylex and Antiquities. */
+    @Test
+    void cardsFromAntiquitiesAreMarked() throws Exception {
+        String names = new String(getClass().getResourceAsStream("/antiquities-names.json").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        for (CardDefinition card : CATALOG.all()) {
+            assertEquals(names.contains("\"" + card.name() + "\""), card.abilities().contains("originally_antiquities"), card.name());
+        }
+    }
+
     /** A misspelled key would otherwise leave a card without its ability and nothing would report it. */
     @Test
     void everyAbilityKeyIsKnownToTheEngine() {
@@ -71,7 +80,9 @@ class CardCatalogTest {
             "cannot_attack", "cannot_block", "must_attack", "no_attack_tap", "attacks_with_haste", "no_wall_targets", "cannot_be_stolen", "control_enchanted",
             "indestructible", "always_regenerates", "shroud", "no_spell_targets", "no_aura_targets", "no_other_auras", "cannot_be_enchanted",
             "no_combat_damage_to", "no_combat_damage_by", "damage_removes_counters", "damage_leaves_one_life", "draws_instead_of_life", "no_loss_without_life",
-            "any_number_of_lands", "white_as_red", "lingers", "enters_as_copy_of_creature");
+            "any_number_of_lands", "white_as_red", "lingers", "enters_as_copy_of_creature", "banding", "blocks_all", "attack_needs_activity", "land_equilibrium",
+            "no_lands", "draws_are_discards", "may_skip_draw", "discards_to_library", "hands_revealed", "tops_revealed", "ignores_targeting_spells",
+            "band_ignores_deserts", "locked_in_hand", "returns_to_hand_if_dies", "originally_antiquities");
     private static final String FILTER = "[a-zA-Z_=<>0-9 |'+-]+", MANA = "[WUBRGC]+";
 
     private static boolean isKnown(String key) {
@@ -102,7 +113,9 @@ class CardCatalogTest {
             case "mana_instead" -> rest.matches(".+:" + MANA);
             case "mana_bonus" -> rest.matches(FILTER + ":(same|" + MANA + ")");
             case "mana_type" -> rest.matches("[WUBRGC]>[WUBRGC]");
-            case "as_enters" -> !SpellAbility.steps(rest).isEmpty();
+            case "bands_with" -> rest.matches(FILTER);
+            case "blocks_more" -> rest.matches("\\d+");
+            case "as_enters", "attack_cost", "before_turn", "before_draw_step" -> !SpellAbility.steps(rest).isEmpty();
             case "spell" -> !SpellAbility.steps(rest).isEmpty();
             default -> key.matches("rampage_\\d|protection_[WUBRG]|landwalk_(can_be_blocked_)?(plains|island|swamp|mountain|forest|desert|legendary)")
                         || KEYS_WITHOUT_ARGUMENTS.contains(key) || MORE_KEYS_WITHOUT_ARGUMENTS.contains(key)
@@ -147,8 +160,8 @@ class CardCatalogTest {
         assertTrue(cast > 0, "No legal way to cast " + name);
     }
 
-    /** Spells with a target that this table does not have. {@link AllCardsRulesTest} casts them. */
-    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust");
+    /** Spells with a target that this table does not have. {@link MoreCardsRulesTest} and {@link LastCardsRulesTest} cast them. */
+    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust", "Glyph of Delusion", "Glyph of Reincarnation", "Reverberation", "Enchantment Alteration");
 
     /**
      * Casts the spell with every effect it has and at every target, and lets it resolve.

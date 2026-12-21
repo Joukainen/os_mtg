@@ -25,6 +25,13 @@ final class Effects {
     static final String LATER = "later:";
     /** Steps that are carried out as the permanent enters the battlefield; they never wait on the stack. */
     static final String AS_ENTERS = "as_enters:";
+    /** Steps that are carried out in the middle of another object, on top of it, before it goes on. */
+    static final String NESTED = "nested:";
+    /**
+     * Facts that begin with this are things that must happen, or be asked, before the object with the id in
+     * {@code target} goes on with its next step.
+     */
+    private static final String QUEUE = "queue:";
     private static final Map<String, String> COLORS = Map.of("white", "W", "blue", "U", "black", "B", "red", "R", "green", "G");
 
     private final GameEngine actions = new GameEngine();
@@ -50,6 +57,7 @@ final class Effects {
             return mode == null ? List.of() : SpellAbility.steps(mode.substring(SpellAbility.PREFIX.length()));
         }
         if (key.startsWith(LATER)) return SpellAbility.steps(key.substring(LATER.length()));
+        if (key.startsWith(NESTED)) return SpellAbility.steps(key.substring(NESTED.length()));
         if (key.startsWith(AS_ENTERS)) return SpellAbility.steps(key.substring(AS_ENTERS.length()));
         if (ActivatedAbility.isKey(key)) return ActivatedAbility.parse(key).steps();
         return TriggeredAbilities.steps(key);
@@ -63,14 +71,17 @@ final class Effects {
         return Zones.withStack(state, stack);
     }
 
-    private static GameState remember(GameState state, java.util.function.UnaryOperator<Memory> change) {
+    static GameState remember(GameState state, java.util.function.UnaryOperator<Memory> change) {
         StackObject top = top(state);
         return withTop(state, top.withMemory(change.apply(top.memory())));
     }
 
     // Carrying them out
 
-    /** Carries out the steps from this one. The state is paused if a player has to answer something. */
+    /**
+     * Carries out the steps from this one. The state is paused if a player has to answer something. If something is
+     * {@link #queued}, that must be done first, and {@code resume_at} says where to go on.
+     */
     GameState run(GameState state, int from, List<EngineEvent> events) {
         List<SpellAbility> steps = steps(state, top(state));
         GameState next = state;
@@ -79,14 +90,225 @@ final class Effects {
             DerivedGameState derived = project.apply(next);
             StackObject object = top(next);
             if (!Amounts.holds(step.condition(), next, derived, object, firstTarget(object), object.controllerId())) continue;
+            if (step.operation() == SpellAbility.Operation.AGAIN) {
+                i = -1;
+                continue;
+            }
+            if (asksMartyr(next, derived, object, step, i)) return remember(askMartyrs(next), at(i, true));
             if (step.interactive()) {
                 next = ask(next, derived, object, step, i);
                 if (next.scheduled().paused() != null) return next;
             } else {
                 next = apply(next, derived, object, step, events);
+                if (queued(next)) return remember(next, at(i + 1, false));
             }
         }
         return next;
+    }
+
+    private static java.util.function.UnaryOperator<Memory> at(int step, boolean martyr) {
+        return memory -> martyr ? memory.with("resume_at", step).with("martyr_asked", step) : memory.with("resume_at", step);
+    }
+
+    // Things that happen in the middle of an object
+
+    /** Whether something must be done before the object on top of the stack goes on. */
+    static boolean queued(GameState state) { return !state.stack().isEmpty() && firstQueued(state) != null; }
+
+    private static Scheduled.Fact firstQueued(GameState state) {
+        UUID host = top(state).objectId();
+        return state.scheduled().facts().stream().filter(fact -> fact.key().startsWith(QUEUE) && host.equals(fact.target())).findFirst().orElse(null);
+    }
+
+    private static GameState queue(GameState state, String what, PlayerId player, int amount) {
+        UUID host = top(state).objectId();
+        return state.withScheduled(state.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(QUEUE + what, player, null, host, amount))));
+    }
+
+    /** Does the first thing in the queue, or begins to ask about it on top of the stack. */
+    GameState startQueued(GameState state, List<EngineEvent> events) {
+        Scheduled.Fact item = firstQueued(state);
+        GameState next = state.withScheduled(state.scheduled().with(edit -> {
+            int index = edit.facts.indexOf(item);
+            boolean several = item.key().startsWith(QUEUE + "draw") && item.amount() > 1;
+            if (several) edit.facts.set(index, new Scheduled.Fact(item.key(), item.player(), null, item.target(), item.amount() - 1));
+            else edit.facts.remove(index);
+        }));
+        PlayerId player = item.player();
+        List<String> words = List.of(item.key().substring(QUEUE.length()).split(" "));
+        Map<String, Integer> numbers = new HashMap<>();
+        switch (words.getFirst()) {
+            case "draw" -> {
+                List<String> applied = words.subList(1, words.size());
+                Replacement replacement = replacement(next, player, applied);
+                if (replacement == null) return drawOne(next, player, events);
+                if (replacement.used() != null) next = next.withScheduled(next.scheduled().with(edit -> edit.facts.remove(replacement.used())));
+                applied.forEach(id -> numbers.put("applied " + id, 1));
+                numbers.put("applied " + replacement.name(), 1);
+                return nest(next, player, replacement.source(), replacement.steps(), numbers, List.of(), replacement.x(), events);
+            }
+            case "discard" -> {
+                List<UUID> cards = words.stream().skip(1).map(UUID::fromString).toList();
+                UUID library = withAbility(next, player, "discards_to_library");
+                if (library == null) return discardNow(next, player, cards, item.amount() == 1, events);
+                cards.forEach(id -> numbers.put("held " + id, 1));
+                numbers.put("by_opponent", item.amount());
+                return nest(next, player, library, "choose_among:0-*:&unique:discard_to_library:", numbers, cards, 0, events);
+            }
+            case "enter" -> { return nest(next, player, UUID.fromString(words.get(1)), entrySteps(definition(next, UUID.fromString(words.get(1)))), numbers, List.of(), 0, events); }
+            case "equilibrium" -> { return nest(next, player, UUID.fromString(words.get(1)), "choose:1:land you_control&sacrifice::@chosen", numbers, List.of(), 0, events); }
+            case "martyr" -> { return nest(next, player, UUID.fromString(words.get(1)), MARTYR, numbers, List.of(), 0, events); }
+            default -> throw new IllegalStateException("Unknown: " + item.key());
+        }
+    }
+
+    private GameState nest(GameState state, PlayerId player, UUID source, String steps, Map<String, Integer> numbers, List<UUID> chosen, int x, List<EngineEvent> events) {
+        List<StackObject> stack = new ArrayList<>(state.stack());
+        stack.add(StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, player, state.cardInstances().get(source), NESTED + steps, List.of())
+                .withMemory(new Memory(numbers, chosen, null, null)).withChosenX(x));
+        return run(Zones.withStack(state, stack), 0, events);
+    }
+
+    /** A permanent of the player with this ability; null if there is none. */
+    private UUID withAbility(GameState state, PlayerId player, String ability) {
+        List<UUID> found = state.players().get(player).battlefield().stream().filter(id -> definition(state, id).abilities().contains(ability)).toList();
+        if (found.isEmpty()) return null;
+        DerivedGameState derived = project.apply(state);
+        return found.stream().filter(id -> derived.characteristics(id).abilities().contains(ability)).findFirst().orElse(null);
+    }
+
+    // Drawing and discarding
+
+    /** Something that happens instead of a draw. {@code name} keeps it from replacing the same draw twice (CR 614.5). */
+    private record Replacement(UUID source, String name, String steps, int x, Scheduled.Fact used) {}
+
+    /**
+     * What replaces the player's next draw; null if nothing does. {@code may_skip_draw} is Island Sanctuary, the fact
+     * {@code next_draw} Aladdin's Lamp (and Ring of Ma'rûf with zero cards, since there are none outside the game), and {@code draws_are_discards} Chains of Mephistopheles.
+     */
+    private Replacement replacement(GameState state, PlayerId player, List<String> applied) {
+        boolean drawStep = state.step() == GameStep.DRAW && state.activePlayerId().equals(player);
+        UUID sanctuary = drawStep ? withAbility(state, player, "may_skip_draw") : null;
+        if (sanctuary != null && !applied.contains("sanctuary")) {
+            return new Replacement(sanctuary, "sanctuary", "may::&[yes]fact:" + CombatEngine.SANCTUARY + ":@you&[no]unique:draw_on:", 0, null);
+        }
+        for (Scheduled.Fact lamp : state.scheduled().facts("next_draw")) {
+            if (lamp.player().equals(player)) {
+                return new Replacement(lamp.card().instanceId(), "lamp", "unique:top_cards:&choose_among:1:&unique:rest_to_bottom:&[X>0]unique:draw_on:", lamp.amount(), lamp);
+            }
+        }
+        if (drawStep && state.scheduled().facts("drew_in_step").isEmpty()) return null;
+        for (PlayerId owner : turnOrder(state)) {
+            UUID chains = withAbility(state, owner, "draws_are_discards");
+            if (chains != null && !applied.contains(chains.toString())) {
+                return new Replacement(chains, chains.toString(), "choose_hand:1:&discard::@chosen&[chosen>0]unique:draw_on:&[chosen<1]mill:1:", 0, null);
+            }
+        }
+        return null;
+    }
+
+    boolean replacesDraw(GameState state, PlayerId player) { return replacement(state, player, List.of()) != null; }
+
+    /** Goes on with a draw that something has replaced with something else and a draw. */
+    GameState drawOn(GameState state, StackObject object) {
+        String applied = object.memory().numbers().keySet().stream().filter(name -> name.startsWith("applied ")).map(name -> name.substring(7)).sorted().collect(Collectors.joining());
+        return queue(state, "draw" + applied, object.controllerId(), 1);
+    }
+
+    private GameState drawOne(GameState state, PlayerId player, List<EngineEvent> events) {
+        EngineResult draw = actions.drawCard(state, player);
+        events.addAll(draw.events());
+        UUID card = draw.events().getFirst().cardInstanceId();
+        if (card == null) return draw.state();
+        return draw.state().withScheduled(draw.state().scheduled().with(edit -> {
+            edit.facts.add(new Scheduled.Fact("drew", player, reference(draw.state(), card), null, 1));
+            if (state.step() == GameStep.DRAW && state.activePlayerId().equals(player)) edit.facts.add(new Scheduled.Fact("drew_in_step", player, null, null, 1));
+        }));
+    }
+
+    /** Discards because an effect says so. {@code discards_to_library} is Library of Leng. */
+    GameState discard(GameState state, PlayerId player, List<UUID> cards, List<EngineEvent> events) {
+        if (cards.isEmpty()) return state;
+        boolean byOpponent = !top(state).controllerId().equals(player);
+        return queued(state) || withAbility(state, player, "discards_to_library") != null
+                ? queue(state, "discard " + cards.stream().map(UUID::toString).collect(Collectors.joining(" ")), player, byOpponent ? 1 : 0)
+                : discardNow(state, player, cards, byOpponent, events);
+    }
+
+    GameState discardNow(GameState state, PlayerId player, List<UUID> cards, boolean byOpponent, List<EngineEvent> events) {
+        return discarded(Zones.discard(state, player, cards, events), player, cards, byOpponent);
+    }
+
+    /** "When a spell or ability an opponent controls causes you to discard this card" is a trigger of the card itself. */
+    static GameState discarded(GameState state, PlayerId player, List<UUID> cards, boolean byOpponent) {
+        if (!byOpponent) return state;
+        List<StackObject> triggers = cards.stream().flatMap(id -> definition(state, id).abilities().stream().filter(key -> key.startsWith("when:discarded_by_opponent "))
+                .map(key -> StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, player, state.cardInstances().get(id), key, List.of())
+                        .withMemory(new Memory(Map.of(), List.of(), null, opponentOf(state, player))))).toList();
+        return triggers.isEmpty() ? state : state.withScheduled(state.scheduled().with(edit -> edit.waiting.addAll(triggers)));
+    }
+
+    // Permanents that enter without being cast
+
+    /** What a permanent asks as it enters; null if nothing. */
+    private static String entrySteps(CardDefinition card) {
+        for (String key : card.abilities()) {
+            if (key.startsWith(AS_ENTERS)) return key.substring(AS_ENTERS.length());
+            if (key.startsWith(SpellEngine.ENTERS_AS_COPY)) {
+                return "choose:0-1:" + key.substring(SpellEngine.ENTERS_AS_COPY.length()) + " another&unique:become_copy:@chosen";
+            }
+        }
+        return null;
+    }
+
+    /** Puts a card onto the battlefield. {@code no_lands} on a permanent keeps lands from entering. */
+    static GameState enter(GameState state, UUID card, PlayerId controller) {
+        boolean land = definition(state, card).isLand();
+        if (land && landsAreBarred(state)) return state;
+        GameState next = Zones.move(state, card, Zone.BATTLEFIELD, controller, state.stack());
+        PlayerId opponent = opponentOf(state, controller);
+        if (land && printedLands(state, controller) >= printedLands(state, opponent)) {
+            for (UUID id : state.players().get(opponent).battlefield()) {
+                if (definition(state, id).abilities().contains("land_equilibrium")) next = queue(next, "equilibrium " + id, controller, 1);
+            }
+        }
+        return entered(next, card, controller);
+    }
+
+    private static long printedLands(GameState state, PlayerId player) {
+        return state.players().get(player).battlefield().stream().filter(id -> definition(state, id).isLand()).count();
+    }
+
+    /** What is asked as a permanent enters comes before anything else. */
+    static GameState entered(GameState state, UUID card, PlayerId controller) {
+        return entrySteps(definition(state, card)) == null ? state : queue(state, "enter " + card, controller, 1);
+    }
+
+    static boolean landsAreBarred(GameState state) {
+        return state.players().values().stream().flatMap(player -> player.battlefield().stream()).anyMatch(id -> definition(state, id).abilities().contains("no_lands"));
+    }
+
+    // Blood of the Martyr
+
+    /** The creatures whose damage the player wants to be dealt; asked again each time damage is about to be dealt. */
+    static final String MARTYR = "choose:0-*:creature&fact:martyred:@chosen";
+    private static final Set<SpellAbility.Operation> DAMAGE = Set.of(SpellAbility.Operation.DAMAGE, SpellAbility.Operation.DAMAGE_ALL,
+            SpellAbility.Operation.DAMAGE_ALL_AND_PLAYERS, SpellAbility.Operation.DIVIDED_DAMAGE, SpellAbility.Operation.DAMAGE_AND_YOU, SpellAbility.Operation.DRAIN);
+
+    private boolean asksMartyr(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, int index) {
+        boolean deals = DAMAGE.contains(step.operation()) || step.operation() == SpellAbility.Operation.UNIQUE && Set.of("strike_back", "divide_four").contains(step.amount());
+        return deals && !state.scheduled().facts("martyr").isEmpty() && object.memory().numbers().getOrDefault("martyr_asked", -1) != index
+                && who(state, derived, object, step).stream().anyMatch(state.cardInstances()::containsKey);
+    }
+
+    private static GameState askMartyrs(GameState state) {
+        GameState next = forgetMartyred(state);
+        for (Scheduled.Fact martyr : state.scheduled().facts("martyr")) next = queue(next, "martyr " + martyr.card().instanceId(), martyr.player(), 1);
+        return next;
+    }
+
+    static GameState forgetMartyred(GameState state) {
+        return state.withScheduled(state.scheduled().with(edit -> edit.facts.removeIf(fact -> fact.key().equals("martyred"))));
     }
 
     /** Goes on after a player has answered the step that paused the game. */
@@ -100,15 +322,35 @@ final class Effects {
     private GameState answered(GameState state, SpellAbility step, List<UUID> chosen) {
         GameState next = remember(state, memory -> memory.with("yes", chosen.isEmpty() ? 0 : 1));
         if (step.operation() == SpellAbility.Operation.LOOK) return state;
+        if (step.operation() == SpellAbility.Operation.CHOOSE_NUMBER || step.operation() == SpellAbility.Operation.CHOOSE_NAME) {
+            List<UUID> options = question(state, project.apply(state), top(state), step).options();
+            int number = chosen.isEmpty() ? 0 : options.indexOf(chosen.getFirst());
+            return remember(state, memory -> memory.with(step.operation() == SpellAbility.Operation.CHOOSE_NUMBER ? "number" : "option", number));
+        }
+        if (step.operation() == SpellAbility.Operation.NEW_TARGETS) return retarget(state, chosen);
         if (step.operation() == SpellAbility.Operation.MAY || step.operation() == SpellAbility.Operation.PAY) return next;
         if (step.operation() == SpellAbility.Operation.CHOOSE_OPTION) {
-            List<String> labels = List.of(step.amount().split("\\|"));
-            int option = 0;
-            for (int i = 0; i < labels.size(); i++) if (!chosen.isEmpty() && optionId(labels.get(i)).equals(chosen.getFirst())) option = i;
-            int answer = option;
+            int answer = chosen.isEmpty() ? 0 : question(state, project.apply(state), top(state), step).options().indexOf(chosen.getFirst());
             return remember(next, memory -> memory.with("option", answer));
         }
         return remember(next, memory -> memory.withChosen(chosen).with("chosen", chosen.size()));
+    }
+
+    /** The copy lies right below the object that made it. */
+    private static StackObject copied(GameState state) { return state.stack().size() < 2 ? null : state.stack().get(state.stack().size() - 2); }
+
+    private GameState retarget(GameState state, List<UUID> chosen) {
+        StackObject copy = copied(state);
+        if (chosen.isEmpty()) return state;
+        List<TargetReference> targets = new ArrayList<>(copy.targets()), old = copy.targets().stream().distinct().toList();
+        // A target can be there several times when damage is divided, and the division stays the same.
+        for (int i = 0; i < chosen.size(); i++) {
+            TargetReference target = new SpellEngine().findTarget(state, project.apply(state), copy, chosen.get(i)).orElseThrow();
+            for (int j = 0; j < targets.size(); j++) if (copy.targets().get(j).equals(old.get(i))) targets.set(j, target);
+        }
+        List<StackObject> stack = new ArrayList<>(state.stack());
+        stack.set(stack.size() - 2, copy.withTargets(targets));
+        return Zones.withStack(state, stack);
     }
 
     static UUID optionId(String label) { return UUID.nameUUIDFromBytes(("option " + label).getBytes(StandardCharsets.UTF_8)); }
@@ -121,7 +363,8 @@ final class Effects {
                     : state.withScheduled(state.scheduled().pause(PauseReason.STEP, payer, index));
         }
         Question question = question(state, derived, object, step);
-        boolean shows = step.operation() == SpellAbility.Operation.CHOOSE_TOP || step.operation() == SpellAbility.Operation.LOOK;
+        boolean shows = step.operation() == SpellAbility.Operation.CHOOSE_TOP || step.operation() == SpellAbility.Operation.LOOK
+                || step.operation() == SpellAbility.Operation.ORDER && question.options().size() > 1;
         if (question.options().isEmpty() || question.options().size() <= question.minimum() && !shows) {
             return answered(state, step, question.options());
         }
@@ -156,9 +399,37 @@ final class Effects {
                     : shown.library().subList(0, Math.min(shown.library().size(), amount(step.amount(), state, derived, object, player))), 0, 0, Map.of());
         }
         if (step.operation() == SpellAbility.Operation.CHOOSE_OPTION) {
+            // "mana" is for the mana abilities of the land that is remembered.
             Map<UUID, String> labels = new LinkedHashMap<>();
-            for (String label : step.amount().split("\\|")) labels.put(optionId(label), label);
+            for (String label : step.amount().equals("mana") ? List.copyOf(manaOptions(state, derived, player, noted(object)).keySet()) : List.of(step.amount().split("\\|"))) {
+                labels.put(optionId(label), label);
+            }
             return new Question(player, List.copyOf(labels.keySet()), 1, 1, labels);
+        }
+        if (step.operation() == SpellAbility.Operation.CHOOSE_NUMBER) {
+            String[] parts = step.amount().split(" ", 2);
+            Map<UUID, String> labels = new LinkedHashMap<>();
+            for (int i = 0; i <= Math.clamp(amount(parts[0], state, derived, object, player), 0, 200); i++) {
+                String label = parts.length < 2 ? Integer.toString(i) : i + " " + parts[1];
+                labels.put(optionId(label), label);
+            }
+            return new Question(player, List.copyOf(labels.keySet()), 1, 1, labels);
+        }
+        if (step.operation() == SpellAbility.Operation.CHOOSE_NAME) {
+            Map<UUID, String> labels = new LinkedHashMap<>();
+            for (String name : CardCatalog.names()) labels.put(optionId(name), name);
+            return new Question(player, List.copyOf(labels.keySet()), 1, 1, labels);
+        }
+        if (step.operation() == SpellAbility.Operation.NEW_TARGETS) {
+            StackObject copy = copied(state);
+            SpellEngine spells = new SpellEngine();
+            List<UUID> targets = copy == null || copy.targets().isEmpty() ? List.of() : SpellEngine.targetsOnTable(state).stream()
+                    .filter(id -> spells.findTarget(state, derived, copy, id).isPresent()).toList();
+            return new Question(player, targets, 0, targets.isEmpty() ? 0 : (int) Math.min(targets.size(), copy.targets().stream().distinct().count()), Map.of());
+        }
+        if (step.operation() == SpellAbility.Operation.ORDER) {
+            int all = object.memory().chosen().size();
+            return new Question(player, object.memory().chosen(), all, all, Map.of());
         }
         UUID source = Amounts.source(object);
         String described = fill(rest, state, derived, object);
@@ -169,7 +440,10 @@ final class Effects {
                 yield found;
             }
             case CHOOSE_HAND -> matching(state, derived, player, source, chooser.hand(), described);
-            case CHOOSE_GRAVEYARD -> matching(state, derived, player, source, chooser.graveyard(), described);
+            // With "owned_by=" the graveyard of another player.
+            case CHOOSE_GRAVEYARD -> matching(state, derived, player, source, !described.contains("owned_by=") ? chooser.graveyard()
+                    : state.players().values().stream().flatMap(owner -> owner.graveyard().stream()).toList(), described);
+            case CHOOSE_AMONG -> object.memory().chosen();
             // Sorted, so that the order of the library stays unknown.
             case CHOOSE_LIBRARY -> matching(state, derived, player, source, chooser.library(), described).stream()
                     .sorted(Comparator.comparing((UUID id) -> definition(state, id).name()).thenComparing(Comparator.naturalOrder())).toList();
@@ -190,7 +464,17 @@ final class Effects {
         // "1" exactly one, "0-3" up to three, "0-*" any number.
         String[] range = step.amount().isEmpty() ? new String[] {"1"} : step.amount().split("(?<=\\w)-(?=[\\w*])", 2);
         int most = range[range.length - 1].equals("*") ? options.size() : Math.min(options.size(), amount(range[range.length - 1], state, derived, object, player));
-        return new Question(player, options, Math.min(most, amount(range[0], state, derived, object, player)), Math.max(0, most), Map.of());
+        return new Question(player, options, Math.max(0, Math.min(most, amount(range[0], state, derived, object, player))), Math.max(0, most), Map.of());
+    }
+
+    /** What a player can do for mana with a permanent, with a word for each. */
+    static SequencedMap<String, ManaAbility> manaOptions(GameState state, DerivedGameState derived, PlayerId player, UUID permanent) {
+        SpellEngine spells = new SpellEngine();
+        SequencedMap<String, ManaAbility> options = new LinkedHashMap<>();
+        for (ManaAbility ability : spells.manaAbilities(state, derived, permanent)) {
+            if (spells.canMakeMana(state, derived, player, permanent, ability)) options.putIfAbsent(ability.mana() + (ability.sacrifice() ? " (sacrifice)" : ""), ability);
+        }
+        return options;
     }
 
     private static List<UUID> matching(GameState state, DerivedGameState derived, PlayerId player, UUID source, List<UUID> cards, String filter) {
@@ -202,8 +486,9 @@ final class Effects {
     static UUID firstTarget(StackObject object) { return object.targets().isEmpty() ? null : object.targets().getFirst().targetId(); }
 
     /**
-     * Replaces what a filter gets from the object, such as {@code mv=X} and {@code power<=this_power}, and {@code target_id} and
-     * {@code target_controller} in words like {@code blocking=target_id}.
+     * Replaces what a filter gets from the object, such as {@code mv=X} and {@code power<=this_power}, and in words like
+     * {@code blocking=target_id} also {@code target_id}, {@code target_controller}, {@code event_id}, {@code event_owner},
+     * {@code noted_id} and {@code active_player}.
      */
     static String fill(String text, GameState state, DerivedGameState derived, StackObject object) {
         String filter = text;
@@ -212,6 +497,14 @@ final class Effects {
             filter = filter.replace("target_id", String.valueOf(target))
                     .replace("target_controller", target == null ? "null" : controllerOf(state, derived, target).value().toString());
         }
+        if (filter.contains("event_") && object.memory().event() != null) {
+            UUID event = object.memory().event().targetId();
+            CardInstance card = state.cardInstances().get(event);
+            if (card == null && state.scheduled().lastSeen(event) != null) card = state.scheduled().lastSeen(event).card();
+            filter = filter.replace("event_id", event.toString()).replace("event_owner", card == null ? "null" : card.ownerId().value().toString());
+        }
+        if (filter.contains("active_player")) filter = filter.replace("active_player", state.activePlayerId().value().toString());
+        if (filter.contains("noted_id")) filter = filter.replace("noted_id", noted(object) == null ? "null" : noted(object).toString());
         if (!filter.matches(".*[<>=](X|this_[a-z]+|least_power)\\b.*")) return filter;
         return Arrays.stream(filter.split(" ")).map(word -> {
             int at = word.lastIndexOf('=');
@@ -221,8 +514,17 @@ final class Effects {
         }).collect(Collectors.joining(" "));
     }
 
+    /** The card that {@code unique:note_card} remembers. */
+    static UUID noted(StackObject object) { return held(object, "noted ").stream().findFirst().orElse(null); }
+
+    /** Cards that the object remembers besides the ones chosen last. */
+    static List<UUID> held(StackObject object, String prefix) {
+        return object.memory().numbers().entrySet().stream().filter(entry -> entry.getKey().startsWith(prefix) && entry.getValue() > 0)
+                .map(entry -> UUID.fromString(entry.getKey().substring(prefix.length()))).sorted().toList();
+    }
+
     /** The objects and players a step is about. A permanent that is no longer the same object is left out. */
-    private List<UUID> who(GameState state, DerivedGameState derived, StackObject object, SpellAbility step) {
+    List<UUID> who(GameState state, DerivedGameState derived, StackObject object, SpellAbility step) {
         String word = step.targetFilter();
         if (step.targeted() || word.equals("@target")) return object.targets().stream().filter(target -> unchanged(state, target)).map(TargetReference::targetId).toList();
         PlayerId you = object.controllerId(), opponent = opponentOf(state, you);
@@ -245,6 +547,9 @@ final class Effects {
             case "@chosen" -> object.memory().chosen().stream().filter(id -> state.cardInstances().containsKey(id) || state.players().containsKey(new PlayerId(id))).toList();
             case "@enchanted" -> enchanted(state, object);
             case "@event" -> object.memory().event() == null || !unchanged(state, object.memory().event()) ? List.of() : List.of(object.memory().event().targetId());
+            // What an ability that a spell gave to a player is about; see unique:guardian.
+            case "@granted_target" -> state.scheduled().facts("granted " + object.abilityKey()).stream().filter(fact -> fact.player().equals(you)
+                    && fact.card().instanceId().equals(Amounts.source(object))).map(Scheduled.Fact::target).limit(1).toList();
             case "@you" -> List.of(you.value());
             case "@opponent" -> List.of(opponent.value());
             case "@each" -> turnOrder(state).stream().map(PlayerId::value).toList();
@@ -307,8 +612,8 @@ final class Effects {
 
     private GameState apply(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, List<EngineEvent> events) {
         PlayerId you = object.controllerId();
-        List<UUID> about = Set.of(SpellAbility.Operation.LATER, SpellAbility.Operation.REMEMBER, SpellAbility.Operation.UNIQUE).contains(step.operation())
-                && !step.targeted() ? List.of() : who(state, derived, object, step);
+        List<UUID> about = Set.of(SpellAbility.Operation.LATER, SpellAbility.Operation.WATCH, SpellAbility.Operation.REMEMBER).contains(step.operation())
+                || step.operation() == SpellAbility.Operation.UNIQUE && step.targetFilter().isEmpty() ? List.of() : who(state, derived, object, step);
         UUID source = Amounts.source(object);
         Set<CardObjectReference> permanents = about.stream().map(state.cardInstances()::get).filter(card -> card != null && card.zone() == Zone.BATTLEFIELD)
                 .map(CardInstance::objectReference).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -317,12 +622,15 @@ final class Effects {
             case DAMAGE, DAMAGE_ALL, DAMAGE_ALL_AND_PLAYERS -> {
                 List<UUID> recipients = new ArrayList<>(about);
                 if (step.operation() == SpellAbility.Operation.DAMAGE_ALL_AND_PLAYERS) turnOrder(state).forEach(id -> recipients.add(id.value()));
+                int before = events.size();
                 for (UUID id : recipients) {
                     PlayerId player = state.players().containsKey(new PlayerId(id)) ? new PlayerId(id) : derived.characteristics(id).controllerId();
                     // "Its power" in the amount is about the target or the event, not about whom the damage hits.
                     int amount = Amounts.value(step.amount(), state, derived, object, firstTarget(object), player);
                     next = Damage.deal(next, derived, source, you, id, amount, false, events);
                 }
+                int dealt = events.subList(before, events.size()).stream().filter(event -> event.type() == EventType.DAMAGE_DEALT).mapToInt(EngineEvent::amount).sum();
+                next = remember(next, memory -> memory.with("dealt", dealt));
             }
             case DIVIDED_DAMAGE -> {
                 int each = amount(step.amount(), state, derived, object, you) / Math.max(1, about.size());
@@ -371,8 +679,8 @@ final class Effects {
             case PUT_ONTO_BATTLEFIELD -> {
                 for (UUID id : about) {
                     PlayerId controller = step.amount().contains("owner") ? next.cardInstances().get(id).ownerId() : you;
-                    next = Zones.move(next, id, Zone.BATTLEFIELD, controller, next.stack());
-                    if (step.amount().contains("tapped")) next = Zones.withCard(next, next.cardInstances().get(id).withTapped(true));
+                    next = enter(next, id, controller);
+                    if (step.amount().contains("tapped") && next.cardInstances().get(id).zone() == Zone.BATTLEFIELD) next = Zones.withCard(next, next.cardInstances().get(id).withTapped(true));
                 }
             }
             case EXILE_CONTROLLER_GAINS_POWER -> {
@@ -503,11 +811,14 @@ final class Effects {
                 for (UUID id : about) next = draw(next, new PlayerId(id), Amounts.value(step.amount(), state, derived, object, firstTarget(object), new PlayerId(id)), events);
             }
             case DISCARD -> {
-                for (UUID id : about) next = Zones.discard(next, next.cardInstances().get(id).ownerId(), List.of(id), events);
+                for (PlayerId owner : turnOrder(state)) {
+                    next = discard(next, owner, about.stream().filter(id -> state.cardInstances().get(id).ownerId().equals(owner)
+                            && state.cardInstances().get(id).zone() == Zone.HAND).toList(), events);
+                }
             }
             case DISCARD_HAND -> {
                 // The amount is a filter if only some of the cards are discarded.
-                for (UUID id : about) next = Zones.discard(next, new PlayerId(id), matching(state, derived, new PlayerId(id), source, next.players().get(new PlayerId(id)).hand(), step.amount()), events);
+                for (UUID id : about) next = discard(next, new PlayerId(id), matching(state, derived, new PlayerId(id), source, next.players().get(new PlayerId(id)).hand(), step.amount()), events);
             }
             case DISCARD_AT_RANDOM -> {
                 for (UUID id : about) {
@@ -515,7 +826,7 @@ final class Effects {
                     String[] parts = step.amount().split(" ", 2);
                     List<UUID> hand = new ArrayList<>(matching(state, derived, player, source, next.players().get(player).hand(), parts.length > 1 ? parts[1] : ""));
                     Collections.shuffle(hand, random);
-                    next = Zones.discard(next, player, hand.subList(0, Math.min(hand.size(), amount(parts[0], state, derived, object, player))), events);
+                    next = discard(next, player, hand.subList(0, Math.min(hand.size(), amount(parts[0], state, derived, object, player))), events);
                 }
             }
             case WHEEL_HAND -> {
@@ -528,7 +839,7 @@ final class Effects {
             }
             case DISCARD_THEN_DRAW -> {
                 List<PlayerId> order = turnOrder(state);
-                for (PlayerId id : order) next = Zones.discard(next, id, next.players().get(id).hand(), events);
+                for (PlayerId id : order) next = discard(next, id, next.players().get(id).hand(), events);
                 for (PlayerId id : order) next = draw(next, id, amount(step.amount(), state, derived, object, id), events);
             }
             case SHUFFLE_THEN_DRAW -> {
@@ -574,11 +885,10 @@ final class Effects {
                         continue;
                     }
                     StackObject countered = next.stack().stream().filter(one -> one.objectId().equals(id)).findFirst().orElseThrow();
-                    if (Amounts.source(countered) != null) events.add(event(EventType.SPELL_COUNTERED, countered.controllerId(), Amounts.source(countered)));
-                    next = SpellEngine.leaveStack(next, countered, Zone.GRAVEYARD);
+                    next = counter(next, countered, events);
                     if (step.operation() == SpellAbility.Operation.COUNTER_THEN_MANA) {
                         int value = definition(state, Amounts.source(countered)).manaCost().manaValueOnStack(countered.chosenX());
-                        next = next.withScheduled(next.scheduled().addMana(new Scheduled.DelayedMana(you, source, value)));
+                        next = next.withScheduled(next.scheduled().addMana(new Scheduled.DelayedMana(you, origin(state, object).instanceId(), value)));
                     }
                 }
             }
@@ -591,6 +901,7 @@ final class Effects {
             }
             case EXTRA_TURN -> next = next.withScheduled(next.scheduled().addExtraTurn(you));
             case LATER -> next = later(next, object, step);
+            case WATCH -> next = watch(next, derived, object, step);
             case REMEMBER -> {
                 if (step.targetFilter().startsWith("note:")) {
                     int option = object.memory().numbers().getOrDefault("option", 0);
@@ -609,7 +920,8 @@ final class Effects {
             case FACT -> {
                 for (UUID id : about) {
                     PlayerId player = state.players().containsKey(new PlayerId(id)) ? new PlayerId(id) : you;
-                    next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(step.amount(), player, reference(state, id), id, 1))));
+                    CardObjectReference card = reference(state, id) != null || source == null ? reference(state, id) : origin(state, object).objectReference();
+                    next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(step.amount(), player, card, id, 1))));
                 }
             }
             case REVEAL -> about.forEach(id -> events.add(event(EventType.CARD_REVEALED, state.cardInstances().get(id).ownerId(), id)));
@@ -638,6 +950,11 @@ final class Effects {
             default -> throw new IllegalStateException("This step needs choices: " + step.operation());
         }
         return next;
+    }
+
+    static GameState counter(GameState state, StackObject countered, List<EngineEvent> events) {
+        if (Amounts.source(countered) != null) events.add(event(EventType.SPELL_COUNTERED, countered.controllerId(), Amounts.source(countered)));
+        return SpellEngine.leaveStack(state, countered, Zone.GRAVEYARD);
     }
 
     /** The letters of the mana: {@code BBB}, {@code <amount>*C}, or with {@code chosen} the color of the latest option. */
@@ -671,7 +988,7 @@ final class Effects {
         return state.withScheduled(state.scheduled().with(edit -> edit.shields.add(shield)));
     }
 
-    private static CardObjectReference reference(GameState state, UUID id) {
+    static CardObjectReference reference(GameState state, UUID id) {
         return state.cardInstances().containsKey(id) ? state.cardInstances().get(id).objectReference() : null;
     }
 
@@ -692,11 +1009,42 @@ final class Effects {
     GameState draw(GameState state, PlayerId player, int count, List<EngineEvent> events) {
         GameState next = state;
         for (int i = 0; i < count; i++) {
-            EngineResult draw = actions.drawCard(next, player);
-            events.addAll(draw.events());
-            next = draw.state();
+            if (!next.stack().isEmpty() && (queued(next) || replacesDraw(next, player))) return queue(next, "draw", player, count - i);
+            next = drawOne(next, player, events);
         }
         return next;
+    }
+
+    /**
+     * Waits for something this turn. The amount is {@code dies}, {@code leaves} or {@code damaged_by_attacker}, and whom it is
+     * about. The last one can happen several times.
+     */
+    private GameState watch(GameState state, DerivedGameState derived, StackObject object, SpellAbility step) {
+        String[] parts = step.amount().split(" ", 2);
+        StackObject ability = afterwards(state, object, step.targetFilter());
+        GameState next = state;
+        for (UUID id : who(state, derived, object, new SpellAbility(SpellAbility.Operation.TAP, "", parts[1]))) {
+            next = next.withScheduled(next.scheduled().with(edit -> edit.delayed.add(new Scheduled.Delayed(null, null, ability, state.turnNumber(), false, parts[0], reference(state, id)))));
+        }
+        return next;
+    }
+
+    /** On the card of a copy of a spell: the card that was copied. */
+    static final String COPY_OF = "note:copy_of=";
+
+    /** The card that something comes from. For a copy of a spell, which will soon be gone, it is the card that was copied. */
+    static CardInstance origin(GameState state, StackObject object) {
+        CardInstance card = state.cardInstances().get(Amounts.source(object));
+        String original = StaticEffects.note(card, COPY_OF);
+        return original.isEmpty() || !state.cardInstances().containsKey(UUID.fromString(original)) ? card : state.cardInstances().get(UUID.fromString(original));
+    }
+
+    /** A triggered ability with these steps that remembers everything the object does. */
+    private static StackObject afterwards(GameState state, StackObject object, String steps) {
+        return new StackObject(UUID.randomUUID(), StackObjectKind.TRIGGERED_ABILITY, object.controllerId(), null, object.source() != null ? Amounts.source(object) : origin(state, object).instanceId(),
+                LATER + steps.replace("+++", "&"), object.targets(), null,
+                object.source() != null ? object.source() : new StackObject.SourceSnapshot(origin(state, object).objectReference(), false),
+                object.chosenX(), object.memory());
     }
 
     /**
@@ -716,10 +1064,7 @@ final class Effects {
             default -> throw new IllegalStateException("Unknown moment: " + moment);
         };
         boolean anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT;
-        StackObject ability = new StackObject(UUID.randomUUID(), StackObjectKind.TRIGGERED_ABILITY, object.controllerId(), null, Amounts.source(object),
-                LATER + step.targetFilter().replace("+++", "&"), object.targets(), null,
-                object.source() != null ? object.source() : new StackObject.SourceSnapshot(state.cardInstances().get(Amounts.source(object)).objectReference(), false),
-                object.chosenX(), object.memory());
+        StackObject ability = afterwards(state, object, step.targetFilter());
         // "The next end step" is the one of a later turn if this turn's has already begun.
         boolean passed = state.step().ordinal() >= when.ordinal() && (anyone || state.activePlayerId().equals(player));
         return state.withScheduled(state.scheduled().with(edit -> edit.delayed.add(new Scheduled.Delayed(when, anyone ? null : player, ability, state.turnNumber(), passed))));

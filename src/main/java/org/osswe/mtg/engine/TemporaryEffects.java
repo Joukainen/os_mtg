@@ -31,6 +31,9 @@ final class TemporaryEffects {
 
     /** Whether an effect that depends on something else than the turn still lasts. */
     static boolean lasts(GameState state, Scheduled.Lasting effect) {
+        // Cyclopean Tomb: "for as long as it has a mire counter on it"
+        if (effect.duration().equals("while_mire")) return effect.effect().affectedObjects().stream().anyMatch(ref -> state.cardInstances().containsKey(ref.instanceId())
+                && state.cardInstances().get(ref.instanceId()).counters("mire") > 0);
         if (effect.source() == null || !effect.duration().startsWith("source")) return true;
         CardInstance source = state.cardInstances().get(effect.source().instanceId());
         return source != null && source.matches(effect.source()) && source.zone() == Zone.BATTLEFIELD

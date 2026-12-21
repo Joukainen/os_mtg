@@ -57,8 +57,10 @@ final class Zones {
     /** Puts a permanent into its owner's graveyard, or where something else says it goes instead. */
     static GameState bury(GameState state, DerivedGameState derived, UUID permanentId) {
         CardInstance permanent = state.cardInstances().get(permanentId);
-        return move(state, permanentId, permanent.zone() != Zone.BATTLEFIELD ? Zone.GRAVEYARD
+        GameState moved = move(state, permanentId, permanent.zone() != Zone.BATTLEFIELD ? Zone.GRAVEYARD
                 : StateBasedActionEngine.graveyardOrInstead(state, permanent, derived.characteristics(permanentId)), null, state.stack());
+        CardInstance gone = moved.cardInstances().get(permanentId);
+        return gone.zone() == Zone.HAND ? withCard(moved, StateBasedActionEngine.inHand(gone, derived.characteristics(permanentId))) : moved;
     }
 
     /** Puts a card at the top or the bottom of its owner's library. */

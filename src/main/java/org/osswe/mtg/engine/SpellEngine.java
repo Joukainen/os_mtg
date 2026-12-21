@@ -63,7 +63,7 @@ public final class SpellEngine {
         if (isInstantOrSorcery(card)) return !SpellAbility.keys(card.abilities()).isEmpty();
         String enchant = card.oracleText().lines().filter(line -> line.startsWith("Enchant ")).findFirst().orElse("");
         String remaining = card.oracleText().replaceAll("\\([^)]*\\)", "").replace(enchant, "");
-        return remaining.isBlank() || card.abilities().stream().anyMatch(key -> !key.equals(TriggeredAbilities.ARABIAN_NIGHTS));
+        return remaining.isBlank() || card.abilities().stream().anyMatch(key -> !key.startsWith("originally_"));
     }
 
     // Costs
@@ -175,7 +175,8 @@ public final class SpellEngine {
         if (!step.targetFilter().contains("mv=X") || targets.isEmpty()) return null;
         UUID id = targets.getFirst();
         StackObject spell = state.stack().stream().filter(object -> object.objectId().equals(id)).findFirst().orElse(null);
-        if (spell != null) return definition(state, Amounts.source(spell)).manaCost().manaValueOnStack(spell.chosenX());
+        int times = step.targetFilter().contains("half_mv=X") ? 2 : 1;
+        if (spell != null) return times * definition(state, Amounts.source(spell)).manaCost().manaValueOnStack(spell.chosenX());
         return state.cardInstances().containsKey(id) ? derived.characteristics(id).manaCost().manaValue() : null;
     }
 
@@ -190,6 +191,12 @@ public final class SpellEngine {
         int needed = count.equals("X") ? object.chosenX() : any ? 1 : Integer.parseInt(count);
         if (chosen.size() < needed) throw new GameRuleViolation(needed == 1 ? "This requires a target" : "This requires " + needed + " targets");
         if (chosen.size() > needed && !any) throw new GameRuleViolation(needed == 1 ? "This has only one target" : "This has only " + needed + " targets");
+        if (!aura && step.operation() == SpellAbility.Operation.UNIQUE) UniqueEffects.requireTogether(step.amount(), state, derived, object.controllerId(), chosen);
+        if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && chosen.stream().map(state.cardInstances()::get).filter(Objects::nonNull)
+                .map(CardInstance::ownerId).distinct().count() > 1) throw new GameRuleViolation("The cards must be in the same graveyard");
+        // Naming a target more than once is how the damage of Pyrotechnics is divided.
+        if (!aura && step.amount().equals("divide_four")) return UniqueEffects.divideFour(chosen).stream().map(id -> findTarget(state, derived, object, id)
+                .orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
         if (new HashSet<>(chosen).size() != chosen.size()) throw new GameRuleViolation("The targets must be different");
         return chosen.stream().map(id -> findTarget(state, derived, object, id).orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
     }
@@ -333,7 +340,7 @@ public final class SpellEngine {
             StackObject object = next.stack().getLast();
             ActivatedAbility.Choice choice = cost.choices().get(i);
             List<UUID> options = costOptions(next, derived, object, choice);
-            if (options.size() > choice.count()) {
+            if (choice.count() < 0 ? !options.isEmpty() : options.size() > choice.count()) {
                 return closed(next.withScheduled(next.scheduled().pause(PauseReason.COST, object.controllerId(), i)));
             }
             next = payWith(next, derived, choice, options, events);
@@ -352,7 +359,7 @@ public final class SpellEngine {
         StackObject.Memory memory = object.memory();
         for (UUID id : chosen) {
             DerivedCharacteristics c = derived.characteristics(id);
-            memory = memory.with("paid_mv", c.manaCost().manaValue()).with("paid_power", c.power() == null ? 0 : c.power())
+            memory = memory.with("paid_mv", c.manaCost().manaValue()).with("paid_power", memory.numbers().getOrDefault("paid_power", 0) + (c.power() == null ? 0 : c.power()))
                     .with("paid_toughness", c.toughness() == null ? 0 : c.toughness()).with("paid_land", c.isLand() ? 1 : 0);
         }
         GameState next = Effects.withTop(state, object.withMemory(memory.withChosen(chosen)));
@@ -368,18 +375,22 @@ public final class SpellEngine {
      *
      * @param key the ability; may be null if the permanent has only one
      */
-    EngineResult activateAbility(GameState state, DerivedGameState derived, PlayerId actor, UUID permanentId, String key, List<UUID> chosen, int x,
+    EngineResult activateAbility(GameState state, DerivedGameState derived, PlayerId actor, UUID permanentId, String key, List<UUID> chosen, int wantedX,
                                  java.util.random.RandomGenerator random) {
         requirePriority(state, actor);
         CardInstance permanent = state.cardInstances().get(permanentId);
-        if (permanent == null || permanent.zone() != Zone.BATTLEFIELD) throw new GameRuleViolation("The permanent is not on the battlefield");
-        List<ActivatedAbility> abilities = ActivatedAbility.all(derived.characteristics(permanentId).abilities()).stream()
+        List<ActivatedAbility> granted = granted(state, actor, permanentId);
+        if (permanent == null || permanent.zone() != Zone.BATTLEFIELD && granted.isEmpty()) throw new GameRuleViolation("The permanent is not on the battlefield");
+        List<ActivatedAbility> abilities = (granted.isEmpty() ? ActivatedAbility.all(derived.characteristics(permanentId).abilities()) : granted).stream()
                 .filter(ability -> key == null || ability.key().equals(key)).toList();
         if (abilities.isEmpty()) throw new GameRuleViolation("The permanent does not have such an ability");
         if (abilities.size() > 1) throw new GameRuleViolation("Say which ability to use");
         ActivatedAbility ability = abilities.getFirst();
-        if (!mayUse(derived, actor, permanentId, ability)) throw new GameRuleViolation("Only its controller may activate this ability");
+        if (granted.isEmpty() && !mayUse(derived, actor, permanentId, ability)) throw new GameRuleViolation("Only its controller may activate this ability");
         if (ability.tap()) requireReady(state, derived, permanent);
+        // Voodoo Doll: "X is the number of pin counters on this."
+        int x = ability.fixedX() ? permanent.counters("pin") : wantedX;
+        if (ability.has("x_not_zero") && x == 0) throw new GameRuleViolation("X cannot be 0");
         PlayerState player = state.players().get(actor);
         boolean choosesX = ability.manaCost().xSymbols() > 0 || ability.counters() != null && ability.counters().startsWith("X ")
                 || ability.effect().targetCount().equals("X");
@@ -423,7 +434,13 @@ public final class SpellEngine {
 
     static boolean mayUse(DerivedGameState derived, PlayerId actor, UUID permanentId, ActivatedAbility ability) {
         boolean controls = derived.characteristics(permanentId).controllerId().equals(actor);
-        return ability.onlyOpponents() ? !controls : controls || ability.anyPlayer();
+        return ability.onlyOpponents() ? !controls : controls || ability.anyPlayer() || ability.has("owner_only");
+    }
+
+    /** What a spell lets the player do for the rest of the turn, such as Channel. The card is the one that gave it. */
+    static List<ActivatedAbility> granted(GameState state, PlayerId player, UUID card) {
+        return state.scheduled().facts().stream().filter(fact -> fact.key().startsWith("granted ") && fact.player().equals(player) && fact.card().instanceId().equals(card))
+                .map(fact -> ActivatedAbility.parse(fact.key().substring("granted ".length()))).distinct().toList();
     }
 
     // Mana
@@ -534,7 +551,11 @@ public final class SpellEngine {
 
     static GameState leaveStack(GameState state, StackObject object, Zone destination) {
         List<StackObject> stack = state.stack().stream().filter(o -> !o.objectId().equals(object.objectId())).toList();
-        // A copy or an ability has no card to move; it simply ceases to exist.
+        // A copy ceases to exist like a token does, as soon as it is anywhere else than on the stack.
+        if (object.kind() == StackObjectKind.SPELL_COPY && object.sourceCardInstanceId() != null && state.cardInstances().get(object.sourceCardInstanceId()).zone() == Zone.STACK
+                && state.cardInstances().get(object.sourceCardInstanceId()).token()) {
+            return Zones.move(state, object.sourceCardInstanceId(), Zone.EXILE, object.controllerId(), stack);
+        }
         return object.cardInstanceId() == null ? Zones.withStack(state, stack)
                 : Zones.move(state, object.cardInstanceId(), destination, object.controllerId(), stack);
     }

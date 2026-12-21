@@ -37,12 +37,40 @@ final class RandomPlayer {
         if (choice.isPresent()) return choose(state, choice.get());
         PlayerId actor = state.priority().playerWithPriority().orElseThrow();
         PlayerState player = state.players().get(actor);
+        if (random.nextInt(4) == 0) {
+            Optional<EngineResult> listed = useListedAction(state, actor);
+            if (listed.isPresent()) return listed.get();
+        }
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             Optional<EngineResult> action = random.nextInt(8) == 0
                     ? useRandomPermanent(state, player) : playRandomCard(state, player);
             if (action.isPresent()) return action.get();
         }
         return sequencer.pass(state, actor);
+    }
+
+    /** Does something from the list that a client gets, also with several targets and X. */
+    private Optional<EngineResult> useListedAction(GameState state, PlayerId actor) {
+        List<LegalChoices.LegalAction> actions = new LegalChoices(sequencer).actions(state, actor).stream()
+                .filter(action -> action.kind() == LegalChoices.ActionKind.CAST || action.kind() == LegalChoices.ActionKind.USE_ABILITY).toList();
+        if (actions.isEmpty()) return Optional.empty();
+        LegalChoices.LegalAction action = pick(actions);
+        for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            List<UUID> targets = new ArrayList<>(action.targets());
+            Collections.shuffle(targets, random);
+            int most = Math.min(action.maximumTargets(), targets.size()), count = most <= action.minimumTargets() ? action.minimumTargets() : random.nextInt(action.minimumTargets(), most + 1);
+            List<UUID> chosen = targets.subList(0, Math.min(count, targets.size()));
+            OptionalInt implied = action.targets().isEmpty() ? OptionalInt.empty() : sequencer.impliedX(state, action.cardId(), action.ability(), chosen);
+            int x = implied.isPresent() ? implied.getAsInt() : action.maximumX() == null ? 0 : random.nextInt(action.maximumX() + 1);
+            Optional<EngineResult> done = attempt(() -> {
+                if (action.kind() == LegalChoices.ActionKind.USE_ABILITY) return sequencer.activateAbility(state, actor, action.cardId(), action.ability(), chosen, x);
+                ManaPool payment = sequencer.suggestPayment(state, actor, action.cardId(), action.ability(), chosen.size(), x).orElseThrow(() -> new GameRuleViolation("Not enough mana"));
+                return sequencer.castSpell(state, actor, new CastRequest(action.cardId(), chosen.isEmpty() ? null : chosen.getFirst(), x, payment,
+                        chosen.size() < 2 ? List.of() : chosen.subList(1, chosen.size()), action.ability()));
+            });
+            if (done.isPresent()) return done;
+        }
+        return Optional.empty();
     }
 
     private Optional<EngineResult> useRandomPermanent(GameState state, PlayerState player) {
@@ -101,10 +129,15 @@ final class RandomPlayer {
         Collections.shuffle(options, random);
         return switch (choice.kind()) {
             case DECLARE_BLOCKERS -> block(state, choice.playerId(), options);
-            case ASSIGN_COMBAT_DAMAGE -> sequencer.assignCombatDamage(state, choice.playerId(), divide(state, options));
+            case ASSIGN_COMBAT_DAMAGE -> sequencer.assignCombatDamage(state, choice.playerId(), divide(state));
             case DECLARE_ATTACKERS -> {
+                List<UUID> attackers = options.subList(0, random.nextInt(options.size() + 1));
+                if (attackers.size() > 1 && random.nextBoolean()) {
+                    Optional<EngineResult> band = attempt(() -> sequencer.declareAttackers(state, choice.playerId(), attackers, List.of(attackers.subList(0, 2))));
+                    if (band.isPresent()) yield band.get();
+                }
                 try {
-                    yield sequencer.choose(state, choice.playerId(), options.subList(0, random.nextInt(options.size() + 1)));
+                    yield sequencer.choose(state, choice.playerId(), attackers);
                 } catch (GameRuleViolation mustAttack) {
                     List<UUID> required = new LegalChoices(sequencer).mustAttack(state);
                     yield sequencer.choose(state, choice.playerId(), required.subList(0, Math.min(required.size(), choice.maximum())));
@@ -116,26 +149,22 @@ final class RandomPlayer {
     }
 
     private EngineResult block(GameState state, PlayerId chooser, List<UUID> blockers) {
-        Map<UUID, UUID> blocks = new HashMap<>();
+        Map<UUID, Integer> each = new LegalChoices(sequencer).blocksEach(state);
+        Map<UUID, List<UUID>> blocks = new HashMap<>();
         for (UUID blocker : blockers) {
-            if (random.nextBoolean()) blocks.put(blocker, pick(state.combat().attackers()).instanceId());
+            List<UUID> attackers = new ArrayList<>(state.combat().attackers().stream().map(CardObjectReference::instanceId).toList());
+            Collections.shuffle(attackers, random);
+            if (random.nextBoolean()) blocks.put(blocker, attackers.subList(0, random.nextInt(each.getOrDefault(blocker, 1)) + 1));
         }
-        try {
-            return sequencer.declareBlockers(state, chooser, blocks);
-        } catch (GameRuleViolation illegal) {
-            Map<UUID, UUID> required = new HashMap<>();
-            new CombatEngine().mustBlock(state, sequencer.project(state)).forEach((blocker, attackers) -> required.put(blocker, attackers.getFirst()));
-            return sequencer.declareBlockers(state, chooser, required);
-        }
+        return attempt(() -> sequencer.declareBlocks(state, chooser, blocks))
+                .orElseGet(() -> sequencer.declareBlocks(state, chooser, new CombatEngine().requiredBlocks(state, sequencer.project(state))));
     }
 
-    /** Puts all damage on one blocker, which is always a legal division. */
-    private Map<UUID, Map<UUID, Integer>> divide(GameState state, List<UUID> attackers) {
-        DerivedGameState derived = sequencer.project(state);
+    /** Puts all damage on one creature, which is always a legal division. */
+    private Map<UUID, Map<UUID, Integer>> divide(GameState state) {
         Map<UUID, Map<UUID, Integer>> divisions = new HashMap<>();
-        for (UUID attacker : attackers) {
-            var blockers = state.combat().blockersOf(state.cardInstances().get(attacker).objectReference());
-            divisions.put(attacker, Map.of(pick(blockers).instanceId(), derived.characteristics(attacker).power()));
+        for (LegalChoices.DamageDivision division : new LegalChoices(sequencer).divisions(state)) {
+            divisions.put(division.attackerId(), Map.of(pick(division.lethal().keySet().stream().sorted().toList()), division.power()));
         }
         return divisions;
     }

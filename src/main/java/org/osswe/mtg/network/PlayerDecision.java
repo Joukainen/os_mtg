@@ -17,10 +17,12 @@ import java.util.UUID;
  * @param ability  for {@code USE_ABILITY}, the ability to use; not needed if the permanent has only one. For {@code CAST}, the
  *                 effect of a "choose one" spell
  * @param moreTargets the targets after the first
+ * @param bands    for {@code CHOOSE} of attackers, groups of them that attack as bands
+ * @param moreBlocks for {@code BLOCK}, all attackers by blocker for creatures that block several
  */
 public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
-                             List<UUID> moreTargets) {
+                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks) {
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
@@ -32,6 +34,12 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
         cards = cards == null ? List.of() : cards;
         moreTargets = moreTargets == null ? List.of() : moreTargets;
         blocks = blocks == null ? Map.of() : blocks;
+        bands = bands == null ? List.of() : bands;
+        moreBlocks = moreBlocks == null ? Map.of() : moreBlocks;
+        if (bands.stream().anyMatch(band -> band == null || band.stream().anyMatch(id -> id == null)) || hasNull(moreBlocks)
+                || moreBlocks.values().stream().anyMatch(attackers -> attackers.stream().anyMatch(id -> id == null))) {
+            throw new IllegalArgumentException("Lists and maps cannot contain null");
+        }
         damage = damage == null ? Map.of() : damage;
         if (cards.stream().anyMatch(id -> id == null) || moreTargets.stream().anyMatch(id -> id == null) || hasNull(blocks) || hasNull(damage)
                 || damage.values().stream().anyMatch(PlayerDecision::hasNull)) {

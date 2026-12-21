@@ -26,12 +26,15 @@ import java.util.stream.Stream;
  *     {@code unblocked}, {@code becomes_blocked}, {@code tapped_for_mana} and {@code activated_without_tap} with a filter as in
  *     {@link Targets}
  * <li>{@code you_cast this}, when the spell itself is cast
- * <li>{@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
+ * <li>{@code attack}, once however many creatures attack, {@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
  * <li>{@code damages <source> > <recipient>}, {@code blocks <blocker> > <attacker>} and {@code fights <one> > <other>}, where
  *     {@code fights} is blocking or being blocked. A recipient can also be {@code you}, {@code opponent} or {@code player}
  * <li>{@code state}, which triggers whenever the condition holds and the ability is not already on the stack (CR 603.8)
  * </ul>
- * In the steps, {@code @event} is what the event was about, the second one if there are two, {@code @chosen} the first of
+ * {@code from_graveyard:} or {@code from_exile:} in front of the key is for a card that has the ability in that zone. It only
+ * works for the beginning of steps. {@code discarded_by_opponent this} is found by {@link Effects#discarded}.
+ *
+ * <p>In the steps, {@code @event} is what the event was about, the second one if there are two, {@code @chosen} the first of
  * two, {@code @that_player} the player it concerns, and the amount {@code amount} how much damage it was.
  */
 final class TriggeredAbilities {
@@ -67,6 +70,12 @@ final class TriggeredAbilities {
     private static final String RAMPAGE = "rampage_";
     private static final String DELAYED_MANA = "delayed_mana:";
     static final String WHEN = "when:";
+    private static final String FROM_GRAVEYARD = "from_graveyard:", FROM_EXILE = "from_exile:";
+
+    /** The zone a card must be in for the ability to work. */
+    private static boolean worksIn(String key, Zone zone) {
+        return key.startsWith(FROM_GRAVEYARD) ? zone == Zone.GRAVEYARD : key.startsWith(FROM_EXILE) ? zone == Zone.EXILE : zone != Zone.GRAVEYARD && zone != Zone.EXILE;
+    }
     private static final Map<String, When> PARSED = new ConcurrentHashMap<>();
 
     private TriggeredAbilities() {}
@@ -94,6 +103,7 @@ final class TriggeredAbilities {
 
     private static String longForm(String key) {
         if (key.startsWith(WHEN)) return key;
+        if (key.startsWith(FROM_GRAVEYARD) || key.startsWith(FROM_EXILE)) return key.substring(key.indexOf(':') + 1);
         String argument = key.substring(key.indexOf(':') + 1);
         if (key.startsWith(UPKEEP_PAY_OR_SACRIFICE)) return "when:upkeep you::[present]pay:" + argument + ":@you&[no]sacrifice::@this";
         if (key.startsWith(UPKEEP_PAY_TO_UNTAP_ENCHANTED)) {
@@ -174,6 +184,11 @@ final class TriggeredAbilities {
         }));
     }
 
+    /** On a card in exile that is phased out, and on a permanent that has phased in again. */
+    static final String PHASED = StateBasedActionEngine.PHASED, PHASED_IN = "note:phased_in";
+    /** A Cyclopean Tomb that has gone to a graveyard. */
+    private static final String TOMB = "kept:tomb";
+
     private static final class Observer {
         private final GameState state;
         private final DerivedGameState derived;
@@ -200,17 +215,37 @@ final class TriggeredAbilities {
                     continue;
                 }
                 CardInstance after = state.cardInstances().get(id);
-                if (after == null) continue;
+                // Phasing out is not leaving the battlefield (CR 702.26d).
+                if (after == null || after.counters(PHASED) > 0) continue;
+                watched("leaves", id, null, 0);
                 fireBefore("leaves", id);
                 if (after.zone() != Zone.GRAVEYARD) continue;
                 fireBefore("to_graveyard", id);
                 if (!gone.characteristics().isCreature()) continue;
                 facts.add(new Fact("died", gone.characteristics().controllerId(), gone.card().objectReference(), null, 1));
                 fireBefore("dies", id);
+                watched("dies", id, null, 0);
             }
             for (LastSeen here : sorted(now)) {
                 LastSeen old = before.get(here.card().instanceId());
-                if (old == null || !old.card().matches(here.card().objectReference())) fire("enters", here.card().instanceId(), null, null, 0);
+                if (old != null && old.card().matches(here.card().objectReference()) || here.card().counters(PHASED_IN) > 0) continue;
+                if (!here.card().token()) facts.add(new Fact("entered", here.characteristics().controllerId(), here.card().objectReference(), null, 1));
+                fire("enters", here.card().instanceId(), null, null, 0);
+            }
+        }
+
+        /** What a spell or ability has said will happen when something happens to this permanent this turn. */
+        private void watched(String event, UUID id, UUID second, int amount) {
+            for (Scheduled.Delayed waiting : state.scheduled().delayed()) {
+                LastSeen last = before.get(id);
+                if (!event.equals(waiting.event()) || begun.contains(waiting) || !waiting.about().instanceId().equals(id)
+                        || last != null && !last.card().matches(waiting.about())) continue;
+                if (!event.startsWith("damaged")) begun.add(waiting);
+                Memory memory = waiting.ability().memory();
+                triggers.add(new StackObject(UUID.randomUUID(), waiting.ability().kind(), waiting.ability().controllerId(), null, waiting.ability().sourceCardInstanceId(),
+                        waiting.ability().abilityKey(), waiting.ability().targets(), null, waiting.ability().source(), waiting.ability().chosenX(),
+                        new Memory(memory.with("amount", amount).numbers(), second == null ? memory.chosen() : List.of(second), new TargetReference("permanent", id),
+                                last == null ? memory.player() : last.characteristics().controllerId())));
             }
         }
 
@@ -240,11 +275,12 @@ final class TriggeredAbilities {
                     });
                 }
                 case ATTACKER_DECLARED -> {
+                    if (facts.stream().noneMatch(fact -> fact.key().equals("attacked"))) fire("attack", null, null, player, 0);
                     facts.add(new Fact("attacked", player, reference(card), null, 1));
                     fire("attacks", card, null, player, 0);
                 }
                 case BLOCKER_DECLARED -> {
-                    boolean first = facts.stream().noneMatch(fact -> fact.key().equals("blocked") && event.targetId().equals(fact.target()));
+                    boolean first = Stream.concat(facts.stream(), state.scheduled().facts().stream()).noneMatch(fact -> fact.key().equals("blocked") && event.targetId().equals(fact.target()));
                     facts.add(new Fact("blocked", player, reference(card), event.targetId(), 1));
                     fire("blocks", event.targetId(), card, player, 0);
                     fire("fights", event.targetId(), card, player, 0);
@@ -253,6 +289,9 @@ final class TriggeredAbilities {
                 }
                 case DAMAGE_DEALT -> {
                     boolean toPlayer = state.players().containsKey(new PlayerId(event.targetId()));
+                    if (!toPlayer && state.combat() != null && state.combat().attackers().stream().anyMatch(attacker -> attacker.instanceId().equals(card))) {
+                        watched("damaged_by_attacker", event.targetId(), card, event.amount());
+                    }
                     facts.add(new Fact("damage", player, reference(card), event.targetId(), event.amount()));
                     if (toPlayer) {
                         PlayerId hurt = new PlayerId(event.targetId());
@@ -294,7 +333,25 @@ final class TriggeredAbilities {
                 case END_STEP -> "end_step";
                 default -> null;
             };
-            if (event != null) fire(event, null, null, state.activePlayerId(), 0);
+            if (event == null) return;
+            fire(event, null, null, state.activePlayerId(), 0);
+            Map<UUID, LastSeen> elsewhere = new HashMap<>();
+            for (PlayerState player : state.players().values()) {
+                Stream.concat(player.graveyard().stream(), player.exile().stream()).filter(id -> definition(state, state.cardInstances().get(id)).abilities().stream()
+                        .anyMatch(key -> key.startsWith("from_"))).forEach(id -> elsewhere.put(id, new LastSeen(state.cardInstances().get(id), derived.characteristics(id))));
+            }
+            if (!elsewhere.isEmpty()) fire(elsewhere, event, null, null, state.activePlayerId(), 0);
+            if (step == GameStep.UPKEEP) cyclopeanTombs();
+        }
+
+        /** For the rest of the game after a Cyclopean Tomb went to a graveyard, its owner cleans one of the lands in each upkeep. */
+        private void cyclopeanTombs() {
+            for (Fact tomb : state.scheduled().facts(TOMB)) {
+                UUID id = tomb.card().instanceId();
+                if (!tomb.player().equals(state.activePlayerId()) || Targets.all("land mired_by_this", tomb.player(), id, state, derived).isEmpty()) continue;
+                triggers.add(StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, tomb.player(), state.cardInstances().get(id),
+                        Effects.LATER + "choose:1:land mired_by_this&remove_counters:999 mire:@chosen&unique:unmire:@chosen", List.of()));
+            }
         }
 
         private CardObjectReference reference(UUID id) {
@@ -311,7 +368,7 @@ final class TriggeredAbilities {
             for (LastSeen source : sorted(sources)) {
                 for (String key : source.characteristics().abilities().stream().sorted().toList()) {
                     When when = when(key);
-                    if (when == null || !when.event().equals(event) || !concerns(when, source, about, second, player)) continue;
+                    if (when == null || !when.event().equals(event) || !worksIn(key, source.card().zone()) || !concerns(when, source, about, second, player)) continue;
                     PlayerId controller = source.characteristics().controllerId();
                     CardObjectReference aboutCard = reference(about);
                     // A spell or ability on the stack is what the event is about, and not the card.

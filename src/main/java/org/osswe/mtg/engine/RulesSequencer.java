@@ -55,6 +55,8 @@ public final class RulesSequencer {
         LOOK_AT_CARDS,
         /** One of the labels. */
         CHOOSE_OPTION,
+        /** New targets for a copy of a spell, in the order of the old ones; none to keep them. */
+        NEW_TARGETS,
         /** A source of damage: a permanent, or a card on the stack. */
         CHOOSE_SOURCE,
         /** In the untap step: permanents that you want to stay tapped. */
@@ -149,7 +151,12 @@ public final class RulesSequencer {
 
     public EngineResult playLand(GameState given, PlayerId actor, UUID cardId) {
         GameState state = looked(given);
-        return afterAction(actions.playLand(state, actor, cardId), actor);
+        List<UUID> limiting = pausedEffects.landLimits(state, actor);
+        EngineResult played = actions.playLand(state, actor, cardId);
+        if (limiting.isEmpty()) return afterAction(played, actor);
+        EventLog events = new EventLog();
+        events.addAll(played.events());
+        return result(unlessPaused(pausedEffects.sacrificeForLand(played.state(), actor, limiting.getFirst(), events), actor, events), events);
     }
 
     public EngineResult activateRelicBarrier(GameState given, PlayerId actor, UUID barrierId, UUID targetId) {
@@ -186,9 +193,10 @@ public final class RulesSequencer {
         return result(unlessPaused(state, actor, events), events);
     }
 
+    /** Also what Guardian Angel lets a player do, which is a special action. */
     private static boolean isManaAbility(StackObject object) {
         return object.kind() == StackObjectKind.ACTIVATED_ABILITY && ActivatedAbility.isKey(object.abilityKey())
-                && ActivatedAbility.parse(object.abilityKey()).makesMana();
+                && (ActivatedAbility.parse(object.abilityKey()).makesMana() || object.abilityKey().endsWith("@granted_target"));
     }
 
     /** Mana abilities of a permanent, whether or not they can be activated right now. */
@@ -259,8 +267,9 @@ public final class RulesSequencer {
             return Optional.of(new PendingChoice(ChoiceKind.DECLARE_BLOCKERS, opponentOf(state, active), blockers, 0, Math.min(blockers.size(), CombatEngine.blockLimit(state, project(state)))));
         }
         if (state.step() == GameStep.COMBAT_DAMAGE && !state.combat().damageDealt()) {
-            List<UUID> attackers = combat.attackersNeedingDivision(state, project(state));
-            return Optional.of(new PendingChoice(ChoiceKind.ASSIGN_COMBAT_DAMAGE, active, attackers, attackers.size(), attackers.size()));
+            List<CombatEngine.Division> divisions = combat.divisions(state, project(state));
+            return Optional.of(new PendingChoice(ChoiceKind.ASSIGN_COMBAT_DAMAGE, divisions.getFirst().by(),
+                    divisions.stream().map(division -> division.creature().instanceId()).toList(), divisions.size(), divisions.size()));
         }
         // The active player chooses first when both players have a legend-rule choice (CR 101.4).
         return legendChoices(state).stream()
@@ -272,16 +281,32 @@ public final class RulesSequencer {
 
     /** Declares blockers as a map from each blocking creature to the attacker it blocks; empty for no blocks. */
     public EngineResult declareBlockers(GameState given, PlayerId actor, Map<UUID, UUID> attackerByBlocker) {
-        GameState state = looked(given);
-        requireChoice(state, actor, ChoiceKind.DECLARE_BLOCKERS);
-        return afterCombatAction(combat.declareBlockers(state, project(state), attackerByBlocker));
+        Map<UUID, List<UUID>> blocks = new HashMap<>();
+        attackerByBlocker.forEach((blocker, attacker) -> blocks.put(blocker, List.of(attacker)));
+        return declareBlocks(given, actor, blocks);
     }
 
-    /** Divides the damage of each attacker listed in the pending choice, as a map from recipient to amount. */
+    /** Declares blockers when some of them may block several attackers. Naming one member of a band is enough. */
+    public EngineResult declareBlocks(GameState given, PlayerId actor, Map<UUID, List<UUID>> blocks) {
+        GameState state = looked(given);
+        requireChoice(state, actor, ChoiceKind.DECLARE_BLOCKERS);
+        return afterCombatAction(combat.declareBlockers(state, project(state), blocks, random));
+    }
+
+    /** Declares attackers, some of them in bands (CR 702.22). {@link #choose} is enough without bands. */
+    public EngineResult declareAttackers(GameState given, PlayerId actor, List<UUID> attackers, List<List<UUID>> bands) {
+        GameState state = looked(given);
+        requireChoice(state, actor, ChoiceKind.DECLARE_ATTACKERS);
+        return afterCombatAction(combat.declareAttackers(state, project(state), attackers, bands));
+    }
+
+    /** Divides the damage of each creature listed in the pending choice, as a map from recipient to amount. */
     public EngineResult assignCombatDamage(GameState given, PlayerId actor, Map<UUID, Map<UUID, Integer>> divisions) {
         GameState state = looked(given);
         requireChoice(state, actor, ChoiceKind.ASSIGN_COMBAT_DAMAGE);
-        return afterCombatAction(combat.dealDamage(state, project(state), divisions));
+        EngineResult dealt = combat.dealDamage(state, project(state), divisions);
+        // The other player may have damage to divide too.
+        return dealt.state().combat().damageDealt() ? afterCombatAction(dealt) : dealt;
     }
 
     private void requireChoice(GameState state, PlayerId actor, ChoiceKind kind) {
@@ -312,9 +337,9 @@ public final class RulesSequencer {
         EventLog events = new EventLog();
         GameState next = switch (choice.kind()) {
             case SEARCH_LIBRARY, PAY_COST, COPY_ARTIFACT, SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES, RETURN_TO_HAND,
-                 ORB_GENTLEMAN, ORB_DRAW, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, CHOOSE_SOURCE ->
+                 ORB_GENTLEMAN, ORB_DRAW, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
                     // Whoever makes mana keeps priority.
-                    unlessPaused(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
+                    proceed(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
             case CHOOSE_COST -> {
                 GameState paid = spells.answerCost(state, project(state), chosen, events);
                 if (paid.scheduled().paused() == null && isManaAbility(paid.stack().getLast())) paid = pausedEffects.resolve(paid, events);
@@ -330,7 +355,7 @@ public final class RulesSequencer {
             case DISCARD_TO_HAND_SIZE -> finishCleanup(Zones.discard(state, actor, chosen, events), events);
             case LEGEND_RULE -> givePriority(keepLegend(state, choice, chosen.getFirst()),
                     state.activePlayerId(), List.of(), events);
-            case DECLARE_ATTACKERS -> continueWith(combat.declareAttackers(state, project(state), chosen), events);
+            case DECLARE_ATTACKERS -> continueWith(combat.declareAttackers(state, project(state), chosen, List.of()), events);
             case DECLARE_BLOCKERS, ASSIGN_COMBAT_DAMAGE ->
                     throw new GameRuleViolation("This choice needs its own command: " + choice.kind());
         };
@@ -341,6 +366,97 @@ public final class RulesSequencer {
     private GameState unlessPaused(GameState state, PlayerId receiver, EventLog events) {
         return state.scheduled().paused() == null ? givePriority(state, receiver, List.of(), events)
                 : state.next(state.players(), state.cardInstances(), state.stack(), state.step(), PriorityState.closed());
+    }
+
+    /** Goes on after an answer, also when what asked was not on the stack but part of the turn itself. */
+    private GameState proceed(GameState state, PlayerId receiver, EventLog events) {
+        if (state.scheduled().paused() != null) return unlessPaused(state, receiver, events);
+        if (!state.scheduled().facts(TURN_IS_OVER).isEmpty()) return nextTurn(state, events);
+        if (state.step() == GameStep.DECLARE_ATTACKERS && state.combat() == null) return beginAttack(state, events);
+        if (state.step() == GameStep.DRAW && !state.normalDrawPerformedThisTurn()) return beginDrawStep(state, events);
+        if (state.step() == GameStep.COMBAT_DAMAGE && state.combat() != null && !state.combat().damageDealt()) return beginDamage(state, events);
+        return unlessPaused(state, receiver, events);
+    }
+
+    private static final String TURN_IS_OVER = "turn_is_over", SKIPS_TURN = "skips_turn", SKIPPED = "skipped_turn";
+
+    /**
+     * Asks what permanents of the player say with an ability key that starts with the prefix, once for each. What follows the
+     * prefix is steps, which are carried out at once and never wait on the stack.
+     *
+     * @return paused if the player has to answer something
+     */
+    private GameState askFirst(GameState given, String prefix, List<UUID> permanents, PlayerId player, EventLog events) {
+        GameState state = given;
+        for (UUID id : permanents) {
+            if (state.cardInstances().get(id).zone() != Zone.BATTLEFIELD) continue;
+            CardObjectReference card = state.cardInstances().get(id).objectReference();
+            for (String key : project(state).characteristics(id).abilities().stream().filter(one -> one.startsWith(prefix)).sorted().toList()) {
+                if (state.scheduled().facts("asked " + key).stream().anyMatch(fact -> card.equals(fact.card()))) continue;
+                state = state.withScheduled(state.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact("asked " + key, player, card, null, 1))));
+                state = pausedEffects.now(state, id, key.substring(prefix.length()), player, events);
+                if (state.scheduled().paused() != null) return state;
+            }
+        }
+        return state;
+    }
+
+    private static GameState closed(GameState state) {
+        return state.next(state.players(), state.cardInstances(), state.stack(), state.step(), PriorityState.closed());
+    }
+
+    private GameState beginAttack(GameState given, EventLog events) {
+        GameState state = askFirst(given, "attack_cost:", combat.ableToAttack(given, project(given)), given.activePlayerId(), events);
+        if (state.scheduled().paused() != null) return closed(state);
+        return combat.possibleAttackers(state, project(state)).isEmpty()
+                ? continueWith(combat.declareAttackers(state, project(state), List.of(), List.of()), events) : closed(state);
+    }
+
+    private GameState beginDrawStep(GameState given, EventLog events) {
+        PlayerId active = given.activePlayerId();
+        GameState state = askFirst(given, "before_draw_step:", given.players().get(active).battlefield(), active, events);
+        if (state.scheduled().paused() != null) return closed(state);
+        if (!state.scheduled().facts("skips_draw_step").isEmpty()) return beginStep(state, GameStep.PRECOMBAT_MAIN, events);
+        events.add(EngineEvent.stepBegan(active.value(), GameStep.DRAW));
+        // The trigger condition is checked as the step begins; the turn draw still happens first (CR 504.1).
+        List<StackObject> triggers = artifacts.howlingMineTriggers(state, active);
+        state = state.afterNormalDraw(state.players(), state.cardInstances());
+        if (!triggers.isEmpty()) state = state.withScheduled(state.scheduled().with(edit -> edit.waiting.addAll(triggers)));
+        return unlessPaused(pausedEffects.draw(state, active, 1, events), active, events);
+    }
+
+    private GameState beginDamage(GameState given, EventLog events) {
+        GameState state = given;
+        for (Scheduled.Fact martyr : given.scheduled().facts("martyr")) {
+            String asked = "asked martyr " + martyr.card().instanceId() + " " + given.combat().damageStep();
+            if (!state.scheduled().facts(asked).isEmpty()) continue;
+            if (state.scheduled().facts().stream().noneMatch(fact -> fact.key().startsWith("asked martyr"))) state = Effects.forgetMartyred(state);
+            state = state.withScheduled(state.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(asked, martyr.player(), null, null, 1))));
+            state = pausedEffects.now(state, martyr.card().instanceId(), Effects.MARTYR, martyr.player(), events);
+            if (state.scheduled().paused() != null) return closed(state);
+        }
+        return combat.divisions(state, project(state)).isEmpty() ? continueWith(combat.dealDamage(state, project(state), Map.of()), events) : closed(state);
+    }
+
+    /** Begins the next turn. A player can have a permanent that lets them skip it (Time Vault). */
+    private GameState nextTurn(GameState given, EventLog events) {
+        GameState state = !given.scheduled().facts(TURN_IS_OVER).isEmpty() ? given : given.withScheduled(given.scheduled().with(edit ->
+                edit.facts.add(new Scheduled.Fact(TURN_IS_OVER, given.activePlayerId(), null, null, 1))));
+        while (true) {
+            List<PlayerId> extraTurns = state.scheduled().extraTurns();
+            List<Scheduled.Fact> skipped = state.scheduled().facts(SKIPPED);
+            // Players can only give themselves extra turns in their own turn, so the opponent is still next afterwards.
+            PlayerId next = !extraTurns.isEmpty() ? extraTurns.getFirst() : opponentOf(state, skipped.isEmpty() ? state.activePlayerId() : skipped.getLast().player());
+            state = askFirst(state, "before_turn:", state.players().get(next).battlefield(), next, events);
+            if (state.scheduled().paused() != null) return closed(state);
+            boolean skips = !state.scheduled().facts(SKIPS_TURN).isEmpty();
+            state = state.withScheduled(state.scheduled().with(edit -> {
+                if (!extraTurns.isEmpty()) edit.extraTurns.removeFirst();
+                edit.facts.removeIf(fact -> skips ? fact.key().equals(SKIPS_TURN) : !fact.key().startsWith("kept:"));
+                if (skips && extraTurns.isEmpty()) edit.facts.add(new Scheduled.Fact(SKIPPED, next, null, null, 1));
+            }));
+            if (!skips) return beginStep(state.startNextTurn(next, state.players()), GameStep.UNTAP, events);
+        }
     }
 
     // The untap step
@@ -425,6 +541,7 @@ public final class RulesSequencer {
         GameState state = previous.next(previous.players(), previous.cardInstances(), previous.stack(), step,
                 PriorityState.closed());
         PlayerId active = state.activePlayerId();
+        if (step == GameStep.DRAW) return beginDrawStep(state, events);
         events.add(EngineEvent.stepBegan(active.value(), step));
         switch (step) {
             case UNTAP -> {
@@ -437,28 +554,18 @@ public final class RulesSequencer {
                         ? state.withScheduled(state.scheduled().pause(Scheduled.PauseReason.CHOOSE_UPKEEP_TARGET, active, 0))
                         : beginUpkeep(state, targets.isEmpty() ? null : targets.getFirst(), events);
             }
-            case DRAW -> {
-                // The trigger condition is checked as the step begins; the turn draw still happens first (CR 504.1).
-                List<StackObject> triggers = artifacts.howlingMineTriggers(state, active);
-                EngineResult draw = actions.drawForTurn(state, active);
-                events.addAll(draw.events());
-                return givePriority(draw.state(), active, triggers, events);
-            }
             // Combat choices with only one possible answer are made automatically.
             case DECLARE_ATTACKERS -> {
-                return combat.possibleAttackers(state, project(state)).isEmpty()
-                        ? continueWith(combat.declareAttackers(state, project(state), List.of()), events) : state;
+                return beginAttack(state, events);
             }
             case DECLARE_BLOCKERS -> {
                 GameState fighting = combat.removeFromCombat(state, project(state));
                 return combat.possibleBlockers(fighting, project(fighting)).isEmpty()
-                        ? continueWith(combat.declareBlockers(fighting, project(fighting), Map.of()), events) : fighting;
+                        ? continueWith(combat.declareBlockers(fighting, project(fighting), Map.of(), random), events) : fighting;
             }
             case COMBAT_DAMAGE -> {
                 GameState fighting = combat.removeFromCombat(state, project(state));
-                GameState begun = combat.beginDamageStep(fighting, project(fighting));
-                return combat.attackersNeedingDivision(begun, project(begun)).isEmpty()
-                        ? continueWith(combat.dealDamage(begun, project(begun), Map.of()), events) : begun;
+                return beginDamage(combat.beginDamageStep(fighting, project(fighting)), events);
             }
             case PRECOMBAT_MAIN, POSTCOMBAT_MAIN -> {
                 List<StackObject> triggers = TriggeredAbilities.forMainPhase(state);
@@ -497,6 +604,11 @@ public final class RulesSequencer {
             if (derived.characteristics(id).abilities().stream().anyMatch(key -> key.contains("started_untapped"))) {
                 facts.add(new Scheduled.Fact("started_untapped", active, card.objectReference(), null, 1));
             }
+        }
+        next = next.withScheduled(next.scheduled().with(edit -> edit.facts.removeIf(fact -> fact.key().startsWith("kept:until_turn:") && fact.player().equals(active))));
+        for (UUID id : state.players().get(active).hand()) {
+            CardInstance card = next.cardInstances().get(id);
+            if (card.counters("note:locked") > 0) next = Zones.withCard(next, card.withCounters("note:locked", 0));
         }
         if (untappedLands > 0) facts.add(new Scheduled.Fact("untapped_lands", active, null, null, untappedLands));
         return facts.isEmpty() ? next : next.withScheduled(next.scheduled().with(edit -> edit.facts.addAll(facts)));
@@ -538,7 +650,7 @@ public final class RulesSequencer {
     /** CR 514.2-514.3a. Players only get priority if a state-based action was performed or is awaiting a choice. */
     private GameState finishCleanup(GameState state, EventLog events) {
         // Damage and "until end of turn" effects end simultaneously, before state-based actions (CR 514.2).
-        GameState healed = removeDamage(state).endUntilEndOfTurn();
+        GameState healed = rememberActivity(removeDamage(state).endUntilEndOfTurn());
         if (!healed.scheduled().equals(healed.scheduled().endOfTurn())) healed = healed.withScheduled(healed.scheduled().endOfTurn());
         GameState observed = TriggeredAbilities.observe(healed, this::project, events.fresh());
         Settlement settlement = settle(observed, events);
@@ -548,11 +660,19 @@ public final class RulesSequencer {
         GameState ended = emptyManaPools(observed);
         Map<PlayerId, PlayerState> players = new HashMap<>();
         ended.players().forEach((id, player) -> players.put(id, player.withLandPlays(0)));
-        List<PlayerId> extraTurns = ended.scheduled().extraTurns();
-        if (extraTurns.isEmpty()) return beginStep(ended.startNextTurn(opponentOf(ended, ended.activePlayerId()), players), GameStep.UNTAP, events);
-        // Players can only give themselves extra turns in their own turn, so the opponent is still next afterwards.
-        return beginStep(ended.withScheduled(ended.scheduled().withoutNextExtraTurn()).startNextTurn(extraTurns.getFirst(), players),
-                GameStep.UNTAP, events);
+        return nextTurn(ended.next(players, ended.cardInstances(), ended.stack(), ended.step(), ended.priority()), events);
+    }
+
+    /** Arboria asks what a player did in their last turn, so that is kept until their next turn ends. */
+    private static GameState rememberActivity(GameState state) {
+        PlayerId active = state.activePlayerId();
+        boolean busy = java.util.stream.Stream.concat(state.scheduled().facts("cast").stream(), state.scheduled().facts("entered").stream())
+                .anyMatch(fact -> active.equals(fact.player()));
+        if (busy == state.scheduled().facts(CombatEngine.BUSY).stream().anyMatch(fact -> fact.player().equals(active))) return state;
+        return state.withScheduled(state.scheduled().with(edit -> {
+            edit.facts.removeIf(fact -> fact.key().equals(CombatEngine.BUSY) && fact.player().equals(active));
+            if (busy) edit.facts.add(new Scheduled.Fact(CombatEngine.BUSY, active, null, null, 1));
+        }));
     }
 
     private GameState resolveTop(GameState state, EventLog events) {
@@ -561,7 +681,7 @@ public final class RulesSequencer {
         boolean ownRules = top.kind() == StackObjectKind.TRIGGERED_ABILITY && (TriggeredAbilities.resolves(top.abilityKey())
                 || ArtifactRulesEngine.HOWLING_MINE.equals(top.abilityKey()))
                 || ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT.equals(top.abilityKey());
-        if (!ownRules) return unlessPaused(pausedEffects.resolve(state, events), active, events);
+        if (!ownRules) return proceed(pausedEffects.resolve(state, events), active, events);
         GameState popped = Zones.withStack(state, state.stack().subList(0, state.stack().size() - 1));
         GameState resolved;
         if (ArtifactRulesEngine.RELIC_BARRIER_TAP_ARTIFACT.equals(top.abilityKey())) {
@@ -570,15 +690,13 @@ public final class RulesSequencer {
             resolved = popped;
             if (artifacts.howlingMineStillDraws(popped, top)) {
                 // "That player" is the player whose draw step it is.
-                EngineResult draw = actions.drawCard(popped, active);
-                events.addAll(draw.events());
-                resolved = draw.state();
+                resolved = pausedEffects.draw(popped, active, 1, events);
             }
         } else {
             resolved = TriggeredAbilities.resolve(popped, project(popped), top, events);
         }
         events.add(EngineEvent.of(EngineEvent.EventType.ABILITY_RESOLVED, top.controllerId().value(), top.sourceCardInstanceId()));
-        return givePriority(resolved, active, List.of(), events);
+        return unlessPaused(resolved, active, events);
     }
 
     private record Settlement(GameState state, boolean awaitingChoice) {}

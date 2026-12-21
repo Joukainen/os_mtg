@@ -72,13 +72,14 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
   PlayerId controller=newController==null?controllerId:newController;boolean changed=zone!=destination;
   boolean remains=zone==Zone.BATTLEFIELD&&destination==Zone.BATTLEFIELD;
   long nextTimestamp=destination==Zone.BATTLEFIELD?(remains?battlefieldTimestamp:timestamp):0;
-  UUID definition=remains||ownDefinitionId==null?cardDefinitionId:ownDefinitionId;
+  boolean keepsText=remains||zone==Zone.STACK&&destination==Zone.BATTLEFIELD;
+  UUID definition=keepsText||ownDefinitionId==null?cardDefinitionId:ownDefinitionId;
   return new CardInstance(instanceId,definition,ownerId,controller,destination,remains&&tapped,remains?markedDamage:0,
-   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,remains?ownDefinitionId:null);
+   remains?counters:Map.of(),zoneChangeCount+(changed?1:0),remains?attachedTo:null,nextTimestamp,token,keepsText?ownDefinitionId:null);
  }
- /** Makes this permanent a copy, until it leaves the battlefield. */
+ /** Makes this permanent a copy, until it leaves the battlefield. A spell can have its text changed, also for the permanent it becomes. */
  public CardInstance asCopy(UUID definitionId){
-  if(zone!=Zone.BATTLEFIELD)throw new IllegalStateException("Only a battlefield permanent can be a copy");
+  if(zone!=Zone.BATTLEFIELD&&zone!=Zone.STACK)throw new IllegalStateException("Only a battlefield permanent can be a copy");
   return new CardInstance(instanceId,definitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,
    ownDefinitionId==null?cardDefinitionId:ownDefinitionId);
  }

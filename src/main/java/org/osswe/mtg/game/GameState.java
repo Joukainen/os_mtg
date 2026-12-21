@@ -141,6 +141,17 @@ public record GameState(
                 untilEndOfTurn, scheduled);
     }
 
+    /** Adds a copy of a spell; its card is a token in the STACK zone, and the new stack must contain the copy. */
+    public GameState withSpellCopy(CardDefinition definition, CardInstance card, List<StackObject> newStack) {
+        Map<UUID, CardDefinition> definitions = new HashMap<>(cardDefinitions);
+        definitions.put(card.cardDefinitionId(), definition);
+        Map<UUID, CardInstance> cards = new HashMap<>(cardInstances);
+        cards.put(card.instanceId(), card);
+        return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
+                definitions, cards, newStack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
+                untilEndOfTurn, scheduled);
+    }
+
     /** Replaces what spells have set up for later. */
     public GameState withScheduled(Scheduled newScheduled) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
@@ -199,6 +210,9 @@ public record GameState(
                     throw new IllegalArgumentException("Spell stack object must reference a card in the STACK zone");
                 }
             }
+            // The characteristics of a copy are those of a token that only exists on the stack.
+            if (object.kind() == StackObjectKind.SPELL_COPY && object.sourceCardInstanceId() != null && cards.get(object.sourceCardInstanceId()).token()
+                    && cards.get(object.sourceCardInstanceId()).zone() == Zone.STACK) stackCardIds.add(object.sourceCardInstanceId());
         }
         for (CardInstance card : cards.values()) {
             if (card.zone() == Zone.STACK) {

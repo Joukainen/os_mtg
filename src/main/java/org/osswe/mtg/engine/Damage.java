@@ -27,6 +27,26 @@ final class Damage {
         CardInstance permanent = player == null ? state.cardInstances().get(recipient) : null;
         if (player == null && (permanent == null || permanent.zone() != Zone.BATTLEFIELD)) return state;
         DerivedCharacteristics from = Amounts.characteristics(state, derived, source);
+        StackObject resolving = combat || state.stack().isEmpty() ? null : state.stack().getLast();
+        boolean spell = resolving != null && (resolving.kind() == StackObjectKind.SPELL || resolving.kind() == StackObjectKind.SPELL_COPY) && source.equals(Amounts.source(resolving));
+        // Reverberation
+        if (spell && !recipient.equals(controller.value()) && state.scheduled().facts("reverberates").stream().anyMatch(fact -> resolving.objectId().equals(fact.target()))) {
+            return deal(state, derived, source, controller, controller.value(), amount, false, events);
+        }
+        if (permanent != null) {
+            // Blood of the Martyr
+            for (Scheduled.Fact martyr : state.scheduled().facts("martyred")) {
+                if (permanent.matches(martyr.card())) return deal(state, derived, source, controller, martyr.player().value(), amount, combat, events);
+            }
+            boolean targeted = resolving != null && resolving.targets().stream().anyMatch(target -> target.targetId().equals(recipient));
+            // Silhouette, and Bronze Horse
+            if (targeted && state.scheduled().facts("silhouette").stream().anyMatch(fact -> permanent.matches(fact.card()))) return state;
+            if (targeted && spell && derived.characteristics(recipient).abilities().contains("ignores_targeting_spells")
+                    && !Targets.all("creature you_control another", permanent.controllerId(), recipient, state, derived).isEmpty()) return state;
+            // Camel
+            if (from.subtypes().contains("Desert") && state.combat() != null && state.combat().attackers().contains(permanent.objectReference())
+                    && state.combat().bandOf(permanent.objectReference()).stream().anyMatch(one -> derived.characteristics(one.instanceId()).abilities().contains("band_ignores_deserts"))) return state;
+        }
         GameState next = state;
         int left = amount;
         boolean certain = state.scheduled().facts("certain_damage").stream().anyMatch(fact -> recipient.equals(fact.target()));
@@ -99,11 +119,20 @@ final class Damage {
         CardInstance now = next.cardInstances().get(recipient);
         if (now.zone() != Zone.BATTLEFIELD) return next;
         events.add(EngineEvent.damage(controller.value(), source, recipient, left));
+        // Runesword
+        if (state.scheduled().facts("runed").stream().anyMatch(fact -> fact.card().instanceId().equals(source)) && derived.characteristics(recipient).isCreature()) {
+            next = next.withScheduled(next.scheduled().with(edit -> {
+                edit.noRegeneration.add(now.objectReference());
+                edit.exileIfDies.add(now.objectReference());
+            }));
+        }
         return Zones.withCard(next, now.withMarkedDamage(now.markedDamage() + left));
     }
 
     private static boolean applies(GameState state, Shield shield, UUID recipient, UUID source, DerivedCharacteristics from) {
-        return shield.recipient().equals(recipient)
+        boolean possible = !shield.result().equals("redirect") || state.players().containsKey(new PlayerId(shield.other()))
+                || state.cardInstances().get(shield.other()) != null && state.cardInstances().get(shield.other()).zone() == Zone.BATTLEFIELD;
+        return possible && shield.recipient().equals(recipient)
                 && (shield.card() == null || state.cardInstances().get(recipient).matches(shield.card()))
                 && (shield.source() == null || shield.source().equals(source))
                 && (shield.sourceFilter().isEmpty() || Targets.matches(shield.sourceFilter(), from.controllerId(), source, state, source, from));

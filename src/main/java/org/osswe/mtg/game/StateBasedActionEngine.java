@@ -2,6 +2,10 @@ package org.osswe.mtg.game;
 import java.util.*;import java.util.function.BiFunction;
 /** Evaluates supported SBAs against one immutable snapshot and applies them as a single transition. */
 public final class StateBasedActionEngine {
+ /** On a card that is kept in exile because the permanent has phased out. */
+ public static final String PHASED="note:phased";
+ /** On an Aura for a card in a graveyard, after it has moved to the permanent that the card became. */
+ public static final String ANIMATED="note:animated";
  private record LegendKey(PlayerId controller,String name){}
  public List<StateBasedAction> evaluate(GameState state,DerivedGameState derived,StateBasedActionContext context){
   List<StateBasedAction> actions=new ArrayList<>();
@@ -14,7 +18,8 @@ public final class StateBasedActionEngine {
   Map<LegendKey,List<CardObjectReference>> legends=new HashMap<>();
   List<CardInstance> worlds=new ArrayList<>();
   for(CardInstance card:state.cardInstances().values()){
-   if(card.token()&&card.zone()!=Zone.BATTLEFIELD){actions.add(new StateBasedAction.CeaseTokenToExist(card.objectReference()));continue;}
+   // A copy of a spell is on the stack, and a token that has phased out is only kept in exile.
+   if(card.token()&&card.zone()!=Zone.BATTLEFIELD&&card.zone()!=Zone.STACK&&card.counters(PHASED)==0){actions.add(new StateBasedAction.CeaseTokenToExist(card.objectReference()));continue;}
    if(card.zone()!=Zone.BATTLEFIELD)continue;
    int plus=card.counters().getOrDefault("+1/+1",0),minus=card.counters().getOrDefault("-1/-1",0);
    if(plus>0&&minus>0)actions.add(new StateBasedAction.AnnihilateCounters(card.objectReference(),Math.min(plus,minus)));
@@ -40,6 +45,8 @@ public final class StateBasedActionEngine {
  private static boolean hasLegalBattlefieldAttachment(GameState state,DerivedGameState derived,CardInstance aura){
   CardObjectReference ref=aura.attachedTo();if(ref==null)return false;
   CardInstance target=state.cardInstances().get(ref.instanceId());
+  if(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText().startsWith("Enchant creature card in a graveyard")&&aura.counters(ANIMATED)==0)
+   return target!=null&&target.matches(ref)&&target.zone()==Zone.GRAVEYARD;
   if(aura.matches(ref)||target==null||!target.matches(ref)||target.zone()!=Zone.BATTLEFIELD)return false;
   DerivedCharacteristics auraCharacteristics=derived.characteristics(aura.instanceId());
   DerivedCharacteristics targetCharacteristics=derived.characteristics(target.instanceId());
@@ -148,6 +155,10 @@ public final class StateBasedActionEngine {
   if(state.scheduled().exileIfDies().contains(permanent.objectReference()))return Zone.EXILE;
   return c!=null&&c.isCreature()&&c.abilities().contains("returns_to_hand_if_dies")?Zone.HAND:Zone.GRAVEYARD;
  }
+ /** Firestorm Phoenix is revealed and cannot be played until its owner's next turn. */
+ public static CardInstance inHand(CardInstance card,DerivedCharacteristics before){
+  return before!=null&&before.abilities().contains("locked_in_hand")?card.withCounters("note:locked",1):card;
+ }
  private static void move(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players,Set<UUID>moved,GameState state,DerivedGameState derived){
   CardInstance c=current(cards,ref);if(c==null||c.zone()!=Zone.BATTLEFIELD||!moved.add(c.instanceId()))return;
   Zone destination=graveyardOrInstead(state,c,derived==null?null:derived.characteristics(c.instanceId()));
@@ -157,7 +168,8 @@ public final class StateBasedActionEngine {
    PlayerState receiver=players.get(c.ownerId());List<UUID> hand=new ArrayList<>(receiver.hand()),exile=new ArrayList<>(receiver.exile());
    (destination==Zone.HAND?hand:exile).add(c.instanceId());
    players.put(receiver.id(),receiver.withZones(receiver.library(),hand,receiver.battlefield(),receiver.graveyard(),exile,receiver.landPlaysThisTurn()));
-   cards.put(c.instanceId(),c.moveTo(destination,c.ownerId()));
+   CardInstance gone=c.moveTo(destination,c.ownerId());
+   cards.put(c.instanceId(),destination==Zone.HAND?inHand(gone,derived.characteristics(c.instanceId())):gone);
    return;
   }
   PlayerState controller=players.get(c.controllerId()),owner=players.get(c.ownerId());

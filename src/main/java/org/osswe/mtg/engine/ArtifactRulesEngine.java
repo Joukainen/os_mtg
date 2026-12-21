@@ -135,7 +135,7 @@ public final class ArtifactRulesEngine {
     /** {@code untap_forbidden=<filter>} is on a permanent that keeps all matching ones tapped, and {@code stays_tapped_while=<filter>} on the permanent itself. */
     private static boolean staysTapped(GameState state, DerivedGameState derived, CardInstance permanent) {
         DerivedCharacteristics c = derived.characteristics(permanent.instanceId());
-        if (permanent.counters(MISSES_UNTAP) > 0 || permanent.counters(KEPT_TAPPED) > 0 || c.abilities().contains(STAYS_TAPPED)) return true;
+        if (permanent.counters(MISSES_UNTAP) > 0 || permanent.counters(KEPT_TAPPED) > 0 || permanent.counters("glyph") > 0 || c.abilities().contains(STAYS_TAPPED)) return true;
         for (CardInstance other : state.cardInstances().values()) {
             if (other.zone() != Zone.BATTLEFIELD) continue;
             for (String key : derived.characteristics(other.instanceId()).abilities()) {

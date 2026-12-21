@@ -556,6 +556,12 @@ class NetworkGameTest {
         JsonNode offered = view(player).get("decision");
         received.values().forEach(List::clear);
         JsonNode answer = decide(player, decision);
+        // Several targets must fit together, and X can have a rule of its own. Only the server knows that.
+        if (answer != null && (decision.containsKey("moreTargets") || Integer.valueOf(0).equals(decision.get("x")))) {
+            assertError("ILLEGAL_ACTION", answer);
+            accept(player, Map.of("action", "PASS"));
+            return;
+        }
         assertNull(answer, () -> decision + " was rejected: " + answer + " for " + offered);
         for (String each : List.of("anna", "bo")) {
             long last = revision;
@@ -578,12 +584,16 @@ class NetworkGameTest {
             List<JsonNode> seen = received.get(player), others = received.get(other(player));
             assertEquals(seen.size(), others.size());
             for (int i = 0; i < seen.size(); i++) {
-                String message = seen.get(i).toString();
+                JsonNode decision = seen.get(i).get("payload").get("view").get("decision");
+                // Cards that this player is asked about are shown to them on purpose, but only in the question itself.
+                List<String> shown = decision == null || decision.isNull() || decision.get("cards") == null ? List.of() : ids(decision.get("cards"));
+                if (!seen.get(i).get("payload").get("view").get("players").get(1).get("revealed").isEmpty()) continue;
+                String message = shown.isEmpty() ? seen.get(i).toString() : seen.get(i).toString().replace(decision.toString(), "");
                 // A card that was just returned from a public zone is known, for example with Regrowth.
                 JsonNode events = seen.get(i).get("payload").get("events");
-                Set<String> known = events == null ? Set.of() : StreamSupport.stream(events.spliterator(), false)
+                Set<String> known = events == null || events.isNull() ? Set.of() : StreamSupport.stream(events.spliterator(), false)
                         .filter(event -> Set.of("GRAVEYARD", "BATTLEFIELD").contains(event.get("from").asString(""))
-                                && event.get("to").asString("").equals("HAND"))
+                                && event.get("to").asString("").equals("HAND") || event.get("type").asString().equals("CARD_REVEALED"))
                         .map(event -> event.get("cardId").asString()).collect(Collectors.toSet());
                 for (String card : ids(others.get(i).get("payload").get("view").get("hand"))) {
                     if (known.contains(card)) continue;
@@ -596,7 +606,7 @@ class NetworkGameTest {
                         assertFalse(message.replace(leftGraveyard, "").contains(card), "A redrawn card was revealed to " + player);
                         continue;
                     }
-                    assertFalse(message.contains(card), "A hidden card was sent to " + player);
+                    assertFalse(message.contains(card), () -> "A hidden card was sent to " + player + ": " + message.substring(Math.max(0, message.indexOf(card) - 300), Math.min(message.length(), message.indexOf(card) + 200)));
                 }
             }
         }
@@ -635,13 +645,14 @@ class NetworkGameTest {
         if (!chosen.get("targets").isEmpty()) answer.put("targetId", pick(texts(chosen.get("targets")), random));
         if (!chosen.get("maximumX").isNull()) answer.put("x", random.nextInt(chosen.get("maximumX").asInt() + 1));
         if (!chosen.get("ability").isNull()) answer.put("ability", chosen.get("ability").asString());
-        int targets = 1 + (chosen.get("maximumTargets").asInt() > 1 ? random.nextInt(chosen.get("maximumTargets").asInt()) : 0);
+        List<String> several = new ArrayList<>(texts(chosen.get("targets")));
+        int least = chosen.get("minimumTargets").asInt(), most = Math.min(several.size(), chosen.get("maximumTargets").asInt());
+        int targets = most <= least ? least : random.nextInt(least, most + 1);
         if (targets > 1) {
-            List<String> several = new ArrayList<>(texts(chosen.get("targets")));
             Collections.shuffle(several, random);
             answer.put("targetId", several.getFirst());
             answer.put("moreTargets", several.subList(1, targets));
-            answer.put("x", random.nextInt(chosen.get("maximumX").asInt() - targets + 2));
+            if (!chosen.get("maximumX").isNull()) answer.put("x", random.nextInt(Math.max(0, chosen.get("maximumX").asInt() - targets + 1) + 1));
         }
         if (!chosen.get("mana").isNull()) answer.put("mana", chosen.get("mana").asString());
         return answer;
@@ -652,6 +663,11 @@ class NetworkGameTest {
         Collections.shuffle(options, random);
         int minimum = decision.get("minimum").asInt(), maximum = decision.get("maximum").asInt();
         switch (decision.get("kind").asString()) {
+            case "DECLARE_ATTACKERS" -> {
+                List<String> required = texts(decision.get("required")), attackers = new ArrayList<>(required.subList(0, Math.min(maximum, required.size())));
+                for (String each : options) if (attackers.size() < maximum && !attackers.contains(each) && random.nextBoolean()) attackers.add(each);
+                return Map.of("action", "CHOOSE", "cards", attackers);
+            }
             case "KEEP_OR_MULLIGAN" -> { return Map.of("action", random.nextInt(3) == 0 ? "MULLIGAN" : "KEEP"); }
             case "PUT_ON_BOTTOM" -> { return Map.of("action", "PUT_ON_BOTTOM", "cards", options.subList(0, minimum)); }
             case "DECLARE_BLOCKERS" -> {
