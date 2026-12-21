@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101714">
+  <title>OS SWE Arena</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/deck-list.js" defer></script>
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">OS</span><div><strong>OLD SCHOOL ARENA</strong><small>ALPHA — THE DARK</small></div></div>
+      <div class="match-meta" id="match-meta">NOT IN A GAME</div>
+      <div class="top-actions"><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="inspector-toggle" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button></div>
+    </header>
+    <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
+    <div class="notice" id="notice" role="alert" hidden></div>
+
+    <section class="lobby-panel" id="lobby">
+      <div class="lobby-intro">
+        <span class="eyebrow">TWO-PLAYER LOCAL PLAY</span>
+        <h1>Start a game</h1>
+        <p>Paste a deck list, then create a game or join using the other player's code.</p>
+      </div>
+      <div class="deck-editor">
+        <label for="deck-list">Deck list · one card per line, such as 4 Lightning Bolt</label>
+        <textarea id="deck-list" spellcheck="false" rows="14"></textarea>
+        <small>At least 60 cards. The sideboard is ignored.</small>
+      </div>
+      <div class="lobby-actions">
+        <button class="decision-button" id="create-game" disabled>Create game</button>
+        <div class="join-box"><label for="join-code">Join with game code</label><input id="join-code" autocomplete="off" placeholder="Paste game UUID"><button class="decision-button" id="join-game" disabled>Join game</button></div>
+      </div>
+      <div class="game-code-panel" id="game-code-panel" hidden><strong>Share this game code</strong><code id="game-code"></code><button class="decision-button secondary" id="copy-code">Copy code</button></div>
+      <p class="lobby-status" id="lobby-status">Waiting for server connection…</p>
+    </section>
+
+    <section class="game-view" id="game" hidden>
+      <div class="winner-banner" id="winner-banner" hidden></div>
+      <section class="table" aria-label="Live battlefield">
+        <section class="player-zone opponent-zone">
+          <div class="player-bar"><div><span class="eyebrow">OPPONENT</span><h2 id="opponent-name">Opponent</h2></div>
+            <div class="player-stats"><span class="life"><b id="opponent-life">20</b><small>LIFE</small></span><span><b id="opponent-hand-count">7</b><small>HAND</small></span><span><b id="opponent-library-count">53</b><small>LIBRARY</small></span><span><b id="opponent-graveyard-count">0</b><small>GRAVEYARD</small></span></div>
+          </div>
+          <div class="zone-label">BATTLEFIELD <span>OPPONENT CONTROL</span></div><div class="card-row" id="opponent-board"></div>
+        </section>
+        <section class="middle-rail">
+          <div class="status-grid"><div><small>TURN</small><strong id="turn-value">—</strong></div><div><small>STEP</small><strong id="step-value">—</strong></div><div><small>PHASE</small><strong id="phase-value">—</strong></div><div><small>WAITING FOR</small><strong id="priority-value">—</strong></div></div>
+          <div class="stack-panel"><div class="panel-heading">STACK</div><div id="stack-list"><div class="stack-empty">The stack is empty</div></div></div>
+        </section>
+        <section class="player-zone own-zone">
+          <div class="zone-label">BATTLEFIELD <span>YOUR CONTROL</span></div><div class="card-row" id="own-board"></div>
+          <div class="player-bar"><div><span class="eyebrow">YOU</span><h2 id="own-name">You</h2></div>
+            <div class="player-stats"><span class="life"><b id="own-life">20</b><small>LIFE</small></span><span><b id="own-hand-count">7</b><small>HAND</small></span><span><b id="own-library-count">53</b><small>LIBRARY</small></span><span><b id="own-graveyard-count">0</b><small>GRAVEYARD</small></span></div>
+          </div>
+          <div class="mana-row"><span class="eyebrow">MANA POOL</span><span class="mana white" id="mana-white">W 0</span><span class="mana blue" id="mana-blue">U 0</span><span class="mana black" id="mana-black">B 0</span><span class="mana red" id="mana-red">R 0</span><span class="mana green" id="mana-green">G 0</span><span class="mana colorless" id="mana-colorless">C 0</span></div>
+        </section>
+      </section>
+      <section class="hand-dock"><div class="dock-heading"><div><span class="eyebrow">YOUR PRIVATE ZONE</span><h2>Hand</h2></div><span class="muted">Select a card to inspect</span></div><div class="hand-row" id="hand"></div></section>
+      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="full-control-button" aria-pressed="false">Full control: OFF</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
+      <footer class="bottom-bar"><div class="event-line" id="event-line">Waiting for game events</div><button class="end-button" id="end-button" disabled>Pass priority</button></footer>
+    </section>
+  </main>
+  <aside class="inspector" id="inspector" hidden aria-label="Card inspector"><div class="panel-heading"><span>CARD INSPECTOR</span><button class="icon-button" id="inspector-close" aria-label="Close inspector">×</button></div><div id="card-detail" class="card-detail"></div></aside>
+</body>
+</html>
