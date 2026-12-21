@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only health monitor for the OS SWE Arena repository.
-
-The first agent milestone deliberately has no write permissions: it reports
-repository state and CI signals without modifying branches, issues, or PRs.
-"""
+"""Read-only health monitor for the OS SWE Arena repository."""
 from __future__ import annotations
 
-import json
 import os
 import sys
-import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -29,7 +23,39 @@ def get_json(path: str, token: str):
         },
     )
     with urllib.request.urlopen(request, timeout=30) as response:
+        import json
         return json.load(response)
+
+
+def inspect_ci(sha: str, token: str) -> dict:
+    status = get_json(f"/repos/{OWNER}/{REPO}/commits/{sha}/status", token)
+    checks = get_json(f"/repos/{OWNER}/{REPO}/commits/{sha}/check-runs?per_page=100", token)
+    contexts = [
+        {"name": item.get("context"), "state": item.get("state"),
+         "url": item.get("target_url")}
+        for item in status.get("statuses", [])
+    ]
+    check_runs = [
+        {"name": item.get("name"), "status": item.get("status"),
+         "conclusion": item.get("conclusion"), "url": item.get("html_url")}
+        for item in checks.get("check_runs", [])
+    ]
+
+    failures = [c for c in check_runs if c["conclusion"] in {"failure", "timed_out", "action_required"}]
+    failures += [c for c in contexts if c["state"] == "failure"]
+    pending = [c for c in check_runs if c["status"] != "completed"]
+    pending += [c for c in contexts if c["state"] == "pending"]
+
+    if failures or status.get("state") == "failure":
+        state = "failure"
+    elif pending or status.get("state") == "pending":
+        state = "pending"
+    elif check_runs or contexts:
+        state = "success" if status.get("state") in {"success", "none"} and not failures else status.get("state", "unknown")
+    else:
+        state = "unknown"
+
+    return {"state": state, "contexts": contexts, "check_runs": check_runs}
 
 
 def main() -> int:
@@ -41,38 +67,25 @@ def main() -> int:
     pulls = get_json(f"/repos/{OWNER}/{REPO}/pulls?state=open&per_page=100", token)
     rows = []
     for pr in pulls:
-        sha = pr["head"]["sha"]
-        status = get_json(f"/repos/{OWNER}/{REPO}/commits/{sha}/status", token)
+        ci = inspect_ci(pr["head"]["sha"], token)
         rows.append({
-            "number": pr["number"],
-            "title": pr["title"],
-            "url": pr["html_url"],
-            "draft": pr["draft"],
-            "head": pr["head"]["ref"],
-            "base": pr["base"]["ref"],
-            "updated_at": pr["updated_at"],
-            "ci_state": status.get("state", "unknown"),
-            "ci_contexts": [
-                {"name": c.get("context"), "state": c.get("state"), "url": c.get("target_url")}
-                for c in status.get("statuses", [])
-            ],
+            "number": pr["number"], "title": pr["title"], "url": pr["html_url"],
+            "draft": pr["draft"], "head": pr["head"]["ref"], "base": pr["base"]["ref"],
+            "ci_state": ci["state"], "contexts": ci["contexts"], "check_runs": ci["check_runs"],
         })
 
     rows.sort(key=lambda item: item["number"])
-    failed = [p for p in rows if p["ci_state"] == "failure"]
-    pending = [p for p in rows if p["ci_state"] == "pending"]
-    unknown = [p for p in rows if p["ci_state"] == "unknown"]
+    counts = {state: sum(p["ci_state"] == state for p in rows)
+              for state in ("failure", "pending", "success", "unknown")}
     lines = [
-        "# OS SWE Arena — automated repository health check",
-        "",
-        f"Checked: {datetime.now(timezone.utc).isoformat()}",
-        "",
+        "# OS SWE Arena — automated repository health check", "",
+        f"Checked: {datetime.now(timezone.utc).isoformat()}", "",
         f"- Open pull requests: **{len(rows)}**",
-        f"- CI failures: **{len(failed)}**",
-        f"- CI pending: **{len(pending)}**",
-        f"- No reported commit status: **{len(unknown)}**",
-        "",
-        "| PR | State | Draft | Branch → base | Title |",
+        f"- CI failures: **{counts['failure']}**",
+        f"- CI pending: **{counts['pending']}**",
+        f"- CI success: **{counts['success']}****",
+        f"- CI unknown (no reported checks): **{counts['unknown']}**", "",
+        "| PR | CI | Draft | Branch → base | Title |",
         "|---:|---|:---:|---|---|",
     ]
     for pr in rows:
@@ -83,13 +96,13 @@ def main() -> int:
             f"`{pr['head']}` → `{pr['base']}` | {title} |"
         )
 
-    if failed:
-        lines += ["", "## CI failures"]
-        for pr in failed:
-            lines.append(f"- PR [#{pr['number']}]({pr['url']}) — {pr['title']}")
-            for context in pr["ci_contexts"]:
-                if context["state"] == "failure":
-                    lines.append(f"  - {context['name']}: {context['url'] or 'no details URL'}")
+    for pr in rows:
+        failed = [c for c in pr["check_runs"] if c["conclusion"] in {"failure", "timed_out", "action_required"}]
+        failed += [c for c in pr["contexts"] if c["state"] == "failure"]
+        if failed:
+            lines += ["", f"## CI failures — PR #{pr['number']}"]
+            for item in failed:
+                lines.append(f"- {item.get('name')}: {item.get('url') or 'no details URL'}")
 
     summary = "\n".join(lines) + "\n"
     print(summary)
