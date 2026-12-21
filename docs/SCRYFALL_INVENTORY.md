@@ -33,7 +33,8 @@ Force a fresh bulk download:
 python scripts/scryfall_inventory.py --refresh
 ```
 
-Check every selected image URI with a throttled HTTP HEAD request (100 ms
+Check every selected image URI with a throttled HTTP GET request using a small
+byte range, validating both HTTP status and an `image/*` content type (100 ms
 between requests; can take several minutes):
 
 ```powershell
@@ -56,11 +57,15 @@ python scripts/scryfall_inventory.py --bulk data/scryfall/raw/default-cards.json
 - Exit code 2 means the inventory was generated but catalog/image-URI gaps
   were detected. Exit code 1 means the import failed.
 
-The preview comparison is by exact English card name, not by Oracle ID; the
-report also records unique Oracle ID counts. This is an inventory audit, not
+The default comparison target is the engine's actual `src/main/resources/cards/card-data.json`
+(list-shaped JSON), compared by exact English card name. You can override it
+with `--catalog`. This is intentionally separate from the GUI preview file,
+which may live on an unmerged frontend branch. The report also records unique
+Oracle ID counts. This is an inventory audit, not
 proof of game legality or completeness of the rules engine. Scryfall bulk data
 is refreshed periodically, so preserve the report's source date/metadata when
-you run it and repeat the audit after source updates.
+you run it and repeat the audit after source updates. The importer detects gzip by file
+signature rather than relying on a `.gz` suffix.
 
 ## Important implementation gap
 
