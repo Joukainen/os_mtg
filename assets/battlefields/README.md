@@ -1,16 +1,18 @@
-# Battlefield backgrounds
+# Operasjon Arena — Battlefield backgrounds
 
-The five optimized JPEG concept backgrounds are packaged in the companion archive:
-`operasjon-arena-battlefields.zip`.
+Five original concept backgrounds for the Swedish Old School 93/94 browser battlefield.
 
-Extract the archive contents into the repository root. The resulting files will be:
+| File | Environment | Composition notes |
+|---|---|---|
+| `tundra.jpg` | Tundra | Frozen open field; temple deliberately placed on the far right. |
+| `savannah.jpg` | Savannah | Golden grassland and pale ruins framing an open central play area. |
+| `tropical-island.jpg` | Tropical Island | Lagoon and waterfall on the right; jungle/ruins frame the edges. |
+| `badlands.jpg` | Badlands | Volcanic canyon; brightest lava and ruins kept toward the horizon/right edge. |
+| `bayou.jpg` | Bayou | Moonlit swamp; ruins and trees frame a calm central area. |
 
-- `assets/battlefields/tundra.jpg`
-- `assets/battlefields/savannah.jpg`
-- `assets/battlefields/tropical-island.jpg`
-- `assets/battlefields/badlands.jpg`
-- `assets/battlefields/bayou.jpg`
-
-All images are 1672 × 941 (approximately 16:9), progressive JPEG, quality 90. The central play area is intentionally kept relatively open; the Tundra temple is positioned on the far right.
-
-These are concept assets and should be tested against the actual card layout before being treated as final production art.
+## Integration
+- Source dimensions: 1672 × 941 (approximately 16:9).
+- JPEG, quality 90, progressive, optimized.
+- Use as decorative backgrounds only; render cards, zones, combat indicators, and controls above them.
+- Protect the central play area when cropping responsively. Add a subtle overlay behind UI if contrast testing requires it.
+- These are visual concept assets, not final UI-tested production art.
