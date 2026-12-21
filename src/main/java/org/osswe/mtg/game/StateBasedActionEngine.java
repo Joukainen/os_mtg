@@ -104,7 +104,7 @@ public final class StateBasedActionEngine {
     }
    }
   }
-  return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn(),state.turnStartRevisions(),state.combat());
+  return new GameState(state.gameId(),state.revision()+1,state.turnNumber(),state.activePlayerId(),state.step(),playerLost?GameStatus.COMPLETED:state.status(),players,state.cardDefinitions(),cards,state.stack(),state.priority(),state.normalDrawPerformedThisTurn(),state.turnStartRevisions(),state.combat(),state.untilEndOfTurn());
  }
  private static void ceaseToken(CardObjectReference ref,Map<UUID,CardInstance>cards,Map<PlayerId,PlayerState>players){
   CardInstance token=cards.get(ref.instanceId());if(token==null||!token.matches(ref)||!token.token()||token.zone()==Zone.BATTLEFIELD)return;

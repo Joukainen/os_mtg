@@ -163,6 +163,10 @@ public final class SpellEngine {
                 int power = creature.power() == null ? 0 : Math.max(0, creature.power());
                 yield withPlayer(exiled, gains.withLifeTotal(gains.lifeTotal() + power));
             }
+            case UNTIL_END_OF_TURN -> TemporaryEffects.add(state, ability.amount(), spell.chosenX(),
+                    Set.of(state.cardInstances().get(targetId).objectReference()));
+            case UNTIL_END_OF_TURN_ALL -> TemporaryEffects.add(state, ability.amount(), spell.chosenX(),
+                    Targets.all(ability.targetFilter(), spell.controllerId(), state, derived));
             case COUNTER -> {
                 StackObject countered = state.stack().stream().filter(o -> o.objectId().equals(targetId)).findFirst().orElseThrow();
                 events.add(event(EventType.SPELL_COUNTERED, countered.controllerId(), countered.cardInstanceId()));
@@ -188,7 +192,7 @@ public final class SpellEngine {
                                                         DerivedGameState derived, UUID id) {
         return isAura(card)
                 ? Targets.findEnchantable(card.oracleText(), controller, state, derived, id)
-                : Targets.find(SpellAbility.of(card.abilities()).orElseThrow().targetFilter(), state, derived, id);
+                : Targets.find(SpellAbility.of(card.abilities()).orElseThrow().targetFilter(), controller, state, derived, id);
     }
 
     private static boolean needsTarget(CardDefinition card) {

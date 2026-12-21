@@ -2,6 +2,7 @@ package org.osswe.mtg.game;
 
 import org.osswe.mtg.card.CardDefinition;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,7 +17,7 @@ public record GameState(
         GameStep step, GameStatus status, Map<PlayerId, PlayerState> players,
         Map<UUID, CardDefinition> cardDefinitions, Map<UUID, CardInstance> cardInstances,
         List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn,
-        Map<PlayerId, Long> turnStartRevisions, CombatState combat) {
+        Map<PlayerId, Long> turnStartRevisions, CombatState combat, List<ContinuousEffect> untilEndOfTurn) {
 
     public GameState {
         Objects.requireNonNull(gameId, "gameId is required");
@@ -30,6 +31,7 @@ public record GameState(
         cardInstances = Map.copyOf(cardInstances == null ? Map.of() : cardInstances);
         stack = List.copyOf(stack == null ? List.of() : stack);
         turnStartRevisions = Map.copyOf(turnStartRevisions == null ? Map.of() : turnStartRevisions);
+        untilEndOfTurn = List.copyOf(untilEndOfTurn == null ? List.of() : untilEndOfTurn);
         if (players.size() != 2) throw new IllegalArgumentException("A game must contain exactly two players");
         if (!players.containsKey(activePlayerId)) throw new IllegalArgumentException("Active player is not in this game");
         for (Map.Entry<PlayerId, PlayerState> entry : players.entrySet()) {
@@ -62,7 +64,7 @@ public record GameState(
                      Map<UUID, CardDefinition> cardDefinitions, Map<UUID, CardInstance> cardInstances,
                      List<StackObject> stack, PriorityState priority, boolean normalDrawPerformedThisTurn) {
         this(gameId, revision, turnNumber, activePlayerId, step, status, players,
-                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, Map.of(), null);
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, Map.of(), null, List.of());
     }
 
     /** Convenience constructor for a newly created game before the normal draw. */
@@ -78,7 +80,7 @@ public record GameState(
                           List<StackObject> newStack, GameStep newStep, PriorityState newPriority) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, newStep,
                 status, newPlayers, cardDefinitions, newCardInstances, newStack, newPriority,
-                normalDrawPerformedThisTurn, turnStartRevisions, combat);
+                normalDrawPerformedThisTurn, turnStartRevisions, combat, untilEndOfTurn);
     }
 
     /** Records the normal draw action, including an unsuccessful attempt with an empty library. */
@@ -86,13 +88,13 @@ public record GameState(
                                      Map<UUID, CardInstance> newCardInstances) {
         if (normalDrawPerformedThisTurn) throw new IllegalStateException("The normal draw was already performed this turn");
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status,
-                newPlayers, cardDefinitions, newCardInstances, stack, priority, true, turnStartRevisions, combat);
+                newPlayers, cardDefinitions, newCardInstances, stack, priority, true, turnStartRevisions, combat, untilEndOfTurn);
     }
 
     /** Begins the given player's turn in the untap step and resets per-turn bookkeeping. */
     public GameState startNextTurn(PlayerId nextActivePlayer, Map<PlayerId, PlayerState> newPlayers) {
         return new GameState(gameId, revision + 1, turnNumber + 1, nextActivePlayer, GameStep.UNTAP, status,
-                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false, turnStartRevisions, null)
+                newPlayers, cardDefinitions, cardInstances, stack, PriorityState.closed(), false, turnStartRevisions, null, List.of())
                 .recordTurnStart();
     }
 
@@ -101,13 +103,30 @@ public record GameState(
         Map<PlayerId, Long> starts = new HashMap<>(turnStartRevisions);
         starts.put(activePlayerId, revision);
         return new GameState(gameId, revision, turnNumber, activePlayerId, step, status, players,
-                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, starts, combat);
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, starts, combat, untilEndOfTurn);
     }
 
     /** Replaces the combat information; null outside combat. */
     public GameState withCombat(CombatState newCombat) {
         return new GameState(gameId, revision, turnNumber, activePlayerId, step, status, players,
-                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, newCombat);
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, newCombat, untilEndOfTurn);
+    }
+
+    /** Adds a continuous effect that lasts until end of turn. */
+    public GameState addUntilEndOfTurn(ContinuousEffect effect) {
+        List<ContinuousEffect> effects = new ArrayList<>(untilEndOfTurn);
+        effects.add(effect);
+        return withUntilEndOfTurn(effects);
+    }
+
+    /** Ends all "until end of turn" effects (CR 514.2). */
+    public GameState endUntilEndOfTurn() {
+        return untilEndOfTurn.isEmpty() ? this : withUntilEndOfTurn(List.of());
+    }
+
+    private GameState withUntilEndOfTurn(List<ContinuousEffect> effects) {
+        return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat, effects);
     }
 
     /** True if the permanent has been on the battlefield since its controller's most recent turn began. */
