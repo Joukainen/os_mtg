@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import json
 import sys
 import time
@@ -47,21 +48,33 @@ def download_bulk(destination: Path, force: bool) -> Path:
 
 
 def iter_cards(path: Path):
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", encoding="utf-8") as stream:
-        first = stream.read(1)
-        stream.seek(0)
-        # Scryfall's current JSONL bulk is gzip-compressed; retain compatibility
-        # with an older plain JSON array download.
-        if first == "[":
-            yield from json.load(stream)
-        else:
-            for line_no, line in enumerate(stream, 1):
-                if line.strip():
-                    try:
-                        yield json.loads(line)
-                    except json.JSONDecodeError as exc:
-                        raise RuntimeError(f"Invalid JSONL at line {line_no}: {exc}") from exc
+    # Detect gzip from its magic bytes, not the filename suffix.
+    with path.open("rb") as raw:
+        magic = raw.read(2)
+        raw.seek(0)
+        binary = gzip.GzipFile(fileobj=raw) if magic == bytes((31, 139)) else raw
+        with io.TextIOWrapper(binary, encoding="utf-8") as stream:
+            first = stream.read(1)
+            stream.seek(0)
+            if first == "[":
+                yield from json.load(stream)
+            else:
+                for line_no, line in enumerate(stream, 1):
+                    if line.strip():
+                        try:
+                            yield json.loads(line)
+                        except json.JSONDecodeError as exc:
+                            raise RuntimeError(f"Invalid JSONL at line {line_no}: {exc}") from exc
+
+
+def load_catalog(path: Path):
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = data if isinstance(data, list) else data.get("cards", [])
+    if not isinstance(rows, list):
+        raise RuntimeError(f"Unsupported catalog structure in {path}")
+    return {row["name"]: row for row in rows if isinstance(row, dict) and row.get("name")}
 
 
 def image_uri(card):
@@ -79,7 +92,7 @@ def load_catalog(path: Path):
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    rows = data.get("cards", data if isinstance(data, list) else [])
+    rows = data if isinstance(data, list) else data.get("cards", [])
     return {row["name"]: row for row in rows}
 
 
@@ -87,7 +100,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bulk", type=Path, help="Use an existing Scryfall bulk file instead of downloading")
     parser.add_argument("--refresh", action="store_true", help="Download a fresh bulk file even if cached")
-    parser.add_argument("--check-images", action="store_true", help="HEAD-check image URLs with a 100 ms delay")
+    parser.add_argument("--check-images", action="store_true", help="Check image URLs with throttled HTTP requests")
+    parser.add_argument("--catalog", type=Path, help="Catalog JSON to compare (default: src/main/resources/cards/card-data.json)")
     args = parser.parse_args()
 
     raw_dir = ROOT / "data/scryfall/raw"
@@ -134,7 +148,7 @@ def main():
     selected.sort(key=lambda x: (x["setCode"], x["collectorNumber"] or "", x["name"] or ""))
     names = {x["name"] for x in selected}
     oracle_ids = {x["oracleId"] for x in selected if x["oracleId"]}
-    catalog_path = ROOT / "src/main/resources/static/data/card-catalog-preview.json"
+    catalog_path = args.catalog or ROOT / "src/main/resources/cards/card-data.json"
     catalog = load_catalog(catalog_path)
     catalog_names = set(catalog)
     missing_in_catalog = sorted(names - catalog_names)
@@ -145,6 +159,7 @@ def main():
         "scope": {"sets": sorted(SETS), "language": "en", "game": "paper",
                   "excludedLayouts": sorted(EXCLUDED_LAYOUTS)},
         "bulkFile": str(bulk),
+        "comparisonCatalog": str(catalog_path),
         "countsBySet": {code: counts[code] for code in sorted(SETS)},
         "printingCount": len(selected),
         "uniqueNameCount": len(names),
