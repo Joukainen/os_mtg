@@ -5,6 +5,7 @@ const whatsNew = {
   items: [
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
     "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
+    "The game always stops in your second main phase, unless you pass the turn.",
     "One thing happens at a time, so that you can follow the game. Choose Calm, Quick or No animations at the top.",
     "Spells lie as a pile over the table until they resolve, one at a time from the top. Each has a sound, and legendary spells sound heavier. Sound at the top changes the volume or turns it off.",
     "Your hand is a fan. Point at a card to read it.",
