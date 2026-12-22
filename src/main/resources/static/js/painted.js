@@ -119,13 +119,15 @@ function paintStack(view) {
 }
 
 /*
- * Motion. Each movement answers one question: where did the card go, who hit whom, who lost life. The movements are
- * short, they never wait for each other, and they never stop a click. They can be turned off, and they are off
- * when the computer asks for less motion.
+ * Motion. Each movement answers one question: where did the card go, who hit whom, who lost life. The server often sends
+ * many updates at once, so they are shown one at a time. The player chooses the speed or turns it all off, and it is
+ * off when the computer asks for less motion.
  */
-const motion = { before: new Map(), stacked: new Map(), planned: [], struckUntil: 0 };
+const motion = { before: new Map(), stacked: new Map(), planned: [], struckUntil: 0, hover: null };
 
 const motionOff = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** How long something takes, in milliseconds, at the speed the player has chosen. */
+const pace = duration => document.documentElement.dataset.motion === "quick" ? duration : duration * 1.6;
 const zoomOfPage = () => $("effects").currentCSSZoom || 1;
 
 /** The middle of an element, in the measure of the page. A turned card has the same middle as an upright one. */
@@ -160,7 +162,7 @@ function playOnce(element, frames, options) {
 
 function showNumber(place, text, kind, delay) {
   playOnce(addEffect(`number ${kind}`, place, text), [{ opacity: 0, transform: "translate(-50%, -50%) scale(.5)" }, { opacity: 1, transform: "translate(-50%, -60%) scale(1.15)", offset: .15 },
-    { opacity: 1, transform: "translate(-50%, -80%) scale(1)", offset: .7 }, { opacity: 0, transform: "translate(-50%, -130%) scale(1)" }], { duration: 1000, delay });
+    { opacity: 1, transform: "translate(-50%, -80%) scale(1)", offset: .7 }, { opacity: 0, transform: "translate(-50%, -130%) scale(1)" }], { duration: pace(1000), delay });
 }
 
 /** A copy of a card that has left the table, so that it can still be seen dying. */
@@ -184,9 +186,9 @@ function drawLines(view) {
   for (const [from, to, kind] of lines) {
     const row = document.querySelector(`[data-stack-id="${from}"]`);
     // A spell that aims at another spell says so in its own row.
-    const start = row ? middleOf(row) : placeOf(from, view), end = placeOf(to, view);
+    const hover = motion.hover?.item === from ? motion.hover.place : null, start = hover || (row ? middleOf(row) : placeOf(from, view)), end = placeOf(to, view);
     if (!start || !end) continue;
-    if (row) {
+    if (row && !hover) {
       const rail = row.closest(".middle-rail").getBoundingClientRect(), zoom = zoomOfPage();
       start.x = Math.max(8, row.getBoundingClientRect().left / zoom);
       start.y = Math.min(Math.max(start.y, rail.top / zoom + 12), rail.bottom / zoom - 12);
@@ -215,18 +217,97 @@ window.painted.actions = root => {
   root.append(fold);
 };
 
+/** Updates that have arrived but are not shown yet. */
+const waiting = { updates: [], timer: null, until: 0, showing: false };
+/** Nobody watches a hidden page, and browsers let it wait for a very long time. */
+const atOnce = () => motionOff() || document.hidden;
+
+/** How long a player needs to see what happened, before the next thing. What the opponent does needs longer than what you did yourself. */
+const timeToSee = { SPELL_CAST: [1300, 1000], ABILITY_ACTIVATED: [700, 300], ABILITY_TRIGGERED: [600, 600], SPELL_RESOLVED: [450, 450], ABILITY_RESOLVED: [350, 350], SPELL_COUNTERED: [700, 700],
+  LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], TAPPED: [200, 100] };
+
+function timeFor(update) {
+  const { view, events = [] } = update.payload;
+  const turn = state.view && view.activePlayer !== state.view.activePlayer ? 800 : 0;
+  return pace(Math.max(turn, ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
+}
+
+/** Keeps an update until the one before it has been seen. Returns false when it should be shown at once. */
+window.painted.hold = message => {
+  if (waiting.showing) return false;
+  if (!document.documentElement.dataset.table || atOnce() || !state.view || message.payload?.view?.gameId !== state.gameId || state.view.subgame !== message.payload.view.subgame && !waiting.updates.length) {
+    window.painted.forget();
+    return false;
+  }
+  message.receivedAt = performance.now();
+  waiting.updates.push(message);
+  if (!waiting.timer) showNextUpdate();
+  return true;
+};
+
+function showNextUpdate() {
+  clearTimeout(waiting.timer);
+  waiting.timer = null;
+  if (!state.view || waiting.updates[0]?.payload.view.gameId !== state.gameId) window.painted.forget();
+  const rest = waiting.until - performance.now();
+  if (waiting.updates.length && rest > 5 && !atOnce()) waiting.timer = setTimeout(showNextUpdate, rest);
+  else if (waiting.updates.length) {
+    let next = waiting.updates.shift();
+    // A step where nothing happens is not worth a stop: the table goes straight on to the next thing that does.
+    while (waiting.updates.length && (atOnce() || !timeFor(next))) {
+      const later = waiting.updates.shift();
+      later.payload.events = [...(next.payload.events || []), ...(later.payload.events || [])];
+      next = later;
+    }
+    // When much is waiting it goes faster, so that nobody waits long for their own turn. A spell always gets most of its time.
+    const hurry = Math.max(1, waiting.updates.reduce((sum, update) => sum + timeFor(update), 0) / 7000);
+    waiting.until = performance.now() + timeFor(next) / (next.payload.events?.some(event => event.type === "SPELL_CAST") ? Math.min(hurry, 1.3) : hurry);
+    showBusy();
+    waiting.showing = true;
+    try { handleMessage(next); } finally { waiting.showing = false; }
+    if (waiting.updates.length && !waiting.timer) waiting.timer = setTimeout(showNextUpdate, waiting.until - performance.now());
+  }
+  showBusy();
+}
+
+function showBusy() { $("game").classList.toggle("catching-up", waiting.updates.length > 0); }
+
+/** The clock is always the newest one, also while older updates are shown. */
+window.painted.clock = clock => {
+  const newest = waiting.updates.at(-1);
+  if (!newest) return;
+  newest.payload.view.clock = clock;
+  newest.receivedAt = performance.now();
+};
+
+/** While older updates are shown, the choices on the screen are no longer the ones the server asks for. */
+window.painted.busy = () => waiting.updates.length > 0;
+
+window.painted.forget = () => {
+  clearTimeout(waiting.timer);
+  Object.assign(waiting, { updates: [], timer: null, until: 0 });
+  showBusy();
+};
+
 /** Called before the table is drawn again: remembers where everything was. */
 window.painted.before = () => {
   motion.planned = [];
   motion.before.clear();
   motion.stacked.clear();
-  if (!document.documentElement.dataset.table || $("game").hidden) return;
+  const hover = motion.hover;
+  motion.hover = null;
+  if (!document.documentElement.dataset.table || $("game").hidden) { hover?.element.remove(); return; }
   for (const [id, element] of state.cards) {
     if (!element.isConnected) continue;
     const row = element.closest("[data-stack-id]");
     motion.before.set(id, { ...middleOf(element), width: element.offsetWidth, turn: getComputedStyle(element).transform, onStack: Boolean(row), element });
   }
   for (const row of document.querySelectorAll("[data-stack-id]")) motion.stacked.set(row.dataset.stackId, middleOf(row));
+  if (hover?.element.isConnected) {
+    // It goes on from where it hovers.
+    motion.before.set(hover.id, { ...middleOf(hover.element), width: hover.element.offsetWidth, turn: "none", onStack: true, element: hover.element });
+    hover.element.remove();
+  }
 };
 
 /** Called after the table is drawn. Returns false when the plain table should use its own movement. */
@@ -239,7 +320,7 @@ window.painted.play = (events, view, previous) => {
   // Combat first: each creature strikes what it damages. Everything that follows from it waits for the hit.
   const fighters = new Set(events.filter(event => event.type === "COMBAT_DAMAGE_DEALT").map(event => event.cardId));
   const strikes = events.filter(event => event.type === "DAMAGE_DEALT" && fighters.has(event.cardId) && event.targetId && event.amount);
-  const hit = strikes.length ? 210 : 0, gone = strikes.length ? 420 : 0;
+  const hit = strikes.length ? pace(210) : 0, gone = strikes.length ? pace(420) : 0;
   if (strikes.length) motion.struckUntil = performance.now() + gone;
   const ghosts = new Map();
   for (const event of events) {
@@ -251,7 +332,7 @@ window.painted.play = (events, view, previous) => {
     // It leaves faster than something new arrives, and only what died in combat waits.
     const from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`;
     playOnce(ghost, [{ transform: from, opacity: 1 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.25)`, opacity: .3 }],
-      { duration: 260, delay: old.onStack ? 0 : gone, easing: "ease-in" });
+      { duration: pace(260), delay: old.onStack ? 0 : gone, easing: "ease-in" });
   }
 
   for (const [id, element] of state.cards) {
@@ -259,9 +340,9 @@ window.painted.play = (events, view, previous) => {
     const old = motion.before.get(id), now = middleOf(element), turn = getComputedStyle(element).transform;
     if (old) {
       const dx = old.x - now.x, dy = old.y - now.y, size = old.width / (element.offsetWidth || 1);
-      if (old.turn !== turn) element.animate([{ transform: old.turn }, { transform: turn }], { duration: 170, easing: "ease-out" });
+      if (old.turn !== turn) element.animate([{ transform: old.turn }, { transform: turn }], { duration: pace(170), easing: "ease-out" });
       if (Math.hypot(dx, dy) > 2) element.animate([{ translate: `${dx}px ${dy}px`, scale: String(size) }, { translate: "0px 0px", scale: "1" }],
-        { duration: 280, delay: element.classList.contains("fighting") ? 0 : gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)", composite: "add" });
+        { duration: pace(280), delay: element.classList.contains("fighting") ? 0 : gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)", composite: "add" });
       continue;
     }
     // Something new on the table comes from where it was: a library, the opponent's hand, or nowhere for a token.
@@ -269,7 +350,7 @@ window.painted.play = (events, view, previous) => {
     const from = { LIBRARY: "library-count", HAND: "hand-count", GRAVEYARD: "graveyard" }[move?.from] || element.closest("[data-stack-id]") && "hand-count";
     const start = from ? middleOf($(`${owner}-${from}`)) : now;
     element.animate([{ translate: `${start.x - now.x}px ${start.y - now.y}px`, scale: ".3", opacity: 0 }, { opacity: 1, offset: .4 }, { translate: "0px 0px", scale: "1", opacity: 1 }],
-      { duration: 340, delay: gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" });
+      { duration: pace(340), delay: gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" });
   }
 
   const struck = new Set();
@@ -297,40 +378,54 @@ window.painted.play = (events, view, previous) => {
       if (!end) continue;
       if (start) {
         const bolt = addEffect("bolt", start), angle = Math.atan2(end.y - start.y, end.x - start.x);
-        playOnce(bolt, [{ transform: `translate(-100%, -50%) rotate(${angle}rad)`, opacity: 1 }, { transform: `translate(calc(-100% + ${end.x - start.x}px), calc(-50% + ${end.y - start.y}px)) rotate(${angle}rad)`, opacity: 1 }], { duration: 220, easing: "ease-in" });
+        playOnce(bolt, [{ transform: `translate(-100%, -50%) rotate(${angle}rad)`, opacity: 1 }, { transform: `translate(calc(-100% + ${end.x - start.x}px), calc(-50% + ${end.y - start.y}px)) rotate(${angle}rad)`, opacity: 1 }], { duration: pace(220), easing: "ease-in" });
       }
-      if (!view.players.some(player => player.id === event.targetId)) showNumber(end, `−${event.amount}`, "loss", 220);
+      if (!view.players.some(player => player.id === event.targetId)) showNumber(end, `−${event.amount}`, "loss", pace(220));
     }
     if (event.type === "LIFE_CHANGED") {
-      const life = $(event.playerId === view.you ? "own-life" : "opponent-life"), place = middleOf(life), delay = hit || (events.some(other => other.type === "DAMAGE_DEALT") ? 220 : 0);
+      const life = $(event.playerId === view.you ? "own-life" : "opponent-life"), place = middleOf(life), delay = hit || (events.some(other => other.type === "DAMAGE_DEALT") ? pace(220) : 0);
       showNumber({ x: place.x, y: place.y + (event.playerId === view.you ? -34 : 52) }, event.amount > 0 ? `+${event.amount}` : `−${-event.amount}`, event.amount > 0 ? "gain" : "loss", delay);
-      life.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)", offset: .3 }, { transform: "scale(1)" }], { duration: 420, delay });
+      life.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)", offset: .3 }, { transform: "scale(1)" }], { duration: pace(420), delay });
     }
     if (event.type === "SPELL_COUNTERED" && motion.before.get(event.cardId)) showNumber(motion.before.get(event.cardId), "Countered", "loss", 0);
-    // The opponent's spell may be over at once, so it is held up long enough to be read.
-    if (event.type === "SPELL_CAST" && event.playerId !== view.you && state.cards.get(event.cardId)) showSpell(state.cards.get(event.cardId));
+    if (event.type === "SPELL_CAST") hoverSpell(event, view);
   }
   if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view);
   return true;
 };
 
-function showSpell(element) {
-  document.querySelector("#effects .held-up")?.remove();
-  const shown = element.cloneNode(true), zoom = zoomOfPage(), board = $("own-board").getBoundingClientRect();
-  shown.removeAttribute("id");
-  shown.className = "game-card held-up";
-  shown.style.left = `${board.right / zoom - 110}px`;
-  shown.style.top = `${board.top / zoom}px`;
-  $("effects").append(shown);
-  playOnce(shown, [{ opacity: 0, transform: "translate(-50%, -50%) scale(.6)" }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .12 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .9 },
-    { opacity: 0, transform: "translate(-50%, -50%)" }], { duration: 1600 });
+/**
+ * A spell hovers over the middle of the table for a moment, so that both players see it before anything comes of it.
+ * Then it goes to the stack, or straight to where it ends if that has already happened.
+ */
+function hoverSpell(event, view) {
+  const card = state.cards.get(event.cardId), item = view.stack.find(other => other.card?.id === event.cardId);
+  if (!card || !item) return;
+  const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom };
+  const element = card.cloneNode(true), start = motion.before.get(event.cardId) || middleOf($(event.playerId === view.you ? "own-hand-count" : "opponent-hand-count"));
+  element.removeAttribute("id");
+  element.className = `game-card hovering${window.sounds?.isLegendary(item.card) ? " legendary" : ""}`;
+  element.style.left = `${place.x}px`;
+  element.style.top = `${place.y}px`;
+  $("effects").append(element);
+  const hover = motion.hover = { id: event.cardId, item: item.id, element, place }, duration = pace(timeToSee.SPELL_CAST[event.playerId === view.you ? 1 : 0]);
+  element.animate([{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: ".45" }, { translate: "0px 0px", scale: "1" }], { duration: pace(240), easing: "cubic-bezier(.2,.8,.2,1)" });
+  element.animate([{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, calc(-50% - 9px))" }], { duration: 850, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
+  setTimeout(() => {
+    if (motion.hover !== hover) return;
+    motion.hover = null;
+    const end = card.isConnected ? middleOf(card) : place;
+    playOnce(element, [{ translate: "0px 0px", scale: "1" }, { translate: `${end.x - place.x}px ${end.y - place.y}px`, scale: String((card.offsetWidth || 40) / element.offsetWidth) }], { duration: pace(240), easing: "ease-in" });
+    if (state.view) drawLines(state.view);
+  }, duration + 60);
+  drawLines(view);
 }
 
 function announceTurn(view) {
   document.querySelector("#effects .turn-banner")?.remove();
   const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage(), yours = view.activePlayer === view.you;
   const banner = addEffect(`turn-banner ${yours ? "own" : "opponent"}`, { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, $("turn-whose").textContent);
-  playOnce(banner, [{ opacity: 0, transform: "translate(-50%, -50%) scaleX(.6)" }, { opacity: 1, transform: "translate(-50%, -50%) scaleX(1)", offset: .2 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .75 }, { opacity: 0, transform: "translate(-50%, -50%)" }], { duration: 1100, delay: Math.max(0, motion.struckUntil - performance.now()), easing: "ease-out" });
+  playOnce(banner, [{ opacity: 0, transform: "translate(-50%, -50%) scaleX(.6)" }, { opacity: 1, transform: "translate(-50%, -50%) scaleX(1)", offset: .2 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .75 }, { opacity: 0, transform: "translate(-50%, -50%)" }], { duration: pace(1100), delay: Math.max(0, motion.struckUntil - performance.now()), easing: "ease-out" });
 }
 
 (() => {
@@ -365,22 +460,21 @@ function announceTurn(view) {
   effects.setAttribute("aria-hidden", "true");
   effects.innerHTML = `<svg><defs>${["block", "mine", "theirs"].map(kind => `<marker id="tip-${kind}" class="${kind}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z"/></marker>`).join("")}</defs><g id="target-lines"></g></svg>`;
   document.querySelector(".app-shell").append(effects);
+  document.addEventListener("visibilitychange", showNextUpdate);
   addEventListener("resize", () => { if (state.view && document.documentElement.dataset.table) drawLines(state.view); });
 
-  const moving = document.createElement("button");
-  moving.type = "button";
-  moving.id = "motion-button";
-  moving.className = "icon-button";
-  const showMotion = off => {
-    document.documentElement.dataset.motion = off ? "off" : "on";
-    moving.textContent = off ? "Animations: off" : "Animations: on";
-  };
-  let still = false;
-  try { still = localStorage.getItem("motion") === "off"; } catch { }
-  showMotion(still);
-  moving.addEventListener("click", () => {
-    showMotion(document.documentElement.dataset.motion !== "off");
-    try { localStorage.setItem("motion", document.documentElement.dataset.motion); } catch { }
+  const moving = document.createElement("select");
+  moving.id = "motion-picker";
+  moving.setAttribute("aria-label", "Speed of the game");
+  moving.append(new Option("Calm", "calm"), new Option("Quick", "quick"), new Option("No animations", "off"));
+  let speed = null;
+  try { speed = localStorage.getItem("motion"); } catch { }
+  moving.value = ["quick", "off"].includes(speed) ? speed : "calm";
+  document.documentElement.dataset.motion = moving.value;
+  moving.addEventListener("change", () => {
+    document.documentElement.dataset.motion = moving.value;
+    showNextUpdate();
+    try { localStorage.setItem("motion", moving.value); } catch { }
   });
   document.querySelector(".top-actions").prepend(moving);
 

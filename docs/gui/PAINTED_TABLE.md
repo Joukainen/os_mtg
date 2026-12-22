@@ -23,9 +23,18 @@ menu at the top shows the table as it was, and nothing in the rules or the netwo
 What other games do, and what their players say, gave these rules:
 
 - Show why something happens: a line from a spell to its target and from a blocker to its attacker, and a card that travels from where it was.
-- Keep it short. Moving a card takes 170 to 340 ms, and a blow 420 ms. Only the opponent's spell (1.6 s) and the change of turn (1.1 s) stay longer, so that they can be read.
-- Never stop a click, and never wait for an animation.
-- Let the player turn it off: "Animations" in the menu at the top, and always off when the computer asks for less motion.
+- One thing at a time. The server sends everything that follows from a choice at once. The table keeps the updates in a queue and shows
+  each long enough to be seen; steps where nothing happens are skipped. The first version showed them all at once, and that made a player dizzy.
+- A spell hovers over the middle of the table before anything comes of it: 1.6 s for your own and 2.1 s for the opponent's.
+- Keep each movement short. Moving a card takes 270 to 540 ms, and a blow 670 ms.
+- While older updates are shown, the choices are dimmed, because they are not the ones the server asks for. When more than seven seconds
+  are waiting it goes faster. The clock is always the newest one. Nothing waits on a page that is hidden.
+- Let the player decide: "Calm", "Quick" (the times above divided by 1.6) or "No animations". Always off when the computer asks for less motion.
+
+## Sound
+
+`js/sound.js` makes the sounds from tones and noise. There are no recordings, so there are no rights to ask for. Every spell has the same
+sound, and a legendary spell has a heavier one. "Sound" in the menu at the top has the volume and turns it off. It works on the plain table too.
 
 Sources: [animation duration, Nielsen Norman Group](https://nngroup.com/articles/animation-duration),
 [the interface of MTG Arena, MTG Arena Zone](https://mtgazone.com/arena-hot-keys-and-interface-guide-simplify-your-game-with-these-easy-tricks/),
@@ -33,8 +42,8 @@ Sources: [animation duration, Nielsen Norman Group](https://nngroup.com/articles
 
 ## Where it is
 
-`css/painted.css` and `js/painted.js`. `js/app.js` calls `window.painted` in a few places and works without it.
+`css/painted.css`, `js/painted.js` and `js/sound.js`. `js/app.js` calls `window.painted` and `window.sounds` in a few places and works without them.
 
 ## Not tested
 
-A real phone, a screen reader, and a game between two people.
+A real phone, a screen reader, and a game between two people. The sounds are measured (no clipping, length, share of bass), but nobody has judged them by ear yet.

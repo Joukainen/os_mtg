@@ -1,11 +1,12 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-22",
+  version: "2026-12-22 b",
   items: [
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
     "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
-    "Attacks, damage and drawn cards are shown with short animations. You can turn them off at the top.",
+    "One thing happens at a time, so that you can follow the game. Choose Calm, Quick or No animations at the top.",
+    "Every spell hovers over the table for a moment, with a sound. Legendary spells sound heavier. Sound at the top changes the volume or turns it off.",
     "To block, click your creature and then the attacker.",
     "Channel has a slider for how much life you pay.",
     "The restricted list is checked, and a deck that breaks a rule cannot be saved or played.",

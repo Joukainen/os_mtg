@@ -90,7 +90,7 @@ function handleMessage(message) {
   if (message.type === "PONG") return;
   if (message.type === "LOBBY") { handleLobby(message); return; }
   if (message.type === "CLOCK") {
-    if (message.gameId === state.gameId) setClock(message.payload);
+    if (message.gameId === state.gameId) { window.painted?.clock(message.payload); setClock(message.payload); }
     return;
   }
   if (message.type === "ERROR") {
@@ -118,6 +118,8 @@ function handleMessage(message) {
     $("lobby-status").textContent = "Game created. Share the code with the other player.";
     return;
   }
+  if (message.type === "GAME_UPDATE" && window.painted?.hold(message)) return;
+  if (message.type === "GAME_SNAPSHOT") window.painted?.forget();
   if (message.type === "GAME_SNAPSHOT" || message.type === "GAME_UPDATE") {
     const view = message.payload?.view;
     if (!view) { showError(`${message.type} did not contain payload.view`); return; }
@@ -130,6 +132,7 @@ function handleMessage(message) {
     state.gameId = view.gameId;
     state.revision = view.revision;
     state.view = view;
+    state.receivedAt = message.receivedAt ?? performance.now();
     clearError();
     renderGame(view, message.type === "GAME_UPDATE" ? (message.payload.events || []) : [], previous);
   }
@@ -388,7 +391,7 @@ function renderGame(view, events = [], previous = null) {
   if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
   renderDecision(view.decision, view);
   renderFullControl(view.automation.fullControl);
-  setClock(view.clock);
+  setClock(view.clock, state.receivedAt);
   $("new-game-button").hidden = view.phase !== "FINISHED";
   $("concede-button").hidden = view.phase === "FINISHED";
   $("winner-banner").hidden = view.phase !== "FINISHED";
@@ -396,6 +399,7 @@ function renderGame(view, events = [], previous = null) {
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);
+  if (previous?.gameId === view.gameId) window.sounds?.hear(events, view);
   if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
   const liveIds = new Set([...(view.hand || []), ...(you.battlefield || []), ...(opponent.battlefield || [])].map(card => card.id));
   for (const [id, element] of state.cards) {
@@ -403,8 +407,8 @@ function renderGame(view, events = [], previous = null) {
   }
 }
 
-function setClock(clock) {
-  state.clock = clock && { ...clock, receivedAt: performance.now() };
+function setClock(clock, receivedAt = performance.now()) {
+  state.clock = clock && { ...clock, receivedAt };
   renderClock();
 }
 
@@ -1162,7 +1166,7 @@ function renderDamageChoice(root, decision) {
 }
 
 function decide(payload) {
-  if (!state.view || !state.gameId) return;
+  if (!state.view || !state.gameId || window.painted?.busy()) return;
   clearError();
   state.sentPayload = payload;
   send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload });
