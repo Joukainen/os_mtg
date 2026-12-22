@@ -444,7 +444,7 @@ final class GameRoom {
         return combat == null ? List.of() : combat.attackers().stream().map(attacker -> new AttackView(attacker.instanceId(),
                 combat.blocked().contains(attacker),
                 combat.blockersOf(attacker).stream().map(CardObjectReference::instanceId).toList(),
-                combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker)).map(CardObjectReference::instanceId).toList())).toList();
+                combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker)).map(CardObjectReference::instanceId).sorted().toList())).toList();
     }
 
     private StackView onStack(StackObject object, DerivedGameState derived, PlayerId viewer) {
