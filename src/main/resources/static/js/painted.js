@@ -370,8 +370,12 @@ function showNextUpdate() {
     waiting.until = performance.now() + timeFor(next) / (next.payload.events?.some(event => event.type.startsWith("SPELL_")) ? Math.min(hurry, 1.25) : hurry);
     showBusy();
     waiting.showing = true;
-    try { handleMessage(next); } finally { waiting.showing = false; }
-    if (waiting.updates.length && !waiting.timer) waiting.timer = setTimeout(showNextUpdate, waiting.until - performance.now());
+    // The next update is always planned, also after an error. Otherwise the game would stand still until the server sends something.
+    try { handleMessage(next); } finally {
+      waiting.showing = false;
+      if (waiting.updates.length && !waiting.timer) waiting.timer = setTimeout(showNextUpdate, waiting.until - performance.now());
+      showBusy();
+    }
   }
   showBusy();
 }
@@ -556,9 +560,9 @@ function layPile(view, move, delay = 0) {
       $("effects").append(element);
       if (!motionOff()) element.animate([{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, calc(-50% - 6px))" }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
       const start = motion.before.get(item.card?.id) || middleOf(placeOfZone(mine ? "own" : "opponent", "HAND"));
-      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", center = `${-beside * step}px ${-beside * 14}px`;
-      frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: ".45", easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: 240 / time },
-        { translate: center, scale: up, offset: 1 - 200 / time, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
+      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${-beside * step}px ${-beside * 14}px`;
+      frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: ".45", easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
+        { translate: center, scale: up, offset: fall, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
       options = { duration: pace(time) };
     }
     piled.place = place;

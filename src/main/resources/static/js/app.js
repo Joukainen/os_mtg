@@ -317,13 +317,13 @@ function renderCards(root, cards, zone, previousElements) {
     element.classList.toggle("half-turn", isManaSource(card));
     element.classList.toggle("raised", isAnimatedLand(card));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
-    element.onclick = () => {
-      if (state.pendingAction) { chooseCardForAction(card.id); return; }
+    element.onclick = event => {
+      if (state.pendingAction) { state.choseCardAt = event.timeStamp; chooseCardForAction(card.id); return; }
       state.pile = null;
       inspectCard(card, zone);
       showActionsOf(card);
     };
-    element.ondblclick = () => attackWithCard(card);
+    element.ondblclick = event => doubleClickCard(card, event);
     element.querySelector(".card-name").textContent = card.name;
     element.querySelector(".card-type").textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
     element.querySelector(".card-rules").textContent = card.rulesText || cardData(card).oracleText || "";
@@ -609,7 +609,21 @@ function continueToNextPhase(decision, view) {
   } else state.nextFrom = null;
 }
 
-/** A double click on your creature attacks with it. A land that can become a creature, such as Mishra's Factory, becomes one first. */
+/** A double click attacks with a creature that can attack now, and taps any other source of mana. */
+function doubleClickCard(card, event) {
+  const decision = state.view?.decision;
+  // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
+  if (decision?.kind === "PRIORITY" && (state.pendingAction || event.timeStamp - (state.choseCardAt ?? -Infinity) < 1000)) return;
+  if (!attackWithCard(card) && decision?.kind === "PRIORITY") tapForMana(card);
+}
+
+/** With several kinds of mana, or when the card is sacrificed for it, the first click has already shown the buttons to choose from. */
+function tapForMana(card) {
+  const mana = (state.view.decision.actions || []).filter(action => action.kind === "ADD_MANA" && action.cardId === card.id);
+  if (mana.length === 1 && !mana[0].sacrifice) finishAction(mana[0], "", []);
+}
+
+/** A double click on your creature attacks with it, and then this returns true. A land that can become a creature, such as Mishra's Factory, becomes one first. */
 function attackWithCard(card) {
   const view = state.view, decision = view?.decision;
   if (!decision || view.activePlayer !== view.you || state.pendingAction?.payment) return;
@@ -622,12 +636,13 @@ function attackWithCard(card) {
     state.attackWith = state.attackNow = card.id;
     state.attackSent = view.revision;
     decide({ action: "PASS" });
-    return;
+    return true;
   }
   const becomes = (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
   if (!becomes || card.summoningSick || card.tapped || view.stack.length || !["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) return;
   state.attackWith = state.attackNow = card.id;
   finishAction(becomes, `Activate ${card.name}`, []);
+  return true;
 }
 
 /** After that double click: goes on to the attack when the land is a creature, and declares it when nothing else can attack. */
