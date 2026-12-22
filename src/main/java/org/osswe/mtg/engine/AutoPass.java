@@ -3,18 +3,13 @@ package org.osswe.mtg.engine;
 import org.osswe.mtg.game.*;
 
 import java.util.Objects;
-import java.util.Set;
 
 /**
- * Decides when to pass for a player, so that they are only asked when it is likely to matter.
+ * Decides when to pass for a player, so that they are asked in every step in which they can do something, and not in the others.
  *
  * <p>This is a convenience, not a rule: the player still receives priority, and the pass is an ordinary pass.
  */
 public final class AutoPass {
-    /** Where a player is asked if they have something to play, when the stack is empty. */
-    private static final Set<GameStep> OWN_TURN = Set.of(GameStep.PRECOMBAT_MAIN, GameStep.DECLARE_BLOCKERS);
-    private static final Set<GameStep> OPPONENTS_TURN = Set.of(GameStep.DECLARE_BLOCKERS, GameStep.END_STEP);
-
     private final LegalChoices choices;
 
     public AutoPass(LegalChoices choices) { this.choices = Objects.requireNonNull(choices); }
@@ -31,9 +26,7 @@ public final class AutoPass {
         if (ownTurn && state.step() == GameStep.POSTCOMBAT_MAIN) return false;
         // Unspent mana would be lost when the step ends.
         if (state.players().get(player).manaPool().total() > 0) return false;
-        boolean usual = (ownTurn ? OWN_TURN : OPPONENTS_TURN).contains(state.step())
-                || !ownTurn && state.step() == GameStep.DECLARE_ATTACKERS && state.combat() != null && state.combat().attackDeclared();
-        return !usual || !choices.canActUsefully(state, player);
+        return !choices.canActUsefully(state, player);
     }
 
     /** The same question for a player who has chosen to pass the rest of the turn. */
