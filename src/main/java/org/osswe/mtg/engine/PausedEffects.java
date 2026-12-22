@@ -188,10 +188,9 @@ final class PausedEffects {
         PlayerId player = paused.playerId();
         PlayerState chooser = state.players().get(player);
         return switch (paused.reason()) {
-            // Sorted, so that the order of the library stays unknown. "A card" has no stated quality, so one must be found (CR 701, Search).
-            case SEARCH_LIBRARY -> new PendingChoice(ChoiceKind.SEARCH_LIBRARY, player, chooser.library().stream()
-                    .sorted(Comparator.comparing((UUID id) -> Effects.definition(state, id).name()).thenComparing(Comparator.naturalOrder()))
-                    .toList(), 1, 1);
+            // In the order they lie, as when a player looks through a real library. It is shuffled afterwards.
+            // "A card" has no stated quality, so one must be found (CR 701, Search).
+            case SEARCH_LIBRARY -> new PendingChoice(ChoiceKind.SEARCH_LIBRARY, player, chooser.library(), 1, 1);
             case STEP -> {
                 SpellAbility.Operation asked = Effects.pausedStep(state).operation();
                 if (asked == SpellAbility.Operation.PAY) yield new PendingChoice(ChoiceKind.PAY_COST, player, waysToPay(state, player), 0, 1);
