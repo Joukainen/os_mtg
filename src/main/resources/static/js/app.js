@@ -711,17 +711,20 @@ function renderChoice(root, decision, view) {
     const same = hidden.has(id) || decision.kind === "PAY_COST" ? label(id) : id;
     buttons.set(same, [...(buttons.get(same) || []), id]);
   }
-  if (window.painted?.spread(root, decision, [...buttons.values()], choose)) return;
+  if (hidden.size === options.length && window.painted?.spread(root, decision, choose)) return;
+  // The server sends a library in the order it lies. A list is easier to read by name.
+  const byName = [...buttons.values()];
+  if (hidden.size) byName.sort((a, b) => label(a[0]).localeCompare(label(b[0])));
   if (buttons.size > 20) {
     const select = document.createElement("select"), field = document.createElement("label");
     field.className = "decision-field";
     field.textContent = "Type to search the list";
-    for (const ids of buttons.values()) select.add(new Option(label(ids[0]), ids[0]));
+    for (const ids of byName) select.add(new Option(label(ids[0]), ids[0]));
     field.append(select);
     root.append(field);
     addActionButton(root, "Choose", () => choose([select.value]));
   } else {
-    for (const ids of buttons.values()) addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
+    for (const ids of byName) addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
   }
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => choose([]));
 }

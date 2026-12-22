@@ -26,8 +26,7 @@ class DeckCardsTest {
         var choice = sequencer.pendingChoice(state).orElseThrow();
         assertEquals(ChoiceKind.SEARCH_LIBRARY, choice.kind());
         assertEquals(t.one, choice.playerId());
-        assertEquals(new HashSet<>(state.players().get(t.one).library()), new HashSet<>(choice.options()));
-        assertNotEquals(state.players().get(t.one).library(), choice.options(), "The order of the library must stay unknown");
+        assertEquals(state.players().get(t.one).library(), choice.options(), "The library is looked through as it lies, and shuffled afterwards");
         GameState searching = state;
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(searching, t.one, List.of()));
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(searching, t.two, List.of(bolt)));

@@ -88,7 +88,7 @@ function layFan(view) {
   // The opponent's cards are only counted. The server never says which they are.
   const count = view.players[1].handSize;
   while (fan.children.length > count) fan.lastChild.remove();
-  while (fan.children.length < count) fan.append(document.createElement("i"));
+  while (fan.children.length < count) fan.append(Object.assign(document.createElement("i"), { className: "card-back" }));
   fan.style.setProperty("--room", Math.max(1, count));
   [...fan.children].forEach((back, index) => lay(back, index, (count - 1) / 2));
 }
@@ -241,11 +241,11 @@ window.painted.actions = root => {
 /**
  * Cards that are not on the table, such as a library that is searched, are held up as a fan to leaf through. The cards
  * near the pointer lie further apart, so that a whole library fits. The first click picks a card, and the second takes it.
- * Only the player who chooses gets these cards from the server, sorted by name.
+ * Only the player who chooses gets these cards from the server. A library lies as it is, with its top card to the left, and is shuffled afterwards.
  */
-window.painted.spread = (root, decision, groups, choose) => {
-  const known = new Map((decision.cards || []).map(card => [card.id, card])), cards = groups.map(ids => ({ card: known.get(ids[0]), ids }));
-  if (!document.documentElement.dataset.table || cards.length < 2 || cards.some(({ card }) => !card)) return false;
+window.painted.spread = (root, decision, choose) => {
+  const known = new Map((decision.cards || []).map(card => [card.id, card])), cards = decision.options.map(id => known.get(id));
+  if (!document.documentElement.dataset.table || cards.length < 2 || cards.includes(undefined)) return false;
   const area = document.createElement("section"), strip = document.createElement("div"), caption = document.createElement("p"), find = document.createElement("input");
   area.id = "spread";
   area.setAttribute("aria-label", choiceTitles[decision.kind] || "Choose a card");
@@ -258,13 +258,9 @@ window.painted.spread = (root, decision, groups, choose) => {
   find.placeholder = "Find a card";
   find.setAttribute("aria-label", "Find a card");
   caption.setAttribute("aria-live", "polite");
-  for (const { card, ids } of cards) {
-    const element = drawnCard(card);
-    if (ids.length > 1) element.append(Object.assign(document.createElement("div"), { className: "copies", textContent: `×${ids.length}` }));
-    strip.append(element);
-  }
+  strip.append(...cards.map(drawnCard));
   let focus = (cards.length - 1) / 2, picked = null;
-  const take = addActionButton(root, "", () => { if (picked !== null) { area.remove(); choose([cards[picked].ids[0]]); } });
+  const take = addActionButton(root, "", () => { if (picked !== null) { area.remove(); choose([cards[picked].id]); } });
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => { area.remove(); choose([]); }, "secondary");
 
   function lay() {
@@ -278,11 +274,11 @@ window.painted.spread = (root, decision, groups, choose) => {
       element.classList.toggle("near", index === nearest);
       element.classList.toggle("selected", index === picked);
     });
-    caption.textContent = cards[nearest].card.name;
+    caption.textContent = `${cards[nearest].name} (${nearest + 1} of ${cards.length})`;
     strip.setAttribute("aria-valuenow", nearest + 1);
-    strip.setAttribute("aria-valuetext", cards[nearest].card.name);
+    strip.setAttribute("aria-valuetext", cards[nearest].name);
     take.disabled = picked === null;
-    take.textContent = picked === null ? "Pick a card first" : `Take ${cards[picked].card.name}`;
+    take.textContent = picked === null ? "Pick a card first" : `Take ${cards[picked].name}`;
   }
   const look = next => { focus = Math.min(cards.length - 1, Math.max(0, next)); lay(); };
   const pick = () => { const nearest = Math.round(focus); if (picked === nearest) take.click(); else { picked = nearest; lay(); } };
@@ -299,14 +295,14 @@ window.painted.spread = (root, decision, groups, choose) => {
     event.preventDefault();
   });
   find.addEventListener("input", () => {
-    const wanted = plainName(find.value), names = cards.map(({ card }) => plainName(card.name)), found = names.findIndex(name => name.startsWith(wanted));
+    const wanted = plainName(find.value), names = cards.map(card => plainName(card.name)), found = names.findIndex(name => name.startsWith(wanted));
     const index = found >= 0 ? found : names.findIndex(name => name.includes(wanted));
     if (wanted && index >= 0) look(index);
   });
   find.addEventListener("keydown", event => { if (event.key === "Enter") pick(); });
-  const count = cards.reduce((sum, { ids }) => sum + ids.length, 0), top = document.createElement("div");
+  const top = document.createElement("div");
   top.className = "spread-top";
-  top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }), Object.assign(document.createElement("span"), { textContent: `${count} cards` }), find);
+  top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }), find);
   area.append(top, strip, caption);
   $("game").append(area);
   new ResizeObserver(lay).observe(strip);
@@ -333,7 +329,7 @@ const atOnce = () => motionOff() || document.hidden;
 
 /** How long a player needs to see what happened, before the next thing. What the opponent does needs longer than what you did yourself. */
 const timeToSee = { SPELL_CAST: [1300, 1000], ABILITY_ACTIVATED: [700, 300], ABILITY_TRIGGERED: [600, 600], SPELL_RESOLVED: [500, 500], ABILITY_RESOLVED: [400, 400], SPELL_DID_NOT_RESOLVE: [700, 700], SPELL_COUNTERED: [1100, 1100],
-  LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], TAPPED: [200, 100] };
+  LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], LIBRARY_SHUFFLED: [900, 900], HAND_AND_GRAVEYARD_SHUFFLED: [900, 900], TAPPED: [200, 100] };
 
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
@@ -507,11 +503,23 @@ window.painted.play = (events, view, previous) => {
       if (start) throwBolt(start, end);
       showNumber(end, "Countered", "loss", pace(200));
     }
+    if (["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type) && previous.phase === "PLAYING") showShuffle(event.playerId === view.you ? "own" : "opponent");
     if (event.type === "SPELL_DID_NOT_RESOLVE" && motion.before.get(event.cardId)) showNumber(motion.before.get(event.cardId), "No effect", "loss", 0);
   }
   if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view);
   return true;
 };
+
+/** Two halves of a library fall into each other, twice, and the library goes back to its place. Both players see it. */
+function showShuffle(owner) {
+  const board = $(`${owner}-board`).getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (board.left + board.width / 2) / zoom, y: (board.top + board.height / 2) / zoom }, end = middleOf($(`${owner}-library-count`));
+  for (let i = 0; i < 12; i++) {
+    const back = addEffect("card-back", place), left = i % 2 ? 1 : -1, lift = -i * 1.5;
+    const apart = `translate(calc(-50% + ${left * 46}px), calc(-50% + ${lift}px)) rotate(${left * 7}deg)`, together = `translate(-50%, calc(-50% + ${lift}px))`, late = i * .008;
+    playOnce(back, [{ transform: together, opacity: 0 }, { transform: together, opacity: 1, offset: .06 }, { transform: apart, offset: .22 }, { transform: together, offset: .34 + late }, { transform: apart, offset: .52 },
+      { transform: together, offset: .64 + late }, { transform: together, opacity: 1, offset: .8, easing: "ease-in" }, { transform: `translate(calc(-50% + ${end.x - place.x}px), calc(-50% + ${end.y - place.y}px)) scale(.2)`, opacity: .3 }], { duration: pace(900), easing: "ease-in-out" });
+  }
+}
 
 function throwBolt(start, end) {
   const bolt = addEffect("bolt", start), angle = Math.atan2(end.y - start.y, end.x - start.x);

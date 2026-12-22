@@ -57,6 +57,10 @@ window.sounds = (() => {
   }
 
   const made = {
+    /** The rustle of cards falling into each other, twice. */
+    shuffle(audio, out, start) {
+      for (const half of [0, .48]) for (let i = 0; i < 14; i++) rush(audio, out, 1500 + i * 60, 3400, .28, start + .22 + half + i * .019, .003, start + .25 + half + i * .019);
+    },
     /** Two soft wooden notes going up: it is your turn. */
     yourTurn(audio, out, start) {
       const hall = room(audio, out, .8, .2);
@@ -139,6 +143,7 @@ window.sounds = (() => {
   /** What the table heard: a legendary spell sounds heavier than the others. Only what the player may see counts. */
   function hear(events, view, previous) {
     if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) play(view.activePlayer === view.you ? "yourTurn" : "theirTurn");
+    if (previous.phase === "PLAYING" && events.some(event => ["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type))) play("shuffle");
     const cast = events.filter(event => event.type === "SPELL_CAST");
     if (!cast.length) return;
     play(cast.some(event => isLegendary(cardOnStack(event.cardId, view))) ? "legendary" : "spell");

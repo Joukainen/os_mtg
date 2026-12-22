@@ -443,9 +443,8 @@ final class Effects {
             case CHOOSE_GRAVEYARD -> matching(state, derived, player, source, !described.contains("owned_by=") ? chooser.graveyard()
                     : state.players().values().stream().flatMap(owner -> owner.graveyard().stream()).toList(), described);
             case CHOOSE_AMONG -> object.memory().chosen();
-            // Sorted, so that the order of the library stays unknown.
-            case CHOOSE_LIBRARY -> matching(state, derived, player, source, chooser.library(), described).stream()
-                    .sorted(Comparator.comparing((UUID id) -> definition(state, id).name()).thenComparing(Comparator.naturalOrder())).toList();
+            // In the order they lie. Every card that searches a library also shuffles it.
+            case CHOOSE_LIBRARY -> matching(state, derived, player, source, chooser.library(), described);
             case CHOOSE_TOP -> {
                 List<UUID> library = state.players().get(firstTarget(object) != null && state.players().containsKey(new PlayerId(firstTarget(object)))
                         ? new PlayerId(firstTarget(object)) : player).library();

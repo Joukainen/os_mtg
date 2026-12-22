@@ -144,8 +144,7 @@
     }
     & #opponent-fan { display: flex; flex: 1; justify-content: flex-end; align-self: stretch; margin: -4px 8px -4px 0; }
     & #opponent-fan i {
-      flex: 0 0 30px; height: 42px; margin-inline: calc((min(17px, 130px / var(--room)) - 30px) / 2); border: 1px solid #0d0908; border-radius: 3px; box-shadow: 0 1px 4px #000a;
-      background: radial-gradient(ellipse, var(--brass) 48%, #0000 56%) center / 10px 16px no-repeat, linear-gradient(#5b2f1e, #3a1d14) center / 22px 34px no-repeat, var(--brass);
+      flex: 0 0 30px; height: 42px; margin-inline: calc((min(17px, 130px / var(--room)) - 30px) / 2); 
       transform-origin: 50% 0; rotate: calc(var(--turn, 0deg) * -1.6); translate: 0 calc(var(--drop, 0) * -40px);
     }
 
@@ -158,7 +157,6 @@
       & .strip { container-type: size; position: relative; margin: 0 28px; touch-action: none; cursor: pointer; }
       & .game-card { --wide: min(150px, 30cqw, 58cqh * 5 / 7); position: absolute; top: calc(50cqh - var(--wide) * .62); width: var(--wide); min-width: 0; margin: 0; pointer-events: none; transform: none; transition: none; }
       & .game-card.near { scale: 1.3; }
-      & .copies { position: absolute; top: 24%; right: 6%; padding: 1px 7px; border-radius: 3px; background: var(--ink); color: var(--bone); font: 700 14px/1.4 var(--plain-text); }
       & p { margin: 0; padding: 8px 20px 18px; text-align: center; font: 600 20px var(--storybook); }
     }
     &:has(#spread) #effects .piled { opacity: 0; }
@@ -221,6 +219,8 @@
   & #effects > :not(svg) { position: absolute; margin: 0; }
   & #effects .game-card .card-rules { display: none; }
   /* The stack: a pile over the middle of the table, with the newest on top. The edge tells whose it is. */
+  & .card-back { border: 1px solid #0d0908; border-radius: 3px; box-shadow: 0 1px 4px #000a; background: radial-gradient(ellipse, var(--brass) 48%, #0000 56%) center / 33% 38% no-repeat, linear-gradient(#5b2f1e, #3a1d14) center / 74% 82% no-repeat, var(--brass); }
+  & #effects .card-back { width: 78px; height: 109px; border-radius: 5px; z-index: 45; }
   & #effects .piled { width: min(140px, 27vw, 20vh); box-shadow: 0 0 0 2px var(--whose), 0 20px 28px #000a; }
   & #effects .mine { --whose: var(--bone); } & #effects .theirs { --whose: var(--verdigris); }
   & #effects .piled.legendary { box-shadow: 0 0 0 3px var(--brass), 0 0 60px 14px #c99b45aa, 0 24px 34px #000c; }
