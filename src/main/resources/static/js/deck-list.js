@@ -2,6 +2,9 @@
 
 const deckHeading = /^(deck|main ?deck|main ?board|lands?|creatures?|spells?|artifacts?|enchantments?|instants?|sorcer(y|ies)|other( spells)?)\s*(\(\d+\))?\s*:?$/i;
 
+/** Many lists write "Juzam Djinn" for Juzám Djinn, so accents and upper and lower case make no difference. */
+function plainName(name) { return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
 /** Returns the main deck as card counts by exact card name. The sideboard is left out, because games have no sideboarding. */
 function parseDeckList(text, knownNames) { return readDeck(text, knownNames, true).main; }
 
@@ -11,7 +14,7 @@ function parseDeckList(text, knownNames) { return readDeck(text, knownNames, tru
  */
 function readDeck(text, knownNames, ignoreUnknownInSideboard = false) {
   if (text.trim().startsWith("{")) return { name: null, main: parseJsonDeck(text), sideboard: {} };
-  const names = new Map([...knownNames].map(name => [name.toLowerCase(), name]));
+  const names = new Map([...knownNames].map(name => [plainName(name), name]));
   const main = {}, sideboard = {};
   let deck = main, deckName = null;
   const unknown = new Set();
@@ -25,7 +28,7 @@ function readDeck(text, knownNames, ignoreUnknownInSideboard = false) {
     const [, count, rest] = line.replace(/^sb:\s*/i, "").match(/^(?:(\d+)\s*x?\s+)?(.+)$/i);
     // Some sites add the printing, such as "4 Lightning Bolt (LEA) 161", and Moxfield may add *F* for foil.
     const written = rest.replace(/(\s+\*[a-z]+\*)+$/i, "").replace(/\s+\([a-z0-9]{2,6}\)(\s+\S+)?$/i, "").replace(/[\u2018\u2019]/g, "'").trim();
-    const name = names.get(written.toLowerCase());
+    const name = names.get(plainName(written));
     if (name) target[name] = (target[name] || 0) + Number(count || 1);
     else if (target === main || !ignoreUnknownInSideboard) unknown.add(written);
   }
