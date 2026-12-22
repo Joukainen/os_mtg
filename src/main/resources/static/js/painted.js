@@ -305,7 +305,8 @@ window.painted.spread = (root, decision, choose) => {
   top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }), find);
   area.append(top, strip, caption);
   $("game").append(area);
-  new ResizeObserver(lay).observe(strip);
+  lay();
+  new ResizeObserver(() => requestAnimationFrame(() => { if (strip.isConnected) lay(); })).observe(strip);
   if (!motionOff()) area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(160) });
   return true;
 };

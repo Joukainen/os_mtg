@@ -16,6 +16,9 @@ menu at the top shows the table as it was, and nothing in the rules or the netwo
   smaller, and then overlap, when there are many.
 - The line across the middle shows the steps of the turn. The marks above a step are stops in the opponent's turn, and those below it in
   your own. They use `SET_AUTOMATION`, which the server already had.
+- The hand is a fan, and the opponent's hand is a small fan of card backs. The server only says how many cards the opponent has.
+- Cards that are not on the table, such as a searched library, are a fan to leaf through with the pointer, the arrow keys or a search field. The server
+  sends a library in the order it lies, only to the player who searches, and shuffles it afterwards. The owner decided this order.
 - Blockers can be chosen by clicking your creature and then the attacker. The lists are still there.
 
 ## Motion
@@ -25,7 +28,11 @@ What other games do, and what their players say, gave these rules:
 - Show why something happens: a line from a spell to its target and from a blocker to its attacker, and a card that travels from where it was.
 - One thing at a time. The server sends everything that follows from a choice at once. The table keeps the updates in a queue and shows
   each long enough to be seen; steps where nothing happens are skipped. The first version showed them all at once, and that made a player dizzy.
-- A spell hovers over the middle of the table before anything comes of it: 1.6 s for your own and 2.1 s for the opponent's.
+- The stack is a pile over the middle of the table. A new spell is first held up, 1.6 s for your own and 2.1 s for the opponent's, and then
+  lies on top. It stays until the server says that it has left. The pile resolves from the top. A countered spell is struck and leaves first, and then
+  the one that countered it. A card in the pile can be clicked as a target.
+- The banner for a new turn is only shown in each player's first turn. After that there is a small mark at the left edge and a soft sound.
+- A library that is shuffled is shown to both players.
 - Keep each movement short. Moving a card takes 270 to 540 ms, and a blow 670 ms.
 - While older updates are shown, the choices are dimmed, because they are not the ones the server asks for. When more than seven seconds
   are waiting it goes faster. The clock is always the newest one. Nothing waits on a page that is hidden.

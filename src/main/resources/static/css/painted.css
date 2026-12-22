@@ -294,6 +294,10 @@
     & .hand-dock { z-index: 1; }
     & .hand-row { padding: 10px 6px 0; }
     & #opponent-fan { display: none; }
+    & #spread { grid-row-end: hand-end; }
+    & #spread .spread-top { padding: 10px 14px; }
+    & #spread h3 { font-size: 17px; }
+    & #spread input { width: 130px; }
     & .hand-row .card-rules { display: none; }
     & .middle-rail { max-height: 20dvh; padding: 5px 10px; gap: 5px; }
     & .turn-line { grid-template-columns: 1fr auto auto; }
