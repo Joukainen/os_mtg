@@ -226,7 +226,8 @@ draw it again from the view instead of animating the difference. These updates h
 
 The server passes for you when you have nothing to do, in the style of MTG Arena:
 
-- With an empty stack you are asked in your main phases, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
+- With an empty stack you are asked in your first main phase, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
+- You are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
 - Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.

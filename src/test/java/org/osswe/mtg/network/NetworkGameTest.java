@@ -339,13 +339,16 @@ class NetworkGameTest {
     }
 
     @Test
-    void withoutAnythingElseToPlayYouAreOnlyAskedAboutLands() {
+    void withoutAnythingElseToPlayYouAreOnlyAskedAboutLandsAndInYourSecondMainPhase() {
         startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
-        int questions = 0;
+        int questions = 0, secondMainPhases = 0;
         while (view("anna").get("turn").asInt() < 20) {
             String player = decider();
             JsonNode decision = view(player).get("decision");
-            if (decision.get("kind").asString().equals("PRIORITY")) {
+            if (asked(player, "POSTCOMBAT_MAIN", true)) {
+                secondMainPhases++;
+                accept(player, Map.of("action", "PASS"));
+            } else if (decision.get("kind").asString().equals("PRIORITY")) {
                 questions++;
                 assertTrue(asked(player, "PRECOMBAT_MAIN", true));
                 accept(player, Map.of("action", "PLAY_LAND", "cardId", action(decision, "PLAY_LAND").orElseThrow().get("cardId").asString()));
@@ -355,6 +358,7 @@ class NetworkGameTest {
             }
         }
         assertEquals(19, questions);
+        assertEquals(19, secondMainPhases);
     }
 
     @Test

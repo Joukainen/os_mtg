@@ -125,7 +125,8 @@ class MishrasFactoryTest extends CardRulesTest {
         assertTrue(isAsked(main, t.one));
         GameState animated = animate(main, t.one, own);
         GameState attacking = passUntil(attackFrom(animated, own), GameStep.POSTCOMBAT_MAIN);
-        assertFalse(isAsked(dry(attacking), t.one));
+        // The second main phase is always a stop, but not because of the Factory.
+        assertFalse(new LegalChoices(sequencer).canActUsefully(dry(attacking), t.one));
         GameState attacked = attacked(main, bears);
         assertTrue(isAsked(attacked, t.two));
         GameState state = passUntil(attacked, GameStep.END_STEP);
