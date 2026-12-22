@@ -57,6 +57,13 @@ window.sounds = (() => {
   }
 
   const made = {
+    /** Two soft wooden notes going up: it is your turn. */
+    yourTurn(audio, out, start) {
+      const hall = room(audio, out, .8, .2);
+      [392, 523].forEach((pitch, i) => tone(audio, hall, "triangle", pitch, pitch * .995, .13, start + i * .12, .008, start + .38 + i * .16));
+    },
+    /** One lower note: it is the opponent's. */
+    theirTurn(audio, out, start) { tone(audio, room(audio, out, .8, .2), "triangle", 262, 259, .11, start, .01, start + .42); },
     /** A breath of air and three clear bells going up. */
     spell(audio, out, start) {
       const hall = room(audio, out, 1.2, .35);
@@ -130,7 +137,8 @@ window.sounds = (() => {
   document.querySelector(".top-actions").prepend(menu);
 
   /** What the table heard: a legendary spell sounds heavier than the others. Only what the player may see counts. */
-  function hear(events, view) {
+  function hear(events, view, previous) {
+    if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) play(view.activePlayer === view.you ? "yourTurn" : "theirTurn");
     const cast = events.filter(event => event.type === "SPELL_CAST");
     if (!cast.length) return;
     play(cast.some(event => isLegendary(cardOnStack(event.cardId, view))) ? "legendary" : "spell");

@@ -399,7 +399,7 @@ function renderGame(view, events = [], previous = null) {
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);
-  if (previous?.gameId === view.gameId) window.sounds?.hear(events, view);
+  if (previous?.gameId === view.gameId) window.sounds?.hear(events, view, previous);
   if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
   const liveIds = new Set([...(view.hand || []), ...(you.battlefield || []), ...(opponent.battlefield || [])].map(card => card.id));
   for (const [id, element] of state.cards) {
@@ -530,6 +530,7 @@ const refusals = { PAY_COST: "Do not pay", COPY_ARTIFACT: "Do not copy", NEW_TAR
 const orderedChoices = ["PUT_ON_BOTTOM", "ORDER_CARDS", "NEW_TARGETS"];
 
 function renderDecision(decision, view) {
+  $("spread")?.remove();
   clearTargets();
   showTaps([]);
   const root = $("decision-panel");
@@ -710,6 +711,7 @@ function renderChoice(root, decision, view) {
     const same = hidden.has(id) || decision.kind === "PAY_COST" ? label(id) : id;
     buttons.set(same, [...(buttons.get(same) || []), id]);
   }
+  if (window.painted?.spread(root, decision, [...buttons.values()], choose)) return;
   if (buttons.size > 20) {
     const select = document.createElement("select"), field = document.createElement("label");
     field.className = "decision-field";
