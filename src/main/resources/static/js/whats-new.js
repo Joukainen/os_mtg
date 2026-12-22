@@ -1,11 +1,13 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-22 c",
+  version: "2026-12-22 d",
   items: [
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
     "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
-    "The game always stops in your second main phase, unless you pass the turn.",
+    "The game stops in every step where you can do something, in your turn and in your opponent's, and always in your second main phase. Pass turn skips the rest of the turn.",
+    "The Auto-pass button turns automatic passing off and on. When it is off, the game stops every time you have priority. It was called Full control before, and it starts as on in each new game.",
+    "Next goes one step at a time.",
     "One thing happens at a time, so that you can follow the game. Choose Calm, Quick or No animations at the top.",
     "Spells lie as a pile over the table until they resolve, one at a time from the top. Each has a sound, and legendary spells sound heavier. Sound at the top changes the volume or turns it off.",
     "Your hand is a fan. Point at a card to read it.",

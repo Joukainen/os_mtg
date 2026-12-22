@@ -188,7 +188,6 @@
     & .clock { font-size: 13px; align-self: start; }
     & #pass-button { padding: 13px; font-size: 17px; }
     & #pass-button::first-letter { text-transform: uppercase; }
-    & #full-control-button[aria-pressed="true"] { border-color: var(--brass); background: #c99b4540; }
   }
   /* Reading a card must not hide what you can do. */
   :root[data-table]:has(#game:not([hidden])) .inspector { zoom: var(--zoom); right: 326px; top: 52px; max-height: calc(100dvh / var(--zoom) - 64px); }
