@@ -20,8 +20,8 @@ const whatsNew = {
 function showWhatsNew() {
   // Without storage it is shown every time, which does no harm.
   const seen = { get: () => { try { return localStorage.getItem("whats-new"); } catch { return null; } },
-    set: () => { try { localStorage.setItem("whats-new", whatsNew.version); } catch { /* see above */ } } };
-  if (seen.get() === whatsNew.version) return;
+    set: value => { try { localStorage.setItem("whats-new", value); } catch { /* see above */ } } };
+  if ([whatsNew.version, "never"].includes(seen.get())) return;
   document.getElementById("whats-new-version").textContent = whatsNew.version;
   document.getElementById("whats-new-list").replaceChildren(...whatsNew.items.map(text => {
     const item = document.createElement("li");
@@ -29,10 +29,13 @@ function showWhatsNew() {
     return item;
   }));
   document.getElementById("whats-new").hidden = false;
-  document.getElementById("whats-new-close").addEventListener("click", () => {
-    seen.set();
-    document.getElementById("whats-new").hidden = true;
-  });
+  // "Got it" hides the news until the next version. "Don't show again" also hides the news of later versions.
+  for (const [id, value] of [["whats-new-close", whatsNew.version], ["whats-new-never", "never"]]) {
+    document.getElementById(id).addEventListener("click", () => {
+      seen.set(value);
+      document.getElementById("whats-new").hidden = true;
+    });
+  }
 }
 
 showWhatsNew();
