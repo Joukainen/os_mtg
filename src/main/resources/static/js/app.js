@@ -390,7 +390,7 @@ function renderGame(view, events = [], previous = null) {
   renderShown(view);
   if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
   renderDecision(view.decision, view);
-  renderFullControl(view.automation.fullControl);
+  renderAutoPass(!view.automation.fullControl);
   setClock(view.clock, state.receivedAt);
   $("new-game-button").hidden = view.phase !== "FINISHED";
   $("concede-button").hidden = view.phase === "FINISHED";
@@ -432,10 +432,12 @@ function renderClock() {
   $("claim-button").hidden = !theirs || claimIn !== 0;
 }
 
-function renderFullControl(enabled) {
-  const button = $("full-control-button");
+/** With auto-pass the server passes where you can do nothing. Without it you are asked every time you have priority. */
+function renderAutoPass(enabled) {
+  const button = $("auto-pass-button");
   button.setAttribute("aria-pressed", String(enabled));
-  button.textContent = enabled ? "Full control: ON" : "Full control: OFF";
+  button.textContent = enabled ? "Auto-pass: ON" : "Auto-pass: OFF";
+  button.title = enabled ? "The game stops in every step where you can do something. Click to stop in all steps." : "The game stops in every step and for every spell. Click to skip the steps where you can do nothing.";
 }
 
 function renderPlayer(player, prefix) {
@@ -562,7 +564,7 @@ function renderDecision(decision, view) {
     // In a low window the hand is below the table, and it is what the choice is about.
     document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
-    if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
+    if (decision.attackers?.length) addActionButton(root, attackButtonName(), () => decide({ action: "PASS" }));
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
     for (const action of decision.actions || []) renderLegalAction(root, action);
     window.painted?.actions(root);
@@ -576,38 +578,20 @@ function renderDecision(decision, view) {
     renderChoice(root, decision, view);
   }
   continueAttack(decision, view);
-  continueToNextPhase(decision, view);
   payLifeForMana();
 }
 
-/** The parts of a turn that the Next button moves between. */
-const phases = ["beginning", "main", "combat", "second main", "end"];
-
-function phaseOf(step) {
-  return ({ UNTAP: 0, UPKEEP: 0, DRAW: 0, PRECOMBAT_MAIN: 1, BEGIN_COMBAT: 2, DECLARE_ATTACKERS: 2, DECLARE_BLOCKERS: 2, COMBAT_DAMAGE: 2,
-    END_COMBAT: 2, POSTCOMBAT_MAIN: 3, END_STEP: 4, CLEANUP: 4 })[step] ?? 0;
+/** What comes after this step. The server goes past the steps in which nobody can do anything. */
+function nextStepName(view) {
+  const yours = view.activePlayer === view.you;
+  if (view.step === "DECLARE_ATTACKERS" && !view.attacks?.length) return "end of combat";
+  return ({ UPKEEP: "draw step", DRAW: "main phase", PRECOMBAT_MAIN: "combat", BEGIN_COMBAT: "attack", DECLARE_ATTACKERS: "blockers",
+    DECLARE_BLOCKERS: "damage", COMBAT_DAMAGE: "end of combat", END_COMBAT: "second main phase", POSTCOMBAT_MAIN: "end of turn" })[view.step]
+    || (yours ? "opponent's turn" : "your turn");
 }
 
-function nextPhaseName(phase, yours) {
-  if (phase === 4) return yours ? "opponent's turn" : "your turn";
-  return ["main phase", "combat", "second main phase", "end of turn"][phase];
-}
-
-/**
- * After Next: passes again while it is still the same part of the turn and nothing has happened that you may want
- * to answer. It stops when a spell or an ability is on the stack, at a step you have marked, and at every other question.
- */
-function continueToNextPhase(decision, view) {
-  const from = state.nextFrom;
-  if (!from || state.attackSent === view.revision) return;
-  const { ownTurnStops, opponentTurnStops } = view.automation.stops;
-  const marked = (view.activePlayer === view.you ? ownTurnStops : opponentTurnStops).includes(view.step);
-  const same = view.turn === from.turn && phaseOf(view.step) === from.phase && !marked;
-  if (decision.kind === "PRIORITY" && same && !view.stack.length) {
-    state.attackSent = view.revision;
-    decide({ action: "PASS" });
-  } else state.nextFrom = null;
-}
+/** From the main phase the game may stop once more, at the beginning of combat, before the attack. */
+function attackButtonName() { return state.view.step === "BEGIN_COMBAT" ? "Go to attack" : "Go to combat"; }
 
 /** A double click attacks with a creature that can attack now, and taps any other source of mana. */
 function doubleClickCard(card, event) {
@@ -666,9 +650,9 @@ function continueAttack(decision, view) {
 
 /** Passing in the main phase leads to the attack, and passing the turn skips it. */
 function namePassButtons(canAttack) {
-  $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
-  const view = state.view, group = phaseOf(view?.step);
-  $("pass-button").textContent = canAttack ? "Go to attack" : !view?.decision ? "Next" : `Next: ${nextPhaseName(group, view.activePlayer === view.you)}`;
+  const view = state.view;
+  $("end-button").textContent = canAttack ? attackButtonName() : "Pass priority";
+  $("pass-button").textContent = canAttack ? attackButtonName() : !view?.decision ? "Next" : `Next: ${nextStepName(view)}`;
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
@@ -1217,14 +1201,10 @@ async function initialize() {
   for (const [prefix, index] of [["own", 0], ["opponent", 1]]) $(`${prefix}-graveyard`).addEventListener("click", () => { if (state.view) showPlayersPile(index, "graveyard"); });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
-  $("pass-button").addEventListener("click", () => {
-    state.nextFrom = { turn: state.view.turn, phase: phaseOf(state.view.step) };
-    state.attackSent = state.view.revision;
-    decide({ action: "PASS" });
-  });
+  $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
   $("new-game-button").addEventListener("click", resetForNewGame);
-  $("full-control-button").addEventListener("click", () => {
+  $("auto-pass-button").addEventListener("click", () => {
     if (!state.view) return;
     const { stops, fullControl } = state.view.automation;
     send("SET_AUTOMATION", { gameId: state.gameId, payload: { stops, fullControl: !fullControl } });
