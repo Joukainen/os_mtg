@@ -12,7 +12,7 @@ import java.util.Set;
  */
 public final class AutoPass {
     /** Where a player is asked if they have something to play, when the stack is empty. */
-    private static final Set<GameStep> OWN_TURN = Set.of(GameStep.PRECOMBAT_MAIN, GameStep.DECLARE_BLOCKERS, GameStep.POSTCOMBAT_MAIN);
+    private static final Set<GameStep> OWN_TURN = Set.of(GameStep.PRECOMBAT_MAIN, GameStep.DECLARE_BLOCKERS);
     private static final Set<GameStep> OPPONENTS_TURN = Set.of(GameStep.DECLARE_BLOCKERS, GameStep.END_STEP);
 
     private final LegalChoices choices;
@@ -27,6 +27,8 @@ public final class AutoPass {
         }
         boolean ownTurn = player.equals(state.activePlayerId());
         if (stops.wantsStop(ownTurn, state.step())) return false;
+        // The owner wants the second main phase to be a fixed stop, also for a player with nothing to play.
+        if (ownTurn && state.step() == GameStep.POSTCOMBAT_MAIN) return false;
         // Unspent mana would be lost when the step ends.
         if (state.players().get(player).manaPool().total() > 0) return false;
         boolean usual = (ownTurn ? OWN_TURN : OPPONENTS_TURN).contains(state.step())
