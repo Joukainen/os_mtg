@@ -1,17 +1,16 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-21",
+  version: "2026-12-22",
   items: [
-    "Players online: see who is here and challenge them. You both choose your decks after the challenge is accepted.",
-    "Clan: write the name of your clan or team, and it is shown as [Clan]Name.",
-    "A new clock: every decision has 30 free seconds, up to 3 minutes in one turn. After that it uses your saved time, and quick turns save more.",
-    "Decks for everyone: choose a ready deck by Baronen, LeifisLeif, Monomachos or Joukainen in the deck menu. Save it to get your own copy that you can change.",
-    "Click a card on the table to see what it can do. Click GRAVEYARD to see the cards in it, yours or your opponent's.",
-    "Mishra's Factory no longer taps itself to become a creature, and you are only asked about it when it could attack or block.",
-    "New button: Go to attack. You can also click a creature and choose to attack with it.",
-    "Double-click a creature to attack with it. A Mishra's Factory becomes a creature first, and attacks.",
-    "Next goes on to the next part of the turn: main phase, combat, second main phase or end of turn. It stops if your opponent plays something you may want to answer."
+    "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
+    "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
+    "Attacks, damage and drawn cards are shown with short animations. You can turn them off at the top.",
+    "To block, click your creature and then the attacker.",
+    "Channel has a slider for how much life you pay.",
+    "The restricted list is checked, and a deck that breaks a rule cannot be saved or played.",
+    "Deck lists can be written without accents, such as Juzam Djinn.",
+    "Drag a card from your hand to the table to play it. Double-click a creature to attack with it."
   ]
 };
 
