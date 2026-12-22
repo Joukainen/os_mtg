@@ -374,6 +374,22 @@ class NetworkGameTest {
     }
 
     @Test
+    void withAnInstantYouAreAskedInEveryStepOfTheOpponentsTurn() {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        playUntil(() -> asked("anna", "UPKEEP", false));
+        int turn = view("anna").get("turn").asInt();
+        List<String> steps = new ArrayList<>();
+        while (view("anna").get("turn").asInt() == turn) {
+            String player = decider();
+            if (player.equals("anna")) steps.add(view("anna").get("step").asString());
+            JsonNode decision = view(player).get("decision");
+            accept(player, decision.get("kind").asString().equals("PRIORITY") ? Map.of("action", "PASS") : simpleAnswer(decision, new Random(1)));
+        }
+        assertEquals(List.of("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "BEGIN_COMBAT", "DECLARE_ATTACKERS", "END_COMBAT",
+                "POSTCOMBAT_MAIN", "END_STEP"), steps);
+    }
+
+    @Test
     void youAreAskedWhenYouCanRespondToASpell() {
         startAutomatic(BOLTS, BOLTS);
         playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna") && hasBoltAndMana("bo"));
@@ -416,7 +432,8 @@ class NetworkGameTest {
             playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna") && hasBoltAndMana("bo"));
             int turn = view("anna").get("turn").asInt();
             accept("anna", Map.of("action", action));
-            assertTrue(asked("bo", "END_STEP", false), "The opponent may still act");
+            assertTrue(asked("bo", "PRECOMBAT_MAIN", false), "The opponent may still act");
+            while (!asked("bo", "END_STEP", false)) accept("bo", Map.of("action", "PASS"));
             accept("bo", tapMountain("bo"));
             accept("bo", castBolt("bo"));
             // Only the first kind of passing still asks about the opponent's spells.

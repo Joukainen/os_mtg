@@ -128,7 +128,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
-- For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first. After `PASS_TURN` you do not attack.
+- For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first or you pass in the main phase and can do something at the beginning of combat. After `PASS_TURN` you do not attack.
 - `prompt` is the rules text of the card that asks, or null. Show it: the kind alone does not say what the choice is for.
 - An option is a card, a player, an object on the stack, or something with a text in `labels`. `cards` shows the options that are not visible anywhere else.
 - `required` has the creatures that must attack or must block if they can. A declaration without them is refused.
@@ -224,9 +224,9 @@ draw it again from the view instead of animating the difference. These updates h
 
 ## Automatic passing
 
-The server passes for you when you have nothing to do, in the style of MTG Arena:
+The server passes for you when you have nothing to do:
 
-- With an empty stack you are asked in your first main phase, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
+- With an empty stack you are asked in every step of both turns in which you could play something, counting lands you have not tapped yet. Only making mana does not count. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
 - You are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
