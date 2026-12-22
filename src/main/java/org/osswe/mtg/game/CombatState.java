@@ -1,6 +1,7 @@
 package org.osswe.mtg.game;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -86,8 +87,10 @@ public record CombatState(List<CardObjectReference> attackers, boolean attackDec
         return new CombatState(attackers, attackDeclared, blockersDeclared, blocks, stillBlocked, damageStep, damageDealt, firstStrikers, bands, divisions);
     }
 
+    /** Always in the same order, also after the game has been saved and read back. */
     public List<CardObjectReference> blockersOf(CardObjectReference attacker) {
-        return blocks.entrySet().stream().filter(entry -> entry.getValue().contains(attacker)).map(Map.Entry::getKey).toList();
+        return blocks.entrySet().stream().filter(entry -> entry.getValue().contains(attacker)).map(Map.Entry::getKey)
+                .sorted(Comparator.comparing(CardObjectReference::instanceId)).toList();
     }
 
     /** The attackers that this creature blocks and that are still attacking. */
