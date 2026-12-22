@@ -334,6 +334,7 @@ function renderCards(root, cards, zone, previousElements) {
         element.append(badge);
       }
     } else if (stats) stats.remove();
+    window.painted?.card(element, card);
     return element;
   });
   root.replaceChildren(...nodes);
@@ -364,6 +365,7 @@ function animateMoves(events, beforeRects) {
 }
 
 function renderGame(view, events = [], previous = null) {
+  window.painted?.before();
   const beforeRects = new Map();
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
@@ -393,7 +395,8 @@ function renderGame(view, events = [], previous = null) {
   if (view.phase === "FINISHED") $("winner-banner").textContent = view.winner === view.you ? "You won" : view.winner ? "You lost" : "Game ended in a draw";
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
-  animateMoves(events, beforeRects);
+  window.painted?.table(view);
+  if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
   const liveIds = new Set([...(view.hand || []), ...(you.battlefield || []), ...(opponent.battlefield || [])].map(card => card.id));
   for (const [id, element] of state.cards) {
     if (!liveIds.has(id) && !element.isConnected) state.cards.delete(id);
@@ -557,6 +560,7 @@ function renderDecision(decision, view) {
     if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
     for (const action of decision.actions || []) renderLegalAction(root, action);
+    window.painted?.actions(root);
   } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
     renderBlackjackChoice(root, decision, view);
   } else if (decision.kind === "DECLARE_BLOCKERS") {
@@ -586,12 +590,14 @@ function nextPhaseName(phase, yours) {
 
 /**
  * After Next: passes again while it is still the same part of the turn and nothing has happened that you may want
- * to answer. It stops when a spell or an ability is on the stack, and at every other question.
+ * to answer. It stops when a spell or an ability is on the stack, at a step you have marked, and at every other question.
  */
 function continueToNextPhase(decision, view) {
   const from = state.nextFrom;
   if (!from || state.attackSent === view.revision) return;
-  const same = view.turn === from.turn && phaseOf(view.step) === from.phase;
+  const { ownTurnStops, opponentTurnStops } = view.automation.stops;
+  const marked = (view.activePlayer === view.you ? ownTurnStops : opponentTurnStops).includes(view.step);
+  const same = view.turn === from.turn && phaseOf(view.step) === from.phase && !marked;
   if (decision.kind === "PRIORITY" && same && !view.stack.length) {
     state.attackSent = view.revision;
     decide({ action: "PASS" });
@@ -967,6 +973,7 @@ function chooseTarget(action, label, chosen = []) {
 function chooseCardForAction(cardId) {
   if (!state.pendingAction) return;
   if (state.pendingAction.payment) state.pendingAction.payment(cardId);
+  else if (state.pendingAction.onCard) state.pendingAction.onCard(cardId);
   else if (state.pendingAction.action?.targets?.includes(cardId)) submitTarget(cardId);
   else if (state.pendingAction.options?.includes(cardId)) toggleSelected(cardId);
 }
@@ -1070,7 +1077,7 @@ function showSelected() {
 
 function renderBlockChoice(root, decision) {
   const fields = new Map(), required = decision.required || [];
-  addHint(root, "Choose what each creature blocks.");
+  addHint(root, "Choose what each creature blocks. You can also click your creature and then the attacker.");
   for (const [blockerId, attackerIds] of Object.entries(decision.blocks || {})) {
     const several = (decision.blocksEach?.[blockerId] || 1) > 1, forced = required.includes(blockerId);
     const label = document.createElement("label");
@@ -1084,6 +1091,25 @@ function renderBlockChoice(root, decision) {
     root.append(label);
     fields.set(blockerId, select);
   }
+  const showBlocks = () => window.painted?.blocks([...fields].flatMap(([blockerId, select]) => [...select.selectedOptions].filter(option => option.value).map(option => [blockerId, option.value])));
+  fields.forEach(select => select.addEventListener("change", showBlocks));
+  // The same choice on the table. A click on a creature that blocks already lets it stay out again.
+  let blocker = null;
+  const mark = () => document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", element.dataset.cardId === blocker));
+  state.pendingAction = { onCard: id => {
+    if (fields.has(id)) {
+      blocker = blocker === id ? null : id;
+      const select = fields.get(id);
+      if (!select.multiple && select.querySelector('option[value=""]')) select.value = "";
+    } else {
+      const option = [...(fields.get(blocker)?.options || [])].find(item => item.value === id);
+      if (!option) return;
+      option.selected = !fields.get(blocker).multiple || !option.selected;
+      if (!fields.get(blocker).multiple) blocker = null;
+    }
+    mark();
+    showBlocks();
+  } };
   addActionButton(root, "Confirm blockers", () => {
     const blocks = {}, moreBlocks = {};
     fields.forEach((select, blockerId) => {
