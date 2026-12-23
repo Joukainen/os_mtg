@@ -247,7 +247,8 @@ window.feel = (() => {
     const element = drawnCard(card), z = zoom(), box = source.getBoundingClientRect(), wide = 236, tall = 350;
     element.id = "reader";
     element.setAttribute("aria-hidden", "true");
-    $("effects").append(element);
+    // Without a game, there is nothing drawn where the cards move.
+    ($("game").hidden ? document.body : $("effects")).append(element);
     reading = { element, source };
     // Beside the card, on the side with the most room, and never outside the window or over the choices.
     const right = (document.querySelector(".middle-rail")?.getBoundingClientRect().left || innerWidth) / z, left = box.left / z, end = box.right / z;
@@ -287,6 +288,7 @@ window.feel = (() => {
 
   function showMain() {
     if (!state.view || $("game").hidden) return;
+    showUndo();
     const button = leading(), priority = state.view.decision?.kind === "PRIORITY";
     document.body.classList.toggle("one-button", painted());
     if (window.painted?.busy()) { main.disabled = false; return; }
@@ -331,17 +333,48 @@ window.feel = (() => {
 
   new MutationObserver(showMain).observe(panel, { childList: true, subtree: true, characterData: true });
 
-  // The space bar is the large button, and Escape takes back what is not sent yet. A button that was reached with Tab keeps the space bar.
+  /* ---- Taking something back ---- */
+
+  /** Whether something is chosen that is not sent, when the server asks for more than what to do next. */
+  let begun = false;
+  const undoButton = $("undo-button");
+  const beginsChoice = event => {
+    if (!state.view?.decision || state.view.decision.kind === "PRIORITY" || !event.target.closest(".card-row, .hand-row, #decision-panel")) return;
+    begun = true;
+    showUndo();
+  };
+  $("game").addEventListener("click", beginsChoice);
+  $("game").addEventListener("change", beginsChoice);
+
+  const unsent = () => Boolean(drag?.ghost || held && state.sentFor !== state.revision || state.pendingAction?.action || begun);
+  const mana = () => state.view?.decision?.undoMana || [];
+
+  function showUndo() { undoButton.disabled = !state.view || !unsent() && !mana().length; }
+
+  /** Takes back what is not sent yet. If there is nothing, it untaps the last source of mana, or all of them if they were tapped at once. */
+  function undo() {
+    if (drag?.ghost) { putDown(); giveBack(drag); drag = null; return; }
+    hideReader();
+    if (unsent()) {
+      state.attackWith = null;
+      renderDecision(state.view.decision, state.view);
+      drawAim(null);
+    } else if (mana().length) {
+      decide(state.sentPayload?.action === "ADD_ALL_MANA" ? { action: "UNDO_MANA" } : { action: "UNDO_MANA", cardId: mana().at(-1) });
+    }
+  }
+  undoButton.addEventListener("click", undo);
+
+  // The space bar is the large button, and Z takes something back. A button that was reached with Tab keeps the space bar.
   let byKeyboard = false;
   addEventListener("pointerdown", () => { byKeyboard = false; }, true);
   addEventListener("keydown", event => {
     if (event.key === "Tab") byKeyboard = true;
     if ($("game").hidden || document.querySelector("dialog[open]") || !$("sideboarding").hidden || event.ctrlKey || event.altKey || event.metaKey) return;
     const at = document.activeElement;
-    if (event.key === "Escape") {
-      if (drag?.ghost) { putDown(); giveBack(drag); drag = null; return; }
-      hideReader();
-      if (state.pendingAction?.action || held) { renderDecision(state.view.decision, state.view); drawAim(null); }
+    if (event.key.toLowerCase() === "z" && !at?.matches("input:not([type=checkbox], [type=radio], [type=range]), textarea")) {
+      event.preventDefault();
+      if (!event.repeat) undo();
       return;
     }
     if (event.key !== " " || at?.matches("input, textarea, select, summary, [role=slider]") || byKeyboard && at?.matches("button, a")) return;
@@ -362,6 +395,7 @@ window.feel = (() => {
     press, asked, letGo, showMain, read,
     /** Before the choices are drawn again. A choice that is taken back gives the card back; one that was sent keeps it held. */
     redrawn() {
+      begun = false;
       if (held && held.revision === state.view?.revision && state.sentFor !== state.revision) letGo();
       drawAim(null);
     },

@@ -21,10 +21,10 @@
   & #aim.found { stroke: var(--ember); stroke-dasharray: none; opacity: 1; }
 
   /* A card that is large enough to read. */
-  & #effects > #reader { width: 236px; min-width: 0; height: auto; min-height: 330px; aspect-ratio: auto; z-index: 70; box-shadow: 0 0 0 2px var(--brass), 0 18px 44px #000d; }
-  & #effects #reader .card-art { height: 118px; flex: 0 0 118px; }
-  & #effects #reader .card-type { white-space: normal; font-size: 14px; }
-  & #effects #reader .card-rules { display: block; flex: 1 0 auto; height: auto; max-height: none; overflow: visible; -webkit-line-clamp: none; font-size: 15px; line-height: 1.3; padding-bottom: 26px; }
+  & #reader { position: fixed; width: 236px; min-width: 0; height: auto; min-height: 330px; aspect-ratio: auto; z-index: 70; box-shadow: 0 0 0 2px var(--brass), 0 18px 44px #000d; }
+  & #reader .card-art { height: 118px; flex: 0 0 118px; }
+  & #reader .card-type { white-space: normal; font-size: 14px; }
+  & #reader .card-rules { display: block; flex: 1 0 auto; height: auto; max-height: none; overflow: visible; -webkit-line-clamp: none; font-size: 15px; line-height: 1.3; padding-bottom: 26px; }
 
   /* The large button is the answer, so the same button does not also stand among the choices. */
   & .one-button #decision-panel :is(.lead, .same-as-main) { display: none; }
@@ -54,3 +54,16 @@
   :root[data-table] #pile-caption { font-size: 14px; }
 }
 @media (max-height: 559px) { :root[data-table] #pass-button { min-height: 0; } }
+
+/* Z takes something back. A phone has no Z, so there is a button beside the large one, where the thumb is. */
+#undo-button { display: none; }
+@media (pointer: coarse), (max-width: 760px), (max-height: 559px) {
+  #undo-button { display: revert; }
+  .undo-mana { display: none; }
+  :root[data-table] .app-shell:has(#game:not([hidden])) {
+    & .game-controls { grid-template-columns: repeat(4, 1fr); }
+    & #pass-button { grid-area: auto; grid-column: 1 / 4; order: 1; }
+    & #undo-button { order: 2; }
+    & .game-controls > :is(#pass-turn-button, #auto-pass-button, #stop-mode-button, #concede-button) { grid-area: auto; order: 3; }
+  }
+}

@@ -1,11 +1,15 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 g",
+  version: "2026-12-23 h",
   items: [
+    "Draft: open a table for two to eight players, or sit down at one, under Draft on the start page. You pick from three packs of 15, build a deck of at least 40 cards and play the others. Robots draft on the empty seats, but do not play.",
+    "In the draft, double-click a card or drag it down to take it. If the time runs out, you get the card you have clicked.",
+    "Z takes back the last thing you did: a card you hold, a choice you have not finished, or else the last land you tapped for mana you have not used. On a phone there is an Undo button.",
+    "When a game is over, the large button takes you back to the start page. If you log in again after that, you come to the start page too.",
     "Best of three, with sideboards: choose it before you challenge somebody or create a game. Between the games you have three minutes to move cards between your deck and your sideboard, and the loser chooses who plays first.",
     "A card you drop on the table stays where you let go of it until it is played. Drop a spell straight on its target, or pull a creature to your opponent to attack and to an attacker to block.",
-    "The large button always moves the game on, whatever you are asked. The space bar does the same, and Escape takes back what you have not finished.",
+    "The large button always moves the game on, whatever you are asked. The space bar does the same.",
     "Point at a card on the table for a moment to read it in full size.",
     "The pile of spells tells who cast the top one, what it aims at, and that it resolves first.",
     "A light follows the steps of the turn.",
@@ -15,7 +19,7 @@ const whatsNew = {
     "If one of your opponent's cards, such as Howling Mine, will trigger in the next draw step or end step, the game tells you so and gives you a chance to act first.",
     "The game always stops when you come to your own first main phase. Once you have done all you can there, it goes on to the attack by itself.",
     "\"Attack with all\" chooses all your creatures. Click the ones that should stay at home, and confirm.",
-    "\"Tap all mana\" taps everything that makes mana, except what costs you something. Double-click a card to untap it again, or choose Undo mana, as long as the mana is not used.",
+    "\"Tap all mana\" taps everything that makes mana, except what costs you something. Double-click a card to untap it again, or press Z, as long as the mana is not used.",
     "The Auto-pass button turns automatic passing off and on. When it is off, the game stops every time you have priority. It was called Full control before, and it starts as on in each new game.",
     "One thing happens at a time, so that you can follow the game. Choose Calm, Quick or No animations at the top.",
     "Spells lie as a pile over the table until they resolve, one at a time from the top. Each has a sound, and legendary spells sound heavier. Sound at the top changes the volume or turns it off.",

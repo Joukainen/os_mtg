@@ -9,12 +9,14 @@
   <link rel="stylesheet" href="/css/painted.css">
   <link rel="stylesheet" href="/css/feel.css">
   <link rel="stylesheet" href="/css/sideboard.css">
+  <link rel="stylesheet" href="/css/draft.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/painted.js" defer></script>
   <script src="/js/feel.js" defer></script>
   <script src="/js/sideboard.js" defer></script>
+  <script src="/js/draft.js" defer></script>
   <script src="/js/sound.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
@@ -54,6 +56,16 @@
           <label>Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
           <label><input type="checkbox" id="hide-me"> Hide me from this list</label>
         </div>
+      </section>
+      <section class="open-drafts" id="open-drafts" aria-label="Drafts">
+        <div class="panel-heading">DRAFT</div>
+        <ul id="draft-list"></ul>
+        <div class="new-draft">
+          <label>Seats <select id="draft-size"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label>
+          <label><input type="checkbox" id="draft-power" checked> Power in the cube</label>
+          <button class="decision-button" id="open-draft">Open a draft table</button>
+        </div>
+        <small>Three packs of 15 from all the cards in the game, then a deck of 40 and matches between those who sit there. Robots draft on the empty seats, but do not play.</small>
       </section>
       <div class="deck-editor">
         <div class="saved-decks">
@@ -107,20 +119,29 @@
         </section>
       </section>
       <section class="hand-dock"><div class="dock-heading"><div><span class="eyebrow">YOUR PRIVATE ZONE</span><h2>Hand</h2></div><span class="muted">Select a card to inspect</span></div><div class="hand-row" id="hand"></div></section>
-      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="auto-pass-button" aria-pressed="true">Auto-pass: ON</button><button class="decision-button secondary" id="stop-mode-button">Stops: Arena style</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
-      <section class="sideboarding" id="sideboarding" aria-labelledby="sideboard-title" hidden>
-        <header><h2 id="sideboard-title"></h2><p id="sideboard-score"></p><p>Click a card to move one copy, or drag it.</p><span id="sideboard-time"></span></header>
-        <section class="sideboard-pile" data-pile="main"><h3 id="sideboard-main-count"></h3><div class="sideboard-cards" id="sideboard-main"></div></section>
-        <section class="sideboard-pile" data-pile="sideboard"><h3 id="sideboard-side-count"></h3><div class="sideboard-cards" id="sideboard-side"></div></section>
-        <footer>
-          <fieldset id="sideboard-begin"><span>You lost, so you choose:</span><label><input type="radio" name="begin" value="me"> I play first</label><label><input type="radio" name="begin" value="them"> I draw first</label></fieldset>
-          <span id="sideboard-problem" role="status"></span>
-          <button type="button" class="decision-button" id="sideboard-ready"></button>
-          <button type="button" class="decision-button secondary" id="sideboard-table">See the table</button>
-          <button type="button" class="decision-button secondary" id="sideboard-leave">Give up the match</button>
-        </footer>
-      </section>
+      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="undo-button" title="Z does the same" disabled>Undo</button><button class="decision-button secondary" id="auto-pass-button" aria-pressed="true">Auto-pass: ON</button><button class="decision-button secondary" id="stop-mode-button">Stops: Arena style</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
       <footer class="bottom-bar"><div class="event-line" id="event-line">Waiting for game events</div><button class="end-button" id="end-button" disabled>Pass priority</button></footer>
+    </section>
+    <section class="sideboarding" id="sideboarding" aria-labelledby="sideboard-title" hidden>
+      <header><h2 id="sideboard-title"></h2><p id="sideboard-score"></p><p id="sideboard-help">Click a card to move one copy, or drag it.</p><span id="sideboard-time"></span></header>
+      <section class="sideboard-pile" data-pile="main"><h3 id="sideboard-main-count"></h3><div class="sideboard-cards" id="sideboard-main"></div></section>
+      <section class="sideboard-pile" data-pile="sideboard"><h3 id="sideboard-side-count"></h3><div class="sideboard-cards" id="sideboard-side"></div></section>
+      <footer>
+        <fieldset id="sideboard-begin"><span>You lost, so you choose:</span><label><input type="radio" name="begin" value="me"> I play first</label><label><input type="radio" name="begin" value="them"> I draw first</label></fieldset>
+        <span id="sideboard-problem" role="status"></span>
+        <button type="button" class="decision-button secondary" id="sideboard-lands">Fill up with lands</button>
+        <button type="button" class="decision-button" id="sideboard-ready"></button>
+        <button type="button" class="decision-button secondary" id="sideboard-table">See the table</button>
+        <button type="button" class="decision-button secondary" id="sideboard-leave">Give up the match</button>
+      </footer>
+    </section>
+    <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
+      <header><h2 id="draft-title"></h2><p id="draft-text"></p><span id="draft-time" role="timer"></span></header>
+      <ol class="draft-seats" id="draft-seats" aria-label="The table"></ol>
+      <div class="draft-pack" id="draft-pack"></div>
+      <div class="draft-picks" id="draft-picks"></div>
+      <div class="draft-rounds" id="draft-rounds"></div>
+      <footer><button type="button" class="decision-button secondary" id="draft-leave">Leave the draft</button><span id="draft-note" role="status"></span><button type="button" class="decision-button" id="draft-main"></button></footer>
     </section>
   </main>
   <aside class="inspector" id="inspector" hidden aria-label="Card inspector"><div class="panel-heading"><span>CARD INSPECTOR</span><button class="icon-button" id="inspector-close" aria-label="Close inspector">×</button></div><div id="card-detail" class="card-detail"></div></aside>

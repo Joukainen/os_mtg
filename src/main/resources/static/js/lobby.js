@@ -36,6 +36,7 @@ function handleLobby(message) {
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
   state.lobby = lobby;
+  window.draft.lobby(lobby);
 }
 
 function renderChallenges({ incoming }) {
@@ -56,7 +57,7 @@ function renderPlayers({ players, outgoing }) {
     const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
     name.textContent = shownName(player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}. Waiting for an answer…` : player.status === "PLAYING" ? "Playing" : "Free";
+    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || "Free";
     status.dataset.status = player.status;
     row.append(name, status);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
@@ -68,7 +69,7 @@ function renderPlayers({ players, outgoing }) {
 
 function renderMatch(match) {
   $("match-panel").hidden = !match;
-  $("players-online").hidden = $("lobby-actions").hidden = $("length-choice").hidden = Boolean(match);
+  $("players-online").hidden = $("open-drafts").hidden = $("lobby-actions").hidden = $("length-choice").hidden = Boolean(match);
   if (!match) return;
   const name = shownName(match.opponent);
   $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}. Choose your deck above.`;

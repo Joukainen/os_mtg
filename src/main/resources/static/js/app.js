@@ -56,7 +56,9 @@ function connect() {
     setStatus("Connected", "online");
     enableLobby(true);
     lobbyNumber = -1;
-    send("SYNC");
+    window.draft?.connected();
+    // With the id, a game that ended while the connection was lost is shown too.
+    send("SYNC", state.view ? { gameId: state.gameId } : {});
   });
   socket.addEventListener("message", (event) => {
     let message;
@@ -91,6 +93,7 @@ function handleMessage(message) {
   if (["ERROR", "CONFIRM_PAYMENT", "GAME_SNAPSHOT"].includes(message.type)) state.sentFor = null;
   if (["ERROR", "CONFIRM_PAYMENT"].includes(message.type)) window.feel?.letGo();
   if (message.type === "LOBBY") { handleLobby(message); return; }
+  if (message.type === "DRAFT") { window.draft.received(message); return; }
   // An update that waited for a movement comes here again, and the match can have gone on since then.
   if (["MATCH", "GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.match.received(message);
   if (message.type === "MATCH") {
@@ -103,8 +106,9 @@ function handleMessage(message) {
   }
   if (message.type === "ERROR") {
     showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
-    if (message.code === "STALE_REVISION") send("SYNC");
+    if (message.code === "STALE_REVISION") send("SYNC", { gameId: state.gameId });
     window.match.refused();
+    window.draft.refused();
     return;
   }
   if (message.type === "CONFIRM_PAYMENT") {
@@ -133,7 +137,8 @@ function handleMessage(message) {
     const view = message.payload?.view;
     if (!view) { showError(`${message.type} did not contain payload.view`); return; }
     if (state.gameId && view.gameId !== state.gameId) {
-      if (message.type !== "GAME_SNAPSHOT" && !window.match.isNext(view)) return;
+      // When a game is over, the next one can come from the match or from a draft.
+      if (message.type !== "GAME_SNAPSHOT" && !window.match.isNext(view) && !(state.view && window.match.isOver(state.view))) return;
       state.revision = -1;
       state.cards.clear();
     }
@@ -187,6 +192,7 @@ function resetForNewGame() {
   $("lobby").hidden = false;
   $("game").hidden = true;
   clearError();
+  window.draft?.refresh();
 }
 function createGame() {
   try { resetForNewGame(); send("CREATE_GAME", { payload: { ...deckPayload(), bestOf: chosenBestOf() } }); }
@@ -207,6 +213,7 @@ function renderNoGame() {
   $("lobby").hidden = false;
   $("game").hidden = true;
   $("lobby-status").textContent = "Connected. Create a game or join with a code.";
+  window.draft?.refresh();
 }
 
 function cardData(card) {
@@ -383,6 +390,7 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
   $("game").hidden = false;
+  window.draft?.refresh();
   $("match-meta").textContent = `GAME ${view.gameId.slice(0, 8)} · REV ${view.revision}${view.subgame ? ` · SHAHRAZAD SUBGAME ${view.subgame}` : ""}`;
   $("turn-value").textContent = `${view.turn} · ${view.activePlayer === view.you ? "YOURS" : "OPPONENT"}`;
   $("step-value").textContent = view.step || "—";
@@ -403,7 +411,6 @@ function renderGame(view, events = [], previous = null) {
   renderAutoPass(!view.automation.fullControl);
   renderStopMode(view);
   setClock(view.clock, state.receivedAt);
-  $("new-game-button").hidden = !window.match.isOver(view);
   $("concede-button").hidden = view.phase === "FINISHED";
   $("winner-banner").hidden = view.phase !== "FINISHED";
   if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
@@ -572,7 +579,9 @@ function renderDecision(decision, view) {
   if (view.activePlayer !== view.you || view.step === "POSTCOMBAT_MAIN") state.attackWith = null;
   if (!decision) {
     namePassButtons(false);
-    if (view.phase !== "FINISHED" || !window.match.showResult(root, view)) root.textContent = view.phase === "FINISHED" ? "The game is over." : `${whoStarts(view)}Waiting for the opponent…`;
+    if (view.phase !== "FINISHED") root.textContent = `${whoStarts(view)}Waiting for the opponent…`;
+    else if (!window.match.showResult(root, view)) root.textContent = "The game is over.";
+    if (window.match.isOver(view)) addActionButton(root, window.draft.isActive() ? "Back to the draft" : "Back to start", resetForNewGame, "lead");
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
     $("pass-turn-button").disabled = true;
@@ -602,7 +611,7 @@ function renderDecision(decision, view) {
       addActionButton(root, "Tap all mana", () => decide({ action: "ADD_ALL_MANA" }), "secondary tap-all").title = "Then double-click what you want to untap again.";
     }
     if (decision.undoMana?.length) {
-      addActionButton(root, "Undo mana", () => decide({ action: "UNDO_MANA" }), "secondary").title = "Untaps everything whose mana you have not used. To untap one card, double-click it.";
+      addActionButton(root, "Undo mana", () => decide({ action: "UNDO_MANA" }), "secondary undo-mana").title = "Untaps everything whose mana you have not used. To untap one card, double-click it. Z untaps the last one.";
     }
     // Two copies of a card in the hand do the same, so one button is enough.
     const seen = new Set();
@@ -1254,6 +1263,7 @@ async function initialize() {
   $("join-game").addEventListener("click", joinGame);
   initializeLobby();
   window.match.initialize();
+  window.draft.initialize();
   $("inspector-toggle").addEventListener("click", () => {
     $("inspector").hidden = !$("inspector").hidden;
     $("inspector-toggle").setAttribute("aria-expanded", String(!$("inspector").hidden));
@@ -1263,7 +1273,6 @@ async function initialize() {
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-button").addEventListener("click", () => { if (!window.feel?.press()) decide({ action: "PASS" }); });
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
-  $("new-game-button").addEventListener("click", resetForNewGame);
   $("auto-pass-button").addEventListener("click", () => {
     if (!state.view) return;
     const { automation } = state.view;

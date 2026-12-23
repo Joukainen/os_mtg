@@ -184,7 +184,7 @@
     & .catching-up .decision-dock { opacity: .55; pointer-events: none; }
     & .decision-heading { order: 2; margin: 0; padding: 10px 16px 14px; border-top: 1px solid #efe4cb26; }
     & .game-controls { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    & .clock, & #pass-button, & #claim-button, & #new-game-button { grid-column: 1 / -1; }
+    & .clock, & #pass-button, & #claim-button { grid-column: 1 / -1; }
     & .clock { font-size: 13px; align-self: start; }
     & #pass-button { padding: 13px; font-size: 17px; }
     & #pass-button::first-letter { text-transform: uppercase; }

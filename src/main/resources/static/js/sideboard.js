@@ -1,4 +1,5 @@
-// A match of several games: the score, and changing cards between the deck and the sideboard before the next game.
+// A match of several games: the score, and changing cards between the deck and the sideboard before the next game. The same
+// panel is used for building a deck after a draft, see draft.js.
 // Uses $, state, send, ask and makeCard from app.js. The server decides when the next game starts.
 
 window.match = (() => {
@@ -7,17 +8,29 @@ window.match = (() => {
   /** What this player has now, before it is sent. */
   let cards = null, begin = true, changed = false, openTimer = null, drag = null;
 
-  const count = pile => Object.values(pile).reduce((sum, copies) => sum + copies, 0);
+  /** Basic lands that can be added without a limit are not counted. */
+  const count = pile => Object.values(pile).reduce((sum, copies) => sum + (copies === Infinity ? 0 : copies), 0);
+  const basicLands = { Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" };
+  /** The draft whose deck is built here, or null between two games: { minimum, ready, others, secondsLeft, at, send }. */
+  let building = null;
   const matchOf = view => latest?.gameId === view?.gameId ? latest?.match : view?.match;
   const opponent = () => state.view ? shownName(state.view.players[1]) : "Your opponent";
   const kinds = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Land"];
   const manaValue = cost => [...(cost || "").matchAll(/\{([^}]+)\}/g)].reduce((sum, [, symbol]) => sum + (symbol === "X" ? 0 : Number(symbol) || (symbol === "0" ? 0 : 1)), 0);
 
+  /** Where the drafted cards that are not in the deck lie: basic lands first, then color by color, as when they were picked. */
+  function colorPlace(name) {
+    const { colors = [], typeLine = "" } = state.catalog.get(name) || {};
+    if (basicLands[name]) return -1;
+    if (/\bLand\b/.test(typeLine)) return 7;
+    return !colors.length ? 6 : colors.length > 1 ? 5 : "WUBRG".indexOf(colors[0]);
+  }
+
   /** Spells by cost, and lands last. */
-  function inOrder(names) {
+  function inOrder(names, byColor = false) {
     const key = name => {
       const card = state.catalog.get(name) || {}, land = /\bLand\b/.test(card.typeLine) && !/\bCreature\b/.test(card.typeLine);
-      return [land ? 1 : 0, manaValue(card.manaCost), kinds.findIndex(kind => new RegExp(`\\b${kind}\\b`).test(card.typeLine)), name];
+      return [byColor ? colorPlace(name) : land ? 1 : 0, manaValue(card.manaCost), kinds.findIndex(kind => new RegExp(`\\b${kind}\\b`).test(card.typeLine)), name];
     };
     return names.map(name => [key(name), name]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].localeCompare(b[3])).map(([, name]) => name);
   }
@@ -30,13 +43,39 @@ window.match = (() => {
     if (!match.sideboarding) { cards = null; return; }
     // What the player is in the middle of is kept when only the opponent has done something.
     if (same && cards && !match.sideboarding.ready) return;
-    cards = { main: { ...match.sideboarding.main }, sideboard: { ...match.sideboarding.sideboard } };
+    cards = withLands(match.sideboarding.main, match.sideboarding.sideboard, match.sideboarding.limited);
     begin = match.sideboarding.youBegin ?? true;
     changed = false;
   }
 
+  /** Those who have drafted can use as many basic lands as they want, so they lie beside the drafted cards. */
+  function withLands(main, sideboard, limited) {
+    return { main: { ...main }, sideboard: { ...sideboard, ...limited && Object.fromEntries(Object.keys(basicLands).map(name => [name, Infinity])) } };
+  }
+
+  /** Called with what the server says about the deck after a draft, and with null when that is over. */
+  function build(next) {
+    const same = building && next && building.id === next.id;
+    const ended = building && !next;
+    building = next;
+    if (!next) {
+      if (ended) { cards = null; $("sideboarding").hidden = true; }
+      return;
+    }
+    if (!same) {
+      const left = {};
+      for (const name of next.drafted) left[name] = (left[name] || 0) + 1;
+      for (const name of Object.keys(next.deck)) if (left[name] && !(left[name] -= next.deck[name])) delete left[name];
+      cards = withLands(next.deck, left, true);
+      changed = false;
+    }
+    $("sideboarding").hidden = false;
+    draw();
+  }
+
   /** Called when the table has been drawn. */
   function drawn(view, live) {
+    if (building) build(null);
     const match = matchOf(view), panel = $("sideboarding");
     if (!match?.sideboarding || view.phase !== "FINISHED") {
       clearTimeout(openTimer);
@@ -55,22 +94,66 @@ window.match = (() => {
   }
 
   function draw() {
-    const match = latest?.match, side = match?.sideboarding;
+    const match = latest?.match, side = building || match?.sideboarding, limited = Boolean(building || side?.limited);
     if (!side || !cards) { $("sideboarding").hidden = true; return; }
-    $("sideboard-title").textContent = `Before game ${match.game + 1}`;
-    $("sideboard-score").textContent = score(match);
-    for (const [id, pile] of [["sideboard-main", "main"], ["sideboard-side", "sideboard"]]) drawPile($(id), pile);
+    $("sideboard-title").textContent = building ? "Build your deck" : `Before game ${match.game + 1}`;
+    $("sideboard-score").textContent = building ? "" : score(match);
+    $("sideboarding").classList.toggle("limited", limited);
+    $("sideboard-table").hidden = $("sideboard-leave").hidden = Boolean(building);
+    for (const [id, pile] of [["sideboard-main", "main"], ["sideboard-side", "sideboard"]]) drawPile($(id), pile, limited);
     const main = count(cards.main), rest = count(cards.sideboard);
-    $("sideboard-main-count").textContent = `Deck, ${main} cards`;
-    $("sideboard-side-count").textContent = `Sideboard, ${rest} cards`;
-    const problem = main < 60 ? `The deck needs ${60 - main} more.` : rest > 15 ? `The sideboard can have 15 cards, so ${rest - 15} must go to the deck.` : "";
+    $("sideboard-main-count").textContent = `Deck, ${main} cards${limited ? `. ${contents()}` : ""}`;
+    $("sideboard-side-count").textContent = building ? `Not in the deck, ${rest} cards` : `Sideboard, ${rest} cards`;
+    const least = limited ? 40 : 60, problem = main < least ? `The deck needs ${least - main} more.` : !limited && rest > 15 ? `The sideboard can have 15 cards, so ${rest - 15} must go to the deck.` : "";
     $("sideboard-problem").textContent = problem;
+    $("sideboard-lands").hidden = !limited;
+    $("sideboard-lands").disabled = main >= least;
     $("sideboard-begin").hidden = !side.youChoose;
     for (const option of $("sideboard-begin").querySelectorAll("input")) option.checked = (option.value === "me") === begin;
     const done = side.ready && !changed;
-    $("sideboard-ready").textContent = done ? `Waiting for ${opponent()}…` : `Ready for game ${match.game + 1}`;
+    $("sideboard-ready").textContent = building ? (done ? "Waiting for the others…" : "The deck is ready") : done ? `Waiting for ${opponent()}…` : `Ready for game ${match.game + 1}`;
     $("sideboard-ready").disabled = done || Boolean(problem);
     drawTime();
+  }
+
+  /** What is in the deck, for example "14 creatures, 9 other spells, 17 lands". */
+  function contents() {
+    let creatures = 0, lands = 0, others = 0;
+    for (const [name, copies] of Object.entries(cards.main)) {
+      const type = state.catalog.get(name)?.typeLine || "";
+      if (/\bCreature\b/.test(type)) creatures += copies;
+      else if (/\bLand\b/.test(type)) lands += copies;
+      else others += copies;
+    }
+    return `${creatures} creature${creatures === 1 ? "" : "s"}, ${others} other spell${others === 1 ? "" : "s"}, ${lands} land${lands === 1 ? "" : "s"}`;
+  }
+
+  /** Adds basic lands up to 40 cards, divided like the colored symbols of the cards in the deck. */
+  function fillWithLands() {
+    const symbols = {}, given = {};
+    for (const [name, copies] of Object.entries(cards.main)) {
+      if (basicLands[name]) given[name] = copies;
+      for (const symbol of (state.catalog.get(name)?.manaCost || "").match(/[WUBRG]/g) || []) symbols[symbol] = (symbols[symbol] || 0) + copies;
+    }
+    const lands = Object.keys(basicLands).filter(name => symbols[basicLands[name]]);
+    if (!lands.length) lands.push(...Object.keys(basicLands));
+    for (let missing = 40 - count(cards.main); missing > 0; missing--) {
+      const share = name => ((given[name] || 0) + .5) / (symbols[basicLands[name]] || 1);
+      const next = lands.reduce((best, name) => share(name) < share(best) ? name : best);
+      given[next] = (given[next] || 0) + 1;
+      cards.main[next] = given[next];
+    }
+    edited();
+  }
+
+  /** What is built is sent now and then, so that nothing is lost if the time runs out or the page is closed. */
+  let keepTimer = null;
+  function edited() {
+    changed = true;
+    draw();
+    if (!building) return;
+    clearTimeout(keepTimer);
+    keepTimer = setTimeout(() => { if (building && changed) building.send(cards.main, false); }, 500);
   }
 
   function score(match) {
@@ -79,21 +162,24 @@ window.match = (() => {
   }
 
   function drawTime() {
-    const side = latest?.match.sideboarding;
+    const side = building || latest?.match.sideboarding;
     if (!side || $("sideboarding").hidden) return;
-    const left = Math.max(0, Math.ceil(side.secondsLeft - (performance.now() - latest.at) / 1000));
-    $("sideboard-time").textContent = `${side.opponentReady ? `${opponent()} is ready. ` : ""}${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`;
+    const left = Math.max(0, Math.ceil(side.secondsLeft - (performance.now() - (building || latest).at) / 1000));
+    $("sideboard-time").textContent = `${building ? building.others : side.opponentReady ? `${opponent()} is ready. ` : ""}${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`;
     $("sideboard-time").classList.toggle("soon", left <= 30);
   }
 
-  function drawPile(root, pile) {
+  function drawPile(root, pile, limited) {
     const former = new Map([...root.children].map(tile => [tile.dataset.name, tile]));
-    const names = inOrder(Object.keys(cards[pile]));
+    const names = inOrder(Object.keys(cards[pile]), limited && pile === "sideboard");
     const tiles = names.map(name => {
       const tile = former.get(name) || makeTile(name, pile);
       tile.style.setProperty("--copies", Math.min(4, cards[pile][name]));
-      tile.querySelector(".copies").textContent = cards[pile][name];
-      tile.setAttribute("aria-label", `${name}, ${cards[pile][name]} in the ${pile === "main" ? "deck" : "sideboard"}. Move one`);
+      const endless = cards[pile][name] === Infinity;
+      tile.classList.toggle("endless", endless);
+      tile.classList.toggle("single", cards[pile][name] === 1);
+      tile.querySelector(".copies").textContent = endless ? "+" : cards[pile][name];
+      tile.setAttribute("aria-label", endless ? `Add ${name}` : `${name}, ${cards[pile][name]} in the ${pile === "main" ? "deck" : "sideboard"}. Move one`);
       return tile;
     });
     // Only what is new, gone or in another place is touched, so that the pointer stays on the card it is on.
@@ -106,6 +192,15 @@ window.match = (() => {
     return { ...card, id: `sideboard ${name}`, rulesText: card.oracleText };
   };
 
+  /** The mana cost as small signs, since a card on the table does not show it. */
+  function costOf(name) {
+    const cost = document.createElement("span"), symbols = [...(state.catalog.get(name)?.manaCost || "").matchAll(/\{([^}]+)\}/g)].map(match => match[1]);
+    cost.className = "mana-cost";
+    cost.setAttribute("aria-label", symbols.length ? `costs ${symbols.join(" ")}` : "no cost");
+    cost.append(...symbols.map(symbol => Object.assign(document.createElement("i"), { textContent: symbol, className: /[WUBRG]/.test(symbol) ? `mana-${symbol}` : "" })));
+    return cost;
+  }
+
   function makeTile(name, pile) {
     const tile = document.createElement("button"), copies = document.createElement("span");
     tile.type = "button";
@@ -113,7 +208,7 @@ window.match = (() => {
     tile.dataset.name = name;
     tile.dataset.pile = pile;
     copies.className = "copies";
-    tile.append(drawnCard(cardOf(name)), copies);
+    tile.append(drawnCard(cardOf(name)), costOf(name), copies);
     tile.querySelector(".game-card").tabIndex = -1;
     return tile;
   }
@@ -124,8 +219,7 @@ window.match = (() => {
     if (!cards?.[from][name]) return;
     if (!--cards[from][name]) delete cards[from][name];
     cards[to][name] = (cards[to][name] || 0) + 1;
-    changed = true;
-    draw();
+    edited();
     const landed = $(to === "main" ? "sideboard-main" : "sideboard-side").querySelector(`[data-name="${CSS.escape(name)}"]`);
     landed?.scrollIntoView({ block: "nearest" });
     if (!landed || !start || motionOff()) return;
@@ -190,14 +284,23 @@ window.match = (() => {
     });
     $("sideboard-begin").addEventListener("change", event => { begin = event.target.value === "me"; changed = true; draw(); });
     $("sideboard-ready").addEventListener("click", () => {
+      if (building) {
+        clearTimeout(keepTimer);
+        if (building.send(cards.main, true)) { changed = false; draw(); }
+        return;
+      }
       const choice = latest?.match.sideboarding?.youChoose ? { begin } : {};
-      if (cards && send("SIDEBOARD", { gameId: latest.gameId, payload: { deck: cards.main, sideboard: cards.sideboard, ...choice } })) changed = false;
+      const sideboard = Object.fromEntries(Object.entries(cards?.sideboard || {}).filter(([, copies]) => copies !== Infinity));
+      if (cards && send("SIDEBOARD", { gameId: latest.gameId, payload: { deck: cards.main, sideboard, ...choice } })) changed = false;
     });
+    $("sideboard-lands").addEventListener("click", fillWithLands);
     $("sideboard-table").addEventListener("click", () => { panel.hidden = true; });
-    $("sideboard-leave").addEventListener("click", async () => {
-      if (await ask(`Give up the match? ${opponent()} wins it.`, "Give up the match")) send("LEAVE_MATCH");
-    });
+    $("sideboard-leave").addEventListener("click", giveUp);
     setInterval(drawTime, 500);
+  }
+
+  async function giveUp() {
+    if (await ask(`Give up the match? ${opponent()} wins it.`, "Give up the match")) send("LEAVE_MATCH");
   }
 
   /** What the panel to the right says when a game of a match is over. */
@@ -205,7 +308,10 @@ window.match = (() => {
     const match = matchOf(view);
     if (!match) return false;
     root.textContent = match.winner ? "The match is over." : score(match);
-    if (match.sideboarding) addActionButton(root, "Change your deck", open, "lead");
+    if (match.sideboarding) {
+      addActionButton(root, "Change your deck", open, "lead");
+      addActionButton(root, "Give up the match", giveUp, "secondary");
+    }
     return true;
   }
 
@@ -218,7 +324,8 @@ window.match = (() => {
   }
 
   return {
-    received, drawn, showResult, result, initialize,
+    received, drawn, build, showResult, result, initialize,
+    cardOf, inOrder, costOf,
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */

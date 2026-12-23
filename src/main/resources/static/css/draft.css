@@ -1,0 +1,124 @@
+/* A draft lies over the lobby, on the same painting as the table. */
+.draft {
+  position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 10px; padding: 14px 20px;
+  background: linear-gradient(#17110ed0, #17110ee8), var(--painting, none) center / cover, #17110e; color: var(--bone); user-select: none;
+
+  & header { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; }
+  & h2 { margin: 0; font: 600 26px var(--storybook); }
+  & h3 { margin: 0; font: 600 16px var(--storybook); }
+  & header p { margin: 0; color: #c9bda3; font-size: 15px; }
+  & #draft-time { margin-left: auto; min-width: 130px; padding: 0 0 5px; font-size: 18px; font-variant-numeric: tabular-nums; text-align: right;
+    background: linear-gradient(var(--brass), var(--brass)) right bottom / calc(var(--left, 0) * 100%) 3px no-repeat; }
+  & #draft-time.soon { color: #f0906a; font-weight: 700; background-image: linear-gradient(var(--ember), var(--ember)); }
+  & footer { grid-row: 5; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+  & #draft-note { flex: 1; color: #c9bda3; font-size: 15px; text-align: right; }
+  & #draft-main { min-width: 260px; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
+  & #draft-main:disabled { opacity: .45; }
+  & #draft-leave.alone { order: 2; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
+}
+/* The table: who sits beside you, how many packs wait there, and which way they go. */
+.draft-seats {
+  display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0 0 7px; list-style: none; border-bottom: 3px solid #efe4cb26;
+  & li { flex: 0 1 150px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: 4px; font-size: 14px; color: #c9bda3; }
+  & li > span:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & li.you { color: var(--bone); font-weight: 700; }
+  & li:is(.robot, .empty) { opacity: .6; }
+  & li.offline { text-decoration: line-through; }
+  & .packs { order: -1; display: flex; height: 26px; align-items: end; }
+  & i { width: 17px; height: 24px; margin-left: -9px; border: 1px solid #17110e; border-radius: 2px; background: linear-gradient(135deg, var(--brass), #6d4f1f); box-shadow: 0 1px 2px #0009; }
+  & i:first-child { margin-left: 0; }
+  &[data-direction]:not([data-direction=""]) { position: relative; }
+  &[data-direction]:not([data-direction=""])::after { content: ""; position: absolute; bottom: -3px; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--brass), transparent) 0 0 / 22% 100% no-repeat; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .draft-seats[data-direction="left"]::after { animation: pass-on 3.2s linear infinite reverse; }
+  :root:not([data-motion="off"]) .draft-seats[data-direction="right"]::after { animation: pass-on 3.2s linear infinite; }
+}
+@keyframes pass-on { from { background-position: -30% 0; } to { background-position: 130% 0; } }
+.draft-pack { display: grid; grid-template-columns: repeat(var(--columns, 8), var(--card-width, 120px)); gap: 12px; place-content: center; min-height: 0; padding: 4px; }
+.draft-card {
+  position: relative; padding: 0; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: grab; touch-action: none; transition: translate .12s ease, opacity .12s;
+  & .game-card { width: 100%; min-width: 0; aspect-ratio: 5 / 7; height: auto; pointer-events: none; transform: none; }
+  &:hover { translate: 0 -4px; }
+  &[aria-pressed="true"] { translate: 0 -6px; }
+  &[aria-pressed="true"] .game-card { box-shadow: 0 0 0 4px var(--ember), 0 12px 22px #000b; }
+  &.lifted { opacity: .25; }
+}
+.draft-ghost.game-card { position: fixed; z-index: 3; min-width: 0; aspect-ratio: 5 / 7; height: auto; margin: 0; pointer-events: none; transform: none; transform-origin: 0 0; box-shadow: 0 16px 28px #000b; }
+.draft-picks {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 190px); grid-template-rows: auto minmax(0, 1fr); gap: 6px 12px; height: clamp(120px, 21dvh, 250px); padding: 10px 12px; border-radius: 4px; background: #17110ea6; outline: 2px solid transparent; outline-offset: -2px;
+  &.over { outline-color: var(--brass); background: #c99b4526; }
+  & h3 { grid-row: 1; grid-column: 1 / -1; white-space: nowrap; }
+  & section { grid-row: 2; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  & h4 { position: sticky; top: 0; margin: 0 0 3px; padding: 2px 0; background: #1b1411; color: #c9bda3; font: 400 13px var(--plain-text); }
+  & b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  & .mana-cost { flex: none; align-items: center; }
+  & [data-name] { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 2px; padding: 1px 7px 2px; border-left: 5px solid var(--pile); border-radius: 2px; background: #efe4cb1f; font: 600 13px/1.35 var(--storybook); white-space: nowrap; overflow: hidden; }
+}
+.draft-rounds {
+  grid-row: 3 / 5; display: flex; flex-wrap: wrap; align-items: start; align-content: start; justify-content: center; gap: 30px 70px; padding-top: 24px; overflow-y: auto;
+  & table { border-collapse: collapse; font-size: 16px; }
+  & caption { padding-bottom: 8px; text-align: left; font: 600 18px var(--storybook); }
+  & th { padding: 4px 18px 6px 0; color: #c9bda3; font-size: 13px; font-weight: 400; text-align: left; }
+  & td { padding: 7px 18px 7px 0; border-top: 1px solid #efe4cb26; font-variant-numeric: tabular-nums; }
+  & tr.you td { color: #e3bb6a; font-weight: 700; }
+  & section h3 { font-size: 18px; }
+  & ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 16px; }
+  & li { padding: 7px 0; border-top: 1px solid #efe4cb26; }
+}
+/* What the server refuses, and a lost connection, must be seen above the draft. */
+.app-shell:has(#draft:not([hidden]), #sideboarding:not([hidden])) :is(.notice, .connection-banner:not([data-state="online"])) { position: fixed; top: 10px; left: 50%; translate: -50% 0; z-index: 20; margin: 0; max-width: min(90vw, 520px); }
+@media (min-width: 761px) { .sideboarding.limited { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
+.sideboard-tile.endless .copies { background: var(--brass); }
+
+.open-drafts {
+  margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2);
+  & ul { margin: 8px 0; padding: 0; list-style: none; }
+  & li, & .new-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  & li { min-height: 40px; border-bottom: 1px solid var(--line); }
+  & li strong { flex: 1 1 140px; overflow-wrap: anywhere; }
+  & small { color: var(--muted); font-size: 12px; }
+  & label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  & input { accent-color: var(--brass); }
+  & select { width: auto; padding: 5px 8px; }
+  & > small { display: block; margin-top: 8px; }
+}
+@media (max-width: 760px) {
+  .draft { padding: 10px; gap: 7px; }
+  .draft h2 { font-size: 20px; }
+  .draft #draft-time { min-width: 90px; }
+  .draft-seats { gap: 2px; }
+  .draft-seats li { padding: 2px; font-size: 11px; }
+  .draft-pack { gap: 7px; }
+  .draft-picks { grid-auto-columns: 122px; overflow-x: auto; height: 130px; }
+  .draft #draft-main { flex: 1 1 100%; order: -1; }
+}
+:root:has(#draft:not([hidden]), #sideboarding:not([hidden])) { overflow: hidden; }
+/* After a draft there are many cards to choose from, so they are smaller. Point at a card to read it. */
+.sideboarding.limited {
+  background: linear-gradient(#17110ed0, #17110ee8), var(--painting, none) center / cover, #17110e;
+  & .sideboard-cards { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+  & .game-card { aspect-ratio: 1; }
+  & .card-rules { display: none; }
+  & .single .copies { display: none; }
+  & .mana-cost { top: 21%; }
+}
+/* While the table fills up, there is nothing else to look at than who sits there. */
+.draft[data-phase="OPEN"] .draft-seats {
+  grid-row: 3; place-self: center; flex-wrap: wrap; gap: 14px; max-width: 860px; border: 0;
+  & li { flex: 0 0 190px; padding: 26px 12px; border-radius: 4px; background: #efe4cb1f; color: var(--bone); font: 600 18px var(--storybook); }
+  & li.empty { background: none; outline: 2px dashed #efe4cb33; outline-offset: -2px; }
+  & li.you { background: #c99b4540; }
+  & .packs { display: none; }
+}
+@media (max-width: 760px) { .draft[data-phase="OPEN"] .draft-seats li { flex-basis: 150px; padding: 16px 8px; font-size: 16px; } }
+/* What a card costs. It lies on the picture, under the name. */
+.mana-cost { display: flex; gap: 2px;
+  & i { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 2px; border-radius: 9px; background: #cfc6b4; color: #17110e; font: 700 12px/1 var(--plain-text); box-shadow: 0 1px 2px #000b; }
+  & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
+}
+:is(.draft-card, .sideboard-tile) .mana-cost { position: absolute; top: 15%; right: 7%; }
+.draft-picks .mana-cost i { min-width: 14px; height: 14px; font-size: 10px; box-shadow: none; }
+/* White letters cannot be read on the frame of a white card. */
+:root[data-table] .game-card[style*="--frame-a: var(--frame-W)"] :is(.card-name, .card-type) { color: var(--ink); text-shadow: 0 0 2px #fffaf0; }
+@media (max-width: 760px) { :is(.draft-card, .sideboard-tile) .mana-cost { gap: 1px; & i { min-width: 13px; height: 13px; font-size: 10px; } } }
