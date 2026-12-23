@@ -575,11 +575,12 @@ final class GameRoom {
 
     /** The rules text of the object that asks. Its source can be hidden again, and then nothing is said. */
     private String prompt(RulesSequencer.PendingChoice choice) {
-        if (state.scheduled().paused() == null) return null;
+        if (state.scheduled().paused() == null || choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS) return null;
         StackObject asking = state.scheduled().paused().reason() == Scheduled.PauseReason.TRIGGER_TARGET ? state.scheduled().waiting().getFirst()
                 : state.stack().isEmpty() ? null : state.stack().getLast();
         UUID card = asking == null ? null : asking.cardInstanceId() != null ? asking.cardInstanceId() : asking.sourceCardInstanceId();
         if (card == null || state.cardInstances().get(card).zone() == Zone.HAND || state.cardInstances().get(card).zone() == Zone.LIBRARY) return null;
+        if (choice.kind() == RulesSequencer.ChoiceKind.CHOOSE_CARDS && asking.memory().numbers().containsKey("command_lands")) return "Choose the lands that are tapped to pay for the spell. If you choose too few, others are added.";
         return definition(card).name() + ": " + definition(card).oracleText();
     }
 

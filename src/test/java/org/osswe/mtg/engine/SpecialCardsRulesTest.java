@@ -532,8 +532,8 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals(2, tapped(state));
         assertTrue(state.cardInstances().get(sea).tapped() && state.cardInstances().get(island).tapped());
         assertEquals(List.of(bears), state.stack().stream().map(StackObject::cardInstanceId).toList());
-        // One more than needed is left alone, and what is missing is found.
-        assertEquals(2, tapped(answerWith(asked, lands.options())));
+        // No more than the spell needs, and what is missing is found.
+        assertEquals(2, lands.maximum());
         assertTrue(choose(asked, island).cardInstances().get(island).tapped());
         assertEquals(2, tapped(choose(asked, island)));
         assertEquals(2, tapped(choose(asked)));
