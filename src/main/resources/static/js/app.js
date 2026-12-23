@@ -418,6 +418,7 @@ function renderGame(view, events = [], previous = null) {
   $("lobby-status").textContent = "";
   window.painted?.table(view);
   if (previous?.gameId === view.gameId) window.sounds?.hear(events, view, previous);
+  window.gameLog?.heard(events, view, previous);
   if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
   window.feel?.arrived(view);
   window.feel?.asked(view);
@@ -1301,8 +1302,9 @@ async function initialize() {
   connect();
 }
 
-initialize().catch(error => {
+// The scripts after this one must be there first. Without waiting, a quick answer with the card catalog could come before them.
+addEventListener("DOMContentLoaded", () => initialize().catch(error => {
   console.error("OS SWE client initialization failed", error);
   showError(error.message);
   setStatus("Client initialization failed", "offline");
-});
+}));
