@@ -3,11 +3,13 @@ package org.osswe.mtg.network;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.draft.Cube;
 import org.osswe.mtg.draft.Draft;
 import org.osswe.mtg.draft.DraftTable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -139,6 +141,7 @@ class DraftLobbyTest {
         refused("ILLEGAL_ACTION", "cilla", "CHALLENGE", Map.of("player", "Bo"));
         refused("ILLEGAL_ACTION", "Bo", "CREATE_GAME", Map.of("deck", Map.of("Mountain", 60)));
         refused("ILLEGAL_ACTION", "cilla", "PICK", Map.of("card", "Black Lotus"));
+        assertFalse(table.get("strong").asBoolean());
         refused("INVALID_PAYLOAD", "cilla", "OPEN_DRAFT", Map.of("seats", 9, "withPower", true));
         refused("INVALID_PAYLOAD", "cilla", "OPEN_DRAFT", Map.of("seats", 8, "withPower", true, "bestOf", 2));
 
@@ -269,6 +272,9 @@ class DraftLobbyTest {
         accepted("anna", "PICK", Map.of("card", pack("anna").getFirst()));
         Map<String, List<String>> packs = new HashMap<>();
         for (String player : List.of("anna", "Bo", "cilla")) packs.put(player, pack(player));
+        // The former version did not know strong packs.
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replace("\"draftFormat\":2", "\"draftFormat\":1").replace("\"strong\":false,", "")
+                .getBytes(StandardCharsets.UTF_8));
         startServer();
         for (String player : List.of("anna", "Bo", "cilla")) assertEquals(packs.get(player), pack(player));
         assertEquals(1, drafts.get("anna").get("picking").get("picks").size());
@@ -296,6 +302,15 @@ class DraftLobbyTest {
         for (JsonNode match : playing(one).get("matches")) assertFalse(match.get("started").asBoolean() && !match.get("over").asBoolean());
         readyAll(one, other);
         assertEquals(2, saved.size());
+    }
+
+    @Test
+    void aTableCanHaveStrongPacks() {
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", true, "strong", true));
+        assertTrue(lobbies.get("Bo").get("drafts").get(0).get("strong").asBoolean());
+        accepted("anna", "START_DRAFT", null);
+        assertTrue(drafts.get("anna").get("strong").asBoolean());
+        assertTrue(Cube.STRONG.contains(pack("anna").getFirst()));
     }
 
     @Test

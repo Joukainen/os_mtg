@@ -31,7 +31,7 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
      * @param seats   how many can sit there
      * @param bestOf  1 or 3 games in each match
      */
-    record OpenDraft(UUID id, List<Player> players, int seats, boolean withPower, int bestOf) {}
+    record OpenDraft(UUID id, List<Player> players, int seats, boolean withPower, boolean strong, int bestOf) {}
 
     /**
      * @param bestOf 1 or 3 games

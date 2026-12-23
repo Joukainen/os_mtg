@@ -69,10 +69,11 @@ public class GameCommandDispatcher {
         }
     }
 
-    /** The payload of {@code OPEN_DRAFT}. {@code bestOf} is 1 if it is left out. */
-    record OpenDraftPayload(Integer seats, Boolean withPower, Integer bestOf) {
+    /** The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out. */
+    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf) {
         OpenDraftPayload {
             if (seats == null || withPower == null) throw new IllegalArgumentException("seats and withPower are required");
+            if (strong == null) strong = false;
             bestOf = checkedBestOf(bestOf);
         }
     }
@@ -189,7 +190,7 @@ public class GameCommandDispatcher {
                 }
                 case "OPEN_DRAFT" -> {
                     OpenDraftPayload draft = payload(command, OpenDraftPayload.class);
-                    lobby.openDraft(authenticatedPlayer, new DraftTable.Options(draft.seats(), draft.withPower(), draft.bestOf()));
+                    lobby.openDraft(authenticatedPlayer, new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf()));
                     yield Optional.empty();
                 }
                 case "JOIN_DRAFT" -> {

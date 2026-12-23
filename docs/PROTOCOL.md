@@ -53,7 +53,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 {"you": {"name": "anna", "affiliation": "WAK"}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "status": "FREE"}],
  "incoming": [{"name": "Bo", "affiliation": null, "bestOf": 3}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null}], "seats": 8, "withPower": true, "bestOf": 3}], "draft": null}
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
@@ -120,7 +120,7 @@ empty seats, but play no matches. A player sits at one table at a time.
 
 | `type` | `payload` | When |
 |---|---|---|
-| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "bestOf": 3}` | not in a game, a match or another draft |
+| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out | not in a game, a match or another draft |
 | `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
 | `START_DRAFT` | | only `host`, while the table is `OPEN` |
 | `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
@@ -131,7 +131,7 @@ empty seats, but play no matches. A player sits at one table at a time.
 `DRAFT` is sent to each player when something in it is different, and after `SYNC`. Its `revision` works like the one of `LOBBY`.
 
 ```json
-{"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "bestOf": 3,
+{"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "strong": false, "bestOf": 3,
  "players": [{"name": "anna", "affiliation": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000},
@@ -146,7 +146,9 @@ empty seats, but play no matches. A player sits at one table at a time.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
   "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}]}`. `two` is null for a
   player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
-- A pack of 15 has two rares first, then four uncommons, eight commons and a land that is not basic, all drawn at random from the cube,
+- With `strong`, a pack of 15 has four strong cards first, then three uncommons, seven commons and a land, which is a strong one as long as
+  there are any. The strong cards are in `cards/strong-cards.json`.
+- Otherwise, a pack of 15 has two rares first, then four uncommons, eight commons and a land that is not basic, all drawn at random from the cube,
   where there is one of each card. The rarities are those of the first set of each card, see `cards/rarities.json`. The order stays the same
   while the pack goes around.
 - When the time for a pick is up, the server picks. When the time for building is up, it completes the deck.

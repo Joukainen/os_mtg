@@ -86,14 +86,17 @@ public final class Draft {
     private final Deque<List<CardDefinition>> unopened = new ArrayDeque<>();
     private int round;
 
-    /** @param players in the order of the table, clockwise */
-    public Draft(List<Player> players, Cube cube, Settings settings, RandomGenerator random, InstantSource time) {
+    /**
+     * @param players in the order of the table, clockwise
+     * @param strong  whether the packs have more of the strongest cards
+     */
+    public Draft(List<Player> players, Cube cube, boolean strong, Settings settings, RandomGenerator random, InstantSource time) {
         if (players.size() < 2 || players.size() > MOST_SEATS) throw new IllegalArgumentException("A draft is for 2 to " + MOST_SEATS + " players");
         if (new HashSet<>(players.stream().map(Player::name).toList()).size() < players.size()) throw new IllegalArgumentException("A player can only have one seat");
         this.settings = settings;
         this.time = time;
         seats = players.stream().map(Seat::new).toList();
-        unopened.addAll(cube.packs(players.size() * settings.packs(), settings.packSize(), random));
+        unopened.addAll(cube.packs(players.size() * settings.packs(), settings.packSize(), strong, random));
         openPacks();
         goOn();
     }

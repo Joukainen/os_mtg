@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * @param building only while the decks are built
  * @param playing  during the rounds and afterwards
  */
-record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolean withPower, int bestOf, List<Seat> players,
+record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolean withPower, boolean strong, int bestOf, List<Seat> players,
                  Picking picking, Building building, Playing playing) {
     /**
      * @param robot     true for a robot, and for a player who has left
@@ -87,7 +87,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
                 playing = new Playing(table.round(), table.roundsToPlay(), table.left().plusMillis(999).toSeconds(), table.currentRound(), table.standings());
             }
         }
-        return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.bestOf(), seats, picking, building, playing);
+        return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing);
     }
 
     private static Seat seat(Entrant entrant, int packs, int picked, Function<String, Player> shown, Predicate<String> online) {

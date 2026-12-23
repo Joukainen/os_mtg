@@ -9,6 +9,7 @@ import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -33,7 +34,7 @@ final class Drafts {
     static final Duration AWAY = Duration.ofMinutes(1);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
-    private static final int FORMAT = 1;
+    private static final int FORMAT = 2;
 
     private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
 
@@ -60,6 +61,11 @@ final class Drafts {
     /** @param isPlayed whether two players have a match that is not over */
     void restore(byte[] json, Predicate<Match> isPlayed) {
         JsonNode read = SavedGame.JSON.readTree(json);
+        if (read instanceof ObjectNode old && old.get("draftFormat").asInt() == 1) {
+            // All packs were standard packs.
+            ((ObjectNode) old.get("table").get("options")).put("strong", false);
+            old.put("draftFormat", FORMAT);
+        }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
         DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), time);
         tables.put(table.id(), table);

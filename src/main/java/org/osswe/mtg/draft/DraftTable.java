@@ -37,9 +37,10 @@ public final class DraftTable {
     /**
      * @param seats     how many sit at the table. Robots take the seats that are empty when the draft starts; they do not play afterwards
      * @param withPower whether the nine power cards are in the cube
+     * @param strong    whether the packs have more of the strongest cards
      * @param bestOf    how many games each match can have: 1 or 3
      */
-    public record Options(int seats, boolean withPower, int bestOf) {
+    public record Options(int seats, boolean withPower, boolean strong, int bestOf) {
         public Options {
             if (seats < 2 || seats > Draft.MOST_SEATS) throw new IllegalArgumentException("A draft has 2 to " + Draft.MOST_SEATS + " seats");
         }
@@ -166,7 +167,7 @@ public final class DraftTable {
         int robots = options.seats() - seats.size();
         // A name with a space cannot be the name of a player. The robots are spread between the players.
         for (int robot = 1; robot <= robots; robot++) seats.add((robot * options.seats() - 1) / robots, new Draft.Player("Robot " + robot, true));
-        draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), settings, random, time);
+        draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), options.strong(), settings, random, time);
         phase = Phase.DRAFTING;
         revision++;
     }
