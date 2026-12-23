@@ -161,6 +161,13 @@ public record GameState(
     }
 
     /** Replaces what spells have set up for later. */
+    /** The same game with a later revision, for a state that is used again after something has been undone. */
+    public GameState withRevision(long newRevision) {
+        return new GameState(gameId, newRevision, turnNumber, activePlayerId, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
+                untilEndOfTurn, scheduled);
+    }
+
     public GameState withScheduled(Scheduled newScheduled) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
                 cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,

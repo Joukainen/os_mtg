@@ -9,7 +9,7 @@ import java.util.UUID;
 /**
  * The payload of {@code DECIDE}. Only the fields that belong to the action are used.
  *
- * @param cardId   the card or permanent to use
+ * @param cardId   the card or permanent to use. For {@code UNDO_MANA}, the only one to untap, or null for all of them
  * @param targetId the target of {@code CAST} or {@code USE_ABILITY}
  * @param x        the value of X for {@code CAST} and {@code USE_ABILITY}; not needed when the targets decide it
  * @param mana     for {@code ADD_MANA} the mana to add; for {@code CAST} an optional exact payment
@@ -29,6 +29,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
+        ADD_ALL_MANA, UNDO_MANA,
         CHOOSE, BLOCK, ASSIGN_DAMAGE
     }
 

@@ -43,6 +43,10 @@ final class GameRoom {
     private final AutoPass autoPass;
     private final Map<PlayerId, Automation> automation = new HashMap<>();
     private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
+    /** The step in which the player who has priority last chose to do something. Not saved: after a restart they are asked once more. */
+    private ActedIn actedIn;
+    /** Mana that can be taken back, or null. Not saved. */
+    private MadeMana madeMana;
     /** The clan or team of each player who has one. */
     private final Map<PlayerId, String> affiliations = new java.util.concurrent.ConcurrentHashMap<>();
     private final List<EngineEvent> firstDeal;
@@ -151,6 +155,8 @@ final class GameRoom {
                 case CHOOSE, BLOCK, ASSIGN_DAMAGE -> { }
                 default -> passingTurn.remove(actor);
             }
+            if (!NOT_ACTING.contains(decision.action())) actedIn = new ActedIn(actor, before.turnNumber(), before.step());
+            madeMana = madeMana(actor, decision, result);
             finish(before, List.of(), result);
             return;
         }
@@ -224,6 +230,39 @@ final class GameRoom {
         return state.priority().isOpen() ? sequencer.pass(state, player) : sequencer.choose(state, player, List.of());
     }
 
+    private record ActedIn(PlayerId player, int turn, GameStep step) { }
+
+    /** Making mana, or taking it back, is not yet doing something. */
+    private static final Set<PlayerDecision.Action> NOT_ACTING = EnumSet.of(PlayerDecision.Action.PASS, PlayerDecision.Action.PASS_TURN,
+            PlayerDecision.Action.PASS_TURN_NO_RESPONSES, PlayerDecision.Action.ADD_MANA, PlayerDecision.Action.ADD_ALL_MANA, PlayerDecision.Action.UNDO_MANA);
+
+    /**
+     * What a player has tapped for mana since they last did anything else.
+     *
+     * @param start the game before the first of it
+     * @param now   the game after the last of it. When the game has gone on, nothing can be taken back
+     */
+    private record MadeMana(PlayerId player, GameState start, List<AutoTap.Tap> taps, GameState now) { }
+
+    private List<AutoTap.Tap> undoable(PlayerId player) {
+        return madeMana != null && madeMana.now() == state && madeMana.player().equals(player) ? madeMana.taps() : List.of();
+    }
+
+    /** Called before the result becomes the state of the game. */
+    private MadeMana madeMana(PlayerId actor, PlayerDecision decision, EngineResult result) {
+        List<AutoTap.Tap> known = undoable(actor), taps = new ArrayList<>(known);
+        switch (decision.action()) {
+            case ADD_MANA -> taps.add(new AutoTap.Tap(decision.cardId(), decision.mana()));
+            case ADD_ALL_MANA -> taps.addAll(sequencer.allMana(state, actor));
+            case UNDO_MANA -> taps.removeIf(tap -> undone(decision, tap));
+            default -> { return null; }
+        }
+        if (taps.isEmpty() || decision.action() != PlayerDecision.Action.UNDO_MANA && !RulesSequencer.onlyMadeMana(state, result)) return null;
+        return new MadeMana(actor, known.isEmpty() ? state : madeMana.start(), List.copyOf(taps), result.state());
+    }
+
+    private static boolean undone(PlayerDecision decision, AutoTap.Tap tap) { return decision.cardId() == null || decision.cardId().equals(tap.cardId()); }
+
     /** Whether the server acts for the player the game waits for. Choices are never made for them, except not to attack. */
     private boolean shouldMoveOn() {
         PlayerId player = deciding();
@@ -236,7 +275,8 @@ final class GameRoom {
         }
         if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);
         Automation settings = automation.get(player);
-        return !settings.fullControl() && autoPass.passes(state, player, settings.stops(), settings.stopMode());
+        return !settings.fullControl() && autoPass.passes(state, player, settings.stops(), settings.stopMode(),
+                new ActedIn(player, state.turnNumber(), state.step()).equals(actedIn));
     }
 
     private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
@@ -244,7 +284,10 @@ final class GameRoom {
         state = result.state();
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
         int subgamesBefore = RulesSequencer.subgames(before);
-        if (subgamesBefore != RulesSequencer.subgames(state)) passingTurn.clear();
+        if (subgamesBefore != RulesSequencer.subgames(state)) {
+            passingTurn.clear();
+            actedIn = null;
+        }
         movingOn = shouldMoveOn();
         clock.waitFor(movingOn ? null : deciding());
         if (subgamesBefore == RulesSequencer.subgames(state) && before.turnNumber() < state.turnNumber()) clock.turnEnded(before.activePlayerId());
@@ -279,6 +322,16 @@ final class GameRoom {
                     sequencer.manaAbilities(state, decision.cardId()).stream()
                             .filter(ability -> ability.mana().equals(decision.mana())).findFirst()
                             .orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana")));
+            case ADD_ALL_MANA -> {
+                List<AutoTap.Tap> all = sequencer.allMana(state, actor);
+                if (all.isEmpty()) throw new GameRuleViolation("There is nothing to tap for mana");
+                yield sequencer.tapForMana(state, actor, all);
+            }
+            case UNDO_MANA -> {
+                List<AutoTap.Tap> made = undoable(actor), kept = made.stream().filter(tap -> !undone(decision, tap)).toList();
+                if (kept.size() == made.size()) throw new GameRuleViolation("This mana cannot be taken back");
+                yield sequencer.undoMana(state, actor, madeMana.start(), kept);
+            }
             case USE_ABILITY -> {
                 List<UUID> targets = targets(decision);
                 int x = decision.x() != null ? decision.x() : decision.ability() == null || !state.cardInstances().containsKey(decision.cardId()) ? 0
@@ -378,7 +431,8 @@ final class GameRoom {
         }
         if (state.priority().isOpen()) {
             return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(),
-                    choices.attackersNext(state, viewer), choices.triggersNext(state, viewer));
+                    choices.attackersNext(state, viewer), choices.triggersNext(state, viewer),
+                    sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoable(viewer).stream().map(AutoTap.Tap::cardId).toList());
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),
@@ -388,7 +442,7 @@ final class GameRoom {
                 choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of(),
                 choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state)
                         : choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.mustBlock(state) : List.of(),
-                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of(), List.of(), List.of());
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     /** Cards in a library, or in the opponent's hand, are only shown to the player who may choose among them. */

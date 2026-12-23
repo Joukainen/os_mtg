@@ -12,7 +12,7 @@ class AutoPassTest extends CardRulesTest {
     private boolean isAsked(GameState state, PlayerId player) { return isAsked(state, player, StopMode.EVERY_PHASE); }
 
     private boolean isAsked(GameState state, PlayerId player, StopMode mode) {
-        return !new AutoPass(new LegalChoices(sequencer)).passes(state, player, PlayerStopPreferences.none(), mode);
+        return !new AutoPass(new LegalChoices(sequencer)).passes(state, player, PlayerStopPreferences.none(), mode, false);
     }
 
     private GameState nothingToPlay(GameStep step) { return pools(passUntil(main(), step), ManaPool.empty(), null); }
@@ -126,6 +126,18 @@ class AutoPassTest extends CardRulesTest {
         for (StopMode mode : StopMode.values()) {
             assertTrue(isAsked(state, t.one, mode));
             assertFalse(isAsked(state, t.two, mode));
+        }
+    }
+
+    @Test
+    void onceYouHaveActedInYourFirstMainPhaseYouAreAskedOnlyIfYouCanDoMore() {
+        AutoPass autoPass = new AutoPass(new LegalChoices(sequencer));
+        GameState nothing = nothingToPlay(GameStep.PRECOMBAT_MAIN);
+        everyoneHasABolt();
+        GameState more = nothingToPlay(GameStep.PRECOMBAT_MAIN);
+        for (StopMode mode : StopMode.values()) {
+            assertTrue(autoPass.passes(nothing, t.one, PlayerStopPreferences.none(), mode, true));
+            assertFalse(autoPass.passes(more, t.one, PlayerStopPreferences.none(), mode, true));
         }
     }
 

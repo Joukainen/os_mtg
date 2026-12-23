@@ -30,6 +30,62 @@ class AutoTapTest extends CardRulesTest {
                 .filter(action -> action.cardId().equals(card) && (action.kind() == LegalChoices.ActionKind.CAST || action.kind() == LegalChoices.ActionKind.USE_ABILITY)).findFirst();
     }
 
+    private Set<UUID> tappedCards(GameState state) {
+        return state.cardInstances().values().stream().filter(CardInstance::tapped).map(CardInstance::instanceId).collect(Collectors.toSet());
+    }
+
+    @Test
+    void allManaTapsWhatHasNoOtherPrice() {
+        UUID mountain = mine("Mountain"), ring = mine("Sol Ring"), vault = mine("Mana Vault"), elves = mine("Llanowar Elves");
+        mine("City of Brass");
+        mine("Black Lotus");
+        theirs("Mountain");
+        GameState state = dry();
+        List<Tap> all = sequencer.allMana(state, t.one);
+        EngineResult made = sequencer.tapForMana(state, t.one, all);
+        assertEquals(Set.of(mountain, ring, vault, elves), tappedCards(made.state()));
+        assertEquals(ManaPool.of("RGCCCCC"), made.state().players().get(t.one).manaPool());
+        assertTrue(RulesSequencer.onlyMadeMana(state, made));
+        assertEquals(List.of(), sequencer.allMana(state, t.two));
+    }
+
+    @Test
+    void allManaMakesTheColorsTheHandAsksFor() {
+        mine("Badlands");
+        mine("Badlands");
+        mine("Swamp");
+        hand(t.one, "Hypnotic Specter");
+        hand(t.one, "Lightning Bolt");
+        GameState state = dry();
+        assertEquals(ManaPool.of("BBR"), sequencer.tapForMana(state, t.one, sequencer.allMana(state, t.one)).state().players().get(t.one).manaPool());
+    }
+
+    @Test
+    void manaIsTakenBackOneAtATimeOrAllTogether() {
+        UUID mountain = mine("Mountain"), ring = mine("Sol Ring");
+        GameState state = dry();
+        List<Tap> all = sequencer.allMana(state, t.one);
+        GameState made = sequencer.tapForMana(state, t.one, all).state();
+        GameState one = sequencer.undoMana(made, t.one, state, all.stream().filter(tap -> tap.cardId().equals(mountain)).toList()).state();
+        assertEquals(Set.of(mountain), tappedCards(one));
+        assertEquals(ManaPool.of("R"), one.players().get(t.one).manaPool());
+        assertTrue(one.revision() > made.revision());
+        GameState none = sequencer.undoMana(one, t.one, state, List.of()).state();
+        assertEquals(Set.of(), tappedCards(none));
+        assertEquals(0, none.players().get(t.one).manaPool().total());
+        assertTrue(none.revision() > one.revision());
+        assertFalse(none.cardInstances().get(ring).tapped());
+    }
+
+    @Test
+    void manaThatHadAPriceCannotBeTakenBack() {
+        for (String name : List.of("City of Brass", "Black Lotus")) {
+            UUID card = mine(name);
+            GameState state = dry();
+            assertFalse(RulesSequencer.onlyMadeMana(state, sequencer.tapForMana(state, t.one, List.of(new Tap(card, sequencer.manaAbilities(state, card).getFirst().mana())))), name);
+        }
+    }
+
     @Test
     void whatHasTheFewestOptionsIsTappedFirst() {
         UUID city = mine("City of Brass"), badlands = mine("Badlands"), mountain = mine("Mountain"), bolt = hand(t.one, "Lightning Bolt");

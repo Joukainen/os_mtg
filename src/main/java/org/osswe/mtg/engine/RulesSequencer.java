@@ -236,6 +236,43 @@ public final class RulesSequencer {
         return afterAction(spells.activateManaAbility(state, project(state), actor, permanentId, ability), actor);
     }
 
+    /** Everything the player with priority can tap for mana without anything else happening. Empty for anyone else. */
+    public List<AutoTap.Tap> allMana(GameState state, PlayerId actor) {
+        return state.status() != GameStatus.ACTIVE || state.priority().playerWithPriority().filter(actor::equals).isEmpty() ? List.of()
+                : new AutoTap(spells, this::project, state, project(state), actor).everything();
+    }
+
+    /** Uses these mana abilities one after the other. */
+    public EngineResult tapForMana(GameState given, PlayerId actor, List<AutoTap.Tap> taps) {
+        GameState state = given;
+        List<EngineEvent> events = new ArrayList<>();
+        for (AutoTap.Tap tap : taps) {
+            ManaAbility ability = manaAbilities(state, tap.cardId()).stream().filter(one -> one.mana().equals(tap.mana()))
+                    .min(Comparator.comparing(ManaAbility::sacrifice)).orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana"));
+            EngineResult made = activateManaAbility(state, actor, tap.cardId(), ability);
+            events.addAll(made.events());
+            state = made.state();
+        }
+        return new EngineResult(state, events);
+    }
+
+    /** Whether nothing has happened except that untapped permanents were tapped for mana. Only then can it be undone. */
+    public static boolean onlyMadeMana(GameState before, EngineResult result) {
+        return result.events().stream().allMatch(event -> event.type() == EngineEvent.EventType.MANA_ADDED) && result.state().stack().equals(before.stack())
+                && result.state().scheduled().waiting().equals(before.scheduled().waiting()) && before.players().values().stream()
+                .allMatch(player -> result.state().players().get(player.id()).battlefield().equals(player.battlefield()));
+    }
+
+    /**
+     * Takes back mana that has not been spent. It is a convenience and not a rule, and nothing but the mana may have happened since.
+     *
+     * @param start the game before the mana was made
+     * @param kept  the mana that is still made
+     */
+    public EngineResult undoMana(GameState state, PlayerId actor, GameState start, List<AutoTap.Tap> kept) {
+        return new EngineResult(tapForMana(start, actor, kept).state().withRevision(state.revision() + 1), List.of());
+    }
+
     public EngineResult castSpell(GameState given, PlayerId actor, SpellEngine.CastRequest request) {
         GameState state = looked(given);
         EngineResult cast = spells.cast(state, project(state), actor, request);
