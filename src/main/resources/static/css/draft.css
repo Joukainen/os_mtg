@@ -57,8 +57,9 @@
 }
 /* Drafted cards in a column for each cost, creatures above the other spells, and the lands with the colors they must pay for. */
 :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve {
-  display: grid; align-content: stretch; gap: 0 7px; overflow: hidden; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(92px, 1.3fr);
-  grid-template-rows: auto auto minmax(0, var(--creature-height, 1fr)) auto minmax(0, var(--other-height, 1fr));
+  display: grid; align-content: stretch; gap: 0 7px; overflow: hidden auto; scrollbar-width: thin; scrollbar-gutter: stable; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(92px, 1.3fr);
+  /* A row has room for its longest column with 17 pixels of each card, and the whole of the last one. If there is not enough height for that, the pane scrolls. */
+  grid-template-rows: auto auto minmax(calc(var(--creature-strips, 0) * 17px + var(--card, 0px) + 8px), var(--creature-height, 1fr)) auto minmax(calc(var(--other-strips, 0) * 17px + var(--card, 0px) + 8px), var(--other-height, 1fr));
 
   & h4 { margin: 0; padding: 5px 0 6px; color: var(--bone); font: 600 14px var(--storybook); }
   & .cost { grid-row: 1; padding-bottom: 2px; border-bottom: 2px solid #efe4cb40; color: #c9bda3; font-size: 13px; text-align: center; }
@@ -78,10 +79,25 @@
   & .mana-cost i { min-width: 14px; height: 14px; font-size: 10px; }
 }
 .curve-side { grid-area: 1 / 7 / -1 / auto; display: flex; flex-direction: column; min-height: 0; padding-left: 8px; border-left: 2px solid #efe4cb26; }
-.curve-side .stack { flex: 1; }
+.curve-side > * { flex: none; }
+/* The last land can be cut off at the bottom, since its name tells what it is. */
+@media (min-width: 761px) {
+  :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack.lands {
+    flex: 1 1 0; min-height: calc(var(--land-strips, 0) * 17px + 54px); overflow: clip;
+    & > :last-child { flex: 0 1 auto; min-height: 48px; }
+  }
+}
+/* In a low window the lands of a deck are only names, in two columns, so that they can be reached without scrolling. */
+@media (min-width: 761px) and (max-height: 800px) {
+  .sideboarding.limited .sideboard-cards.curve .curve-side .stack.lands {
+    flex: none; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 5px;
+    & > :is(*, :last-child) { min-height: 0; height: 25px; overflow: clip; border-radius: 3px; }
+    & .copies { min-width: 20px; padding: 0 5px; }
+  }
+}
 /* The colors are those of the mana signs, always in the same order. The gaps are the color of what lies behind. */
 .color-share {
-  & svg { display: block; width: 100%; max-width: 150px; margin: 0 auto 6px; }
+  & svg { display: block; width: 100%; max-width: min(150px, 16dvh); margin: 0 auto 6px; }
   & :is(path, circle) { stroke: #1b1411; stroke-width: 2; }
   & text { fill: #17110e; font-family: var(--plain-text); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   & .mana-W { fill: #f6eecb; } & .mana-U { fill: #a9d3ef; } & .mana-B { fill: #a99fb0; } & .mana-R { fill: #ef9d7e; } & .mana-G { fill: #9ccb95; }
@@ -92,14 +108,19 @@
   & :is(th, td) { padding: 2px 0 2px 5px; text-align: right; font-weight: 400; }
   & :is(th, td):first-child { padding-left: 0; text-align: left; }
   & tr:first-child th { color: #c9bda3; font-size: 11px; }
-  & td:nth-child(3) { padding-left: 12px; font-size: 15px; font-weight: 700; }
-  & :is(td:nth-child(n + 4), td:nth-child(2), .without) { color: #d9ceb6; }
+  & :is(td:nth-child(2), td:nth-child(5)) { font-size: 15px; font-weight: 700; }
+  & :is(td:nth-child(3), td:nth-child(4), td:nth-child(6), .without) { color: #d9ceb6; }
   & i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #cfc6b4; color: #17110e; font: 700 11px/1 var(--plain-text); }
   & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
-  & .missing td:nth-child(3) { color: #ff9d83; }
+  & .missing td:nth-child(5) { color: #ff9d83; }
 }
 .draft-picks .mana-base { display: none; }
-@media (min-width: 761px) { .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(152px, 1.3fr); } }
+@media (min-width: 761px) { .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(190px, 1.3fr); } }
+/* Without room for all of it, the share goes first. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(162px, 1.3fr); }
+  .mana-base :is(th, td):nth-child(6) { display: none; }
+}
 .draft-rounds {
   grid-row: 3 / 5; display: flex; flex-wrap: wrap; align-items: start; align-content: start; justify-content: center; gap: 30px 70px; padding-top: 24px; overflow-y: auto;
   & table { border-collapse: collapse; font-size: 16px; }
@@ -113,7 +134,7 @@
 }
 /* What the server refuses, and a lost connection, must be seen above the draft. */
 .app-shell:has(#draft:not([hidden]), #sideboarding:not([hidden])) :is(.notice, .connection-banner:not([data-state="online"])) { position: fixed; top: 10px; left: 50%; translate: -50% 0; z-index: 20; margin: 0; max-width: min(90vw, 520px); }
-@media (min-width: 761px) { .sideboarding.limited { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+@media (min-width: 761px) { .sideboarding.limited { grid-template-columns: minmax(0, var(--deck-share, 1.45fr)) minmax(0, 1fr); } }
 .sideboard-tile.endless .copies { background: var(--brass); }
 
 .open-drafts {

@@ -1,6 +1,6 @@
 /* Changing the deck between two games of a match. It lies over the table, which can be looked at again. */
 .sideboarding {
-  position: fixed; inset: 0; z-index: 8; display: grid; grid-template: "head head" auto "main side" minmax(0, 1fr) "foot foot" auto / minmax(0, 1.75fr) minmax(0, 1fr);
+  position: fixed; inset: 0; z-index: 8; display: grid; grid-template: "head head" auto "main side" minmax(0, 1fr) "foot foot" auto / minmax(0, var(--deck-share, 1.75fr)) minmax(0, 1fr);
   gap: 0 18px; padding: 14px 20px; background: #17110efa; color: var(--bone); user-select: none;
 
   & header { grid-area: head; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; padding-bottom: 8px; }
@@ -22,6 +22,13 @@
   &[data-pile="sideboard"] { grid-area: side; }
   &.over { outline-color: var(--brass); background: #c99b4526; }
 }
+/* It lies in the gap between the piles. */
+.pile-divider {
+  grid-area: main; justify-self: end; position: relative; width: 18px; margin-right: -18px; cursor: col-resize; touch-action: none;
+  &::after { content: ""; position: absolute; inset: calc(50% - 28px) 7px auto; height: 56px; border-radius: 2px; background: #efe4cb40; transition: background-color .12s; }
+  &:is(:hover, .held, :focus-visible)::after { background: var(--brass); }
+}
+@media (max-width: 760px) { .pile-divider { display: none; } }
 .sideboard-cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); align-content: start; gap: 16px 14px; padding: 4px 6px 10px 2px; }
 .sideboard-tile {
   position: relative; padding: 0; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: grab; touch-action: pan-y;

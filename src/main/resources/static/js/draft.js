@@ -196,7 +196,7 @@ window.draft = (() => {
     if (motionOff()) return;
     movingUntil = performance.now() + 170;
     const end = $("draft-picks").querySelector(`[data-name="${CSS.escape(name)}"]`), ghost = tile.firstChild.cloneNode(true);
-    end.scrollIntoView({ block: "nearest", inline: "nearest" });
+    window.match.bringIntoView(end);
     const to = end.getBoundingClientRect();
     ghost.classList.add("draft-ghost");
     ghost.style.cssText += `left: ${box.left}px; top: ${box.top}px; width: ${tile.offsetWidth}px;`;

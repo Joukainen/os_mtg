@@ -186,6 +186,17 @@ window.match = (() => {
   const costNames = ["0–1", "2", "3", "4", "5", "6+"];
   const element = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 
+  /** A card is as high as its column is wide. The rows need to know, so that a full deck makes the pane scroll instead of hiding cards. */
+  const columnSize = new ResizeObserver(entries => entries.forEach(({ target }) => {
+    const wide = target.querySelector(".cost")?.offsetWidth;
+    if (wide) target.style.setProperty("--card", `${wide}px`);
+  }));
+
+  /** Only where the piles are long lists. Where the deck lies as columns, every card can be seen, and the top must stay where it is. */
+  function bringIntoView(tile) {
+    if (!tile.closest(".curve") || matchMedia("(max-width: 760px)").matches) tile.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
   /** @param copies how many there are of each card, by name */
   function layCurve(root, copies, pile) {
     const names = inOrder(Object.keys(copies)), typeOf = name => state.catalog.get(name)?.typeLine || "";
@@ -199,6 +210,7 @@ window.match = (() => {
       })];
       root.replaceChildren(...costNames.map(cost => element("span", "cost", cost)), ...row("creature"), ...row("other"), side);
       root.classList.add("curve");
+      columnSize.observe(root);
     }
     const former = tilesIn(root), kinds = { creature: costNames.map(() => []), other: costNames.map(() => []), land: [[]] };
     for (const name of names) {
@@ -213,9 +225,11 @@ window.match = (() => {
     root.classList.toggle("empty", !names.length);
     // The row with the tallest pile gets the most room.
     for (const kind of ["creature", "other"]) {
+      root.style.setProperty(`--${kind}-strips`, Math.max(0, ...kinds[kind].map(column => column.length - 1)));
       root.style.setProperty(`--${kind}-height`, `${3 + Math.max(...kinds[kind].map(column => column.length))}fr`);
       root.querySelectorAll(`.stack.${kind}`).forEach((stack, index) => placeTiles(stack, kinds[kind][index].map(name => tileFor(former, name, copies[name], pile))));
     }
+    root.style.setProperty("--land-strips", Math.max(0, kinds.land[0].length - 1));
     placeTiles(root.querySelector(".stack.lands"), kinds.land[0].map(name => tileFor(former, name, copies[name], pile)));
     drawShare(root.querySelector(".color-share"), copies);
     if (pile === "main") drawManaBase(root.querySelector(".mana-base"), copies);
@@ -247,9 +261,9 @@ window.match = (() => {
     return needed.length ? needed : made.length > 1 ? made.filter(color => color !== "C") : made;
   }
 
-  /** For each color: its share of the costs, the lands that make it with their share, and the other cards that make it. */
+  /** For each color: how many mana symbols the costs have, the lands and the other cards that make it, and all these sources together with their share. */
   function drawManaBase(root, copies) {
-    const symbols = symbolsIn(copies), all = Object.values(symbols).reduce((sum, number) => sum + number, 0), signs = [...Object.keys(colors), "C"];
+    const symbols = symbolsIn(copies), signs = [...Object.keys(colors), "C"];
     const lands = Object.fromEntries(signs.map(sign => [sign, []])), others = Object.fromEntries(signs.map(sign => [sign, []])), without = [];
     for (const [name, number] of Object.entries(copies)) {
       const land = /\bLand\b/.test(state.catalog.get(name)?.typeLine || ""), made = usefulMana(name, symbols);
@@ -257,24 +271,24 @@ window.match = (() => {
       if (land && !made.length) without.push([name, number]);
     }
     const total = list => list.reduce((sum, [, number]) => sum + number, 0), names = list => list.map(([name, number]) => `${number} ${name}`).join(", ");
-    const made = Object.fromEntries(Object.keys(colors).map(color => [color, total(lands[color])])), allMade = Object.values(made).reduce((sum, number) => sum + number, 0);
-    const costShare = all ? percentages(symbols, all) : {}, landShare = allMade ? percentages(made, allMade) : {};
-    const rows = signs.filter(sign => symbols[sign] || lands[sign].length || sign !== "C" && others[sign].length), withOthers = rows.some(sign => others[sign].length);
+    const sources = Object.fromEntries(Object.keys(colors).map(color => [color, total(lands[color]) + total(others[color])]));
+    const all = Object.values(sources).reduce((sum, number) => sum + number, 0), share = all ? percentages(sources, all) : {};
+    const rows = signs.filter(sign => symbols[sign] || lands[sign].length || others[sign].length);
     root.hidden = !rows.length && !without.length;
     const cell = (tag, text, title = "") => Object.assign(document.createElement(tag), { textContent: text, title });
     const row = (...cells) => { const line = document.createElement("tr"); line.append(...cells); return line; };
-    const heading = row(cell("th", ""), cell("th", "Costs", "How the colored mana symbols in the costs are divided"),
-      Object.assign(cell("th", "Lands", "How many lands make each color. One that makes two colors counts for both"), { colSpan: 2 }));
-    if (withOthers) heading.append(cell("th", "Other", "Other cards that make mana when they are tapped"));
+    const heading = row(cell("th", ""), cell("th", "Costs", "How many mana symbols of each color the costs have. The pie shows them in percent"),
+      cell("th", "Lands", "How many lands make each color. One that makes two colors counts for both"),
+      cell("th", "Other", "Other cards that make mana when they are tapped"), cell("th", "Sum", "All sources of each color"), cell("th", "%", "How the sources are divided, to compare with the pie"));
     const lines = rows.map(sign => {
-      const head = document.createElement("th"), number = total(lands[sign]), color = sign !== "C";
+      const head = document.createElement("th"), color = sign !== "C", sum = total(lands[sign]) + total(others[sign]);
       head.append(Object.assign(document.createElement("i"), { textContent: sign, className: color ? `mana-${sign}` : "", title: colors[sign] || "Only colorless mana" }));
-      const line = row(head, cell("td", color ? `${costShare[sign] || 0}%` : ""), cell("td", number, names(lands[sign])), cell("td", color ? `${landShare[sign] || 0}%` : ""));
-      if (withOthers) line.append(cell("td", total(others[sign]) || "", names(others[sign])));
-      line.classList.toggle("missing", Boolean(symbols[sign]) && !number);
+      const line = row(head, cell("td", color ? symbols[sign] : ""), cell("td", total(lands[sign]) || "–", names(lands[sign])), cell("td", total(others[sign]) || "–", names(others[sign])),
+        cell("td", sum), cell("td", color ? `${share[sign] || 0}%` : ""));
+      line.classList.toggle("missing", Boolean(symbols[sign]) && !sum);
       return line;
     });
-    if (without.length) lines.push(row(Object.assign(cell("td", `${total(without)} without mana`, names(without)), { colSpan: withOthers ? 5 : 4, className: "without" })));
+    if (without.length) lines.push(row(Object.assign(cell("td", `${total(without)} land${total(without) > 1 ? "s" : ""} without mana`, names(without)), { colSpan: 6, className: "without" })));
     root.replaceChildren(heading, ...lines);
   }
 
@@ -353,7 +367,7 @@ window.match = (() => {
     cards[to][name] = (cards[to][name] || 0) + 1;
     edited();
     const landed = $(to === "main" ? "sideboard-main" : "sideboard-side").querySelector(`[data-name="${CSS.escape(name)}"]`);
-    landed?.scrollIntoView({ block: "nearest" });
+    if (landed) bringIntoView(landed);
     if (!landed || !start || motionOff()) return;
     const end = landed.getBoundingClientRect(), zoom = $("sideboarding").currentCSSZoom || 1, ghost = drawnCard(cardOf(name));
     ghost.classList.add("sideboard-ghost");
@@ -365,7 +379,34 @@ window.match = (() => {
 
   function pileAt(event) { return document.elementFromPoint(event.clientX, event.clientY)?.closest(".sideboard-pile")?.dataset.pile; }
 
+  /* ---- The line between the two piles, which can be dragged ---- */
+
+  const DECK_SHARE = "deck-share";
+  /** @param share how much of the width the deck has, from 0 to 1; null for the usual width */
+  function shareWidth(share) {
+    const panel = $("sideboarding"), divider = $("sideboard-divider"), kept = share && Math.min(.8, Math.max(.35, share));
+    if (kept) panel.style.setProperty("--deck-share", `${(kept / (1 - kept)).toFixed(3)}fr`); else panel.style.removeProperty("--deck-share");
+    if (kept) divider.setAttribute("aria-valuenow", Math.round(kept * 100)); else divider.removeAttribute("aria-valuenow");
+    try { if (kept) localStorage.setItem(DECK_SHARE, kept.toFixed(3)); else localStorage.removeItem(DECK_SHARE); } catch { /* It is remembered until the page is closed. */ }
+  }
+
+  function initializeDivider() {
+    const divider = $("sideboard-divider"), deck = $("sideboard-main").parentElement, side = $("sideboard-side").parentElement;
+    const shareAt = x => { const left = deck.getBoundingClientRect().left, right = side.getBoundingClientRect().right; return (x - left) / (right - left); };
+    const now = () => shareAt(deck.getBoundingClientRect().right);
+    try { shareWidth(Number(localStorage.getItem(DECK_SHARE)) || null); } catch { }
+    divider.addEventListener("pointerdown", event => { if (!event.button) { event.preventDefault(); divider.setPointerCapture(event.pointerId); divider.classList.add("held"); } });
+    divider.addEventListener("pointermove", event => { if (divider.classList.contains("held")) shareWidth(shareAt(event.clientX)); });
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) divider.addEventListener(end, () => divider.classList.remove("held"));
+    divider.addEventListener("dblclick", () => shareWidth(null));
+    divider.addEventListener("keydown", event => {
+      const step = { ArrowLeft: -.03, ArrowRight: .03 }[event.key];
+      if (step) { event.preventDefault(); shareWidth(now() + step); }
+    });
+  }
+
   function initialize() {
+    initializeDivider();
     const panel = $("sideboarding");
     panel.addEventListener("pointerdown", event => {
       const tile = event.target.closest(".sideboard-tile");
@@ -457,7 +498,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, layCurve,
+    cardOf, costOf, layCurve, bringIntoView,
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */
