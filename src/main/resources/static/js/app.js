@@ -386,6 +386,7 @@ function renderGame(view, events = [], previous = null) {
   if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
   renderDecision(view.decision, view);
   renderAutoPass(!view.automation.fullControl);
+  renderStopMode(view);
   setClock(view.clock);
   $("new-game-button").hidden = view.phase !== "FINISHED";
   $("concede-button").hidden = view.phase === "FINISHED";
@@ -430,7 +431,22 @@ function renderAutoPass(enabled) {
   const button = $("auto-pass-button");
   button.setAttribute("aria-pressed", String(enabled));
   button.textContent = enabled ? "Auto-pass: ON" : "Auto-pass: OFF";
-  button.title = enabled ? "The game stops in every step where you can do something. Click to stop in all steps." : "The game stops in every step and for every spell. Click to skip the steps where you can do nothing.";
+  button.title = enabled ? "The game passes for you where you can do nothing. Click to stop every time you have priority." : "The game stops in every step and for every spell. Click to skip the steps where you can do nothing.";
+}
+
+/** The mode is the player's own choice, and the server forgets it after each game. So it is sent once in every new game. */
+function renderStopMode(view) {
+  const { stopMode, fullControl } = view.automation, button = $("stop-mode-button");
+  button.textContent = stopMode === "ARENA_STYLE" ? "Stops: Arena style" : "Stops: Every phase";
+  button.title = stopMode === "ARENA_STYLE" ? "You are asked in your main phases, around attacks, and in your opponent's end step, when you can do something. Click to be asked in every phase."
+    : "You are asked in every phase where you can do something, which is good for learning when to use instants. Click for fewer stops, as in MTG Arena.";
+  button.disabled = fullControl || view.phase === "FINISHED";
+  if (state.stopModeSentFor === view.gameId || view.phase === "FINISHED") return;
+  state.stopModeSentFor = view.gameId;
+  try { state.stopMode ??= localStorage.getItem("stop-mode"); } catch { /* Then the mode the server starts with is used. */ }
+  if (["ARENA_STYLE", "EVERY_PHASE"].includes(state.stopMode) && state.stopMode !== stopMode) {
+    send("SET_AUTOMATION", { gameId: view.gameId, payload: { ...view.automation, stopMode: state.stopMode } });
+  }
 }
 
 function renderPlayer(player, prefix) {
@@ -556,7 +572,7 @@ function renderDecision(decision, view) {
     // In a low window the hand is below the table, and it is what the choice is about.
     document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
-    if (decision.attackers?.length) addActionButton(root, attackButtonName(), () => decide({ action: "PASS" }));
+    if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
     for (const action of decision.actions || []) renderLegalAction(root, action);
   } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
@@ -580,9 +596,6 @@ function nextStepName(view) {
     DECLARE_BLOCKERS: "damage", COMBAT_DAMAGE: "end of combat", END_COMBAT: "second main phase", POSTCOMBAT_MAIN: "end of turn" })[view.step]
     || (yours ? "opponent's turn" : "your turn");
 }
-
-/** From the main phase the game may stop once more, at the beginning of combat, before the attack. */
-function attackButtonName() { return state.view.step === "BEGIN_COMBAT" ? "Go to attack" : "Go to combat"; }
 
 /** A double click on your creature attacks with it. A land that can become a creature, such as Mishra's Factory, becomes one first. */
 function attackWithCard(card) {
@@ -627,8 +640,8 @@ function continueAttack(decision, view) {
 /** Passing in the main phase leads to the attack, and passing the turn skips it. */
 function namePassButtons(canAttack) {
   const view = state.view;
-  $("end-button").textContent = canAttack ? attackButtonName() : "Pass priority";
-  $("pass-button").textContent = canAttack ? attackButtonName() : !view?.decision ? "Next" : `Next: ${nextStepName(view)}`;
+  $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
+  $("pass-button").textContent = canAttack ? "Go to attack" : !view?.decision ? "Next" : `Next: ${nextStepName(view)}`;
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
@@ -1161,8 +1174,15 @@ async function initialize() {
   $("new-game-button").addEventListener("click", resetForNewGame);
   $("auto-pass-button").addEventListener("click", () => {
     if (!state.view) return;
-    const { stops, fullControl } = state.view.automation;
-    send("SET_AUTOMATION", { gameId: state.gameId, payload: { stops, fullControl: !fullControl } });
+    const { automation } = state.view;
+    send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...automation, fullControl: !automation.fullControl } });
+  });
+  $("stop-mode-button").addEventListener("click", () => {
+    if (!state.view) return;
+    const stopMode = state.view.automation.stopMode === "ARENA_STYLE" ? "EVERY_PHASE" : "ARENA_STYLE";
+    state.stopMode = stopMode;
+    try { localStorage.setItem("stop-mode", stopMode); } catch { /* It is remembered until the page is closed. */ }
+    send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...state.view.automation, stopMode } });
   });
   $("concede-button").addEventListener("click", async () => {
     const gameId = state.gameId;
