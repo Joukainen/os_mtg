@@ -8,11 +8,13 @@
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/painted.css">
   <link rel="stylesheet" href="/css/feel.css">
+  <link rel="stylesheet" href="/css/sideboard.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/painted.js" defer></script>
   <script src="/js/feel.js" defer></script>
+  <script src="/js/sideboard.js" defer></script>
   <script src="/js/sound.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
@@ -40,6 +42,10 @@
         <h1>Start a game</h1>
         <p>Challenge a player who is online, or paste a deck list and create a game or join using the other player's code.</p>
       </div>
+      <fieldset class="length-choice" id="length-choice">
+        <label><input type="radio" name="best-of" value="1" checked> One game</label>
+        <label><input type="radio" name="best-of" value="3"> Best of three, with sideboards</label>
+      </fieldset>
       <section class="players-online" id="players-online" aria-label="Players online">
         <div class="panel-heading">PLAYERS ONLINE</div>
         <ul id="player-list"></ul>
@@ -61,7 +67,7 @@
         <label for="deck-list">Deck list · one card per line, such as 4 Lightning Bolt</label>
         <textarea id="deck-list" spellcheck="false" rows="14"></textarea>
         <small id="deck-status" role="status"></small>
-        <small>At least 60 cards. Write the sideboard after a line with "Sideboard". It is saved, but not used in games yet.</small>
+        <small>At least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
       </div>
       <div class="match-panel" id="match-panel" hidden>
         <strong id="match-title"></strong>
@@ -102,6 +108,18 @@
       </section>
       <section class="hand-dock"><div class="dock-heading"><div><span class="eyebrow">YOUR PRIVATE ZONE</span><h2>Hand</h2></div><span class="muted">Select a card to inspect</span></div><div class="hand-row" id="hand"></div></section>
       <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="auto-pass-button" aria-pressed="true">Auto-pass: ON</button><button class="decision-button secondary" id="stop-mode-button">Stops: Arena style</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
+      <section class="sideboarding" id="sideboarding" aria-labelledby="sideboard-title" hidden>
+        <header><h2 id="sideboard-title"></h2><p id="sideboard-score"></p><p>Click a card to move one copy, or drag it.</p><span id="sideboard-time"></span></header>
+        <section class="sideboard-pile" data-pile="main"><h3 id="sideboard-main-count"></h3><div class="sideboard-cards" id="sideboard-main"></div></section>
+        <section class="sideboard-pile" data-pile="sideboard"><h3 id="sideboard-side-count"></h3><div class="sideboard-cards" id="sideboard-side"></div></section>
+        <footer>
+          <fieldset id="sideboard-begin"><span>You lost, so you choose:</span><label><input type="radio" name="begin" value="me"> I play first</label><label><input type="radio" name="begin" value="them"> I draw first</label></fieldset>
+          <span id="sideboard-problem" role="status"></span>
+          <button type="button" class="decision-button" id="sideboard-ready"></button>
+          <button type="button" class="decision-button secondary" id="sideboard-table">See the table</button>
+          <button type="button" class="decision-button secondary" id="sideboard-leave">Give up the match</button>
+        </footer>
+      </section>
       <footer class="bottom-bar"><div class="event-line" id="event-line">Waiting for game events</div><button class="end-button" id="end-button" disabled>Pass priority</button></footer>
     </section>
   </main>

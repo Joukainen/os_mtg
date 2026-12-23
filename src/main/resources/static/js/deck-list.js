@@ -5,12 +5,9 @@ const deckHeading = /^(deck|main ?deck|main ?board|lands?|creatures?|spells?|art
 /** Many lists write "Juzam Djinn" for Juzám Djinn, so accents and upper and lower case make no difference. */
 function plainName(name) { return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
 
-/** Returns the main deck as card counts by exact card name. The sideboard is left out, because games have no sideboarding. */
-function parseDeckList(text, knownNames) { return readDeck(text, knownNames, true).main; }
-
 /**
  * Reads the main deck, the sideboard and the name, if the list has one. The sideboard comes after a line with "Sideboard",
- * or each of its lines begins with "SB:". Unknown cards in the sideboard can be ignored, since they are not needed to play.
+ * or each of its lines begins with "SB:". Unknown cards in the sideboard can be ignored, for example to find the name of the deck.
  */
 function readDeck(text, knownNames, ignoreUnknownInSideboard = false) {
   if (text.trim().startsWith("{")) return { name: null, main: parseJsonDeck(text), sideboard: {} };

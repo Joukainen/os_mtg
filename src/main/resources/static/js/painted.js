@@ -61,7 +61,7 @@ window.painted = {
     for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
     const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
     $("turn-whose").textContent = view.phase === "FINISHED" ? "The game is over" : !playing ? "Opening hands" : yours ? "Your turn" : `${opponent}'s turn`;
-    $("turn-number").textContent = playing ? `Turn ${view.turn}` : "";
+    $("turn-number").textContent = [playing && `Turn ${view.turn}`, window.match.label(view)].filter(Boolean).join(". ");
     $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
     paintSteps(view, playing, yours);
     if (document.documentElement.dataset.table) paintStack(view);

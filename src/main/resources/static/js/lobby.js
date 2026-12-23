@@ -5,6 +5,10 @@ let lobbyNumber = -1;
 
 const shownName = player => player.affiliation ? `[${player.affiliation}]${player.name}` : player.name;
 
+/** 1 for a single game, or 3. */
+const chosenBestOf = () => Number(document.querySelector("#length-choice input:checked").value);
+const lengthText = bestOf => bestOf === 3 ? "best of three" : "one game";
+
 function lobbyCommand(type, payload) {
   clearError();
   send(type, payload ? { payload } : {});
@@ -39,7 +43,7 @@ function renderChallenges({ incoming }) {
   $("challenges").replaceChildren(...incoming.map(player => {
     const row = document.createElement("div"), text = document.createElement("strong");
     row.className = "challenge";
-    text.textContent = `${shownName(player)} challenges you`;
+    text.textContent = `${shownName(player)} challenges you to ${lengthText(player.bestOf)}`;
     row.append(text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
       lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true));
     return row;
@@ -52,11 +56,11 @@ function renderPlayers({ players, outgoing }) {
     const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
     name.textContent = shownName(player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? "Waiting for an answer…" : player.status === "PLAYING" ? "Playing" : "Free";
+    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}. Waiting for an answer…` : player.status === "PLAYING" ? "Playing" : "Free";
     status.dataset.status = player.status;
     row.append(name, status);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
-    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name })));
+    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf() })));
     return row;
   }));
   $("nobody-online").hidden = players.length > 0;
@@ -64,10 +68,10 @@ function renderPlayers({ players, outgoing }) {
 
 function renderMatch(match) {
   $("match-panel").hidden = !match;
-  $("players-online").hidden = $("lobby-actions").hidden = Boolean(match);
+  $("players-online").hidden = $("lobby-actions").hidden = $("length-choice").hidden = Boolean(match);
   if (!match) return;
   const name = shownName(match.opponent);
-  $("match-title").textContent = `You play against ${name}. Choose your deck above.`;
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}. Choose your deck above.`;
   $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
     : match.ready ? `Your deck is ready. Waiting for ${name}…`
     : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";
@@ -79,6 +83,8 @@ function saveProfile() {
 }
 
 function initializeLobby() {
+  try { if (localStorage.getItem("best-of") === "3") document.querySelector("#length-choice [value='3']").checked = true; } catch { }
+  $("length-choice").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
   $("affiliation").addEventListener("change", saveProfile);
   $("hide-me").addEventListener("change", saveProfile);
   $("match-ready").addEventListener("click", () => {

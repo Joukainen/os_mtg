@@ -91,6 +91,12 @@ function handleMessage(message) {
   if (["ERROR", "CONFIRM_PAYMENT", "GAME_SNAPSHOT"].includes(message.type)) state.sentFor = null;
   if (["ERROR", "CONFIRM_PAYMENT"].includes(message.type)) window.feel?.letGo();
   if (message.type === "LOBBY") { handleLobby(message); return; }
+  // An update that waited for a movement comes here again, and the match can have gone on since then.
+  if (["MATCH", "GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.match.received(message);
+  if (message.type === "MATCH") {
+    if (state.view?.phase === "FINISHED" && message.gameId === state.gameId) renderGame(state.view);
+    return;
+  }
   if (message.type === "CLOCK") {
     if (message.gameId === state.gameId) { window.painted?.clock(message.payload); setClock(message.payload); }
     return;
@@ -98,6 +104,7 @@ function handleMessage(message) {
   if (message.type === "ERROR") {
     showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
     if (message.code === "STALE_REVISION") send("SYNC");
+    window.match.refused();
     return;
   }
   if (message.type === "CONFIRM_PAYMENT") {
@@ -126,11 +133,12 @@ function handleMessage(message) {
     const view = message.payload?.view;
     if (!view) { showError(`${message.type} did not contain payload.view`); return; }
     if (state.gameId && view.gameId !== state.gameId) {
-      if (message.type !== "GAME_SNAPSHOT") return;
+      if (message.type !== "GAME_SNAPSHOT" && !window.match.isNext(view)) return;
       state.revision = -1;
+      state.cards.clear();
     }
     if (view.gameId === state.gameId && view.revision < state.revision) return;
-    const previous = state.view;
+    const previous = state.view?.gameId === view.gameId ? state.view : null;
     state.gameId = view.gameId;
     state.revision = view.revision;
     state.view = view;
@@ -157,7 +165,7 @@ function updateDeckField() {
 }
 
 function deckPayload() {
-  const deck = parseDeckList($("deck-list").value, state.catalog.keys());
+  const { main: deck, sideboard } = readDeck($("deck-list").value, state.catalog.keys());
   if (!deck || Array.isArray(deck) || typeof deck !== "object") throw new Error("Deck must be a JSON object of card names and copy counts.");
   const entries = Object.entries(deck);
   if (!entries.length || entries.some(([name, count]) => !name.trim() || !Number.isInteger(count) || count < 1)) {
@@ -165,7 +173,7 @@ function deckPayload() {
   }
   const total = entries.reduce((sum, [, count]) => sum + count, 0);
   if (total < 60) throw new Error(`Deck has ${total} cards. The server requires at least 60.`);
-  return { deck };
+  return { deck, sideboard };
 }
 
 function resetForNewGame() {
@@ -181,7 +189,7 @@ function resetForNewGame() {
   clearError();
 }
 function createGame() {
-  try { resetForNewGame(); send("CREATE_GAME", { payload: deckPayload() }); }
+  try { resetForNewGame(); send("CREATE_GAME", { payload: { ...deckPayload(), bestOf: chosenBestOf() } }); }
   catch (error) { showError(error.message); }
 }
 
@@ -395,10 +403,10 @@ function renderGame(view, events = [], previous = null) {
   renderAutoPass(!view.automation.fullControl);
   renderStopMode(view);
   setClock(view.clock, state.receivedAt);
-  $("new-game-button").hidden = view.phase !== "FINISHED";
+  $("new-game-button").hidden = !window.match.isOver(view);
   $("concede-button").hidden = view.phase === "FINISHED";
   $("winner-banner").hidden = view.phase !== "FINISHED";
-  if (view.phase === "FINISHED") $("winner-banner").textContent = view.winner === view.you ? "You won" : view.winner ? "You lost" : "Game ended in a draw";
+  if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);
@@ -406,6 +414,7 @@ function renderGame(view, events = [], previous = null) {
   if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
   window.feel?.arrived(view);
   window.feel?.asked(view);
+  window.match.drawn(view, events.length > 0);
   const liveIds = new Set([...(view.hand || []), ...(you.battlefield || []), ...(opponent.battlefield || [])].map(card => card.id));
   for (const [id, element] of state.cards) {
     if (!liveIds.has(id) && !element.isConnected) state.cards.delete(id);
@@ -563,7 +572,7 @@ function renderDecision(decision, view) {
   if (view.activePlayer !== view.you || view.step === "POSTCOMBAT_MAIN") state.attackWith = null;
   if (!decision) {
     namePassButtons(false);
-    root.textContent = view.phase === "FINISHED" ? "The game is over." : `${whoStarts(view)}Waiting for the opponent…`;
+    if (view.phase !== "FINISHED" || !window.match.showResult(root, view)) root.textContent = view.phase === "FINISHED" ? "The game is over." : `${whoStarts(view)}Waiting for the opponent…`;
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
     $("pass-turn-button").disabled = true;
@@ -1242,6 +1251,7 @@ async function initialize() {
   $("create-game").addEventListener("click", createGame);
   $("join-game").addEventListener("click", joinGame);
   initializeLobby();
+  window.match.initialize();
   $("inspector-toggle").addEventListener("click", () => {
     $("inspector").hidden = !$("inspector").hidden;
     $("inspector-toggle").setAttribute("aria-expanded", String(!$("inspector").hidden));
@@ -1266,11 +1276,11 @@ async function initialize() {
   });
   $("concede-button").addEventListener("click", async () => {
     const gameId = state.gameId;
-    if (gameId && await ask(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : "Concede this game?", "Concede")) send("CONCEDE", { gameId });
+    if (gameId && await ask(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : state.view?.match ? "Concede this game? The match goes on." : "Concede this game?", "Concede")) send("CONCEDE", { gameId });
   });
   $("claim-button").addEventListener("click", async () => {
     const gameId = state.gameId;
-    if (gameId && await ask("Your opponent has used too much time. Claim the win and end the whole game?", "Claim the win")) send("CLAIM_WIN", { gameId });
+    if (gameId && await ask(`Your opponent has used too much time. Claim the win and end the whole ${state.view?.match ? "match" : "game"}?`, "Claim the win")) send("CLAIM_WIN", { gameId });
   });
   setInterval(renderClock, 1000);
   $("copy-code").addEventListener("click", async () => {

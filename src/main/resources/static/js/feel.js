@@ -260,14 +260,18 @@ window.feel = (() => {
 
   $("game").addEventListener("pointerover", event => {
     if (event.pointerType !== "mouse" || !painted() || drag) return;
+    if (event.target.closest("#sideboarding")) return;
     const source = event.target.closest(".card-row .game-card, .piled, .stack-item .game-card");
+    const id = source?.dataset.cardId || state.view?.stack.find(item => item.id === source?.dataset.stackId)?.card?.id;
+    read(source, id && findVisibleCard(id));
+  });
+  function read(source, card) {
     if (reading?.source === source && source) return;
     hideReader();
-    const id = source?.dataset.cardId || state.view?.stack.find(item => item.id === source?.dataset.stackId)?.card?.id, card = id && findVisibleCard(id);
     if (!card) return;
     const wait = performance.now() - readUntil < 250 ? readNextAfter : state.pendingAction?.action ? 700 : readAfter;
     readTimer = setTimeout(() => showReader(source, card), wait);
-  });
+  }
   $("game").addEventListener("pointerleave", hideReader);
   addEventListener("pointerdown", hideReader, true);
 
@@ -332,7 +336,7 @@ window.feel = (() => {
   addEventListener("pointerdown", () => { byKeyboard = false; }, true);
   addEventListener("keydown", event => {
     if (event.key === "Tab") byKeyboard = true;
-    if ($("game").hidden || document.querySelector("dialog[open]") || event.ctrlKey || event.altKey || event.metaKey) return;
+    if ($("game").hidden || document.querySelector("dialog[open]") || !$("sideboarding").hidden || event.ctrlKey || event.altKey || event.metaKey) return;
     const at = document.activeElement;
     if (event.key === "Escape") {
       if (drag?.ghost) { putDown(); giveBack(drag); drag = null; return; }
@@ -355,7 +359,7 @@ window.feel = (() => {
   main.title = "The space bar does the same";
 
   return {
-    press, asked, letGo, showMain,
+    press, asked, letGo, showMain, read,
     /** Before the choices are drawn again. A choice that is taken back gives the card back; one that was sent keeps it held. */
     redrawn() {
       if (held && held.revision === state.view?.revision && state.sentFor !== state.revision) letGo();
