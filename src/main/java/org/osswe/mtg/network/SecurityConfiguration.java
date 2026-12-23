@@ -59,7 +59,7 @@ public class SecurityConfiguration {
                         // A missing file should answer 404 instead of redirecting to the login page.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/avatars/**", "/actuator/health",
-                                "/login", "/login.html", "/security", "/security.html", "/api/account").permitAll()
+                                "/login", "/login.html", "/security", "/security.html", "/api/account", "/api/protocol").permitAll()
                         .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.RESET).permitAll()
                         .anyRequest().authenticated())
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))

@@ -60,7 +60,6 @@ The browser is the first client, not the only one. It must be possible to make a
 What is tied to the browser today:
 
 - The login is a session cookie with a CSRF token. An installed client needs a login of its own kind.
-- The protocol has no version. The browser always gets the newest client from the server, but an installed one can be old, and must then be told so.
 - Some behavior is only in the browser client: "Next" passes until the next part of the turn, Channel uses its ability many times in a row, and the explanations of the rulesets are written there.
 - Choices such as stops, sound and motion are kept in the browser and do not follow the account.
 

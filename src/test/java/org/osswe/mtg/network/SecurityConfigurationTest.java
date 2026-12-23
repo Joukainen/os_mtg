@@ -34,6 +34,14 @@ class SecurityConfigurationTest {
         assertTrue(status == 200 || status == 404, path + " answered " + status);
     }
 
+    /** An installed client asks before anybody logs in. */
+    @Test
+    void theProtocolVersionNeedsNoLogin() throws Exception {
+        var answer = mvc.perform(get("/api/protocol")).andReturn().getResponse();
+        assertEquals(200, answer.getStatus());
+        assertEquals("{\"version\":" + ClientProtocol.VERSION + ",\"oldest\":" + ClientProtocol.OLDEST + "}", answer.getContentAsString());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/", "/index.html", "/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json"})
     void everythingElseNeedsALogin(String path) throws Exception {
