@@ -102,7 +102,7 @@ window.match = (() => {
     $("sideboard-table").hidden = $("sideboard-leave").hidden = Boolean(building);
     for (const [id, pile] of [["sideboard-main", "main"], ["sideboard-side", "sideboard"]]) drawPile($(id), pile, limited);
     const main = count(cards.main), rest = count(cards.sideboard);
-    $("sideboard-main-count").textContent = `Deck, ${main} cards${limited ? `. ${contents()}` : ""}`;
+    $("sideboard-main-count").textContent = `Deck, ${main} cards`;
     $("sideboard-side-count").textContent = building ? `Not in the deck, ${rest} cards` : `Sideboard, ${rest} cards`;
     const least = limited ? 40 : 60, problem = main < least ? `The deck needs ${least - main} more.` : !limited && rest > 15 ? `The sideboard can have 15 cards, so ${rest - 15} must go to the deck.` : "";
     $("sideboard-problem").textContent = problem;
@@ -114,18 +114,6 @@ window.match = (() => {
     $("sideboard-ready").textContent = building ? (done ? "Waiting for the others…" : "The deck is ready") : done ? `Waiting for ${opponent()}…` : `Ready for game ${match.game + 1}`;
     $("sideboard-ready").disabled = done || Boolean(problem);
     drawTime();
-  }
-
-  /** What is in the deck, for example "14 creatures, 9 other spells, 17 lands". */
-  function contents() {
-    let creatures = 0, lands = 0, others = 0;
-    for (const [name, copies] of Object.entries(cards.main)) {
-      const type = state.catalog.get(name)?.typeLine || "";
-      if (/\bCreature\b/.test(type)) creatures += copies;
-      else if (/\bLand\b/.test(type)) lands += copies;
-      else others += copies;
-    }
-    return `${creatures} creature${creatures === 1 ? "" : "s"}, ${others} other spell${others === 1 ? "" : "s"}, ${lands} land${lands === 1 ? "" : "s"}`;
   }
 
   /** Adds basic lands up to 40 cards, divided like the colored symbols of the cards in the deck. */
@@ -170,21 +158,110 @@ window.match = (() => {
   }
 
   function drawPile(root, pile, limited) {
-    const former = new Map([...root.children].map(tile => [tile.dataset.name, tile]));
-    const names = inOrder(Object.keys(cards[pile]), limited && pile === "sideboard");
-    const tiles = names.map(name => {
-      const tile = former.get(name) || makeTile(name, pile);
-      tile.style.setProperty("--copies", Math.min(4, cards[pile][name]));
-      const endless = cards[pile][name] === Infinity;
-      tile.classList.toggle("endless", endless);
-      tile.classList.toggle("single", cards[pile][name] === 1);
-      tile.querySelector(".copies").textContent = endless ? "+" : cards[pile][name];
-      tile.setAttribute("aria-label", endless ? `Add ${name}` : `${name}, ${cards[pile][name]} in the ${pile === "main" ? "deck" : "sideboard"}. Move one`);
-      return tile;
-    });
-    // Only what is new, gone or in another place is touched, so that the pointer stays on the card it is on.
-    for (const [name, tile] of former) if (!names.includes(name)) tile.remove();
+    if (limited && pile === "main") { layCurve(root, cards.main, pile); return; }
+    if (root.classList.contains("curve")) { root.classList.remove("curve"); root.replaceChildren(); }
+    const former = tilesIn(root);
+    placeTiles(root, inOrder(Object.keys(cards[pile]), limited).map(name => tileFor(former, name, cards[pile][name], pile)));
+  }
+
+  const tilesIn = root => new Map([...root.querySelectorAll("[data-name]")].map(tile => [tile.dataset.name, tile]));
+
+  function tileFor(former, name, copies, pile) {
+    const tile = former.get(name) || makeTile(name, pile), endless = copies === Infinity;
+    tile.style.setProperty("--copies", Math.min(4, copies));
+    tile.classList.toggle("endless", endless);
+    tile.classList.toggle("single", copies === 1);
+    tile.querySelector(".copies").textContent = endless ? "+" : copies;
+    if (pile !== "picks") tile.setAttribute("aria-label", endless ? `Add ${name}` : `${name}, ${copies} in the ${pile === "main" ? "deck" : "sideboard"}. Move one`);
+    return tile;
+  }
+
+  /** Only what is new, gone or in another place is touched, so that the pointer stays on the card it is on. */
+  function placeTiles(root, tiles) {
+    for (const tile of [...root.children]) if (!tiles.includes(tile)) tile.remove();
     tiles.forEach((tile, index) => { if (root.children[index] !== tile) root.insertBefore(tile, root.children[index] || null); });
+  }
+
+  /* ---- Drafted cards as players lay them out: a column for each cost, creatures above the other spells ---- */
+
+  const costNames = ["0–1", "2", "3", "4", "5", "6+"];
+  const element = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+
+  /** @param copies how many there are of each card, by name */
+  function layCurve(root, copies, pile) {
+    const names = inOrder(Object.keys(copies)), typeOf = name => state.catalog.get(name)?.typeLine || "";
+    if (!root.classList.contains("curve")) {
+      const side = element("aside", "curve-side");
+      side.append(element("div", "color-share"), element("h4", "land-label"), element("div", "stack lands"));
+      const row = kind => [element("h4", `${kind}-label`), ...costNames.map((cost, index) => {
+        const stack = element("div", `stack ${kind}`);
+        stack.style.gridColumn = index + 1;
+        return stack;
+      })];
+      root.replaceChildren(...costNames.map(cost => element("span", "cost", cost)), ...row("creature"), ...row("other"), side);
+      root.classList.add("curve");
+    }
+    const former = tilesIn(root), kinds = { creature: costNames.map(() => []), other: costNames.map(() => []), land: [[]] };
+    for (const name of names) {
+      const type = typeOf(name), column = Math.min(6, Math.max(1, manaValue(state.catalog.get(name)?.manaCost))) - 1;
+      if (/\bLand\b/.test(type)) kinds.land[0].push(name);
+      else kinds[/\bCreature\b/.test(type) ? "creature" : "other"][column].push(name);
+    }
+    const total = columns => columns.flat().reduce((sum, name) => sum + copies[name], 0);
+    root.querySelector(".creature-label").textContent = pile === "picks" && !names.length ? "The cards you take come here" : `Creatures ${total(kinds.creature)}`;
+    root.querySelector(".other-label").textContent = `Other spells ${total(kinds.other)}`;
+    root.querySelector(".land-label").textContent = `Lands ${total(kinds.land)}`;
+    root.classList.toggle("empty", !names.length);
+    // The row with the tallest pile gets the most room.
+    for (const kind of ["creature", "other"]) {
+      root.style.setProperty(`--${kind}-height`, `${3 + Math.max(...kinds[kind].map(column => column.length))}fr`);
+      root.querySelectorAll(`.stack.${kind}`).forEach((stack, index) => placeTiles(stack, kinds[kind][index].map(name => tileFor(former, name, copies[name], pile))));
+    }
+    placeTiles(root.querySelector(".stack.lands"), kinds.land[0].map(name => tileFor(former, name, copies[name], pile)));
+    drawShare(root.querySelector(".color-share"), copies);
+  }
+
+  const colors = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
+
+  /** A pie of the colored mana symbols in the costs, which is what the lands must pay for. */
+  function drawShare(root, copies) {
+    const symbols = Object.fromEntries(Object.keys(colors).map(color => [color, 0]));
+    for (const [name, number] of Object.entries(copies)) for (const color of (state.catalog.get(name)?.manaCost || "").match(/[WUBRG]/g) || []) symbols[color] += number;
+    const all = Object.values(symbols).reduce((sum, number) => sum + number, 0), key = Object.values(symbols).join(" ");
+    root.hidden = !all;
+    if (!all || root.dataset.key === key) return;
+    root.dataset.key = key;
+    const share = percentages(symbols, all), at = (part, radius) => [Math.sin(part * 2 * Math.PI) * radius, -Math.cos(part * 2 * Math.PI) * radius].map(number => number.toFixed(2));
+    const shape = (tag, attributes, text) => {
+      const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
+      if (text) made.textContent = text;
+      return made;
+    };
+    const present = Object.keys(colors).filter(color => symbols[color]), pie = shape("svg", { viewBox: "-52 -52 104 104", role: "img" });
+    const about = color => `${colors[color]} ${share[color]}%, ${symbols[color]} mana symbol${symbols[color] === 1 ? "" : "s"}`;
+    pie.setAttribute("aria-label", `Colors: ${present.map(about).join("; ")}`);
+    let from = 0;
+    const labels = [];
+    for (const color of present) {
+      const part = symbols[color] / all, middle = from + part / 2, slice = shape("g", {});
+      slice.append(shape("title", {}, about(color)), part === 1 ? shape("circle", { r: 50, class: `mana-${color}` })
+        : shape("path", { class: `mana-${color}`, d: `M0 0L${at(from, 50)}A50 50 0 ${part > .5 ? 1 : 0} 1 ${at(from + part, 50)}Z` }));
+      pie.append(slice);
+      const [x, y] = part === 1 ? [0, 0] : at(middle, part < .12 ? 40 : 31);
+      labels.push(shape("text", { x, y, "font-size": part < .07 ? 8 : part < .12 ? 11 : 15 }, `${share[color]}%`));
+      from += part;
+    }
+    pie.append(...labels);
+    root.replaceChildren(pie);
+  }
+
+  /** Whole percentages that make 100 together: what is left over goes to those that lost the most by the rounding down. */
+  function percentages(numbers, all) {
+    const exact = Object.entries(numbers).map(([name, number]) => ({ name, whole: Math.floor(number * 100 / all), rest: number * 100 / all % 1 }));
+    const left = 100 - exact.reduce((sum, { whole }) => sum + whole, 0);
+    exact.sort((a, b) => b.rest - a.rest).forEach((entry, index) => { if (index < left) entry.whole++; });
+    return Object.fromEntries(exact.map(({ name, whole }) => [name, whole]));
   }
 
   const cardOf = name => {
@@ -202,8 +279,9 @@ window.match = (() => {
   }
 
   function makeTile(name, pile) {
-    const tile = document.createElement("button"), copies = document.createElement("span");
-    tile.type = "button";
+    // What is picked in a draft cannot be moved.
+    const tile = document.createElement(pile === "picks" ? "div" : "button"), copies = document.createElement("span");
+    if (pile !== "picks") tile.type = "button";
     tile.className = "sideboard-tile";
     tile.dataset.name = name;
     tile.dataset.pile = pile;
@@ -325,7 +403,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, inOrder, costOf,
+    cardOf, costOf, layCurve,
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */

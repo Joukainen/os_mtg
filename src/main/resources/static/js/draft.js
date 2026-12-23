@@ -152,42 +152,27 @@ window.draft = (() => {
     drawHead();
   }
 
-  /** The largest cards that all fit without scrolling. */
+  /** The largest cards that all fit without scrolling. Of what is about as large, the pack that is most like a square is best for the eyes. */
   function fit() {
-    const pack = $("draft-pack"), cards = Math.max(8, pack.children.length), gap = 12, box = pack.getBoundingClientRect(), zoom = pack.currentCSSZoom || 1;
+    const pack = $("draft-pack"), there = pack.children.length, cards = Math.max(8, there), gap = 12, box = pack.getBoundingClientRect(), zoom = pack.currentCSSZoom || 1;
     const width = box.width / zoom - 8, height = box.height / zoom - 8;
-    let best = 60, columns = 4;
-    for (let across = 1; across <= cards; across++) {
-      const down = Math.ceil(cards / across), wide = Math.min((width - (across - 1) * gap) / across, (height - (down - 1) * gap) / down * 5 / 7);
-      if (wide > best) { best = wide; columns = across; }
-    }
-    pack.style.setProperty("--card-width", `${Math.floor(Math.min(best, 230))}px`);
-    pack.style.setProperty("--columns", Math.min(columns, pack.children.length || 1));
+    const ways = Array.from({ length: cards }, (_, index) => {
+      const across = index + 1, down = Math.ceil(cards / across), wide = Math.min((width - index * gap) / across, (height - (down - 1) * gap) / down * 5 / 7, 230);
+      return { across, down, wide, unlike: Math.abs(Math.log(across * 5 / (down * 7))) };
+    });
+    const largest = Math.max(...ways.map(way => way.wide));
+    const best = ways.filter(way => way.wide >= largest * .94).reduce((one, other) => other.unlike < one.unlike ? other : one);
+    // The last cards of a pack keep their size, and lie together in the middle.
+    const together = there < 4 ? there : Math.max(Math.ceil(there / best.down), Math.round(Math.sqrt(there * 1.4)));
+    pack.style.setProperty("--card-width", `${Math.max(56, Math.floor(best.wide))}px`);
+    pack.style.setProperty("--columns", Math.max(1, Math.min(best.across, there >= 8 ? best.across : together)));
   }
 
-  const colorNames = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", gold: "Several colors", artifact: "Artifacts", land: "Lands" };
-
-  /** What you have taken, by color and then by cost. */
+  /** What you have taken, as it would lie on the table in front of you. */
   function drawPicks(picks) {
-    const piles = new Map(Object.keys(colorNames).map(color => [color, []]));
-    for (const name of window.match.inOrder(picks)) {
-      const card = state.catalog.get(name) || {}, colors = card.colors || [];
-      piles.get(/\bLand\b/.test(card.typeLine) ? "land" : colors.length > 1 ? "gold" : colors[0] || "artifact").push(name);
-    }
-    const creatures = picks.filter(name => /\bCreature\b/.test(state.catalog.get(name)?.typeLine)).length, title = document.createElement("h3");
-    title.textContent = picks.length ? `You have ${plural(picks.length, "card")}, ${plural(creatures, "creature")}` : "The cards you take come here";
-    $("draft-picks").replaceChildren(title, ...[...piles].filter(([, names]) => names.length).map(([color, names]) => {
-      const pile = document.createElement("section"), heading = document.createElement("h4");
-      pile.style.setProperty("--pile", `var(--frame-${color})`);
-      heading.textContent = `${colorNames[color]} ${names.length}`;
-      pile.append(heading, ...names.map(name => {
-        const line = document.createElement("div");
-        line.dataset.name = name;
-        line.append(Object.assign(document.createElement("b"), { textContent: name }), window.match.costOf(name));
-        return line;
-      }));
-      return pile;
-    }));
+    const copies = {};
+    for (const name of picks) copies[name] = (copies[name] || 0) + 1;
+    window.match.layCurve($("draft-picks"), copies, "picks");
   }
 
   function choose(name) {
@@ -209,13 +194,16 @@ window.draft = (() => {
     drawHead();
     if (motionOff()) return;
     movingUntil = performance.now() + 170;
-    const end = $("draft-picks").querySelector(`[data-name="${CSS.escape(name)}"]`), ghost = tile.firstChild.cloneNode(true), to = end.getBoundingClientRect();
+    const end = $("draft-picks").querySelector(`[data-name="${CSS.escape(name)}"]`), ghost = tile.firstChild.cloneNode(true);
     end.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const to = end.getBoundingClientRect();
     ghost.classList.add("draft-ghost");
     ghost.style.cssText += `left: ${box.left}px; top: ${box.top}px; width: ${tile.offsetWidth}px;`;
     $("draft").append(ghost);
-    ghost.animate([{ translate: "0 0", scale: 1, opacity: 1 }, { translate: `${to.left - box.left}px ${to.top - box.top}px`, scale: Math.max(.2, to.width / tile.offsetWidth * .6), opacity: .2 }],
-      { duration: 300, easing: "cubic-bezier(.4,0,.2,1)" }).finished.then(() => ghost.remove(), () => ghost.remove());
+    const land = () => { ghost.remove(); end.style.opacity = ""; };
+    end.style.opacity = 0;
+    ghost.animate([{ translate: "0 0", scale: 1 }, { translate: `${to.left - box.left}px ${to.top - box.top}px`, scale: Math.max(.2, to.width / tile.offsetWidth) }],
+      { duration: 280, easing: "cubic-bezier(.4,0,.2,1)" }).finished.then(land, land);
     tile.style.visibility = "hidden";
     $("draft-pack").animate([{ translate: "0 0", opacity: 1 }, { translate: `${picking.toRight ? 90 : -90}px 0`, opacity: 0 }], { duration: 170, easing: "ease-in", fill: "forwards" })
       .finished.then(animation => { taking = setTimeout(() => animation.cancel(), 60); }, () => { });
@@ -285,7 +273,7 @@ window.draft = (() => {
 
   const overPicks = event => {
     const box = $("draft-picks").getBoundingClientRect();
-    return event.clientY > box.top - 20 && event.clientX > box.left && event.clientX < box.right;
+    return event.clientY > box.top - 20 && event.clientX > box.left - 20 && event.clientX < box.right && event.clientY < box.bottom + 20;
   };
 
   function initialize() {
@@ -338,6 +326,10 @@ window.draft = (() => {
       if (tile) choose(tile.dataset.name);
       // A finger cannot point, so the card is shown when it is chosen.
       if (tile && event.pointerType === "touch") window.feel?.read(tile, window.match.cardOf(tile.dataset.name));
+    });
+    $("draft-picks").addEventListener("click", event => {
+      const card = event.target.closest("[data-name]");
+      if (event.pointerType === "touch") window.feel?.read(card, card && window.match.cardOf(card.dataset.name));
     });
     pack.addEventListener("dblclick", event => {
       const tile = event.target.closest(".draft-card");
