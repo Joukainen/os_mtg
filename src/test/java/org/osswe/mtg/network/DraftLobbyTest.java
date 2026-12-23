@@ -161,7 +161,9 @@ class DraftLobbyTest {
         accepted("Bo", "START_DRAFT", null);
         assertEquals(0, lobbies.get("cilla").get("drafts").size());
         refused("ILLEGAL_ACTION", "cilla", "JOIN_DRAFT", Map.of("draft", table.get("id").asString()));
-        assertEquals(3, StreamSupport.stream(drafts.get("Bo").get("players").spliterator(), false).filter(seat -> seat.get("robot").asBoolean()).count());
+        List<JsonNode> robots = StreamSupport.stream(drafts.get("Bo").get("players").spliterator(), false).filter(seat -> seat.get("robot").asBoolean()).toList();
+        assertEquals(7, robots.size());
+        assertEquals(4, robots.stream().filter(seat -> seat.get("ghost").asBoolean()).count(), "Four play, and there are eight at the table");
     }
 
     @Test
@@ -216,6 +218,8 @@ class DraftLobbyTest {
                 Set<String> seen = player.equals("anna") ? seenByAnna : seenByBo;
                 if (!phase(player).equals("DRAFTING") || pack(player).isEmpty()) continue;
                 seen.addAll(pack(player));
+                // The last card of a pack is taken for the player, who may not have seen it before.
+                seen.addAll(texts(drafts.get(player).get("picking").get("picks")));
                 for (String card : texts(json.valueToTree(CATALOG.all().stream().map(definition -> definition.name()).toList()))) {
                     if (!seen.contains(card)) assertFalse(sent.get(player).indexOf("\"" + card + "\"") >= 0, () -> player + " was told about " + card);
                 }
@@ -223,6 +227,7 @@ class DraftLobbyTest {
                 accepted(player, "PICK", Map.of("card", pack(player).getLast()));
             }
         }
+        assertEquals(2, drafts.get("Bo").get("players").size(), "The ghosts are gone");
         String own = texts(drafts.get("Bo").get("building").get("drafted")).getFirst();
         assertFalse(texts(drafts.get("anna").get("building").get("drafted")).contains(own));
         sent.clear();

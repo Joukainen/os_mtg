@@ -274,14 +274,14 @@ class RobotsTest {
         connect("Bo", true);
         draftAlone(4, 1);
         Set<String> names = new HashSet<>(List.of("Robot 1", "Robot 2"));
-        draft().get("players").valueStream().filter(seat -> seat.get("robot").asBoolean()).forEach(seat -> {
+        draft().get("players").valueStream().filter(seat -> seat.get("robot").asBoolean() && !seat.get("ghost").asBoolean()).forEach(seat -> {
             assertTrue(names.add(seat.get("name").asString()));
             assertTrue(seat.get("ready").asBoolean() && seat.get("connected").asBoolean());
         });
         lobby.openDraft("Bo", new org.osswe.mtg.draft.DraftTable.Options(4, true, false, 1));
         lobby.startDraft("Bo");
         dispatcher.tellNews(this::push);
-        latest.get("Bo").get("DRAFT").get("payload").get("players").valueStream().filter(seat -> seat.get("robot").asBoolean())
+        latest.get("Bo").get("DRAFT").get("payload").get("players").valueStream().filter(seat -> seat.get("robot").asBoolean() && !seat.get("ghost").asBoolean())
                 .forEach(seat -> assertTrue(names.add(seat.get("name").asString())));
         assertEquals(8, names.size());
         assertEquals(0, lobby.activity().started(), "A game between robots is not counted");

@@ -146,6 +146,9 @@ Two games must be won to win the match. `view.match` is null in a single game, a
 Two to eight players pick cards from packs, build decks of at least 40 cards and play Swiss rounds against each other. Robots take the
 empty seats, build decks and play the matches. Matches between two robots are played without pauses, and nobody can watch them. A player sits at one table at a time.
 
+`seats` says how many play. Eight packs always go around the table, so ghosts draft on the places that are left when `seats` is less than
+eight, spread between the others. They take cards like robots, play no matches, and are gone from `players` when the picks are over.
+
 | `type` | `payload` | When |
 |---|---|---|
 | `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out | not in a game, a match or another draft |
@@ -161,7 +164,7 @@ empty seats, build decks and play the matches. Matches between two robots are pl
 
 ```json
 {"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "strong": false, "bestOf": 3,
- "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
+ "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "ghost": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000, "hurried": false},
  "building": null, "playing": null, "learning": false}
@@ -172,6 +175,7 @@ empty seats, build decks and play the matches. Matches between two robots are pl
 - `cards` is the pack in front of you, and empty while you wait. `picks` are your own. You are never told what the others have picked, which
   packs wait for you or who holds which card; only how many packs and picks each has.
 - `robot` is also true for a player who has left, and then a robot picks but nobody plays. A robot that plays is always `ready`. Its name has a space.
+  `ghost` is true for one that only drafts, and `robot` is then true as well.
 - `learning` says whether you let the robots learn from this draft, and is false until you send `TRAIN_ROBOTS`. If it is true when the draft is over
   or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
