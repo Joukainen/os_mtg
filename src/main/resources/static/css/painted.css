@@ -6,8 +6,11 @@
   --storybook: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
   --plain-text: Candara, "Gill Sans", "Gill Sans MT", Optima, Calibri, "Trebuchet MS", sans-serif;
 }
-#table-picker, #motion-picker, #sound-menu { padding: 7px 9px; border: 1px solid #efe4cb44; border-radius: 4px; background: #17110ecc; color: #efe4cb; font: 13px Candara, Calibri, sans-serif; }
+#table-picker, #motion-picker, #sound-menu, #music-button { padding: 7px 9px; border: 1px solid #efe4cb44; border-radius: 4px; background: #17110ecc; color: #efe4cb; font: 13px Candara, Calibri, sans-serif; }
 #sound-menu { position: relative; }
+#music-button { cursor: pointer; white-space: nowrap; }
+#music-button[aria-pressed="false"] { opacity: .65; }
+.app-shell:has(#lobby[hidden]) #music-button { display: none; }
 #sound-menu summary { cursor: pointer; white-space: nowrap; }
 #sound-menu div { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; display: grid; gap: 8px; width: 190px; padding: 12px; border: 1px solid #efe4cb44; border-radius: 4px; background: #17110ef5; }
 #sound-menu input { width: 100%; accent-color: #c99b45; }
@@ -289,7 +292,7 @@
   :root[data-table] .brand strong, :root[data-table] .login-link { font-size: 12px; }
   .app-shell:has(#game[hidden]) :is(.topbar, .top-actions) { height: auto; flex-wrap: wrap; row-gap: 6px; }
   #sound-menu div { right: auto; left: 0; }
-  :root[data-table] :is(#table-picker, #motion-picker, #sound-menu), :root[data-table] .top-actions .icon-button { padding: 6px; font-size: 12px; max-width: 104px; }
+  :root[data-table] :is(#table-picker, #motion-picker, #sound-menu, #music-button), :root[data-table] .top-actions .icon-button { padding: 6px; font-size: 12px; max-width: 104px; }
   :root[data-table] .app-shell:has(#game:not([hidden])) {
     & .brand, & .login-link { display: none; }
     & .top-actions { width: 100%; justify-content: space-between; gap: 5px; }

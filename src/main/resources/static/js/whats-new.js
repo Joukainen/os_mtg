@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 v",
+  version: "2026-12-23 w",
   items: [
+    "Quiet lute music on the start page. \"Music\" at the top turns it off or on, and Sound has a slider for it. It is always silent in games and drafts.",
     "Choose the rules before you challenge somebody or create a game: Swedish, Atlantic, Eternal Central, Pacific or X-points. \"Compare the rulesets\" explains them and shows what each card costs in X-points. Your opponent sees the rules in the challenge.",
     "All rulesets but the Swedish have mana burn: unused mana costs life when a step ends. The Next button says how much. You can save a deck that at least one of the rulesets allows.",
     "Falling Star can hit up to six creatures. Click those you lay together: you see what you need and the chance before you flip. Alone it takes 16 to 21 for one creature, 17 to 21 for two, and so on up to exactly 21 for six. Against your opponent you need the same from two creatures, and must beat them too.",

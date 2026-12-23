@@ -118,7 +118,7 @@ window.sounds = (() => {
 
   const menu = document.createElement("details");
   menu.id = "sound-menu";
-  menu.innerHTML = '<summary></summary><div><label for="sound-volume">Volume</label><input id="sound-volume" type="range" min="0" max="100" step="5"><button type="button" class="decision-button"></button></div>';
+  menu.innerHTML = '<summary></summary><div><label for="sound-volume">Sounds</label><input id="sound-volume" type="range" min="0" max="100" step="5"><button type="button" class="decision-button"></button></div>';
   const [title, slider, button] = ["summary", "input", "button"].map(name => menu.querySelector(name));
   let before = volume || 60;
   function choose(next) {
@@ -133,6 +133,7 @@ window.sounds = (() => {
     try { localStorage.setItem("sound", volume); } catch { }
     wake();
     play("spell");
+    dispatchEvent(new Event("sound-changed"));
   }
   slider.addEventListener("change", () => change(Number(slider.value)));
   button.addEventListener("click", () => change(volume ? 0 : before));
@@ -154,5 +155,5 @@ window.sounds = (() => {
   /** Something else than a game needs the player. */
   const call = () => play("yourTurn");
 
-  return { hear, call, make, isLegendary, cardOnStack };
+  return { hear, call, make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
 })();
