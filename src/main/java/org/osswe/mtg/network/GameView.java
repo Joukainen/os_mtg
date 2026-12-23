@@ -53,7 +53,7 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      */
     public record Automation(PlayerStopPreferences stops, boolean fullControl, StopMode stopMode) {
         public Automation {
-            if (stopMode == null) stopMode = StopMode.EVERY_PHASE;
+            if (stopMode == null) stopMode = StopMode.STANDARD;
             if (stops == null) throw new IllegalArgumentException("stops is required");
         }
     }

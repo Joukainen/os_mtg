@@ -343,8 +343,14 @@ class NetworkGameTest {
     }
 
     @Test
-    void withoutAnythingElseToPlayYouAreAskedOnceInEachOfYourOwnMainPhases() {
+    void withoutAnythingElseToPlayYouAreAskedOnceInYourFirstMainPhase() { onlyLands("ARENA_STYLE", 0); }
+
+    @Test
+    void whenYouStopInEveryPhaseYouAreAlsoAskedOnceInYourSecondMainPhase() { onlyLands("EVERY_PHASE", 19); }
+
+    private void onlyLands(String stopMode, int expectedSecondMainPhases) {
         startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
+        for (String player : List.of("anna", "bo")) automate(player, List.of(), List.of(), false, false, stopMode);
         int lands = 0, secondMainPhases = 0;
         while (view("anna").get("turn").asInt() < 20) {
             String player = decider();
@@ -362,7 +368,7 @@ class NetworkGameTest {
             }
         }
         assertEquals(19, lands);
-        assertEquals(19, secondMainPhases);
+        assertEquals(expectedSecondMainPhases, secondMainPhases);
     }
 
     @Test
@@ -412,9 +418,9 @@ class NetworkGameTest {
     void theStopModeCanBeLeftOutButNotMadeUp() {
         startAutomatic(BOLTS, BOLTS);
         Map<String, ?> stops = Map.of("ownTurnStops", List.of(), "opponentTurnStops", List.of(), "holdPriorityAfterAction", false);
-        automate("anna", List.of(), List.of(), false, false, "ARENA_STYLE");
+        automate("anna", List.of(), List.of(), false, false, "EVERY_PHASE");
         assertNull(send("anna", "SET_AUTOMATION", Map.of("stops", stops, "fullControl", false), null));
-        assertEquals("EVERY_PHASE", view("anna").get("automation").get("stopMode").asString());
+        assertEquals("ARENA_STYLE", view("anna").get("automation").get("stopMode").asString());
         assertError("INVALID_PAYLOAD", send("anna", "SET_AUTOMATION", Map.of("stops", stops, "fullControl", false, "stopMode", "SOMETIMES"), null));
     }
 
@@ -480,7 +486,7 @@ class NetworkGameTest {
             playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna") && hasBoltAndMana("bo"));
             int turn = view("anna").get("turn").asInt();
             accept("anna", Map.of("action", action));
-            assertTrue(asked("bo", "PRECOMBAT_MAIN", false), "The opponent may still act");
+            assertTrue(asked("bo", "BEGIN_COMBAT", false), "The opponent may still act");
             while (!asked("bo", "END_STEP", false)) accept("bo", Map.of("action", "PASS"));
             accept("bo", tapMountain("bo"));
             accept("bo", castBolt("bo"));

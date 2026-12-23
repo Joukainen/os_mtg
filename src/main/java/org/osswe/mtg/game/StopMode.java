@@ -8,5 +8,8 @@ public enum StopMode {
      */
     ARENA_STYLE,
     /** Every step of both turns, but in combat the same as {@link #ARENA_STYLE}. Your own second main phase is a fixed stop. */
-    EVERY_PHASE
+    EVERY_PHASE;
+
+    /** For a player who has not chosen. */
+    public static final StopMode STANDARD = ARENA_STYLE;
 }

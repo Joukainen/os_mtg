@@ -234,8 +234,8 @@ The server passes for you when you have nothing to do:
 
   | `stopMode` | Your own turn | The opponent's turn |
   |---|---|---|
-  | `EVERY_PHASE` (used from the start) | upkeep, draw, both main phases, after attackers, after blockers, end step | the same, and the beginning of combat |
-  | `ARENA_STYLE` | both main phases, after attackers, after blockers | beginning of combat, after attackers, after blockers, end step |
+  | `EVERY_PHASE` | upkeep, draw, both main phases, after attackers, after blockers, end step | the same, and the beginning of combat |
+  | `ARENA_STYLE` (used from the start) | both main phases, after attackers, after blockers | beginning of combat, after attackers, after blockers, end step |
 
   `ARENA_STYLE` also asks you in the step before a draw step or an end step in which one of the opponent's cards will trigger, such as Howling Mine.
 
@@ -258,7 +258,7 @@ A player can change this:
 {"stops": {"ownTurnStops": ["UPKEEP"], "opponentTurnStops": ["BEGIN_COMBAT"], "holdPriorityAfterAction": false}, "fullControl": false, "stopMode": "ARENA_STYLE"}
 ```
 
-- Send all the fields; without `stopMode` it becomes `EVERY_PHASE`. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
+- Send all the fields; without `stopMode` it becomes `ARENA_STYLE`. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
 - A stop asks you in that step even if you have nothing to play. `holdPriorityAfterAction` asks you before your own spell resolves. `fullControl` asks you every time you have priority.
 - Passing the turn ends when you choose to do something else, or with the turn. You still choose blockers. If it is your own turn, you do not attack.
 - Suggested keys, as in Arena: Space for `PASS`, Enter for `PASS_TURN`, Shift+Enter for `PASS_TURN_NO_RESPONSES`, Ctrl for full control.
