@@ -694,7 +694,9 @@ function continueAttack(decision, view) {
 function namePassButtons(canAttack) {
   const view = state.view;
   $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
-  $("pass-button").textContent = canAttack ? "Go to attack" : !view?.decision ? "Next" : `Next: ${nextStepName(view)}`;
+  // While something is on the stack, passing lets it happen. The step does not end.
+  const top = view?.stack?.at(-1), resolves = top && (top.kind === "SPELL" && top.card ? `Let ${top.card.name} resolve` : "Let it resolve");
+  $("pass-button").textContent = !view?.decision ? "Next" : resolves || (canAttack ? "Go to attack" : `Next: ${nextStepName(view)}`);
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
