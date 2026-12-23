@@ -152,6 +152,21 @@ class MoreCardsRulesTest extends CardRulesTest {
         }
     }
 
+    /** Underworld Dreams hurts in the same step, which can look like Mana Vault doing it twice. */
+    @Test
+    void aTappedManaVaultHurtsOnceInEachDrawStep() {
+        for (boolean tapped : List.of(true, false)) for (boolean dreams : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID vault = table.theirs("Mana Vault");
+            if (dreams) table.mine("Underworld Dreams");
+            GameState state = table.main();
+            state = Zones.withCard(state, state.cardInstances().get(vault).withTapped(tapped));
+            GameState theirs = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(20 - (tapped ? 1 : 0) - (dreams ? 1 : 0), life(theirs, table.t.two));
+            assertEquals(1, theirs.players().get(table.t.two).hand().size());
+        }
+    }
+
     @Test
     void cursedRackOnlyLowersTheHandSizeOfTheOpponent() {
         for (boolean theirs : List.of(true, false)) {

@@ -1014,6 +1014,10 @@ class NetworkGameTest {
                     assertEquals(view(player).get("you"), view(player).get("activePlayer"));
                     String chosen = decision.get("options").get(0).asString();
                     accept(player, Map.of("action", "CHOOSE", "cards", List.of(chosen)));
+                    // Another ability of the same upkeep, such as that of Juzám Djinn, can have to be put in order first.
+                    for (JsonNode next = view(player).get("decision"); next.get("kind").asString().equals("ORDER_TRIGGERS"); next = view(player).get("decision")) {
+                        accept(player, simpleAnswer(next, random));
+                    }
                     assertTrue(view(player).get("stack").toString().contains(chosen));
                     return;
                 }
