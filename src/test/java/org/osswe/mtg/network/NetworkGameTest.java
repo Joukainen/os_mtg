@@ -753,6 +753,30 @@ class NetworkGameTest {
         assertEquals(3, returned);
     }
 
+    /** A token that dies is not kept anywhere, and the game must go on in the middle of its combat. */
+    @Test
+    void aTokenCanDieInCombat() {
+        Map<String, Integer> deck = Map.of("Island", 26, "The Hive", 4, "Sol Ring", 4, "Basalt Monolith", 4, "Mox Sapphire", 4, "Mox Jet", 4, "Mox Ruby", 4, "Mox Pearl", 4,
+                "Flying Men", 4, "Phantom Monster", 2);
+        int died = 0;
+        for (int seed = 0; seed < 25 && died < 3; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            while (!view("anna").get("phase").asString().equals("FINISHED") && died < 3) {
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                org.osswe.mtg.game.GameState state = SavedGame.fromJson(saved.get(UUID.fromString(gameId))).state();
+                if (state.combat() != null && java.util.stream.Stream.concat(state.combat().attackers().stream(), state.combat().blocks().keySet().stream())
+                        .anyMatch(fighter -> !state.cardInstances().containsKey(fighter.instanceId()))) died++;
+            }
+        }
+        assertEquals(3, died);
+    }
+
     /** Knowledge Vault exiles cards face down. Nobody may recognize them, not even from their ids, and their owner only when they reach the hand. */
     @Test
     void cardsExiledFaceDownAreSecretOverTheNetwork() {
