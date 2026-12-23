@@ -143,8 +143,8 @@ Two games must be won to win the match. `view.match` is null in a single game, a
 
 ## Draft
 
-Two to eight players pick cards from packs, build decks of at least 40 cards and play Swiss rounds against each other. Robots pick for the
-empty seats, but play no matches. A player sits at one table at a time.
+Two to eight players pick cards from packs, build decks of at least 40 cards and play Swiss rounds against each other. Robots take the
+empty seats, build decks and play the matches. Matches between two robots are played without pauses, and nobody can watch them. A player sits at one table at a time.
 
 | `type` | `payload` | When |
 |---|---|---|
@@ -171,6 +171,7 @@ empty seats, but play no matches. A player sits at one table at a time.
   that you are the first, the next one sits to your left, and so on around the table.
 - `cards` is the pack in front of you, and empty while you wait. `picks` are your own. You are never told what the others have picked, which
   packs wait for you or who holds which card; only how many packs and picks each has.
+- `robot` is also true for a player who has left, and then a robot picks but nobody plays. A robot that plays is always `ready`. Its name has a space.
 - `learning` says whether you let the robots learn from this draft, and is false until you send `TRAIN_ROBOTS`. If it is true when the draft is over
   or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.

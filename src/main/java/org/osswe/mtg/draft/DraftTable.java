@@ -35,7 +35,7 @@ public final class DraftTable {
     private static final int WIN = 3, DRAW = 1;
 
     /**
-     * @param seats     how many sit at the table. Robots take the seats that are empty when the draft starts; they do not play afterwards
+     * @param seats     how many sit at the table. Robots take the seats that are empty when the draft starts
      * @param withPower whether the nine power cards are in the cube
      * @param strong    whether the packs have more of the strongest cards
      * @param bestOf    how many games each match can have: 1 or 3
@@ -64,8 +64,13 @@ public final class DraftTable {
      * @param deck  what they have in their deck so far, by name
      * @param ready whether the deck is finished, and during the rounds whether they are ready for the next match
      * @param left  whether they have left the table
+     * @param robot whether it took an empty seat. A robot builds a deck and plays like the others, but nobody waits for it
      */
-    public record Entrant(String player, Map<String, Integer> deck, boolean ready, boolean left) {}
+    public record Entrant(String player, Map<String, Integer> deck, boolean ready, boolean left, boolean robot) {
+        private Entrant with(Map<String, Integer> deck, boolean ready) { return new Entrant(player, deck, ready, left, robot); }
+
+        private boolean needsNoTime() { return ready || left || robot; }
+    }
 
     /** @param place from 1; players with the same points share it */
     public record Standing(int place, String player, int points, int wins, int draws, int losses) {}
@@ -155,9 +160,10 @@ public final class DraftTable {
     /** Increases with every change. */
     public long revision() { return revision; }
     public List<Entrant> entrants() { return List.copyOf(entrants); }
-    /** Those who have not left. */
-    public List<String> players() { return entrants.stream().filter(entrant -> !entrant.left()).map(Entrant::player).toList(); }
-    public String host() { return entrants.getFirst().player(); }
+    /** The people who have not left. */
+    public List<String> players() { return entrants.stream().filter(entrant -> !entrant.left() && !entrant.robot()).map(Entrant::player).toList(); }
+    public List<String> robots() { return entrants.stream().filter(Entrant::robot).map(Entrant::player).toList(); }
+    public String host() { return entrants.stream().filter(entrant -> !entrant.robot()).findFirst().orElseThrow().player(); }
     public List<Match> currentRound() { return rounds.isEmpty() ? List.of() : List.copyOf(rounds.getLast()); }
     public int round() { return rounds.size(); }
     /** Two players meet once. Otherwise there are three rounds, which is enough to find one winner among 8. */
@@ -189,19 +195,24 @@ public final class DraftTable {
     public void sit(String player) {
         require(Phase.OPEN, "This draft has already started");
         if (entrants.size() == options.seats()) throw new GameRuleViolation("This table is full");
-        entrants.add(new Entrant(player, Map.of(), false, false));
+        entrants.add(new Entrant(player, Map.of(), false, false, false));
         revision++;
     }
 
-    public void start(String player) {
+    /** @param robotNames for the empty seats; more than enough, and none of them the name of a player */
+    public void start(String player, List<String> robotNames) {
         require(Phase.OPEN, "This draft has already started");
         if (!player.equals(host())) throw new GameRuleViolation(host() + " starts this draft");
         // Friends must not be able to choose who sits next to them.
         Collections.shuffle(entrants, java.util.Random.from(random));
         List<Draft.Player> seats = new ArrayList<>(entrants.stream().map(entrant -> new Draft.Player(entrant.player(), false)).toList());
         int robots = options.seats() - seats.size();
-        // A name with a space cannot be the name of a player. The robots are spread between the players.
-        for (int robot = 1; robot <= robots; robot++) seats.add((robot * options.seats() - 1) / robots, new Draft.Player("Robot " + robot, true));
+        // The robots are spread between the players.
+        for (int robot = 1; robot <= robots; robot++) {
+            int place = (robot * options.seats() - 1) / robots;
+            seats.add(place, new Draft.Player(robotNames.get(robot - 1), true));
+            entrants.add(place, new Entrant(robotNames.get(robot - 1), Map.of(), false, false, true));
+        }
         draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), options.strong(), settings, random, time);
         phase = Phase.DRAFTING;
         revision++;
@@ -231,7 +242,7 @@ public final class DraftTable {
         requireSeat(player);
         if (ready) DeckList.limited(catalog, drafted(player), deck);
         else requireDrafted(player, deck);
-        replace(new Entrant(player, Map.copyOf(deck), ready, false));
+        replace(entrant(player).with(Map.copyOf(deck), ready));
         goOn();
     }
 
@@ -249,7 +260,7 @@ public final class DraftTable {
         require(Phase.PLAYING, "There is no match now");
         requireSeat(player);
         if (!isWaitingToPlay(player)) throw new GameRuleViolation("There is no match to be ready for");
-        replace(new Entrant(player, entrant(player).deck(), true, false));
+        replace(entrant(player).with(entrant(player).deck(), true));
     }
 
     private boolean isWaitingToPlay(String player) { return currentRound().stream().anyMatch(match -> match.has(player) && !match.started() && !match.over()); }
@@ -267,7 +278,7 @@ public final class DraftTable {
             revision++;
             return;
         }
-        replace(new Entrant(player, entrant(player).deck(), false, true));
+        replace(new Entrant(player, entrant(player).deck(), false, true, false));
         if (phase == Phase.DRAFTING) draft.leave(player);
         if (phase == Phase.PLAYING) {
             List<Match> round = rounds.getLast();
@@ -285,13 +296,13 @@ public final class DraftTable {
     public List<Match> matchesToStart() {
         if (phase != Phase.PLAYING) return List.of();
         return currentRound().stream().filter(match -> !match.started() && !match.over()
-                && (left().isZero() || entrant(match.one()).ready() && entrant(match.two()).ready())).toList();
+                && (left().isZero() || entrant(match.one()).needsNoTime() && entrant(match.two()).needsNoTime())).toList();
     }
 
     public void started(Match started) {
         rounds.getLast().replaceAll(match -> match.equals(started) ? new Match(match.one(), match.two(), true, false, null) : match);
         // If the match must be played again after a restart, both are asked again.
-        entrants.replaceAll(entrant -> started.has(entrant.player()) ? new Entrant(entrant.player(), entrant.deck(), false, entrant.left()) : entrant);
+        entrants.replaceAll(entrant -> started.has(entrant.player()) ? entrant.with(entrant.deck(), false) : entrant);
         revision++;
     }
 
@@ -310,7 +321,7 @@ public final class DraftTable {
     public void timePasses(java.util.function.Predicate<String> absent) {
         if (phase == Phase.DRAFTING && draft.timePasses()) revision++;
         if (phase == Phase.BUILDING && entrants.stream().anyMatch(Entrant::ready)
-                && entrants.stream().allMatch(entrant -> entrant.ready() || entrant.left() || absent.test(entrant.player()))) beginRounds();
+                && entrants.stream().allMatch(entrant -> entrant.needsNoTime() || absent.test(entrant.player()))) beginRounds();
         goOn();
     }
 
@@ -318,14 +329,14 @@ public final class DraftTable {
         if (phase == Phase.DRAFTING && draft.isOver()) {
             begin(Phase.BUILDING);
         }
-        if (phase == Phase.BUILDING && (left().isZero() || entrants.stream().allMatch(entrant -> entrant.ready() || entrant.left()))) {
+        if (phase == Phase.BUILDING && (left().isZero() || entrants.stream().allMatch(Entrant::needsNoTime))) {
             beginRounds();
         }
         while (phase == Phase.PLAYING && currentRound().stream().allMatch(Match::over)) nextRound();
     }
 
     private void beginRounds() {
-        entrants.replaceAll(entrant -> new Entrant(entrant.player(), entrant.ready() ? entrant.deck() : completed(entrant), false, entrant.left()));
+        entrants.replaceAll(entrant -> entrant.with(entrant.ready() ? entrant.deck() : completed(entrant), false));
         begin(Phase.PLAYING);
         nextRound();
     }
@@ -333,8 +344,9 @@ public final class DraftTable {
     private Map<String, Integer> completed(Entrant entrant) { return Map.copyOf(DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck())); }
 
     private void nextRound() {
-        List<String> players = players();
-        if (players.size() < 2 || rounds.size() == roundsToPlay()) {
+        List<String> players = entrants.stream().filter(entrant -> !entrant.left()).map(Entrant::player).toList();
+        // Robots do not go on by themselves.
+        if (players.size() < 2 || players().isEmpty() || rounds.size() == roundsToPlay()) {
             begin(Phase.OVER);
             return;
         }
@@ -347,7 +359,7 @@ public final class DraftTable {
         }
         rounds.add(new ArrayList<>(Pairings.next(players, points, met).stream()
                 .map(pair -> new Match(pair.one(), pair.two(), false, pair.two() == null, pair.two() == null ? pair.one() : null)).toList()));
-        entrants.replaceAll(entrant -> new Entrant(entrant.player(), entrant.deck(), false, entrant.left()));
+        entrants.replaceAll(entrant -> entrant.with(entrant.deck(), false));
         begin(Phase.PLAYING);
     }
 

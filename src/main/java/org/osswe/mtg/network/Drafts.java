@@ -36,7 +36,7 @@ final class Drafts {
     static final Duration ABSENT = Duration.ofMinutes(2);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
-    private static final int FORMAT = 3;
+    private static final int FORMAT = 4;
 
     private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
 
@@ -69,7 +69,9 @@ final class Drafts {
             // All packs were standard packs.
             if (old.get("draftFormat").asInt() == 1) ((ObjectNode) table.get("options")).put("strong", false);
             // Nobody was asked.
-            table.putObject("learning");
+            if (old.get("draftFormat").asInt() < 3) table.putObject("learning");
+            // The robots did not play.
+            table.get("entrants").forEach(entrant -> ((ObjectNode) entrant).put("robot", false));
             old.put("draftFormat", FORMAT);
         }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
@@ -94,6 +96,8 @@ final class Drafts {
 
     /** Leaves the table of a draft that is over. */
     void leaveOld(String player) { tableOf(player).filter(table -> table.phase() == Phase.OVER).ifPresent(table -> leave(table, player)); }
+
+    boolean hasRobot(String name) { return tables.values().stream().anyMatch(table -> table.robots().contains(name)); }
 
     void leave(String player) { leave(table(player), player); }
 

@@ -34,6 +34,8 @@ import java.util.stream.IntStream;
  * Opponents for somebody who has nobody to play against. A robot is in the list of players like everybody else, takes every challenge,
  * and plays one of the shared decks. It sends the same commands as a client and is told the same as one.
  *
+ * <p>The robots at the draft tables play here too, with the decks they have drafted. Two of them play each other without pauses.
+ *
  * <p>The names have a space, which no account can have, so a robot can never be mistaken for a player or the other way round.
  */
 @Component
@@ -44,6 +46,10 @@ class Robots {
     /** How long the opponent has to see what the robot did, before it does something more. */
     static final Duration PAUSE = Duration.ofMillis(1_200);
     private static final int GIVES_UP = 30;
+    /** How long robots that play each other may keep the others waiting at a time. */
+    private static final Duration SHARE = Duration.ofMillis(100);
+    /** Then a game between two robots is over. */
+    private static final int LAST_TURN = 100;
 
     /** What one robot is in the middle of. */
     private static final class Seat {
@@ -63,6 +69,8 @@ class Robots {
     private final InstantSource time;
     private final RandomGenerator random;
     private final Map<String, Seat> seats = new HashMap<>();
+    /** The same for the robots at the draft tables, which come and go. */
+    private final Map<String, Seat> drafters = new HashMap<>();
     private ScheduledExecutorService worker;
 
     @Autowired
@@ -85,7 +93,6 @@ class Robots {
     /** They have a thread of their own, so that nobody waits for a robot that thinks. */
     @EventListener(ApplicationReadyEvent.class)
     void start() {
-        if (seats.isEmpty()) return;
         enter();
         worker = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("robots").factory());
         worker.scheduleWithFixedDelay(this::act, TICK_MILLIS, TICK_MILLIS, TimeUnit.MILLISECONDS);
@@ -103,15 +110,31 @@ class Robots {
     }
 
     void act() {
-        seats.forEach((robot, seat) -> {
-            try {
-                act(robot, seat);
-            } catch (RuntimeException failure) {
-                LOG.error("{} could not go on", robot, failure);
-                seat.next = time.instant().plusSeconds(10);
-            }
-        });
+        seats.forEach(this::tryToAct);
+        List<String> playing = lobby.robotsAtDrafts(), quick = playing.stream().filter(this::isAmongRobots).toList();
+        drafters.keySet().retainAll(playing);
+        for (String robot : playing) if (!quick.contains(robot)) tryToAct(robot, drafters.computeIfAbsent(robot, any -> new Seat()));
+        long end = System.nanoTime() + SHARE.toNanos();
+        while (!quick.isEmpty() && System.nanoTime() < end) {
+            for (String robot : quick) tryToAct(robot, drafters.computeIfAbsent(robot, any -> new Seat()));
+            quick = quick.stream().filter(this::isAmongRobots).toList();
+        }
     }
+
+    private boolean isAmongRobots(String robot) {
+        return lobby.roomOf(robot).filter(room -> !room.isOver() && room.players().stream().allMatch(GameLobby::isRobot)).isPresent();
+    }
+
+    private void tryToAct(String robot, Seat seat) {
+        try {
+            act(robot, seat);
+        } catch (RuntimeException failure) {
+            LOG.error("{} could not go on", robot, failure);
+            seat.next = time.instant().plusSeconds(10);
+        }
+    }
+
+    private void pause(String robot, Seat seat) { if (!isAmongRobots(robot)) seat.next = time.instant().plus(PAUSE); }
 
     private void act(String robot, Seat seat) {
         if (time.instant().isBefore(seat.next)) return;
@@ -146,7 +169,7 @@ class Robots {
         Map<String, Object> cards = new HashMap<>(Map.of("deck", match.sideboarding().main(), "sideboard", match.sideboarding().sideboard()));
         if (match.sideboarding().youChoose()) cards.put("begin", true);
         send(robot, "SIDEBOARD", room.gameId(), null, cards);
-        seat.next = time.instant().plus(PAUSE);
+        pause(robot, seat);
     }
 
     private void decide(String robot, GameRoom room, Seat seat) {
@@ -157,6 +180,10 @@ class Robots {
         seat.game = view.gameId();
         seat.revision = view.revision();
         seat.turn = view.turn();
+        if (view.turn() > LAST_TURN && isAmongRobots(robot)) {
+            send(robot, "CONCEDE", room.gameId(), null, null);
+            return;
+        }
         if (seat.refused.size() >= GIVES_UP) {
             LOG.error("{} found no answer to {}: {}", robot, view.decision().kind(), view.decision().prompt());
             send(robot, "CONCEDE", room.gameId(), null, null);
@@ -175,7 +202,7 @@ class Robots {
         }
         if (RobotPlayer.isVisible(decision)) {
             seat.acted++;
-            seat.next = time.instant().plus(PAUSE);
+            pause(robot, seat);
         }
     }
 

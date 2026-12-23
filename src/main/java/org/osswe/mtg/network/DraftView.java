@@ -33,7 +33,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      * @param connected always true for a robot
      * @param packs     how many packs wait in front of this player
      * @param picked    how many cards this player has taken
-     * @param ready     whether the deck is finished, or the player is ready for the next match
+     * @param ready     whether the deck is finished, or the player is ready for the next match. Always true for a robot that plays
      */
     record Seat(String name, String affiliation, String avatar, boolean robot, boolean connected, int packs, int picked, boolean ready) {}
 
@@ -78,7 +78,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
             Entrant you = table.entrant(player);
             seats.add(seat(you, view.waiting(), view.picks().size(), shown, online));
             for (Draft.Other other : view.others()) {
-                seats.add(other.robot() ? new Seat(other.name(), null, null, true, true, other.waiting(), other.picked(), false)
+                seats.add(other.robot() ? new Seat(other.name(), null, null, true, true, other.waiting(), other.picked(), phase != DraftTable.Phase.DRAFTING && table.robots().contains(other.name()))
                         : seat(table.entrant(other.name()), other.waiting(), other.picked(), shown, online));
             }
             if (phase == DraftTable.Phase.DRAFTING) {
