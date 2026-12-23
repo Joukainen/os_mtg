@@ -584,6 +584,12 @@ function renderDecision(decision, view) {
     if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
     if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
+    if (decision.allMana?.length > 1) {
+      addActionButton(root, "Tap all mana", () => decide({ action: "ADD_ALL_MANA" }), "secondary tap-all").title = "Then double-click what you want to untap again.";
+    }
+    if (decision.undoMana?.length) {
+      addActionButton(root, "Undo mana", () => decide({ action: "UNDO_MANA" }), "secondary").title = "Untaps everything whose mana you have not used. To untap one card, double-click it.";
+    }
     for (const action of decision.actions || []) renderLegalAction(root, action);
     window.painted?.actions(root);
   } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
@@ -608,12 +614,13 @@ function nextStepName(view) {
     || (yours ? "opponent's turn" : "your turn");
 }
 
-/** A double click attacks with a creature that can attack now, and taps any other source of mana. */
+/** A double click attacks with a creature that can attack now, and taps any other source of mana, or untaps it if the mana has not been used. */
 function doubleClickCard(card, event) {
   const decision = state.view?.decision;
   // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
   if (decision?.kind === "PRIORITY" && (state.pendingAction || event.timeStamp - (state.choseCardAt ?? -Infinity) < 1000)) return;
-  if (!attackWithCard(card) && decision?.kind === "PRIORITY") tapForMana(card);
+  if (decision?.kind === "PRIORITY" && decision.undoMana?.includes(card.id)) decide({ action: "UNDO_MANA", cardId: card.id });
+  else if (!attackWithCard(card) && decision?.kind === "PRIORITY") tapForMana(card);
 }
 
 /** With several kinds of mana, or when the card is sacrificed for it, the first click has already shown the buttons to choose from. */
@@ -872,8 +879,8 @@ function showActionsOf(card) {
   const decision = state.view?.decision, root = $("decision-panel");
   if (decision?.kind !== "PRIORITY") return;
   const actions = (decision.actions || []).filter(action => action.cardId === card.id);
-  const attacks = (decision.attackers || []).includes(card.id);
-  if (!actions.length && !attacks) { renderDecision(decision, state.view); return; }
+  const attacks = (decision.attackers || []).includes(card.id), untaps = (decision.undoMana || []).includes(card.id);
+  if (!actions.length && !attacks && !untaps) { renderDecision(decision, state.view); return; }
   root.replaceChildren();
   showTaps([], card.id);
   const heading = document.createElement("h3");
@@ -885,6 +892,7 @@ function showActionsOf(card) {
       decide({ action: "PASS" });
     }).title = "Next time, double-click the card to attack with it.";
   }
+  if (untaps) addActionButton(root, `Untap ${card.name}`, () => decide({ action: "UNDO_MANA", cardId: card.id }));
   for (const action of actions) renderLegalAction(root, action);
   addActionButton(root, "Show everything", () => renderDecision(state.view.decision, state.view), "secondary");
 }
@@ -1048,8 +1056,13 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
   required.slice(0, maximum).forEach(id => state.selected.add(id));
   // The creature that the player clicked to attack with. More can be added.
   if (decision.kind === "DECLARE_ATTACKERS" && options.includes(state.attackWith) && state.selected.size < maximum) state.selected.add(state.attackWith);
-  showSelected();
-  addActionButton(root, "Confirm", () => {
+  if (decision.kind === "DECLARE_ATTACKERS" && options.length > 1 && maximum >= options.length) {
+    addActionButton(root, "Attack with all", () => {
+      options.forEach(id => state.selected.add(id));
+      showSelected();
+    }).title = "Then click the creatures that should stay at home, and confirm.";
+  }
+  const confirm = addActionButton(root, "Confirm", () => {
     if (state.selected.size < minimum || state.selected.size > maximum) {
       showError(minimum === maximum ? `Select ${minimum}.` : `Select between ${minimum} and ${maximum}.`);
       return;
@@ -1061,6 +1074,8 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     if (together.length) payload.bands = together;
     decide(payload);
   });
+  if (decision.kind === "DECLARE_ATTACKERS") state.pendingAction.confirm = confirm;
+  showSelected();
   if (minimum === 0 && refusals[decision.kind]) addActionButton(root, refusals[decision.kind], () => decide({ action: "CHOOSE", cards: [] }), "secondary");
 }
 
@@ -1090,7 +1105,8 @@ function toggleSelected(id) {
 
 function showSelected() {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", state.selected.has(element.dataset.cardId)));
-  const { buttons, ordered } = state.pendingAction, chosen = [...state.selected];
+  const { buttons, ordered, confirm } = state.pendingAction, chosen = [...state.selected];
+  if (confirm) confirm.textContent = chosen.length ? `Attack with ${chosen.length}` : "No attack";
   buttons.forEach((button, id) => {
     const mark = !chosen.includes(id) ? "" : ordered ? `${chosen.indexOf(id) + 1}. ` : "✓ ";
     button.textContent = mark + describe(id);
