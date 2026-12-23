@@ -61,6 +61,9 @@ yourself, or for somebody who has said yes. Leave the name out the next time you
 decision and what they decided, but not the hidden cards or the name of the opponent. At most 1000 games are kept, until the
 account is deleted. They are not in the nightly copies.
 
+In a draft, every player can choose "Let the robots learn from my draft". It is off until they do. When the draft is over or they leave it, their
+picks, their deck and their result are kept in the same place, without names and without anything about the others.
+
 The script does not change how you log in to the server with SSH. Use a key, and turn off login with a password when the key works.
 
 `.github/workflows/server-setup.yml` runs the script on a clean Ubuntu 24.04 and 26.04 when something in `deploy` is changed.
@@ -92,7 +95,7 @@ They see only what a player in the same seat sees, and are not counted as player
 - `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
   `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
 - `reports/`: what players have reported, one readable file each. They are not encrypted, since whoever can read them can also read the key.
-- `training/`: the games of the players in `OS_SWE_TRAINING_PLAYERS`, one compressed file each. It is only there if somebody is named.
+- `training/`: the games of the players in `OS_SWE_TRAINING_PLAYERS`, one compressed file each, and the drafts of players who let the robots learn from them.
 
 ## Limits
 

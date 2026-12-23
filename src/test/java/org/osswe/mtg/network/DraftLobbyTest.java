@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.draft.Cube;
 import org.osswe.mtg.draft.Draft;
@@ -9,11 +10,16 @@ import org.osswe.mtg.draft.DraftTable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,6 +38,9 @@ class DraftLobbyTest {
     };
     private final JsonMapper json = JsonMapper.builder().build();
     private Instant now = Instant.EPOCH;
+    @TempDir private Path folder;
+    private GameLobby lobby;
+    private TrainingGames training;
     private GameCommandDispatcher dispatcher;
     private final Map<String, JsonNode> drafts = new HashMap<>(), lobbies = new HashMap<>(), games = new HashMap<>();
     private final Map<String, StringBuilder> sent = new HashMap<>();
@@ -40,7 +49,9 @@ class DraftLobbyTest {
     void startServer() {
         GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5),
                 Duration.ofSeconds(30), Duration.ofMinutes(10));
-        dispatcher = new GameCommandDispatcher(new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits, SETTINGS), json);
+        training = new TrainingGames(List.of(), folder.resolve("training"));
+        lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits, SETTINGS, training);
+        dispatcher = new GameCommandDispatcher(lobby, json, training);
         for (String player : EVERYBODY) connect(player, true);
     }
 
@@ -296,6 +307,73 @@ class DraftLobbyTest {
         assertTrue(isInGame("anna") && isInGame("Bo"));
     }
 
+    /** What the robots may learn from, by the number of the file. */
+    private List<JsonNode> lessons() throws IOException {
+        Path kept = folder.resolve("training");
+        if (!Files.exists(kept)) return List.of();
+        List<JsonNode> lessons = new ArrayList<>();
+        try (Stream<Path> files = Files.list(kept)) {
+            for (Path file : files.toList()) {
+                try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(file))) { lessons.add(json.readTree(in.readAllBytes()).get("draft")); }
+            }
+        }
+        return lessons;
+    }
+
+    @Test
+    void theRobotsLearnOnlyFromThoseWhoAllowIt() throws IOException {
+        refused("ILLEGAL_ACTION", "anna", "TRAIN_ROBOTS", Map.of("allowed", true));
+        open(3, 1, "anna", "Bo", "cilla");
+        assertFalse(drafts.get("anna").get("learning").asBoolean());
+        refused("INVALID_PAYLOAD", "anna", "TRAIN_ROBOTS", Map.of());
+        accepted("Bo", "TRAIN_ROBOTS", Map.of("allowed", true));
+        accepted("anna", "START_DRAFT", null);
+        List<String> first = pack("anna");
+        accepted("anna", "PICK", Map.of("card", first.get(2)));
+        accepted("anna", "TRAIN_ROBOTS", Map.of("allowed", true));
+        assertTrue(drafts.get("anna").get("learning").asBoolean());
+        assertFalse(drafts.get("cilla").get("learning").asBoolean());
+        startServer();
+        draftAll("anna", "Bo", "cilla");
+        accepted("Bo", "TRAIN_ROBOTS", Map.of("allowed", false));
+        List<String> drafted = texts(drafts.get("anna").get("building").get("drafted"));
+        buildAll("anna", "Bo", "cilla");
+        assertEquals(List.of(), lessons());
+        accepted("cilla", "LEAVE_DRAFT", null);
+        accepted("Bo", "LEAVE_DRAFT", null);
+        assertEquals("OVER", phase("anna"));
+        refused("ILLEGAL_ACTION", "anna", "TRAIN_ROBOTS", Map.of("allowed", false));
+
+        assertEquals(1, lessons().size());
+        JsonNode lesson = lessons().getFirst();
+        assertEquals(first, texts(lesson.get("choices").get(0).get("cards")));
+        // Nobody chooses the last card of a pack.
+        List<String> taken = lesson.get("choices").valueStream().map(choice -> choice.get("taken").asString()).toList();
+        assertEquals(drafted.stream().filter(taken::contains).toList(), taken);
+        assertEquals(12, taken.size());
+        lesson.get("choices").forEach(choice -> assertTrue(texts(choice.get("cards")).contains(choice.get("taken").asString())));
+        assertEquals(List.of(1, 3), List.of(lesson.get("choices").get(0).get("pack").asInt(), lesson.get("choices").get(11).get("pack").asInt()));
+        assertEquals(25, lesson.get("deck").get("Plains").asInt());
+        assertTrue(lesson.get("wins").asInt() >= 1);
+        for (String player : EVERYBODY) assertFalse(lesson.toString().contains("\"" + player), player);
+
+        lobby.forget("anna", () -> training.deleteFrom("anna"));
+        assertEquals(List.of(), lessons());
+    }
+
+    @Test
+    void aDraftThatIsLeftIsALessonToo() throws IOException {
+        open(2, 1, "anna", "Bo");
+        accepted("anna", "TRAIN_ROBOTS", Map.of("allowed", true));
+        accepted("anna", "START_DRAFT", null);
+        accepted("anna", "PICK", Map.of("card", pack("anna").getFirst()));
+        accepted("anna", "LEAVE_DRAFT", null);
+        assertEquals(1, lessons().size());
+        assertEquals(1, lessons().getFirst().get("choices").size());
+        accepted("Bo", "LEAVE_DRAFT", null);
+        assertEquals(1, lessons().size());
+    }
+
     @Test
     void theDraftGoesOnAfterARestart() {
         open(3, 1, "anna", "Bo", "cilla");
@@ -303,8 +381,8 @@ class DraftLobbyTest {
         accepted("anna", "PICK", Map.of("card", pack("anna").getFirst()));
         Map<String, List<String>> packs = new HashMap<>();
         for (String player : List.of("anna", "Bo", "cilla")) packs.put(player, pack(player));
-        // The former version did not know strong packs.
-        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replace("\"draftFormat\":2", "\"draftFormat\":1").replace("\"strong\":false,", "")
+        // The former version did not know strong packs, or ask whether the robots may learn.
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace("\"draftFormat\":3", "\"draftFormat\":1").replace("\"strong\":false,", "")
                 .getBytes(StandardCharsets.UTF_8));
         startServer();
         for (String player : List.of("anna", "Bo", "cilla")) assertEquals(packs.get(player), pack(player));

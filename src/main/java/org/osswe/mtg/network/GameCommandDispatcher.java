@@ -105,6 +105,13 @@ public class GameCommandDispatcher {
         }
     }
 
+    /** The payload of {@code TRAIN_ROBOTS}. */
+    record LearningPayload(Boolean allowed) {
+        LearningPayload {
+            if (allowed == null) throw new IllegalArgumentException("allowed is required");
+        }
+    }
+
     /** The payload of {@code SET_PROFILE}. The avatar stays as it is if it is left out. */
     record ProfilePayload(String affiliation, String avatar, Boolean hidden) {
         ProfilePayload {
@@ -222,6 +229,10 @@ public class GameCommandDispatcher {
                 case "BUILD_DECK" -> {
                     BuildPayload cards = payload(command, BuildPayload.class);
                     lobby.buildDeck(authenticatedPlayer, cards.deck(), cards.ready());
+                    yield Optional.empty();
+                }
+                case "TRAIN_ROBOTS" -> {
+                    lobby.allowLearning(authenticatedPlayer, payload(command, LearningPayload.class).allowed());
                     yield Optional.empty();
                 }
                 case "READY_FOR_MATCH" -> {

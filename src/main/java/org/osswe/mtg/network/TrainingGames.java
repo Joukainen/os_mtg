@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AccountService;
+import org.osswe.mtg.draft.DraftTable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import java.util.zip.GZIPOutputStream;
  * the opponent. Nobody is named unless the owner does it, and the page "Safety and your data" tells about it.
  *
  * <p>There is one compressed file for each game and player, with one JSON object on each line. The last one has the finished game.
+ * A draft is one line in a file of its own, and is only kept for a player who has allowed it for that draft.
  */
 @Component
 class TrainingGames {
@@ -59,6 +61,32 @@ class TrainingGames {
     /** Adds how the game ended, if the player has decided anything in it. */
     synchronized void finished(String player, UUID gameId, JsonNode view) { write(player, gameId, line(view), false); }
 
+    /**
+     * Keeps a draft that the player has left or finished, if they let the robots learn from it: their picks, deck and result, and nothing about
+     * the others. It can be called again for the same draft.
+     */
+    synchronized void drafted(DraftTable table, String player) {
+        DraftTable.Learning learning = table.learning(player);
+        if (this == NONE || !learning.allowed() || learning.choices().isEmpty()) return;
+        DraftTable.Standing result = table.standings().stream().filter(standing -> standing.player().equals(player)).findFirst().orElseThrow();
+        Path file = file(player, table.id());
+        ObjectNode draft = SavedGame.JSON.createObjectNode();
+        draft.set("options", SavedGame.JSON.valueToTree(table.options()));
+        draft.set("choices", SavedGame.JSON.valueToTree(learning.choices()));
+        draft.set("deck", SavedGame.JSON.valueToTree(table.entrant(player).deck()));
+        draft.put("wins", result.wins()).put("draws", result.draws()).put("losses", result.losses());
+        ObjectNode line = SavedGame.JSON.createObjectNode();
+        line.set("draft", draft);
+        try {
+            Files.deleteIfExists(file);
+            write(player, table.id(), line, true);
+        } catch (IOException failure) {
+            LOG.error("Draft {} could not be kept for the robots", table.id(), failure);
+        }
+    }
+
+    private Path file(String player, UUID id) { return folder.resolve(ProblemReports.mark(player) + "-" + id + ".jsonl.gz"); }
+
     /** Deletes the games of a player whose account is deleted. */
     synchronized void deleteFrom(String player) {
         for (Path file : files()) {
@@ -88,7 +116,7 @@ class TrainingGames {
 
     /** Each line is compressed by itself, so that nothing is lost when the server stops. The game goes on if it fails. */
     private void write(String player, UUID gameId, ObjectNode line, boolean begin) {
-        Path file = folder.resolve(ProblemReports.mark(player) + "-" + gameId + ".jsonl.gz");
+        Path file = file(player, gameId);
         try {
             if (!Files.exists(file)) {
                 if (!begin) return;

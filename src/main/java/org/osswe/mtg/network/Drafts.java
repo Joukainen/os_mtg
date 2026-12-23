@@ -36,7 +36,7 @@ final class Drafts {
     static final Duration ABSENT = Duration.ofMinutes(2);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
 
     private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
 
@@ -44,6 +44,7 @@ final class Drafts {
     private final Draft.Settings settings;
     private final GameStore store;
     private final InstantSource time;
+    private final TrainingGames training;
     private final Map<UUID, DraftTable> tables = new LinkedHashMap<>();
     /** The change that was saved last. */
     private final Map<UUID, Long> saved = new HashMap<>();
@@ -51,11 +52,12 @@ final class Drafts {
     /** Since when the players at the tables have been without a connection. */
     private final Map<String, Instant> away = new HashMap<>();
 
-    Drafts(CardCatalog catalog, Draft.Settings settings, GameStore store, InstantSource time) {
+    Drafts(CardCatalog catalog, Draft.Settings settings, GameStore store, InstantSource time, TrainingGames training) {
         this.catalog = catalog;
         this.settings = settings;
         this.store = store;
         this.time = time;
+        this.training = training;
     }
 
     static boolean isDraft(byte[] json) { return SavedGame.JSON.readTree(json).has("draftFormat"); }
@@ -63,9 +65,11 @@ final class Drafts {
     /** @param isPlayed whether two players have a match that is not over */
     void restore(byte[] json, Predicate<Match> isPlayed) {
         JsonNode read = SavedGame.JSON.readTree(json);
-        if (read instanceof ObjectNode old && old.get("draftFormat").asInt() == 1) {
+        if (read instanceof ObjectNode old && old.get("table") instanceof ObjectNode table && old.get("draftFormat").asInt() < FORMAT) {
             // All packs were standard packs.
-            ((ObjectNode) old.get("table").get("options")).put("strong", false);
+            if (old.get("draftFormat").asInt() == 1) ((ObjectNode) table.get("options")).put("strong", false);
+            // Nobody was asked.
+            table.putObject("learning");
             old.put("draftFormat", FORMAT);
         }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
@@ -85,13 +89,19 @@ final class Drafts {
         if (table == null) throw new GameRuleViolation("This draft is no longer there");
         table.sit(player);
         // The one that is over is only left when the new one had a seat.
-        tables.values().stream().filter(other -> other != table && other.players().contains(player)).toList().forEach(other -> other.leave(player));
+        tables.values().stream().filter(other -> other != table && other.players().contains(player)).toList().forEach(other -> leave(other, player));
     }
 
     /** Leaves the table of a draft that is over. */
-    void leaveOld(String player) { tableOf(player).filter(table -> table.phase() == Phase.OVER).ifPresent(table -> table.leave(player)); }
+    void leaveOld(String player) { tableOf(player).filter(table -> table.phase() == Phase.OVER).ifPresent(table -> leave(table, player)); }
 
-    void leave(String player) { table(player).leave(player); }
+    void leave(String player) { leave(table(player), player); }
+
+    private void leave(DraftTable table, String player) {
+        DraftTable.Phase before = table.phase();
+        table.leave(player);
+        if (before != Phase.OPEN) training.drafted(table, player);
+    }
 
     Optional<DraftTable> tableOf(String player) { return tables.values().stream().filter(table -> table.players().contains(player)).findFirst(); }
 
@@ -136,6 +146,8 @@ final class Drafts {
     void save() {
         for (DraftTable table : tables.values()) {
             if (table.phase() == Phase.OPEN || Long.valueOf(table.revision()).equals(saved.put(table.id(), table.revision()))) continue;
+            // Somebody who has left has been asked for the last time.
+            if (table.phase() == Phase.OVER) table.players().forEach(player -> training.drafted(table, player));
             keep(table.id(), () -> {
                 if (table.phase() == Phase.OVER) store.delete(table.id());
                 else store.save(table.id(), SavedGame.JSON.writeValueAsBytes(new SavedDraft(FORMAT, table.saved())));

@@ -70,8 +70,31 @@ public final class DraftTable {
     /** @param place from 1; players with the same points share it */
     public record Standing(int place, String player, int points, int wins, int draws, int losses) {}
 
-    /** Everything that is needed to go on after a restart. It must never be sent to a player. */
-    public record Saved(UUID id, Options options, Phase phase, Draft.Saved draft, List<Entrant> entrants, List<List<Match>> rounds) {}
+    /**
+     * What a player took themselves. A pick that the server made because the time was up is not here.
+     *
+     * @param pack  from 1
+     * @param cards what they could choose from
+     */
+    public record Choice(int pack, List<String> cards, String taken) {}
+
+    /** @param allowed whether the robots may learn from this player's draft. Nothing is kept after the draft without it */
+    public record Learning(boolean allowed, List<Choice> choices) {
+        private static final Learning NOTHING = new Learning(false, List.of());
+
+        private Learning with(Choice choice) {
+            List<Choice> more = new ArrayList<>(choices);
+            more.add(choice);
+            return new Learning(allowed, List.copyOf(more));
+        }
+    }
+
+    /**
+     * Everything that is needed to go on after a restart. It must never be sent to a player.
+     *
+     * @param learning by player
+     */
+    public record Saved(UUID id, Options options, Phase phase, Draft.Saved draft, List<Entrant> entrants, List<List<Match>> rounds, Map<String, Learning> learning) {}
 
     private final UUID id;
     private final Options options;
@@ -85,6 +108,7 @@ public final class DraftTable {
     /** Null until the draft starts. It is kept afterwards, because it knows what everybody has drafted. */
     private Draft draft;
     private final List<List<Match>> rounds = new ArrayList<>();
+    private final Map<String, Learning> learning = new HashMap<>();
     /** When the time for the decks, or for the break before the matches of this round, began. */
     private Instant since;
     private long revision;
@@ -114,6 +138,7 @@ public final class DraftTable {
         phase = saved.phase();
         draft = new Draft(saved.draft(), catalog, time);
         entrants.addAll(saved.entrants());
+        learning.putAll(saved.learning());
         for (List<Match> round : saved.rounds()) {
             rounds.add(new ArrayList<>(round.stream().map(match -> match.over() ? match
                     : new Match(match.one(), match.two(), isPlayed.test(match), false, null)).toList()));
@@ -121,7 +146,7 @@ public final class DraftTable {
     }
 
     /** Only after the draft has started. */
-    public Saved saved() { return new Saved(id, options, phase, draft.saved(), List.copyOf(entrants), rounds.stream().map(List::copyOf).toList()); }
+    public Saved saved() { return new Saved(id, options, phase, draft.saved(), List.copyOf(entrants), rounds.stream().map(List::copyOf).toList(), Map.copyOf(learning)); }
 
     public UUID id() { return id; }
     public Options options() { return options; }
@@ -143,6 +168,16 @@ public final class DraftTable {
 
     public Entrant entrant(String player) {
         return entrants.stream().filter(entrant -> entrant.player().equals(player)).findFirst().orElseThrow(() -> new GameRuleViolation("You are not at this table"));
+    }
+
+    public Learning learning(String player) { return learning.getOrDefault(player, Learning.NOTHING); }
+
+    /** The player can change their mind until the draft is over. */
+    public void allowLearning(String player, boolean allowed) {
+        if (phase == Phase.OVER) throw new GameRuleViolation("This draft is over");
+        requireSeat(player);
+        learning.put(player, new Learning(allowed, learning(player).choices()));
+        revision++;
     }
 
     /** The time for the decks or before the matches; zero when it is up. */
@@ -175,11 +210,13 @@ public final class DraftTable {
     public void pick(String player, String card) {
         require(Phase.DRAFTING, "The draft is over");
         requireSeat(player);
+        Draft.View seen = draft.view(player);
         try {
             draft.pick(player, card);
         } catch (IllegalArgumentException late) {
             throw new GameRuleViolation(late.getMessage());
         }
+        learning.put(player, learning(player).with(new Choice(seen.round(), seen.pack().stream().map(CardDefinition::name).toList(), card)));
         revision++;
         goOn();
     }
@@ -226,6 +263,7 @@ public final class DraftTable {
         if (isPlaying(player)) throw new GameRuleViolation("Finish your match, or concede it, before you leave the draft");
         if (phase == Phase.OPEN) {
             entrants.remove(entrant(player));
+            learning.remove(player);
             revision++;
             return;
         }
