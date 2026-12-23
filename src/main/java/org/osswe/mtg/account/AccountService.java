@@ -7,6 +7,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -72,6 +73,19 @@ public class AccountService implements UserDetailsService {
                 .query((row, number) -> User.withUsername(row.getString("name")).password(row.getString("password_hash"))
                         .roles("PLAYER").build())
                 .optional().orElseThrow(() -> new UsernameNotFoundException("Unknown player"));
+    }
+
+    /** Refuses a wrong password for this account. */
+    public void requirePassword(String name, String password) {
+        if (password == null || !encoder.matches(password, loadUserByUsername(name).getPassword())) throw new InvalidAccount("WRONG_PASSWORD", "Wrong password");
+    }
+
+    /** Deletes the account, its profile and its decks. The name can be used by somebody else afterwards. */
+    @Transactional
+    public void delete(String name) {
+        database.sql("DELETE FROM deck WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM profile WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM account WHERE name_key = ?").param(key(name)).update();
     }
 
     /** The form of a name that is the same in upper and lower case. */

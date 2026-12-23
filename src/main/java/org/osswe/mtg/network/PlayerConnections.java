@@ -3,6 +3,7 @@ package org.osswe.mtg.network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
@@ -50,6 +51,18 @@ public class PlayerConnections {
     }
 
     void close(WebSocketSession session) { connections.remove(session.getId()); }
+
+    /** Closes every connection of the player. The handler is told about each of them as usual. */
+    void closeAll(String player) {
+        for (Connection connection : connections.values()) {
+            if (!connection.player.equals(player)) continue;
+            try {
+                connection.session.close(CloseStatus.POLICY_VIOLATION.withReason("The account is deleted"));
+            } catch (Exception alreadyGone) {
+                LOG.debug("Could not close connection {}", connection.session.getId(), alreadyGone);
+            }
+        }
+    }
 
     boolean isConnected(String player) { return connections.values().stream().anyMatch(connection -> connection.player.equals(player)); }
 

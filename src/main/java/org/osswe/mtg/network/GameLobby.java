@@ -300,6 +300,23 @@ public class GameLobby {
         return new News(++newsNumber, Map.of(player, viewOf(player)), drafts.tableOf(player).map(table -> Map.of(player, draftView(table, player))).orElse(Map.of()));
     }
 
+    /**
+     * Forgets a player who deletes the account, unless somebody waits for them in a game or a draft.
+     *
+     * @param delete deletes what is stored; nothing can start with the player before it is done
+     */
+    synchronized void forget(String player, Runnable delete) {
+        requireFree(player);
+        delete.run();
+        drafts.leaveOld(player);
+        stopLooking(player);
+        rooms.remove(player);
+        online.remove(player);
+        told.remove(player);
+        toldDraft.remove(player);
+        known.remove(player);
+    }
+
     private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, online::contains); }
 
     private LobbyView viewOf(String player) {
