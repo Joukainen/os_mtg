@@ -265,6 +265,7 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 
 - Send a `targetId` from `targets` if that list is not empty. A target can be a player, a permanent, an object on the stack or a card in a graveyard. Send `x` from 0 to `maximumX` if it is not null.
 - `CAST` and `USE_ABILITY` are offered when the mana pool and what can be tapped are enough. `taps` has the permanents that would be tapped for the lowest cost, and is empty if the pool is enough. Another X or more targets can need more.
+- `changedCost`, for example `"{1}"`, is what a `CAST` or `USE_ABILITY` costs now when other cards have changed the printed cost, such as Power Artifact or Gloom. Otherwise, and for a cost with X, it is null.
 - For `CAST`, `mana`, for example `"RRC"`, says exactly what to spend from the pool. Nothing is then tapped automatically.
 - A permanent can have several abilities, one action for each. Send back `ability` as it is; `text` is the rules text to show.
 - Choose from `minimumTargets` to `maximumTargets` of the targets. Send the first as `targetId` and the others as `moreTargets`. For Fireball, each target after the first makes the highest `x` one lower.
