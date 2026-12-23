@@ -4,14 +4,42 @@ Play Swedish Old School Magic online, one against one, with the cards from Alpha
 
 ![Two players in the middle of combat](docs/gui/table.jpg)
 
+The game is being tested and changes every day. Expect faults. If you know the format well, your eye for what is wrong is the best help we can get.
+
+## What you can do
+
+- **Play whole games**, single or best of three with sideboards. The server handles mana, the stack, combat and triggers, and refuses what is against the rules.
+- **Use almost every card:** 876 of the 883 different cards from Alpha to The Dark. Only the seven ante cards are left out.
+- **Choose the rules:** Swedish, Atlantic, Eternal Central, Pacific or X-points. The game shows how they differ.
+- **Build and save decks**, or import a deck from a file.
+- **Draft** with up to eight seats. Robots pick cards in the empty ones.
+
+Not done yet: watching the games of others, chat, and playing a game against a robot.
+
+## Try it
+
+You need Git, JDK 21 and Maven 3.6.3 or later.
+
+```bash
+git clone --branch feat/claude-painted-table https://github.com/Joukainen/os_swe_mtg.git
+cd os_swe_mtg
+mvn spring-boot:run
+```
+
+Open `http://localhost:8080` and create an account. To play both sides, log in with another account in a private window.
+
+## Tell us what is wrong
+
+[Open an issue](https://github.com/Joukainen/os_swe_mtg/issues/new) and write which cards were involved, what happened, and what should have happened. Wrong rulings and strange card interactions are the most useful to hear about. Issues are public.
+
+"Report a problem" in the game saves a report on the server you play on, so use an issue if you run the game yourself.
+
 ## Where is the code?
 
-The game is being tested and changes every day, so this branch only has this page until a version is stable.
+`main` only has this page until a version is stable.
 
-- [`feat/claude-painted-table`](https://github.com/Joukainen/os_swe_mtg/tree/feat/claude-painted-table): the whole game, and the version to try.
+- [`feat/claude-painted-table`](https://github.com/Joukainen/os_swe_mtg/tree/feat/claude-painted-table): the whole game, and the version to try. Its [README](https://github.com/Joukainen/os_swe_mtg/blob/feat/claude-painted-table/README.md) has more for developers.
 - [`feat/claude-shared-decks`](https://github.com/Joukainen/os_swe_mtg/tree/feat/claude-shared-decks): the same server with a plain table.
-
-The [README of the game](https://github.com/Joukainen/os_swe_mtg/blob/feat/claude-painted-table/README.md) tells what works, what does not work yet, and how to run it on your own computer.
 
 ## Can I trust it?
 
