@@ -446,7 +446,7 @@ function renderStopMode(view) {
   const { stopMode, fullControl } = view.automation, button = $("stop-mode-button");
   button.textContent = stopMode === "ARENA_STYLE" ? "Stops: Arena style" : "Stops: Every phase";
   button.title = stopMode === "ARENA_STYLE" ? "You are asked in your main phases, around attacks, and in your opponent's end step, when you can do something. Click to be asked in every phase."
-    : "You are asked in every phase where you can do something, which is good for learning when to use instants. Click for fewer stops, as in MTG Arena.";
+    : "You are asked in every phase where you can do something, also in your second main phase with nothing to play. Click for fewer stops, as in MTG Arena.";
   button.disabled = fullControl || view.phase === "FINISHED";
   if (state.stopModeSentFor === view.gameId || view.phase === "FINISHED") return;
   state.stopModeSentFor = view.gameId;
