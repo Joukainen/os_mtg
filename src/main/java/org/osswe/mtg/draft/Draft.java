@@ -1,5 +1,6 @@
 package org.osswe.mtg.draft;
 
+import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
 
 import java.time.Duration;
@@ -37,7 +38,8 @@ public final class Draft {
             if (packs < 1 || packSize < 1 || shortest.isNegative() || perCard.isNegative()) throw new IllegalArgumentException("Impossible draft: " + packs + " packs of " + packSize);
         }
 
-        Duration timeFor(int cards) { return shortest.plus(perCard.multipliedBy(cards)); }
+        /** For a pick from this many cards. */
+        public Duration timeFor(int cards) { return shortest.plus(perCard.multipliedBy(cards)); }
     }
 
     /** @param robot true if nobody sits there */
@@ -51,15 +53,24 @@ public final class Draft {
      * @param pack    the cards to choose from; empty while the player waits for a pack
      * @param picks   what the player has taken, in order
      * @param left    the time for this pick; null while the player waits
+     * @param waiting how many packs lie in front of the player, with the one they look at
      * @param others  the players in the order of the table, starting to the left of this one
      */
-    public record View(int round, boolean toRight, List<CardDefinition> pack, List<CardDefinition> picks, Duration left, boolean over, List<Other> others) {}
+    public record View(int round, boolean toRight, List<CardDefinition> pack, List<CardDefinition> picks, Duration left, int waiting, boolean over, List<Other> others) {}
 
     /** @param waiting how many packs lie in front of this player */
     public record Other(String name, boolean robot, int waiting, int picked) {}
 
+    /**
+     * Everything that is needed to go on after a restart, with cards by name. It contains the packs that nobody has seen,
+     * so it must never be sent to a player.
+     */
+    public record Saved(Settings settings, int round, List<SavedSeat> seats, List<List<String>> unopened) {}
+
+    public record SavedSeat(String name, boolean robot, List<List<String>> packs, List<String> picks) {}
+
     private static final class Seat {
-        final Player player;
+        Player player;
         /** The first one is the pack the player is looking at. */
         final Deque<List<CardDefinition>> packs = new ArrayDeque<>();
         final List<CardDefinition> picks = new ArrayList<>();
@@ -92,6 +103,40 @@ public final class Draft {
         goOn();
     }
 
+    /** Everybody gets the full time for their pick again. */
+    public Draft(Saved saved, CardCatalog catalog, InstantSource time) {
+        settings = saved.settings();
+        this.time = time;
+        round = saved.round();
+        seats = saved.seats().stream().map(former -> {
+            Seat seat = new Seat(new Player(former.name(), former.robot()));
+            former.packs().forEach(pack -> seat.packs.add(cards(catalog, pack)));
+            seat.picks.addAll(cards(catalog, former.picks()));
+            seat.since = time.instant();
+            return seat;
+        }).toList();
+        saved.unopened().forEach(pack -> unopened.add(cards(catalog, pack)));
+    }
+
+    public Saved saved() {
+        return new Saved(settings, round, seats.stream().map(seat -> new SavedSeat(seat.player.name(), seat.player.robot(),
+                seat.packs.stream().map(Draft::names).toList(), names(seat.picks))).toList(), unopened.stream().map(Draft::names).toList());
+    }
+
+    private static List<CardDefinition> cards(CardCatalog catalog, List<String> names) {
+        return names.stream().map(name -> catalog.find(name).orElseThrow(() -> new IllegalArgumentException("Unknown card: " + name))).toList();
+    }
+
+    private static List<String> names(List<CardDefinition> cards) { return cards.stream().map(CardDefinition::name).toList(); }
+
+    public Settings settings() { return settings; }
+
+    /** A robot picks for a player who has left. */
+    public void leave(String player) {
+        seat(player).player = new Player(player, true);
+        goOn();
+    }
+
     public boolean isOver() { return unopened.isEmpty() && seats.stream().allMatch(seat -> seat.packs.isEmpty()); }
 
     /** Takes a card from the pack in front of the player, and passes the rest on. */
@@ -121,7 +166,7 @@ public final class Draft {
             others.add(new Other(other.player.name(), other.player.robot(), other.packs.size(), other.picks.size()));
         }
         return new View(round, toRight(), seat.packs.isEmpty() ? List.of() : seat.packs.peek(), List.copyOf(seat.picks),
-                seat.packs.isEmpty() ? null : left(seat), isOver(), others);
+                seat.packs.isEmpty() ? null : left(seat), seat.packs.size(), isOver(), others);
     }
 
     private Seat seat(String player) {

@@ -2,6 +2,8 @@ package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.draft.Draft;
+import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.osswe.mtg.network.LobbyView.OnlinePlayer;
 import org.osswe.mtg.network.LobbyView.Player;
@@ -26,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
-/** Brings two players together. Games go on after a restart of the server, but open invitations and challenges are lost. */
+/** Brings players together, for a game or a draft. Games go on after a restart of the server, but open invitations and challenges are lost. */
 @Component
 public class GameLobby {
     private static final Logger LOG = LoggerFactory.getLogger(GameLobby.class);
@@ -37,8 +39,9 @@ public class GameLobby {
      * What has to be sent to the players.
      *
      * @param number increases every time, since two threads may send their news in the wrong order
+     * @param drafts for those who sit at a table where something has changed
      */
-    record News(long number, Map<String, LobbyView> views) {}
+    record News(long number, Map<String, LobbyView> views, Map<String, DraftView> drafts) {}
 
     private final CardCatalog catalog;
     private final Map<String, Invitation> invitations = new HashMap<>();
@@ -50,6 +53,10 @@ public class GameLobby {
     /** The profiles that have been used since the server started. */
     private final Map<String, Profile> known = new HashMap<>();
     private final Challenges challenges;
+    private final Drafts drafts;
+    private record ToldDraft(UUID id, long revision) {}
+    /** The change in their draft that each player was told last. */
+    private final Map<String, ToldDraft> toldDraft = new HashMap<>();
     /** What each player who is online was told last. */
     private final Map<String, LobbyView> told = new HashMap<>();
     private long newsNumber;
@@ -59,20 +66,33 @@ public class GameLobby {
     @Autowired
     GameLobby(GameStore store, Profiles profiles, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
               @Value("${os-swe.clock.turn}") Duration turn,
-              @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most) {
-        this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most));
+              @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
+              @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
+              @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard) {
+        this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
+                new Draft.Settings(packs, packSize, pick, perCard));
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
+        this(catalog, store, profiles, time, limits, Draft.Settings.STANDARD);
+    }
+
+    GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits, Draft.Settings draft) {
         this.catalog = catalog;
         this.store = store;
         this.profiles = profiles;
         this.time = time;
         this.limits = limits;
         challenges = new Challenges(time);
+        drafts = new Drafts(catalog, draft, store, time);
         List<GameRoom> loaded = new java.util.ArrayList<>();
+        List<byte[]> savedDrafts = new java.util.ArrayList<>();
         store.load().forEach((gameId, json) -> {
             try {
+                if (Drafts.isDraft(json)) {
+                    savedDrafts.add(json);
+                    return;
+                }
                 SavedGame saved = SavedGame.fromJson(json);
                 BestOfThree match = saved.match() == null ? null : new BestOfThree(catalog, time, saved.match());
                 loaded.add(new GameRoom(saved, match, new SecureRandom(), new GameClock(limits, time), store));
@@ -86,6 +106,14 @@ public class GameLobby {
             roomOf(room.players().iterator().next()).ifPresent(former -> store.delete(former.gameId()));
             enter(room);
         });
+        // The games must be known first, because the drafts wait for them.
+        for (byte[] json : savedDrafts) {
+            try {
+                drafts.restore(json, match -> roomOf(match.one()).filter(room -> room.players().contains(match.two())).isPresent());
+            } catch (RuntimeException unreadable) {
+                LOG.error("A saved draft cannot be continued", unreadable);
+            }
+        }
     }
 
     private void enter(GameRoom room) {
@@ -105,9 +133,11 @@ public class GameLobby {
         } else {
             online.remove(player);
             told.remove(player);
+            toldDraft.remove(player);
             // A pair who choose decks may come back, for example after reloading the page.
             challenges.forget(player);
         }
+        drafts.connectionChanged(player, online.contains(player));
         return roomOf(player);
     }
 
@@ -130,14 +160,67 @@ public class GameLobby {
     private GameRoom start(UUID gameId, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
         SecureRandom random = new SecureRandom();
         GameClock clock = new GameClock(limits, time);
+        drafts.leaveOld(one);
+        drafts.leaveOld(two);
         GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne.deck(catalog), two, deckTwo.deck(catalog), random, clock, store)
                 : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
         enter(room);
         return room;
     }
 
-    /** Starts the next game of every match where both players are done with their sideboards, or have no more time for it. */
+    synchronized void openDraft(String player, DraftTable.Options options) {
+        requireFree(player);
+        drafts.open(player, options);
+        stopLooking(player);
+    }
+
+    synchronized void joinDraft(String player, UUID draft) {
+        requireFree(player);
+        drafts.join(player, draft);
+        stopLooking(player);
+    }
+
+    /** A player at a draft cannot be drawn into another game. */
+    private void stopLooking(String player) {
+        invitations.remove(player);
+        challenges.forget(player);
+    }
+
+    synchronized void leaveDraft(String player) { drafts.leave(player); }
+
+    synchronized void startDraft(String player) { drafts.table(player).start(player); }
+
+    synchronized void pick(String player, String card) { drafts.table(player).pick(player, card); }
+
+    synchronized void buildDeck(String player, Map<String, Integer> deck, boolean ready) { drafts.table(player).build(player, deck, ready); }
+
+    synchronized void readyForDraftMatch(String player) { drafts.table(player).ready(player); }
+
+    /** Whether the draft matters more to the player than the last game, because that is over. */
+    synchronized boolean isAtDraft(String player) { return drafts.tableOf(player).isPresent() && !isPlaying(player); }
+
+    /** Goes on with the drafts and the matches, and returns the games that start now. */
     synchronized List<GameRoom> startNextGames() {
+        List<GameRoom> started = new java.util.ArrayList<>(nextGamesOfMatches());
+        for (DraftTable table : drafts.all()) {
+            table.timePasses();
+            for (DraftTable.Match match : table.currentRound()) {
+                if (!match.started() || match.over()) continue;
+                GameRoom room = rooms.get(match.one());
+                if (room.isOver()) table.ended(match, room.winner().orElse(null));
+            }
+            for (DraftTable.Match match : table.matchesToStart()) {
+                started.add(start(UUID.randomUUID(), table.options().bestOf(), match.one(), table.deck(match.one()), match.two(), table.deck(match.two())));
+                table.started(match);
+            }
+        }
+        drafts.removeOld();
+        drafts.save();
+        return started;
+    }
+
+    /** Starts the next game of every match where both players are done with their sideboards, or have no more time for it. */
+    private List<GameRoom> nextGamesOfMatches() {
         List<GameRoom> last = rooms.values().stream().distinct().filter(room -> room.readyForNextGame().isPresent()).toList();
         return last.stream().map(room -> {
             BestOfThree match = room.readyForNextGame().orElseThrow();
@@ -147,9 +230,6 @@ public class GameLobby {
             return next;
         }).toList();
     }
-
-    /** Checks a deck that a player wants to go on with in a match. */
-    DeckList deckList(Map<String, Integer> main, Map<String, Integer> sideboard) { return DeckList.of(catalog, main, sideboard); }
 
     synchronized Optional<GameRoom> roomOf(String player) { return Optional.ofNullable(rooms.get(player)); }
 
@@ -206,26 +286,38 @@ public class GameLobby {
     synchronized News news() {
         challenges.removeOld();
         Map<String, LobbyView> changed = new HashMap<>();
+        Map<String, DraftView> changedDrafts = new HashMap<>();
         for (String player : online) {
             LobbyView view = viewOf(player);
             if (!view.equals(told.put(player, view))) changed.put(player, view);
+            drafts.tableOf(player).ifPresent(table -> {
+                ToldDraft now = new ToldDraft(table.id(), table.revision());
+                if (!now.equals(toldDraft.put(player, now))) changedDrafts.put(player, draftView(table, player));
+            });
         }
-        return new News(++newsNumber, changed);
+        return new News(++newsNumber, changed, changedDrafts);
     }
 
     /** What the player sees now, whether it has changed or not. */
-    synchronized News newsFor(String player) { return new News(++newsNumber, Map.of(player, viewOf(player))); }
+    synchronized News newsFor(String player) {
+        return new News(++newsNumber, Map.of(player, viewOf(player)), drafts.tableOf(player).map(table -> Map.of(player, draftView(table, player))).orElse(Map.of()));
+    }
+
+    private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, online::contains); }
 
     private LobbyView viewOf(String player) {
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !profile(other).hidden())
                 .sorted(Comparator.comparing((String name) -> name, String.CASE_INSENSITIVE_ORDER))
-                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
+                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.bestOf(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
         }).orElse(null);
         return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
-                challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match);
+                challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
+                drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
+                        table.options().seats(), table.options().withPower(), table.options().bestOf())).toList(),
+                drafts.tableOf(player).map(DraftTable::id).orElse(null));
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
@@ -241,10 +333,11 @@ public class GameLobby {
         return room != null && !room.isOver();
     }
 
-    private boolean isBusy(String player) { return isPlaying(player) || challenges.matchOf(player).isPresent(); }
+    private boolean isBusy(String player) { return isPlaying(player) || challenges.matchOf(player).isPresent() || drafts.isBusy(player); }
 
     private void requireFree(String player) {
         if (isPlaying(player)) throw new GameRuleViolation(rooms.get(player).isFinished() ? "Your match is not over yet" : "You are already in a game");
+        if (drafts.isBusy(player)) throw new GameRuleViolation("You are in a draft. Leave it first");
         challenges.removeOld();
         challenges.matchOf(player).ifPresent(match -> {
             throw new GameRuleViolation("You have agreed to play against " + match.opponentOf(player) + ". Choose a deck, or cancel first");

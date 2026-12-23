@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * What one player sees outside the games. Decks and games of others are never included.
@@ -10,9 +11,12 @@ import java.util.List;
  * @param incoming those who have challenged you, the oldest first
  * @param outgoing the player you have challenged; null if there is none
  * @param match    the game you have agreed to play, while the decks are chosen; otherwise null
+ * @param drafts   the tables where a draft has not started
+ * @param draft    the draft you sit at, which may be over; null if there is none
  */
-record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match) {
-    enum Status { FREE, PLAYING }
+record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
+                 List<OpenDraft> drafts, UUID draft) {
+    enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it. */
     record Player(String name, String affiliation) {}
@@ -21,6 +25,13 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
     record Challenge(String name, String affiliation, int bestOf) {}
 
     record OnlinePlayer(String name, String affiliation, Status status) {}
+
+    /**
+     * @param players the first one opened the table and starts the draft
+     * @param seats   how many can sit there
+     * @param bestOf  1 or 3 games in each match
+     */
+    record OpenDraft(UUID id, List<Player> players, int seats, boolean withPower, int bestOf) {}
 
     /**
      * @param bestOf 1 or 3 games

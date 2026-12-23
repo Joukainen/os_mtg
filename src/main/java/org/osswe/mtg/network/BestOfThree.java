@@ -80,6 +80,9 @@ final class BestOfThree {
 
     synchronized boolean isOver() { return winner != null; }
 
+    /** Null until the match is over. */
+    synchronized String winner() { return winner; }
+
     synchronized boolean isSideboarding() { return sideboardingSince != null; }
 
     /** @param gameWinner null for a draw */
@@ -101,9 +104,10 @@ final class BestOfThree {
     }
 
     /** The player is done with the sideboard. They may change it again until the other one is done too. */
-    synchronized void choose(String player, DeckList cards, Boolean beginNext) {
+    synchronized void choose(String player, Map<String, Integer> main, Map<String, Integer> sideboard, Boolean beginNext) {
         requireSideboarding();
         Seat seat = seats.get(player);
+        DeckList cards = seat.cards().changed(catalog, main, sideboard);
         if (!cards.hasSameCardsAs(seat.cards())) throw new GameRuleViolation("The deck and sideboard must have the same cards as before, together");
         if (beginNext != null) {
             if (!player.equals(chooser)) throw new GameRuleViolation("Your opponent lost the last game and chooses who begins");
@@ -136,7 +140,7 @@ final class BestOfThree {
     synchronized MatchView view(String player) {
         Seat you = seats.get(player), opponent = seats.get(opponentOf(player));
         // Nothing about the opponent's cards may be added here.
-        SideboardingView sideboarding = sideboardingSince == null ? null : new SideboardingView(you.cards().main(), you.cards().sideboard(),
+        SideboardingView sideboarding = sideboardingSince == null ? null : new SideboardingView(you.cards().main(), you.cards().sideboard(), you.cards().kind() == Deck.Kind.LIMITED,
                 you.ready(), opponent.ready(), player.equals(chooser), player.equals(chooser) ? chooserBegins : null, left().plusMillis(999).toSeconds());
         return new MatchView(GAMES, game, you.wins(), opponent.wins(), winner, sideboarding);
     }

@@ -1,0 +1,140 @@
+package org.osswe.mtg.network;
+
+import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.draft.Draft;
+import org.osswe.mtg.draft.DraftTable;
+import org.osswe.mtg.draft.DraftTable.Match;
+import org.osswe.mtg.draft.DraftTable.Phase;
+import org.osswe.mtg.engine.GameRuleViolation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * The tables where players draft. A draft that has started goes on after a restart of the server.
+ * Not safe for several threads; the lobby guards it, starts the matches, and checks that the players are free.
+ */
+final class Drafts {
+    private static final Logger LOG = LoggerFactory.getLogger(Drafts.class);
+    /** How long a player without a connection keeps the seat at a table that is not full yet. */
+    static final Duration AWAY = Duration.ofMinutes(1);
+    /** How long the result can be seen. */
+    static final Duration SHOWN = Duration.ofMinutes(30);
+    private static final int FORMAT = 1;
+
+    private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
+
+    private final CardCatalog catalog;
+    private final Draft.Settings settings;
+    private final GameStore store;
+    private final InstantSource time;
+    private final Map<UUID, DraftTable> tables = new LinkedHashMap<>();
+    /** The change that was saved last. */
+    private final Map<UUID, Long> saved = new HashMap<>();
+    private final Map<UUID, Instant> over = new HashMap<>();
+    /** Only those who sit at an open table. */
+    private final Map<String, Instant> away = new HashMap<>();
+
+    Drafts(CardCatalog catalog, Draft.Settings settings, GameStore store, InstantSource time) {
+        this.catalog = catalog;
+        this.settings = settings;
+        this.store = store;
+        this.time = time;
+    }
+
+    static boolean isDraft(byte[] json) { return SavedGame.JSON.readTree(json).has("draftFormat"); }
+
+    /** @param isPlayed whether two players have a match that is not over */
+    void restore(byte[] json, Predicate<Match> isPlayed) {
+        JsonNode read = SavedGame.JSON.readTree(json);
+        if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
+        DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), time);
+        tables.put(table.id(), table);
+    }
+
+    void open(String player, DraftTable.Options options) {
+        leaveOld(player);
+        DraftTable table = new DraftTable(catalog, options, settings, player, new SecureRandom(), time);
+        tables.put(table.id(), table);
+    }
+
+    void join(String player, UUID id) {
+        DraftTable table = tables.get(id);
+        if (table == null) throw new GameRuleViolation("This draft is no longer there");
+        table.sit(player);
+        // The one that is over is only left when the new one had a seat.
+        tables.values().stream().filter(other -> other != table && other.players().contains(player)).toList().forEach(other -> other.leave(player));
+    }
+
+    /** Leaves the table of a draft that is over. */
+    void leaveOld(String player) { tableOf(player).filter(table -> table.phase() == Phase.OVER).ifPresent(table -> table.leave(player)); }
+
+    void leave(String player) { table(player).leave(player); }
+
+    Optional<DraftTable> tableOf(String player) { return tables.values().stream().filter(table -> table.players().contains(player)).findFirst(); }
+
+    DraftTable table(String player) { return tableOf(player).orElseThrow(() -> new GameRuleViolation("You are not in a draft")); }
+
+    /** Whether the player drafts or has more matches to play. */
+    boolean isBusy(String player) { return tableOf(player).filter(table -> table.phase() != Phase.OVER).isPresent(); }
+
+    Collection<DraftTable> all() { return List.copyOf(tables.values()); }
+
+    List<DraftTable> openTables() { return tables.values().stream().filter(table -> table.phase() == Phase.OPEN).toList(); }
+
+    void connectionChanged(String player, boolean online) {
+        if (online) away.remove(player);
+        else away.putIfAbsent(player, time.instant());
+    }
+
+    /** Removes players and tables that nobody waits for. */
+    void removeOld() {
+        Instant now = time.instant();
+        away.keySet().removeIf(player -> {
+            Optional<DraftTable> open = tableOf(player).filter(table -> table.phase() == Phase.OPEN);
+            if (open.isPresent() && now.isBefore(away.get(player).plus(AWAY))) return false;
+            open.ifPresent(table -> table.leave(player));
+            return true;
+        });
+        for (DraftTable table : all()) {
+            if (table.phase() == Phase.OVER && over.computeIfAbsent(table.id(), id -> now).plus(SHOWN).isAfter(now) && !table.players().isEmpty()) continue;
+            if (table.phase() != Phase.OVER && !table.players().isEmpty()) continue;
+            tables.remove(table.id());
+            over.remove(table.id());
+            keep(table.id(), () -> store.delete(table.id()));
+            saved.remove(table.id());
+        }
+    }
+
+    /** The draft goes on even if it cannot be saved. */
+    void save() {
+        for (DraftTable table : tables.values()) {
+            if (table.phase() == Phase.OPEN || Long.valueOf(table.revision()).equals(saved.put(table.id(), table.revision()))) continue;
+            keep(table.id(), () -> {
+                if (table.phase() == Phase.OVER) store.delete(table.id());
+                else store.save(table.id(), SavedGame.JSON.writeValueAsBytes(new SavedDraft(FORMAT, table.saved())));
+            });
+        }
+    }
+
+    private static void keep(UUID id, Runnable change) {
+        try {
+            change.run();
+        } catch (RuntimeException failure) {
+            LOG.error("Draft {} could not be saved", id, failure);
+        }
+    }
+}

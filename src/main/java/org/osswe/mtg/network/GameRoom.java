@@ -2,7 +2,6 @@ package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.card.Deck;
-import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.engine.*;
 import org.osswe.mtg.engine.EngineEvent.EventType;
@@ -136,13 +135,20 @@ final class GameRoom {
     /** Whether the players are free to play somebody else. In a match, that is after the last game. */
     boolean isOver() { return isFinished() && (match == null || match.isOver()); }
 
+    /** Who won the match, or the single game. Empty for a draw, and while it is not over. */
+    synchronized Optional<String> winner() {
+        if (!isOver()) return Optional.empty();
+        if (match != null) return Optional.of(match.winner());
+        return losers.size() != 1 ? Optional.empty() : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).map(Map.Entry::getKey).findFirst();
+    }
+
     /** The match, if the next game of it can start now. */
     Optional<BestOfThree> readyForNextGame() { return isFinished() && match != null && match.isReady() ? Optional.of(match) : Optional.empty(); }
 
     /** The player is done with the sideboard. Both players see it, but not what was changed. */
-    synchronized void sideboard(String player, DeckList cards, Boolean begin, BiConsumer<String, MatchView> publish) {
+    synchronized void sideboard(String player, Map<String, Integer> main, Map<String, Integer> sideboard, Boolean begin, BiConsumer<String, MatchView> publish) {
         if (match == null) throw new GameRuleViolation("You can only change your deck between the games of a match");
-        match.choose(player, cards, begin);
+        match.choose(player, main, sideboard, begin);
         save();
         seats.keySet().forEach(name -> publish.accept(name, match.view(name)));
     }

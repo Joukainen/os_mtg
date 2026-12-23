@@ -35,7 +35,7 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
                  Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
                  BestOfThree.Saved match) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 3;
+    static final int FORMAT = 4;
 
     record Seat(String name, PlayerId id) {}
 
@@ -43,7 +43,7 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
     record PassingTurn(int turn, boolean responses) {}
 
     /** Reads and writes only the components of the records, and fails instead of guessing when something is missing or unknown. */
-    private static final JsonMapper JSON = JsonMapper.builder()
+    static final JsonMapper JSON = JsonMapper.builder()
             .changeDefaultVisibility(all -> all.withFieldVisibility(Visibility.ANY)
                     .withGetterVisibility(Visibility.NONE).withIsGetterVisibility(Visibility.NONE))
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
@@ -70,6 +70,11 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
         if (saved instanceof ObjectNode old && old.path("format").asInt() == 2) {
             // There were only single games.
             old.putNull("match");
+            old.put("format", 3);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 3) {
+            // There were no drafts.
+            for (JsonNode seat : old.path("match").path("seats")) ((ObjectNode) seat.get("cards")).put("kind", "CONSTRUCTED");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);
