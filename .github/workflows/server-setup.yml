@@ -93,7 +93,14 @@ jobs:
         run: |
           set -x
           before=$(sudo sha256sum /var/lib/osswe/games.key)
-          sudo bash upload/install.sh osswe.localhost upload/server.jar
+          if sudo bash upload/install.sh osswe.localhost upload/server.jar 'Tester; reboot'; then exit 1; fi
+          sudo bash upload/install.sh osswe.localhost upload/server.jar Tester
+          sudo grep -x 'OS_SWE_TRAINING_PLAYERS=Tester' /etc/osswe.env
+          if sudo osswe training-games > games.tar; then exit 1; fi
+          sudo -u osswe mkdir /var/lib/osswe/training
+          sudo -u osswe touch /var/lib/osswe/training/one.jsonl.gz
+          sudo osswe training-games > games.tar
+          tar -tf games.tar | grep one.jsonl.gz
           test "$(sudo sha256sum /var/lib/osswe/games.key)" = "$before"
           sudo test -f /opt/osswe/osswe.jar.previous
           sudo systemctl kill -s KILL osswe.service
