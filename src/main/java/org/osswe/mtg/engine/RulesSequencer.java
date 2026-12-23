@@ -37,8 +37,8 @@ public final class RulesSequencer {
         ORB_GENTLEMAN,
         /** Chaos Orb and Falling Star: choose the card itself to draw another card, or none to stand. */
         ORB_DRAW,
-        /** The permanent that Chaos Orb hits, or the creature that Falling Star hits. */
-        ORB_HIT,
+        /** Before the blackjack: the permanent that Chaos Orb is to hit, or the creature that Falling Star is to hit. */
+        ORB_AIM,
         /** The creature that a triggered ability will destroy. */
         CHOOSE_UPKEEP_TARGET,
         /** "You may": choose the source of the ability to do it, or none. */
@@ -461,7 +461,7 @@ public final class RulesSequencer {
         EventLog events = new EventLog();
         GameState next = switch (choice.kind()) {
             case SEARCH_LIBRARY, PAY_COST, COPY_ARTIFACT, SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES, RETURN_TO_HAND,
-                 ORB_GENTLEMAN, ORB_DRAW, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
+                 ORB_GENTLEMAN, ORB_DRAW, ORB_AIM, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
                     // Whoever makes mana keeps priority.
                     proceed(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
             case CHOOSE_COST -> {

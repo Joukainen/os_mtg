@@ -527,7 +527,7 @@ const choiceTitles = {
   PAY_COST: "Pay?", COPY_ARTIFACT: "Copy a permanent?", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
   SACRIFICE_LANDS: "Balance: choose lands to sacrifice", SACRIFICE_CREATURES: "Balance: choose creatures to sacrifice",
   DISCARD_CARDS: "Choose cards to discard", RETURN_TO_HAND: "Choose cards to return to your hand",
-  ORB_HIT: "It hits! Choose what it lands on",
+  ORB_AIM: "Choose what to hit",
   MAY: "Do you want to do this?", CHOOSE_TARGET: "Choose a target", CHOOSE_COST: "Choose what to pay with",
   CHOOSE_PERMANENTS: "Choose permanents", CHOOSE_CARDS: "Choose cards", ORDER_CARDS: "Choose the order, top card first",
   LOOK_AT_CARDS: "Look at these cards", CHOOSE_OPTION: "Choose one", CHOOSE_SOURCE: "Choose a source of damage",

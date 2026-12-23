@@ -201,7 +201,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `COPY_ARTIFACT` | choose the permanent to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
 | `SACRIFICE_LANDS`, `DISCARD_CARDS`, `SACRIFICE_CREATURES` | choose what to lose to Balance; `DISCARD_CARDS` is also used by Recall | `{"action": "CHOOSE", "cards": [...]}` |
 | `RETURN_TO_HAND` | choose cards in your graveyard | `{"action": "CHOOSE", "cards": [...]}` |
-| `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_HIT` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORB_AIM`, `ORB_GENTLEMAN`, `ORB_DRAW` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
@@ -285,17 +285,18 @@ Illusionary Mask, are never paid for or used automatically.
 ## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `gentleman`, `hands` and `totals` by player, and
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimId` (what is hit if the flip succeeds), `gentleman`, `hands` and `totals` by player, and
 `result` (`PLAYING`, `HIT` or `MISS`).
 
-1. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
+1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and any creature for Falling Star. It is chosen
+   when the card resolves and is not a target, so nobody can respond to it. Without anything to hit there is no blackjack.
+2. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
    recommend; none means "play alone". If they choose the option, the opponent gets the same question and must also agree.
-2. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
+3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.
-3. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
-4. `ORB_HIT` asks the flipper what is hit. Chaos Orb destroys that permanent, and is itself destroyed anyway. Falling Star
-   deals 3 damage to that creature and taps it if it was dealt damage.
+4. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
+5. After a hit, Chaos Orb destroys the permanent, and is itself destroyed anyway. Falling Star deals 3 damage to the creature and taps it if it was dealt damage.
 
 ## Shahrazad
 

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /**
@@ -14,10 +15,11 @@ import java.util.random.RandomGenerator;
  * must beat the opponent; a tie misses. More than 21 always loses. One deck of 52 cards is used for each flip.
  *
  * @param card      the name of the card that is flipped
+ * @param aim       the permanent that is hit if the flip succeeds, which is chosen before any cards are drawn
  * @param gentleman whether the opponent plays too
  * @param hands     the cards of each player who has started, such as {@code 10♥}
  */
-public record Blackjack(String card, PlayerId flipper, boolean gentleman, Map<PlayerId, List<String>> hands, Result result) {
+public record Blackjack(String card, PlayerId flipper, UUID aim, boolean gentleman, Map<PlayerId, List<String>> hands, Result result) {
     public enum Result { PLAYING, HIT, MISS }
 
     public static final int LOWEST_HIT_ALONE = 16;
@@ -28,9 +30,12 @@ public record Blackjack(String card, PlayerId flipper, boolean gentleman, Map<Pl
         hands = Map.copyOf(copy);
     }
 
-    public static Blackjack start(String card, PlayerId flipper, boolean gentleman) {
-        return new Blackjack(card, flipper, gentleman, Map.of(), Result.PLAYING);
+    public static Blackjack start(String card, PlayerId flipper, UUID aim) {
+        return new Blackjack(card, flipper, aim, false, Map.of(), Result.PLAYING);
     }
+
+    /** Says whether the opponent plays too, before the first card is drawn. */
+    public Blackjack withGentleman(boolean both) { return new Blackjack(card, flipper, aim, both, hands, result); }
 
     /** Gives the player a card that has not been used in this round. */
     public Blackjack draw(PlayerId player, RandomGenerator random) {
@@ -43,7 +48,7 @@ public record Blackjack(String card, PlayerId flipper, boolean gentleman, Map<Pl
         cards.add(deck.get(random.nextInt(deck.size())));
         Map<PlayerId, List<String>> next = new HashMap<>(hands);
         next.put(player, cards);
-        return new Blackjack(card, flipper, gentleman, next, result);
+        return new Blackjack(card, flipper, aim, gentleman, next, result);
     }
 
     /** An ace counts as 11 if that does not make more than 21, otherwise as 1. */
@@ -63,6 +68,6 @@ public record Blackjack(String card, PlayerId flipper, boolean gentleman, Map<Pl
         int own = total(flipper);
         int other = hands.keySet().stream().filter(id -> !id.equals(flipper)).mapToInt(this::total).findFirst().orElse(0);
         boolean hit = own <= 21 && (gentleman ? other > 21 || own > other : own >= LOWEST_HIT_ALONE);
-        return new Blackjack(card, flipper, gentleman, hands, hit ? Result.HIT : Result.MISS);
+        return new Blackjack(card, flipper, aim, gentleman, hands, hit ? Result.HIT : Result.MISS);
     }
 }
