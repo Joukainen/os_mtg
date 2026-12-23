@@ -139,6 +139,34 @@ class DraftTest {
     }
 
     @Test
+    void aPackIsLikeOneFromAShop() {
+        List<List<CardDefinition>> packs = CUBE.packs(24, 15, new Random(1));
+        Set<String> opened = new HashSet<>();
+        for (List<CardDefinition> pack : packs) {
+            assertEquals(15, pack.size());
+            opened.addAll(names(pack));
+            for (int place = 0; place < 15; place++) {
+                CardDefinition card = pack.get(place);
+                assertEquals(place == 14, card.isLand(), card.name());
+                if (place < 14) assertEquals(place < 2 ? Rarity.RARE : place < 6 ? Rarity.UNCOMMON : Rarity.COMMON, Rarity.of(card), card.name());
+            }
+        }
+        assertEquals(360, opened.size(), "No card is there twice");
+        assertNotEquals(packs, CUBE.packs(24, 15, new Random(2)));
+        // Without enough rares and lands, the places are filled with other cards.
+        List<CardDefinition> commons = CUBE.cards().stream().filter(card -> !card.isLand() && Rarity.of(card) == Rarity.COMMON).limit(30).toList();
+        assertEquals(Set.copyOf(commons), Set.copyOf(new Cube(commons).packs(2, 15, new Random(1)).stream().flatMap(List::stream).toList()));
+    }
+
+    @Test
+    void everyCardHasARarity() {
+        assertEquals(Rarity.RARE, Rarity.of(CATALOG.find("Black Lotus").orElseThrow()));
+        assertEquals(Rarity.UNCOMMON, Rarity.of(CATALOG.find("Sol Ring").orElseThrow()));
+        assertEquals(Rarity.COMMON, Rarity.of(CATALOG.find("Lightning Bolt").orElseThrow()));
+        CATALOG.all().forEach(Rarity::of);
+    }
+
+    @Test
     void theCubeCanBeWithoutPower() {
         assertTrue(CUBE.cards().size() >= 8 * 3 * 15);
         assertEquals(CUBE.cards().size() - 9, Cube.ofAll(CATALOG, false).cards().size());
