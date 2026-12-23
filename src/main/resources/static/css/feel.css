@@ -1,0 +1,56 @@
+/* How the table answers the hand. What it belongs to is in js/feel.js. */
+
+/* A card that is carried. It lies above everything and casts a longer shadow, because it is further from the table. */
+.hand-row .game-card { cursor: grab; touch-action: pan-x; user-select: none; -webkit-user-drag: none; }
+.hand-row .game-card.lifted { opacity: 0; }
+.holding-card, .holding-card * { cursor: grabbing !important; user-select: none; }
+.held { position: fixed; left: 0; top: 0; z-index: 10000; margin: 0; pointer-events: none; will-change: transform; }
+:root[data-table] {
+  & #effects > .game-card.held { position: absolute; left: 0; top: 0; z-index: 60; margin: 0; rotate: none; scale: none; translate: none; transition: none; box-shadow: 0 0 0 2px var(--brass), 0 26px 34px #000a; }
+  & #effects .held .card-rules { display: block; }
+  /* The table shows where the card can be let go. */
+  & #own-board { transition: background-color .15s ease; border-radius: 6px; }
+  &:has(.over-table) #own-board { background-color: #c99b4526; }
+
+  /* The cards beside the one that is read move aside a little. */
+  & .hand-row .game-card:hover + .game-card { translate: calc(var(--wide) * .14) calc(var(--drop, 0) * var(--wide)); }
+  & .hand-row .game-card:has(+ .game-card:hover) { translate: calc(var(--wide) * -.14) calc(var(--drop, 0) * var(--wide)); }
+
+  /* An arrow follows the pointer while something is aimed. */
+  & #aim { fill: none; stroke: var(--bone); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 13; opacity: .85; filter: drop-shadow(0 1px 2px #000); }
+  & #aim.found { stroke: var(--ember); stroke-dasharray: none; opacity: 1; }
+
+  /* A card that is large enough to read. */
+  & #effects > #reader { width: 236px; min-width: 0; height: auto; min-height: 330px; aspect-ratio: auto; z-index: 70; box-shadow: 0 0 0 2px var(--brass), 0 18px 44px #000d; }
+  & #effects #reader .card-art { height: 118px; flex: 0 0 118px; }
+  & #effects #reader .card-type { white-space: normal; font-size: 14px; }
+  & #effects #reader .card-rules { display: block; flex: 1 0 auto; height: auto; max-height: none; overflow: visible; -webkit-line-clamp: none; font-size: 15px; line-height: 1.3; padding-bottom: 26px; }
+
+  /* The large button is the answer, so the same button does not also stand among the choices. */
+  & .one-button #decision-panel :is(.lead, .same-as-main) { display: none; }
+  & .catching-up #decision-panel { opacity: .6; pointer-events: none; transition: opacity .2s ease .25s; }
+  & .app-shell .catching-up .decision-dock { opacity: 1; pointer-events: auto; }
+  & #pass-button { transition: background-color .15s ease, opacity .2s ease; min-height: 48px; }
+  & .decision-button:active:not(:disabled) { translate: 0 1px; }
+
+  /* A light that moves along the steps of the turn. */
+  & #turn-steps .step-light { position: absolute; top: 0; left: 0; height: 18px; border-radius: 3px; background: var(--lit); pointer-events: none; }
+  & #turn-steps li { z-index: 1; }
+  & #turn-steps span { transition: color .15s ease, opacity .2s ease; }
+  & #turn-steps li.gone-by span { opacity: .5; }
+  & #turn-steps.has-light [aria-current] span { background: none; }
+
+  /* What the topmost spell on the stack is, in words, and what it aims at. */
+  & #pile-caption { z-index: 44; padding: 6px 16px 7px; border-radius: 4px; background: #17110eeb; color: var(--bone); text-align: center; white-space: nowrap; max-width: min(520px, 80vw); overflow: hidden; text-overflow: ellipsis; font: 600 16px/1.3 var(--storybook); translate: -50% 0;
+    & small { display: block; color: #c9bda3; font: 400 13px/1.35 var(--plain-text); overflow: hidden; text-overflow: ellipsis; } }
+  & .game-card.aimed-at { box-shadow: 0 0 0 3px var(--ember), 0 0 22px 4px #d8602f99; }
+  & .game-card.aimed-at.by-them { box-shadow: 0 0 0 3px var(--verdigris), 0 0 22px 4px #6fa39a99; }
+  & #effects .piled { pointer-events: auto; cursor: default; }
+  &:has(.card-row :is(.target-available, .selected)) #effects .piled:not(.target-available), &:has(#spread) #effects .piled { pointer-events: none; }
+}
+@media (max-width: 900px) { :root[data-table] #turn-steps .step-light { display: none; } }
+@media (max-width: 760px) and (orientation: portrait) {
+  :root[data-table] #pass-button { min-height: 40px; }
+  :root[data-table] #pile-caption { font-size: 14px; }
+}
+@media (max-height: 559px) { :root[data-table] #pass-button { min-height: 0; } }

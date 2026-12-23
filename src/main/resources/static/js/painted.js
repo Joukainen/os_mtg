@@ -107,10 +107,36 @@ const turnSteps = [["Upkeep", "UPKEEP", "UNTAP"], ["Draw", "DRAW"], ["Main", "PR
 function paintSteps(view, playing, yours) {
   const line = $("turn-steps");
   line.dataset.whose = !playing ? "" : yours ? "own" : "opponent";
-  [...line.children].forEach((item, index) => {
+  [...line.querySelectorAll("li")].forEach((item, index) => {
     if (playing && turnSteps[index].includes(view.step)) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
     for (const button of item.querySelectorAll("button")) button.setAttribute("aria-pressed", String(view.automation.stops[button.dataset.stops].includes(turnSteps[index][1])));
   });
+  moveLight(line, playing ? view : null);
+}
+
+/** The light goes from step to step, also past those where nobody could do anything, so that the turn is seen to go on. */
+const light = { step: -1, turn: null };
+
+function moveLight(line, view) {
+  const step = view ? turnSteps.findIndex(names => names.includes(view.step)) : -1, turn = view && `${view.gameId} ${view.subgame} ${view.turn}`, former = { ...light };
+  const mark = line.querySelector(".step-light"), items = [...line.querySelectorAll("li")];
+  Object.assign(light, { step, turn });
+  items.forEach((item, index) => item.classList.toggle("gone-by", index < step));
+  mark.hidden = step < 0 || !mark.offsetParent && getComputedStyle(mark).display === "none";
+  line.classList.toggle("has-light", !mark.hidden);
+  if (mark.hidden) return;
+  const place = index => { const word = items[index].querySelector("span"), item = items[index]; return { x: item.offsetLeft + word.offsetLeft - (word.offsetParent === item ? 0 : item.offsetLeft), y: word.offsetTop + (word.offsetParent === item ? item.offsetTop : 0), wide: word.offsetWidth }; };
+  const frame = (index, extra = {}) => { const at = place(index); return { transform: `translate(${at.x}px, ${at.y}px)`, width: `${at.wide}px`, ...extra }; };
+  const end = frame(step);
+  Object.assign(mark.style, end);
+  if (former.step < 0 || former.step === step && former.turn === turn || motionOff() || document.hidden) return;
+  mark.getAnimations().forEach(animation => animation.cancel());
+  // Into the next turn it comes in from the start of the line. Within a turn it can also go back, as after an extra combat.
+  const first = former.turn === turn ? former.step : 0, way = former.turn === turn ? Math.sign(step - first) : 1, frames = [];
+  for (let index = first; index !== step; index += way) frames.push(frame(index, former.turn === turn ? {} : { opacity: index ? 1 : 0 }));
+  frames.push({ ...end, opacity: 1 });
+  if (frames.length === 1) frames.unshift({ ...end, opacity: 0 });
+  mark.animate(frames, { duration: pace(Math.min(300, 90 + 45 * (frames.length - 1))), easing: "cubic-bezier(.3,.7,.3,1)" });
 }
 
 /** The server always stops at a step that is marked here, also when it would have passed for you. */
@@ -346,6 +372,9 @@ window.painted.hold = message => {
     return false;
   }
   message.receivedAt = performance.now();
+  // Whoever has acted has seen what was there, so the answer to it never waits for an earlier movement to end.
+  if (message.commandId && message.commandId !== waiting.answered && !waiting.updates.length) waiting.until = 0;
+  waiting.answered = message.commandId ?? waiting.answered;
   waiting.updates.push(message);
   if (!waiting.timer) showNextUpdate();
   return true;
@@ -380,7 +409,17 @@ function showNextUpdate() {
   showBusy();
 }
 
-function showBusy() { $("game").classList.toggle("catching-up", waiting.updates.length > 0); }
+function showBusy() {
+  $("game").classList.toggle("catching-up", waiting.updates.length > 0);
+  window.feel?.showMain();
+}
+
+/** Goes on to the next thing at once, for a player who has seen enough of this one. */
+window.painted.skip = () => {
+  if (!waiting.updates.length) return;
+  waiting.until = 0;
+  showNextUpdate();
+};
 
 /** The clock is always the newest one, also while older updates are shown. */
 window.painted.clock = clock => {
@@ -410,6 +449,8 @@ window.painted.before = () => {
     const row = element.closest("[data-stack-id]");
     motion.before.set(id, { ...middleOf(element), width: element.offsetWidth, turn: getComputedStyle(element).transform, onStack: Boolean(row), element });
   }
+  const held = window.feel?.heldPlace();
+  if (held) motion.before.set(held.id, held.place);
   for (const [id, { element, card, spell }] of motion.pile) {
     const now = middleOf(element);
     motion.stacked.set(id, now);
@@ -443,7 +484,13 @@ window.painted.play = (events, view, previous) => {
     const pile = placeOfZone(owner, event.to), end = pile ? middleOf(pile) : old;
     ghosts.set(event.cardId, ghost);
     // It leaves faster than something new arrives, and only what died in combat waits.
-    const from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`;
+    const from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`, resolves = old.onStack && events.some(other => other.type === "SPELL_RESOLVED" && other.cardId === event.cardId);
+    // A spell that does what it says flares up before it goes.
+    if (resolves && !countered.size) {
+      playOnce(ghost, [{ transform: from, opacity: 1, filter: "brightness(1)" }, { transform: `${from} scale(1.16)`, opacity: 1, filter: "brightness(1.5)", offset: .32, easing: "ease-in" },
+        { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.25)`, opacity: .3, filter: "brightness(1)" }], { duration: pace(430), easing: "ease-out" });
+      continue;
+    }
     playOnce(ghost, [{ transform: from, opacity: 1 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.25)`, opacity: .3 }],
       { duration: pace(260), delay: !old.onStack ? gone : countered.has(event.cardId) ? pace(500) : countered.size ? pace(780) : 0, easing: "ease-in" });
   }
@@ -541,7 +588,7 @@ function layPile(view, move, delay = 0) {
     if (known.has(id)) continue;
     motion.pile.delete(id);
     // A spell goes on as a card. An ability, or a copy of a spell, is just over.
-    if (move && !old.spell) playOnce(old.element, [{ opacity: 1, scale: "1" }, { opacity: 0, scale: ".7" }], { duration: pace(260), easing: "ease-in" });
+    if (move && !old.spell) playOnce(old.element, [{ opacity: 1, scale: "1", filter: "brightness(1)" }, { opacity: 1, scale: "1.12", filter: "brightness(1.5)", offset: .4 }, { opacity: 0, scale: ".8", filter: "brightness(1)" }], { duration: pace(320), easing: "ease-in" });
     else old.element.remove();
   }
   const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage(), step = Math.min(56, line.width / zoom * .6 / Math.max(1, stack.length - 1));
@@ -559,9 +606,9 @@ function layPile(view, move, delay = 0) {
       motion.pile.set(item.id, piled);
       $("effects").append(element);
       if (!motionOff()) element.animate([{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, calc(-50% - 6px))" }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
-      const start = motion.before.get(item.card?.id) || middleOf(placeOfZone(mine ? "own" : "opponent", "HAND"));
+      const old = motion.before.get(item.card?.id), start = old || middleOf(placeOfZone(mine ? "own" : "opponent", "HAND")), size = old ? Math.min(1.2, old.width / (element.offsetWidth || 1)) : .45;
       const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${-beside * step}px ${-beside * 14}px`;
-      frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: ".45", easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
+      frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: String(size), easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
         { translate: center, scale: up, offset: fall, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
       options = { duration: pace(time) };
     }
@@ -572,6 +619,30 @@ function layPile(view, move, delay = 0) {
     piled.glide?.cancel();
     piled.glide = move ? piled.element.animate(frames, options) : null;
   });
+  captionPile(view, move, delay);
+}
+
+/** The topmost spell in words, and a ring around what it aims at. The arrow shows the same, but not everybody sees where it ends. */
+function captionPile(view, move, wait) {
+  const stack = view.stack || [], top = stack.at(-1), former = $("pile-caption");
+  document.querySelectorAll(".aimed-at").forEach(element => element.classList.remove("aimed-at", "by-them"));
+  if (!top) { former?.remove(); return; }
+  const mine = top.controllerId === view.you, name = top.card?.name || "an ability", who = mine ? "You" : $("opponent-name").textContent;
+  const does = top.kind === "SPELL" ? mine ? "cast" : "casts" : top.kind === "SPELL_COPY" ? mine ? "copy" : "copies" : mine ? "use" : "uses";
+  for (const id of top.targets) for (const element of [state.cards.get(id), motion.pile.get(id)?.element]) {
+    element?.classList.add("aimed-at");
+    element?.classList.toggle("by-them", !mine);
+  }
+  const caption = former || addEffect("", { x: 0, y: 0 }), more = document.createElement("small"), aims = top.targets.map(describe);
+  caption.id = "pile-caption";
+  caption.textContent = `${who} ${does} ${name}${top.x ? `, X is ${top.x}` : ""}`;
+  more.textContent = [aims.length ? `Aims at ${aims.join(", ")}` : "", stack.length > 1 ? `Resolves first of ${stack.length}` : ""].filter(Boolean).join(". ");
+  if (more.textContent) caption.append(more);
+  const { place, element } = motion.pile.get(top.id), under = place.y + element.offsetHeight / 2 + 12;
+  caption.style.left = `${place.x}px`;
+  caption.style.top = `${under}px`;
+  if (move && caption.dataset.top !== top.id) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(200), delay: pace(120) + wait, fill: "backwards" });
+  caption.dataset.top = top.id;
 }
 
 function pileCard(item, mine) {
@@ -583,7 +654,10 @@ function pileCard(item, mine) {
   element.dataset.stackId = item.id;
   element.className = `game-card piled ${mine ? "mine" : "theirs"}${window.sounds?.isLegendary(item.card) && item.kind === "SPELL" ? " legendary" : ""}`;
   if (item.kind !== "SPELL") element.append(Object.assign(document.createElement("div"), { className: "pile-label", textContent: item.kind === "SPELL_COPY" ? "Copy" : "Ability" }));
-  element.addEventListener("click", () => { if (state.pendingAction?.action?.targets?.includes(item.id)) submitTarget(item.id); });
+  element.addEventListener("click", () => {
+    if (state.pendingAction?.action?.targets?.includes(item.id)) submitTarget(item.id);
+    else if (!state.pendingAction && item.card) inspectCard(item.card, "stack");
+  });
   return element;
 }
 
@@ -629,6 +703,10 @@ function announceTurn(view) {
     item.append(theirs, label, own);
     steps.append(item);
   }
+  const glow = document.createElement("i");
+  glow.className = "step-light";
+  glow.setAttribute("aria-hidden", "true");
+  steps.append(glow);
   document.querySelector(".middle-rail").before(steps);
 
   const fan = document.createElement("div");
