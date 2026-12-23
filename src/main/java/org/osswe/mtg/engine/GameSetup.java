@@ -36,7 +36,10 @@ public final class GameSetup {
     public PlayerId flipCoin(PlayerId one, PlayerId two) { return random.nextBoolean() ? one : two; }
 
     /** Shuffles both decks and deals the first hands (CR 103.3-103.5). */
-    public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer) {
+    public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer) { return deal(one, two, startingPlayer, false); }
+
+    /** @param manaBurn whether unspent mana costs life in this game */
+    public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer, boolean manaBurn) {
         Map<PlayerId, PlayerState> players = new HashMap<>();
         Map<UUID, CardDefinition> definitions = new HashMap<>();
         Map<UUID, CardInstance> cards = new HashMap<>();
@@ -53,7 +56,7 @@ public final class GameSetup {
         }
         GameState table = new GameState(UUID.randomUUID(), 0, 1, startingPlayer, GameStep.UNTAP, GameStatus.ACTIVE,
                 players, definitions, cards, List.of(), PriorityState.closed());
-        return open(table);
+        return open(manaBurn ? table.withScheduled(table.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(ManaBurn.KEY, startingPlayer, null, null, 1)))) : table);
     }
 
     /** Shuffles the libraries of a table where nothing has happened yet, and deals the first hands. */

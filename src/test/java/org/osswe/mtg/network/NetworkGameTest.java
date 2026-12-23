@@ -2,7 +2,7 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
-import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.SpellEngine;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -144,7 +144,7 @@ class NetworkGameTest {
                 .sorted().findFirst().orElse(null);
         for (String name : deck.keySet()) {
             int extra = deck.get(name) - 1;
-            if (extra <= 0 || !Deck.RESTRICTED.contains(name)) continue;
+            if (extra <= 0 || !Ruleset.SWEDISH.restricted().contains(name)) continue;
             result.put(name, 1);
             if (land != null) result.merge(land, extra, Integer::sum);
         }
@@ -1107,7 +1107,7 @@ class NetworkGameTest {
         start(DECK, DECK);
         String seats = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
         String id = view("anna").get("you").asString();
-        String former = seats.replace("\"format\":5", "\"format\":1").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
+        String former = seats.replace("\"format\":6", "\"format\":1").replace(",\"ruleset\":\"SWEDISH\"", "").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
         assertTrue(former.contains("\"format\":1") && former.contains("usedMillis") && !former.contains("stopMode"));
         saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         dispatcher = startServer();
@@ -1133,7 +1133,7 @@ class NetworkGameTest {
                 }
                 String now = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
                 String aim = round.get("aimIds").get(0).asString();
-                String former = now.replace("\"format\":5", "\"format\":4").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
+                String former = now.replace("\"format\":6", "\"format\":4").replace(",\"ruleset\":\"SWEDISH\"", "").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
                 assertTrue(former.contains("\"format\":4") && former.contains("\"aim\":") && !former.contains("\"aims\""));
                 saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 dispatcher = startServer();

@@ -26,11 +26,10 @@ final class Challenges {
 
     private record Challenge(String from, String to) {}
 
-    /** @param bestOf 1 or 3 games */
-    private record Offer(Instant made, int bestOf) {}
+    private record Offer(Instant made, Terms terms) {}
 
     /** @param decks what has been chosen so far, by player */
-    record Match(String one, String two, int bestOf, Map<String, DeckList> decks, Instant since) {
+    record Match(String one, String two, Terms terms, Map<String, DeckList> decks, Instant since) {
         String opponentOf(String player) { return player.equals(one) ? two : one; }
     }
 
@@ -44,13 +43,13 @@ final class Challenges {
     Challenges(InstantSource time) { this.time = time; }
 
     /**
-     * Replaces the player's earlier challenge. Two players who challenge each other to the same number of games have agreed.
-     * With another number, the last challenge takes the place of the first.
+     * Replaces the player's earlier challenge. Two players who challenge each other on the same terms have agreed.
+     * With other terms, the last challenge takes the place of the first.
      */
-    void challenge(String from, String to, int bestOf) {
+    void challenge(String from, String to, Terms terms) {
         removeOld();
         Challenge theirs = new Challenge(to, from);
-        if (open.containsKey(theirs) && open.get(theirs).bestOf() == bestOf) {
+        if (open.containsKey(theirs) && open.get(theirs).terms().equals(terms)) {
             accept(to, from);
             return;
         }
@@ -59,7 +58,7 @@ final class Challenges {
         if (ended.containsKey(challenge)) throw new GameRuleViolation("You can challenge this player again in a few minutes");
         withdraw(from);
         open.remove(theirs);
-        open.put(challenge, new Offer(time.instant(), bestOf));
+        open.put(challenge, new Offer(time.instant(), terms));
     }
 
     void withdraw(String from) { outgoing(from).ifPresent(to -> end(new Challenge(from, to))); }
@@ -76,7 +75,7 @@ final class Challenges {
         if (offer == null) throw new GameRuleViolation("This challenge is no longer open");
         forget(from);
         forget(to);
-        Match match = new Match(from, to, offer.bestOf(), new HashMap<>(), time.instant());
+        Match match = new Match(from, to, offer.terms(), new HashMap<>(), time.instant());
         matches.put(from, match);
         matches.put(to, match);
     }
@@ -111,8 +110,8 @@ final class Challenges {
 
     Optional<Match> matchOf(String player) { return Optional.ofNullable(matches.get(player)); }
 
-    /** How many games the open challenge is for. */
-    int bestOf(String from, String to) { return open.get(new Challenge(from, to)).bestOf(); }
+    /** What the open challenge is for. */
+    Terms terms(String from, String to) { return open.get(new Challenge(from, to)).terms(); }
 
     Optional<String> outgoing(String player) {
         return open.keySet().stream().filter(challenge -> challenge.from().equals(player)).map(Challenge::to).findFirst();

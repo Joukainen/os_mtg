@@ -3,6 +3,7 @@ package org.osswe.mtg.deck;
 import org.osswe.mtg.account.AccountService;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.Ruleset;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
@@ -30,12 +31,13 @@ public class DeckLibrary {
     /**
      * @param main      the number of copies by card name
      * @param sideboard the same for the sideboard; may be empty
-     * @param problem   why the deck cannot be played yet; null if it can
+     * @param rulesets  the rules it can be played by
+     * @param problem   why the deck cannot be played by any rules; null if it can
      */
-    public record SavedDeck(UUID id, String name, Map<String, Integer> main, Map<String, Integer> sideboard, String problem) {}
+    public record SavedDeck(UUID id, String name, Map<String, Integer> main, Map<String, Integer> sideboard, List<Ruleset> rulesets, String problem) {}
 
     /** A deck that every player can use. The creator is null if it is not known. */
-    public record SharedDeck(UUID id, String name, String creator, Map<String, Integer> main, Map<String, Integer> sideboard) {}
+    public record SharedDeck(UUID id, String name, String creator, Map<String, Integer> main, Map<String, Integer> sideboard, List<Ruleset> rulesets) {}
 
     private record DeckInFile(String name, String creator, Map<String, Integer> main, Map<String, Integer> sideboard) {}
 
@@ -62,7 +64,7 @@ public class DeckLibrary {
                 String problem = problem(main, sideboard);
                 if (problem != null) throw new IllegalStateException("The shared deck " + deck.name() + " cannot be played: " + problem);
                 UUID id = UUID.nameUUIDFromBytes(("shared deck " + deck.name()).getBytes(StandardCharsets.UTF_8));
-                return new SharedDeck(id, deck.name(), deck.creator(), main, sideboard);
+                return new SharedDeck(id, deck.name(), deck.creator(), main, sideboard, rulesets(main, sideboard));
             }).toList();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read shared-decks.json", e);
@@ -73,12 +75,12 @@ public class DeckLibrary {
         return database.sql("SELECT id, name, main, sideboard FROM deck WHERE owner_key = ? ORDER BY name_key").param(AccountService.key(player))
                 .query((row, number) -> {
                     Map<String, Integer> main = cards(row.getString("main")), sideboard = cards(row.getString("sideboard"));
-                    return new SavedDeck(UUID.fromString(row.getString("id")), row.getString("name"), main, sideboard, problem(main, sideboard));
+                    return new SavedDeck(UUID.fromString(row.getString("id")), row.getString("name"), main, sideboard, rulesets(main, sideboard), problem(main, sideboard));
                 }).list();
     }
 
     /**
-     * Saves a deck that can be played. Lists are imported finished, from Moxfield and the like, so a deck that breaks a
+     * Saves a deck that can be played by at least one of the {@link Ruleset}s. Lists are imported finished, from Moxfield and the like, so a deck that breaks a
      * rule is refused with what is wrong. It replaces the player's deck with the same name, without regard to upper and lower case.
      *
      * @throws IllegalArgumentException with a message for the player
@@ -105,7 +107,7 @@ public class DeckLibrary {
                 .update();
         if (saved == 0) throw new IllegalArgumentException("You can save at most " + MAXIMUM_DECKS + " decks");
         UUID id = UUID.fromString(database.sql("SELECT id FROM deck WHERE owner_key = ? AND name_key = ?").params(owner, key).query(String.class).single());
-        return new SavedDeck(id, shown, cards, side, null);
+        return new SavedDeck(id, shown, cards, side, rulesets(cards, side), null);
     }
 
     /** Returns false if the player has no such deck. */
@@ -125,15 +127,13 @@ public class DeckLibrary {
         return cards;
     }
 
+    private List<Ruleset> rulesets(Map<String, Integer> main, Map<String, Integer> sideboard) {
+        return Arrays.stream(Ruleset.values()).filter(ruleset -> Deck.problems(catalog, ruleset, main, sideboard).isEmpty()).toList();
+    }
+
+    /** Null if there are rules that the deck can be played by. Otherwise what the first rules say about it. */
     private String problem(Map<String, Integer> main, Map<String, Integer> sideboard) {
-        List<String> problems = new ArrayList<>();
-        try {
-            Deck.of(catalog, main);
-        } catch (IllegalArgumentException invalid) {
-            problems.add(invalid.getMessage());
-        }
-        problems.addAll(Deck.sideboardProblems(catalog, main, sideboard));
-        return problems.isEmpty() ? null : String.join(". ", problems);
+        return rulesets(main, sideboard).isEmpty() ? String.join(". ", Deck.problems(catalog, Ruleset.SWEDISH, main, sideboard)) : null;
     }
 
     private Map<String, Integer> cards(String text) { return json.readValue(text, new TypeReference<TreeMap<String, Integer>>() {}); }

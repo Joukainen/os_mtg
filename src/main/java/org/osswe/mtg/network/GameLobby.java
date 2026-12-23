@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.draft.Draft;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -33,7 +34,7 @@ import java.util.function.BooleanSupplier;
 public class GameLobby {
     private static final Logger LOG = LoggerFactory.getLogger(GameLobby.class);
 
-    private record Invitation(UUID gameId, DeckList deck, int bestOf) {}
+    private record Invitation(UUID gameId, DeckList deck, Terms terms) {}
 
     /**
      * What has to be sent to the players.
@@ -142,19 +143,23 @@ public class GameLobby {
     }
 
     /** Opens a game that another player can join with the returned id. It replaces the player's earlier invitation. */
-    synchronized UUID create(String player, Map<String, Integer> deck, Map<String, Integer> sideboard, int bestOf) {
+    synchronized UUID create(String player, Map<String, Integer> deck, Map<String, Integer> sideboard, Terms terms) {
         requireFree(player);
-        Invitation invitation = new Invitation(UUID.randomUUID(), DeckList.of(catalog, deck, sideboard), bestOf);
+        Invitation invitation = new Invitation(UUID.randomUUID(), DeckList.of(catalog, terms.ruleset(), deck, sideboard), terms);
         invitations.put(player, invitation);
         return invitation.gameId();
     }
 
-    synchronized GameRoom join(String player, UUID gameId, Map<String, Integer> deck, Map<String, Integer> sideboard) {
+    /** @param ruleset what the player expects. The game is not joined if it is played by other rules. */
+    synchronized GameRoom join(String player, UUID gameId, Map<String, Integer> deck, Map<String, Integer> sideboard, Ruleset ruleset) {
         requireFree(player);
         String host = invitations.entrySet().stream().filter(entry -> entry.getValue().gameId().equals(gameId))
                 .map(Map.Entry::getKey).findFirst().orElseThrow(() -> new GameRuleViolation("There is no open game with this id"));
         if (host.equals(player)) throw new GameRuleViolation("You cannot join your own game");
-        return start(gameId, invitations.get(host).bestOf(), host, invitations.get(host).deck(), player, DeckList.of(catalog, deck, sideboard));
+        Invitation invitation = invitations.get(host);
+        Ruleset agreed = invitation.terms().ruleset();
+        if (agreed != ruleset) throw new GameRuleViolation("This game is played by the " + agreed.title() + " rules. Choose them to join it");
+        return start(gameId, invitation.terms().bestOf(), host, invitation.deck(), player, DeckList.of(catalog, agreed, deck, sideboard));
     }
 
     private GameRoom start(UUID gameId, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
@@ -235,13 +240,13 @@ public class GameLobby {
         return Optional.ofNullable(invitations.get(player)).map(Invitation::gameId);
     }
 
-    synchronized void challenge(String player, String opponent, int bestOf) {
+    synchronized void challenge(String player, String opponent, Terms terms) {
         requireFree(player);
         if (player.equals(opponent)) throw new GameRuleViolation("You cannot challenge yourself");
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
         boolean visible = online.contains(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
         if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
-        challenges.challenge(player, opponent, bestOf);
+        challenges.challenge(player, opponent, terms);
         withdrawInvitations(player);
     }
 
@@ -265,7 +270,9 @@ public class GameLobby {
 
     /** Chooses a deck for the game the player has agreed to. Returns the game when both have chosen. */
     synchronized Optional<GameRoom> chooseDeck(String player, Map<String, Integer> deck, Map<String, Integer> sideboard) {
-        return challenges.choose(player, DeckList.of(catalog, deck, sideboard)).map(match -> start(UUID.randomUUID(), match.bestOf(),
+        challenges.removeOld();
+        Ruleset ruleset = challenges.matchOf(player).map(match -> match.terms().ruleset()).orElse(Ruleset.SWEDISH);
+        return challenges.choose(player, DeckList.of(catalog, ruleset, deck, sideboard)).map(match -> start(UUID.randomUUID(), match.terms().bestOf(),
                 match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two())));
     }
 
@@ -329,7 +336,7 @@ public class GameLobby {
                 .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
-            return new LobbyView.Match(shown(opponent), agreed.bestOf(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
+            return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
         }).orElse(null);
         return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
@@ -339,7 +346,8 @@ public class GameLobby {
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
-        return new LobbyView.Challenge(shown, profile(shown).affiliation(), profile(shown).avatar(), challenges.bestOf(from, to));
+        Terms terms = challenges.terms(from, to);
+        return new LobbyView.Challenge(shown, profile(shown).affiliation(), profile(shown).avatar(), terms.bestOf(), terms.ruleset());
     }
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar()); }

@@ -11,7 +11,7 @@ import java.util.TreeMap;
  * <p>With drafted cards, the sideboard is everything that was drafted and is not in the deck. Basic lands are never in it,
  * since the player can use as many as they want.
  */
-public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard, Deck.Kind kind) {
+public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard, Deck.Kind kind, Ruleset ruleset) {
     public DeckList {
         main = java.util.Collections.unmodifiableMap(new TreeMap<>(main));
         sideboard = java.util.Collections.unmodifiableMap(new TreeMap<>(sideboard));
@@ -22,21 +22,19 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
      *
      * @param sideboard null if there is none
      */
-    public static DeckList of(CardCatalog catalog, Map<String, Integer> main, Map<String, Integer> sideboard) {
+    public static DeckList of(CardCatalog catalog, Ruleset ruleset, Map<String, Integer> main, Map<String, Integer> sideboard) {
         List<String> problems = new ArrayList<>();
         Map<String, Integer> side = sideboard == null ? Map.of() : sideboard;
-        try {
-            Deck.of(catalog, main);
-        } catch (IllegalArgumentException invalid) {
-            problems.add(invalid.getMessage());
-        }
         new TreeMap<>(side).forEach((name, count) -> {
             if (count < 1 || count > 1000) problems.add("Invalid number of " + name + ": " + count);
             else if (catalog.find(name).isEmpty()) problems.add("Unknown card: " + name);
         });
-        problems.addAll(Deck.sideboardProblems(catalog, main, side));
+        if (problems.isEmpty()) {
+            problems.addAll(Deck.problems(catalog, ruleset, main, side));
+            if (!problems.isEmpty() && ruleset != Ruleset.SWEDISH) problems.addFirst("This deck cannot be played by the " + ruleset.title() + " rules");
+        }
         if (!problems.isEmpty()) throw new IllegalArgumentException(String.join(". ", problems));
-        return new DeckList(main, side, Deck.Kind.CONSTRUCTED);
+        return new DeckList(main, side, Deck.Kind.CONSTRUCTED, ruleset);
     }
 
     /** A deck of drafted cards and basic lands. */
@@ -45,7 +43,7 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
         Map<String, Integer> left = new TreeMap<>();
         for (CardDefinition card : drafted) left.merge(card.name(), 1, Integer::sum);
         main.forEach((name, count) -> left.computeIfPresent(name, (same, copies) -> copies > count ? copies - count : null));
-        return new DeckList(main, left, Deck.Kind.LIMITED);
+        return new DeckList(main, left, Deck.Kind.LIMITED, Ruleset.SWEDISH);
     }
 
     /**
@@ -54,7 +52,7 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
      * @param sideboard null if there is none. With drafted cards it is not needed, since it is what is left
      */
     public DeckList changed(CardCatalog catalog, Map<String, Integer> main, Map<String, Integer> sideboard) {
-        if (kind == Deck.Kind.CONSTRUCTED) return of(catalog, main, sideboard);
+        if (kind == Deck.Kind.CONSTRUCTED) return of(catalog, ruleset, main, sideboard);
         List<CardDefinition> drafted = new ArrayList<>();
         all().forEach((name, count) -> {
             CardDefinition card = catalog.find(name).orElseThrow();
@@ -63,7 +61,7 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
         return limited(catalog, drafted, main);
     }
 
-    public Deck deck(CardCatalog catalog) { return Deck.of(catalog, main, kind); }
+    public Deck deck(CardCatalog catalog) { return Deck.of(catalog, ruleset, main, kind); }
 
     /** Whether the other list is made of the same cards, divided in any way between the deck and the sideboard. {@link #changed} has checked drafted cards. */
     public boolean hasSameCardsAs(DeckList other) { return kind == other.kind && (kind == Deck.Kind.LIMITED || all().equals(other.all())); }

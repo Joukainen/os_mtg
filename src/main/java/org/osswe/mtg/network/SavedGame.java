@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.GameOpening;
 import org.osswe.mtg.game.CardObjectReference;
 import org.osswe.mtg.game.GameState;
@@ -30,13 +31,14 @@ import java.util.function.Function;
  *
  * @param opening     null once both players have kept their hands
  * @param savedMillis the thinking time each player has saved; missing for one who has what everybody starts with
+ * @param ruleset     what both decks followed; {@code SWEDISH} for drafted cards
  * @param match       null for a single game. Between two games, it is saved with the one that is finished
  */
 record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening, GameState state, Set<UUID> losers,
                  Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
-                 BestOfThree.Saved match) {
+                 Ruleset ruleset, BestOfThree.Saved match) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 5;
+    static final int FORMAT = 6;
 
     record Seat(String name, PlayerId id) {}
 
@@ -88,6 +90,12 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
                 ArrayNode aims = round.putArray("aims");
                 if (aim != null && !aim.isNull()) aims.add(aim);
             }
+            old.put("format", 5);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 5) {
+            // Everybody played by the Swedish rules.
+            old.put("ruleset", "SWEDISH");
+            for (JsonNode seat : old.path("match").path("seats")) ((ObjectNode) seat.get("cards")).put("ruleset", "SWEDISH");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);
