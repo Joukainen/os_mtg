@@ -22,12 +22,11 @@ class StoredProfilesTest {
     }
 
     @Test
-    void everyAvatarHasASafePictureAndNoOthersAreAllowed() throws Exception {
+    void everyAvatarHasAPictureAndNoOthersAreAllowed() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> new Profile(null, "../secret", false));
         for (String avatar : Profiles.AVATARS) {
-            try (var picture = getClass().getResourceAsStream("/static/avatars/" + avatar + ".svg")) {
-                String svg = new String(picture.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                assertFalse(svg.contains("<script") || svg.contains("href"), avatar);
+            try (var picture = getClass().getResourceAsStream("/static/avatars/" + avatar + ".webp")) {
+                assertEquals("WEBP", new String(picture.readAllBytes(), 8, 4, java.nio.charset.StandardCharsets.US_ASCII), avatar);
             }
         }
     }

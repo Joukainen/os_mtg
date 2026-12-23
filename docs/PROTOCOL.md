@@ -69,7 +69,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
-  `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.svg`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
+  `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
   players of a game and the seats of a draft.
   Always send `name` alone. In a game it is in `players` of the view.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
