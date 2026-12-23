@@ -773,12 +773,16 @@ class NetworkGameTest {
         assertEquals(view(player), send(player, "SYNC", null, null).get("payload").get("view"));
     }
 
-    /** The set of names in a view can come in another order after a restart. */
+    /**
+     * The cards of a saved game can come in another order after a restart. Then the set of names in a view and the possible targets of an
+     * action do too, and the server may suggest to tap another permanent that is just as good.
+     */
     private static Object unordered(JsonNode value) {
         if (value.isObject()) {
             Map<String, Object> fields = new HashMap<>();
-            value.properties().forEach(field -> fields.put(field.getKey(), Set.of("colors", "abilities").contains(field.getKey())
-                    ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
+            boolean action = value.has("minimumTargets");
+            value.properties().forEach(field -> fields.put(field.getKey(), action && field.getKey().equals("taps") ? field.getValue().size()
+                    : Set.of("colors", "abilities").contains(field.getKey()) || action && field.getKey().equals("targets") ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
             return fields;
         }
         return value.isArray() ? StreamSupport.stream(value.spliterator(), false).map(NetworkGameTest::unordered).toList() : value;
