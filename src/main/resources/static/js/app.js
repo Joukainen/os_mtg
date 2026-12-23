@@ -1184,7 +1184,7 @@ function toggleSelected(id) {
 function showSelected() {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", state.selected.has(element.dataset.cardId)));
   const { buttons, ordered, confirm, flip } = state.pendingAction, chosen = [...state.selected];
-  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length}: ${window.blackjack.odds(chosen.length)}` : "Choose what to hit";
+  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length === 1 ? "1 creature" : `${chosen.length} creatures`}: need ${window.blackjack.odds(chosen.length)}` : "Choose what to hit";
   if (confirm) confirm.textContent = chosen.length ? `Attack with ${chosen.length}` : "No attack";
   buttons.forEach((button, id) => {
     const mark = !chosen.includes(id) ? "" : ordered ? `${chosen.indexOf(id) + 1}. ` : "✓ ";

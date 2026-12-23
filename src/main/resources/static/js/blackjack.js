@@ -48,7 +48,7 @@ window.blackjack = (() => {
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.`;
     if (kind === "ORB_GENTLEMAN") {
       return yours ? `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`
-        : `${opponent} suggests gentleman blackjack against you. If you win or tie, it misses.`;
+        : `${opponent} suggests gentleman blackjack against you. If you win or tie, it misses.${round.aimIds.length > 1 ? ` They need ${range(round.lowestHit)} to hit so many.` : ""}`;
     }
     if (kind === "ORB_DRAW") {
       if (!yours) return `You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
