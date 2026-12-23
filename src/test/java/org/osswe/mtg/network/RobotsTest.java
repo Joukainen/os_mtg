@@ -204,6 +204,110 @@ class RobotsTest {
         assertEquals(Optional.of(ROBOT), room.winner());
     }
 
+    private JsonNode draft() { return latest.get("anna").get("DRAFT").get("payload"); }
+
+    private JsonNode playing() { return draft().get("playing"); }
+
+    /** Anna takes the first card of every pack, and lets the server build her deck. */
+    private void draftAlone(int seats, int bestOf) {
+        assertEquals(Optional.empty(), send("OPEN_DRAFT", null, null, Map.of("seats", seats, "withPower", true, "strong", true, "bestOf", bestOf)));
+        assertEquals(Optional.empty(), send("START_DRAFT", null, null, null));
+        while (draft().get("phase").asString().equals("DRAFTING")) {
+            assertEquals(Optional.empty(), send("PICK", null, null, Map.of("card", draft().get("picking").get("cards").get(0).asString())));
+        }
+        assertEquals("BUILDING", draft().get("phase").asString());
+        now = now.plus(org.osswe.mtg.draft.DraftTable.BUILDING);
+        dispatcher.tellNews(this::push);
+        assertEquals("PLAYING", draft().get("phase").asString());
+    }
+
+    private void playDraftRound() {
+        assertEquals(Optional.empty(), send("READY_FOR_MATCH", null, null, null));
+        GameRoom room = lobby.roomOf("anna").orElseThrow();
+        assertFalse(room.isFinished(), "Nobody waits for a robot");
+        while (true) {
+            playOn(room);
+            if (room.isOver()) break;
+            GameView.SideboardingView cards = room.view("anna").match().sideboarding();
+            send("SIDEBOARD", room.gameId(), null, Map.of("deck", cards.main(), "sideboard", cards.sideboard()));
+            robotActs();
+            dispatcher.tellNews(this::push);
+            room = lobby.roomOf("anna").orElseThrow();
+        }
+        dispatcher.tellNews(this::push);
+    }
+
+    private void robotsFinishTheRound(int round) {
+        for (int i = 0; draft().get("phase").asString().equals("PLAYING") && playing().get("round").asInt() == round; i++) {
+            assertTrue(i < 2_000, () -> "The round never ends: " + playing());
+            robotActs();
+            dispatcher.tellNews(this::push);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3, 8})
+    void somebodyCanPlayAWholeDraftAgainstRobots(int seats) {
+        startServer(2);
+        draftAlone(seats, seats == 8 ? 1 : 3);
+        int rounds = playing().get("rounds").asInt();
+        assertEquals(seats == 2 ? 1 : 3, rounds);
+        for (int round = 1; round <= rounds; round++) {
+            assertEquals(round, playing().get("round").asInt());
+            assertEquals((seats + 1) / 2, playing().get("matches").size());
+            boolean plays = playing().get("matches").valueStream().noneMatch(match -> match.get("one").asString().equals("anna") && match.get("two").isNull());
+            if (plays) playDraftRound();
+            robotsFinishTheRound(round);
+        }
+        assertEquals("OVER", draft().get("phase").asString());
+        JsonNode standings = playing().get("standings");
+        assertEquals(seats, standings.size());
+        for (JsonNode one : standings) assertEquals(rounds, one.get("wins").asInt() + one.get("draws").asInt() + one.get("losses").asInt());
+        assertEquals(List.of(), lobby.robotsAtDrafts());
+        assertEquals(List.of("FREE", "FREE"), online().valueStream().map(player -> player.get("status").asString()).toList(), "Only the robots of the lobby are shown there");
+    }
+
+    /** The robots at a table are not those that everybody can challenge, and not those at another table. */
+    @Test
+    void everyRobotSitsInOnePlace() {
+        startServer(2);
+        connect("Bo", true);
+        draftAlone(4, 1);
+        Set<String> names = new HashSet<>(List.of("Robot 1", "Robot 2"));
+        draft().get("players").valueStream().filter(seat -> seat.get("robot").asBoolean()).forEach(seat -> {
+            assertTrue(names.add(seat.get("name").asString()));
+            assertTrue(seat.get("ready").asBoolean() && seat.get("connected").asBoolean());
+        });
+        lobby.openDraft("Bo", new org.osswe.mtg.draft.DraftTable.Options(4, true, false, 1));
+        lobby.startDraft("Bo");
+        dispatcher.tellNews(this::push);
+        latest.get("Bo").get("DRAFT").get("payload").get("players").valueStream().filter(seat -> seat.get("robot").asBoolean())
+                .forEach(seat -> assertTrue(names.add(seat.get("name").asString())));
+        assertEquals(8, names.size());
+        assertEquals(0, lobby.activity().started(), "A game between robots is not counted");
+    }
+
+    @Test
+    void aDraftAgainstRobotsGoesOnAfterARestartAndEndsWhenEverybodyLeaves() {
+        startServer(2);
+        draftAlone(4, 1);
+        assertEquals(Optional.empty(), send("READY_FOR_MATCH", null, null, null));
+        assertEquals(2, lobby.robotsAtDrafts().size() - 1, "One plays Anna, and two play each other");
+        assertEquals(3, saved.size());
+        startServer(2);
+        dispatcher.tellNews(this::push);
+        assertEquals(3, lobby.robotsAtDrafts().size());
+        GameRoom room = lobby.roomOf("anna").orElseThrow();
+        String opponent = room.players().stream().filter(name -> !name.equals("anna")).findFirst().orElseThrow();
+        assertEquals(opponent, room.view("anna").players().getLast().name());
+        assertEquals("brassjaw", room.view("anna").players().getLast().avatar());
+        assertEquals(Optional.empty(), send("CONCEDE", room.gameId(), null, null));
+        assertEquals(Optional.empty(), send("LEAVE_DRAFT", null, null, null));
+        dispatcher.tellNews(this::push);
+        assertEquals(List.of(), lobby.robotsAtDrafts());
+        assertTrue(saved.isEmpty(), "Nothing is kept of a table that nobody sits at");
+    }
+
     @Test
     void aRobotGivesTheOpponentTimeToSeeWhatItDoes() {
         startServer(1);

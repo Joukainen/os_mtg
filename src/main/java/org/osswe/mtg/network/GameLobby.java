@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 
 /** Brings players together, for a game or a draft. Games go on after a restart of the server, but open invitations and challenges are lost. */
 @Component
@@ -57,6 +58,8 @@ public class GameLobby {
     private final Map<String, Profile> known = new HashMap<>();
     private final Challenges challenges;
     private final Drafts drafts;
+    private static final Profile ROBOT = new Profile(null, "brassjaw", false);
+
     private record ToldDraft(UUID id, long revision) {}
     /** The change in their draft that each player was told last. */
     private final Map<String, ToldDraft> toldDraft = new HashMap<>();
@@ -128,7 +131,7 @@ public class GameLobby {
 
     private void enter(GameRoom room) {
         for (String player : room.players()) {
-            room.connected(player, () -> online.contains(player), (other, clock) -> { });
+            room.connected(player, () -> isOnline(player), (other, clock) -> { });
             room.profile(player, profile(player));
             rooms.put(player, room);
             invitations.remove(player);
@@ -140,7 +143,7 @@ public class GameLobby {
     synchronized Optional<GameRoom> connectionChanged(String player, BooleanSupplier connected) {
         if (connected.getAsBoolean()) {
             online.add(player);
-            if (!robots.contains(player)) seen.add(player);
+            if (isPerson(player)) seen.add(player);
         } else {
             online.remove(player);
             told.remove(player);
@@ -179,7 +182,7 @@ public class GameLobby {
         drafts.leaveOld(two);
         GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, random, clock, store)
                 : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
-        gamesStarted++;
+        if (room.players().stream().anyMatch(this::isPerson)) gamesStarted++;
         enter(room);
         return room;
     }
@@ -204,7 +207,19 @@ public class GameLobby {
 
     synchronized void leaveDraft(String player) { drafts.leave(player); }
 
-    synchronized void startDraft(String player) { drafts.table(player).start(player); }
+    /** A robot at a draft table is only there, so it needs a name that no other robot has now. */
+    synchronized void startDraft(String player) {
+        drafts.table(player).start(player, IntStream.iterate(1, number -> number + 1).mapToObj(number -> Robots.NAME + number)
+                .filter(name -> !robots.contains(name) && !drafts.hasRobot(name) && !isPlaying(name)).limit(Draft.MOST_SEATS).toList());
+    }
+
+    /** The robots from the draft tables that have a match now. */
+    synchronized List<String> robotsAtDrafts() { return rooms.keySet().stream().filter(name -> isRobot(name) && !robots.contains(name) && isPlaying(name)).toList(); }
+
+    /** No account can have a name like this, see {@link Robots}. */
+    static boolean isRobot(String name) { return name.startsWith(Robots.NAME); }
+
+    private boolean isOnline(String player) { return online.contains(player) || isRobot(player); }
 
     synchronized void pick(String player, String card) { drafts.table(player).pick(player, card); }
 
@@ -231,6 +246,12 @@ public class GameLobby {
         }
         drafts.removeOld();
         drafts.save();
+        // Nobody waits for robots that play each other at a table that is gone.
+        List<GameRoom> left = rooms.values().stream().distinct().filter(room -> room.players().stream().allMatch(name -> isRobot(name) && !drafts.hasRobot(name))).toList();
+        for (GameRoom room : left) {
+            store.delete(room.gameId());
+            rooms.values().removeIf(room::equals);
+        }
         return started;
     }
 
@@ -241,7 +262,7 @@ public class GameLobby {
             BestOfThree match = room.readyForNextGame().orElseThrow();
             match.startNextGame();
             GameRoom next = new GameRoom(UUID.randomUUID(), match, room.gameId(), new SecureRandom(), new GameClock(limits, time), store);
-            gamesStarted++;
+            if (next.players().stream().anyMatch(this::isPerson)) gamesStarted++;
             enter(next);
             return next;
         }).toList();
@@ -259,12 +280,11 @@ public class GameLobby {
         return now;
     }
 
-    private boolean isPerson(String player) { return !robots.contains(player); }
+    private boolean isPerson(String player) { return !isRobot(player); }
 
     /** Call it before the robot is online. */
     synchronized void addRobot(String name) {
         robots.add(name);
-        known.put(name, new Profile(null, "brassjaw", false));
         roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
     }
 
@@ -375,7 +395,7 @@ public class GameLobby {
         known.remove(player);
     }
 
-    private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, online::contains); }
+    private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, this::isOnline); }
 
     private LobbyView viewOf(String player) {
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !profile(other).hidden())
@@ -399,7 +419,7 @@ public class GameLobby {
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar()); }
 
-    private Profile profile(String player) { return known.computeIfAbsent(player, profiles::of); }
+    private Profile profile(String player) { return isRobot(player) ? ROBOT : known.computeIfAbsent(player, profiles::of); }
 
     private boolean isPlaying(String player) {
         GameRoom room = rooms.get(player);
