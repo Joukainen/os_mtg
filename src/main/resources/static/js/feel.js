@@ -53,13 +53,14 @@ window.feel = (() => {
   function markTargets(ids) {
     document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => element.classList.toggle("target-available", ids.includes(element.dataset.cardId || element.dataset.stackId)));
     for (const player of state.view.players) $(player.id === state.view.you ? "own-name" : "opponent-name").classList.toggle("target-available", ids.includes(player.id));
+    window.painted.namePlayers(ids);
   }
 
   /** The target under the pointer: a card, something on the stack, or a player, whose whole bar counts. */
   function targetAt(event, ids) {
     const under = document.elementFromPoint(event.clientX, event.clientY), item = under?.closest?.("[data-card-id], [data-stack-id]"), id = item?.dataset.cardId || item?.dataset.stackId;
     if (id) return ids.includes(id) ? id : null;
-    const player = under?.closest?.(".opponent-zone .player-bar") ? state.view.players[1].id : under?.closest?.(".own-zone .player-bar") ? state.view.you : null;
+    const player = under?.closest?.("#named-players button")?.dataset.playerId || (under?.closest?.(".opponent-zone .player-bar") ? state.view.players[1].id : under?.closest?.(".own-zone .player-bar") ? state.view.you : null);
     return ids.includes(player) ? player : null;
   }
 
@@ -192,7 +193,7 @@ window.feel = (() => {
     const action = event.pointerType === "mouse" && state.pendingAction?.action;
     if (!action?.targets?.length) { drawAim(null); return; }
     const found = targetAt(event, action.targets), start = held ? held.ghost : state.cards.get(action.cardId);
-    if (start?.isConnected) drawAim(middleOf(start), found ? placeOf(found, state.view) || inPage(event) : inPage(event), found);
+    if (start?.isConnected) drawAim(middleOf(start), found && !event.target.closest?.("#named-players") ? placeOf(found, state.view) || inPage(event) : inPage(event), found);
   }
 
   /** What a pulled creature would do here: block an attacker, or attack the opponent. */
@@ -301,7 +302,8 @@ window.feel = (() => {
       if (!text && former.name && main.textContent !== former.name) main.textContent = former.name;
       main.disabled = Boolean(aiming);
     } else if (state.view.decision) {
-      if (main.textContent !== "Choose above") main.textContent = "Choose above";
+      const where = window.blackjack.isOpen() ? "Choose in the middle" : "Choose above";
+      if (main.textContent !== where) main.textContent = where;
       main.disabled = true;
     }
   }

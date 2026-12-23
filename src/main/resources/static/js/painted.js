@@ -31,6 +31,8 @@ function paintedFrame(card, type) {
 }
 
 window.painted = {
+  namePlayers,
+
   /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
   card(element, card) {
     const type = card.typeLine || cardData(card).typeLine || "", [first, last] = paintedFrame(card, type);
@@ -620,6 +622,7 @@ function layPile(view, move, delay = 0) {
     piled.glide = move ? piled.element.animate(frames, options) : null;
   });
   captionPile(view, move, delay);
+  placeNames();
 }
 
 /** The topmost spell in words, and a ring around what it aims at. The arrow shows the same, but not everybody sees where it ends. */
@@ -643,6 +646,37 @@ function captionPile(view, move, wait) {
   caption.style.top = `${under}px`;
   if (move && caption.dataset.top !== top.id) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(200), delay: pace(120) + wait, fill: "backwards" });
   caption.dataset.top = top.id;
+}
+
+/**
+ * The names of the players who can be chosen, in the middle of the table, so that nobody has to aim at the corner.
+ * They are on the line across the table, or below the pile when something is on the stack.
+ */
+function namePlayers(ids, choose) {
+  $("named-players")?.remove();
+  const named = document.documentElement.dataset.table && state.view ? state.view.players.filter(player => ids.includes(player.id)) : [];
+  if (!named.length) return;
+  const names = document.createElement("div");
+  names.id = "named-players";
+  for (const player of [...named].reverse()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = player.id === state.view.you ? "You" : player.name;
+    button.dataset.playerId = player.id;
+    button.className = player.id === state.view.you ? "you" : "";
+    if (choose) button.addEventListener("click", () => choose(player.id));
+    names.append(button);
+  }
+  document.querySelector(".app-shell").append(names);
+  placeNames();
+}
+
+function placeNames() {
+  const names = $("named-players");
+  if (!names) return;
+  const line = $("turn-steps").getBoundingClientRect(), caption = $("pile-caption")?.getBoundingClientRect(), zoom = zoomOfPage();
+  names.style.left = `${(line.left + line.width / 2) / zoom}px`;
+  names.style.top = `${(caption ? caption.bottom + 12 + names.offsetHeight * zoom / 2 : line.top + line.height / 2) / zoom}px`;
 }
 
 function pileCard(item, mine) {

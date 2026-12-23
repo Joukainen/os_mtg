@@ -217,6 +217,10 @@
   & #effects, & #effects svg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; overflow: hidden; }
   & #effects > :not(svg) { position: absolute; margin: 0; }
   & #effects .game-card .card-rules { display: none; }
+  & #named-players { position: fixed; z-index: 10; translate: -50% -50%; display: flex; align-items: center; gap: 12px; }
+  & #named-players button { max-width: 60vw; padding: 7px 24px 9px; border: 2px solid var(--bone); border-radius: 4px; background: var(--ember); color: #1a0d07; font: 600 24px/1.2 var(--storybook); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: crosshair; box-shadow: 0 6px 18px #000b; }
+  & #named-players button.you { padding: 5px 14px 6px; font-size: 16px; }
+  & #named-players button:hover, & #named-players button.selected { background: var(--brass); }
   /* The stack: a pile over the middle of the table, with the newest on top. The edge tells whose it is. */
   & .card-back { border: 1px solid #0d0908; border-radius: 3px; box-shadow: 0 1px 4px #000a; background: radial-gradient(ellipse, var(--brass) 48%, #0000 56%) center / 33% 38% no-repeat, linear-gradient(#5b2f1e, #3a1d14) center / 74% 82% no-repeat, var(--brass); }
   & #effects .card-back { width: 78px; height: 109px; border-radius: 5px; z-index: 45; }

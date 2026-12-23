@@ -203,6 +203,7 @@ function resetForNewGame() {
   $("lobby").hidden = false;
   $("game").hidden = true;
   clearError();
+  window.blackjack.close();
   window.draft?.refresh();
 }
 function createGame() {
@@ -543,6 +544,7 @@ function renderShown(view) {
 
 /** The cards of the latest flip of Chaos Orb or Falling Star, which both players may see. */
 function renderBlackjack(view) {
+  window.blackjack.show(view);
   const round = view.blackjack, root = $("blackjack-hands");
   $("blackjack-panel").hidden = !round;
   root.replaceChildren();
@@ -553,6 +555,7 @@ function renderBlackjack(view) {
     line.textContent = text;
     root.append(line);
   };
+  if (round.aimId) addLine(`${round.card} is aimed at ${describe(round.aimId)}`);
   for (const player of view.players) {
     if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id] ?? "?"}`);
   }
@@ -776,6 +779,10 @@ function renderChoice(root, decision, view) {
     buttons.set(same, [...(buttons.get(same) || []), id]);
   }
   if (hidden.size === options.length && window.painted?.spread(root, decision, choose)) return;
+  // What is on the table can also be clicked there.
+  state.pendingAction = { onCard: id => { if (options.includes(id)) choose([id]); } };
+  document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", options.includes(element.dataset.cardId)));
+  window.painted?.namePlayers(options, id => choose([id]));
   // The server sends a library in the order it lies. A list is easier to read by name.
   const byName = [...buttons.values()];
   if (hidden.size) byName.sort((a, b) => label(a[0]).localeCompare(label(b[0])));
@@ -794,14 +801,19 @@ function renderChoice(root, decision, view) {
 }
 
 function renderBlackjackChoice(root, decision, view) {
+  if (window.blackjack.isOpen()) {
+    root.querySelector("h3").textContent = "Blackjack";
+    addHint(root, "Play on the table in the middle.");
+    return;
+  }
   const yes = () => decide({ action: "CHOOSE", cards: decision.options }), no = () => decide({ action: "CHOOSE", cards: [] });
-  const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card";
+  const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card", aim = describe(view.blackjack.aimId);
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
     hint.textContent = flipping
-      ? `Recommended: play blackjack against your opponent. Beat them without passing 21 and ${name} hits. Alone you need 16 to 21.`
-      : `Your opponent flips ${name} and suggests blackjack against you. If you win or tie, it misses.`;
+      ? `Recommended: play blackjack against your opponent. Beat them without passing 21 and ${name} hits ${aim}. Alone you need 16 to 21.`
+      : `Your opponent aims ${name} at ${aim} and suggests blackjack against you. If you win or tie, it misses.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
     addActionButton(root, flipping ? "Play alone" : "No, let them play alone", no, "secondary");
@@ -1042,6 +1054,7 @@ function chooseTarget(action, label, chosen = []) {
       button.onclick = () => submitTarget(id);
     }
   }
+  window.painted?.namePlayers(action.targets, submitTarget);
 }
 
 function chooseCardForAction(cardId) {
@@ -1075,12 +1088,14 @@ function submitTarget(targetId) {
 function markChosenTargets(chosen) {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", chosen.includes(element.dataset.cardId)));
   for (const id of ["own-name", "opponent-name"]) $(id).classList.toggle("selected", chosen.includes($(id).dataset.targetId));
+  document.querySelectorAll("#named-players button").forEach(button => button.classList.toggle("selected", chosen.includes(button.dataset.playerId)));
   state.pendingAction?.buttons?.forEach((button, id) => { button.textContent = `${chosen.includes(id) ? "✓ " : ""}Target: ${describe(id)}`; });
 }
 
 function clearTargets() {
   document.querySelectorAll(".target-available").forEach(element => element.classList.remove("target-available"));
   markChosenTargets([]);
+  window.painted?.namePlayers([]);
   for (const id of ["own-name", "opponent-name"]) {
     const element = $(id);
     element.onclick = null;
