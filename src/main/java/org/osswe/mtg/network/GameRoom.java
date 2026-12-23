@@ -63,7 +63,7 @@ final class GameRoom {
         PlayerId first = PlayerId.create(), second = PlayerId.create();
         seats.put(one, first);
         seats.put(two, second);
-        seats.values().forEach(id -> automation.put(id, new Automation(PlayerStopPreferences.none(), false)));
+        seats.values().forEach(id -> automation.put(id, new Automation(PlayerStopPreferences.none(), false, StopMode.EVERY_PHASE)));
         setup = new GameSetup(random);
         sequencer = new RulesSequencer(random);
         choices = new LegalChoices(sequencer);
@@ -236,7 +236,7 @@ final class GameRoom {
         }
         if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);
         Automation settings = automation.get(player);
-        return !settings.fullControl() && autoPass.passes(state, player, settings.stops());
+        return !settings.fullControl() && autoPass.passes(state, player, settings.stops(), settings.stopMode());
     }
 
     private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result) {

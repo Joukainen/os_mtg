@@ -112,7 +112,11 @@ class NetworkGameTest {
     }
 
     private void automate(String player, List<String> own, List<String> opponents, boolean hold, boolean fullControl) {
-        Map<String, ?> settings = Map.of("fullControl", fullControl, "stops", Map.of("ownTurnStops", own,
+        automate(player, own, opponents, hold, fullControl, "EVERY_PHASE");
+    }
+
+    private void automate(String player, List<String> own, List<String> opponents, boolean hold, boolean fullControl, String stopMode) {
+        Map<String, ?> settings = Map.of("fullControl", fullControl, "stopMode", stopMode, "stops", Map.of("ownTurnStops", own,
                 "opponentTurnStops", opponents, "holdPriorityAfterAction", hold));
         assertNull(send(player, "SET_AUTOMATION", settings, null));
         assertEquals("GAME_SNAPSHOT", latest.get(player).get("type").asString());
@@ -374,9 +378,30 @@ class NetworkGameTest {
     }
 
     @Test
-    void withAnInstantYouAreAskedInEveryStepOfTheOpponentsTurn() {
+    void theStopModeDecidesWhereAnInstantStopsTheOpponentsTurn() {
+        assertEquals(List.of("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "BEGIN_COMBAT", "POSTCOMBAT_MAIN", "END_STEP"), stopsInTheOpponentsTurn("EVERY_PHASE"));
+        send("anna", "CONCEDE", null, null);
+        latest.clear();
+        gameId = null;
+        assertEquals(List.of("BEGIN_COMBAT", "END_STEP"), stopsInTheOpponentsTurn("ARENA_STYLE"));
+    }
+
+    @Test
+    void theStopModeCanBeLeftOutButNotMadeUp() {
+        startAutomatic(BOLTS, BOLTS);
+        Map<String, ?> stops = Map.of("ownTurnStops", List.of(), "opponentTurnStops", List.of(), "holdPriorityAfterAction", false);
+        automate("anna", List.of(), List.of(), false, false, "ARENA_STYLE");
+        assertNull(send("anna", "SET_AUTOMATION", Map.of("stops", stops, "fullControl", false), null));
+        assertEquals("EVERY_PHASE", view("anna").get("automation").get("stopMode").asString());
+        assertError("INVALID_PAYLOAD", send("anna", "SET_AUTOMATION", Map.of("stops", stops, "fullControl", false, "stopMode", "SOMETIMES"), null));
+    }
+
+    /** From the first turn of the opponent in which Anna can cast an instant. */
+    private List<String> stopsInTheOpponentsTurn(String stopMode) {
         startAutomatic(BOLTS, Map.of("Mountain", 60));
-        playUntil(() -> asked("anna", "UPKEEP", false));
+        automate("anna", List.of(), List.of("UPKEEP"), false, false, stopMode);
+        playUntil(() -> asked("anna", "UPKEEP", false) && hasBoltAndMana("anna"));
+        automate("anna", List.of(), List.of(), false, false, stopMode);
         int turn = view("anna").get("turn").asInt();
         List<String> steps = new ArrayList<>();
         while (view("anna").get("turn").asInt() == turn) {
@@ -385,8 +410,9 @@ class NetworkGameTest {
             JsonNode decision = view(player).get("decision");
             accept(player, decision.get("kind").asString().equals("PRIORITY") ? Map.of("action", "PASS") : simpleAnswer(decision, new Random(1)));
         }
-        assertEquals(List.of("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "BEGIN_COMBAT", "DECLARE_ATTACKERS", "END_COMBAT",
-                "POSTCOMBAT_MAIN", "END_STEP"), steps);
+        // The first question was asked because of the stop.
+        if (!stopMode.equals("EVERY_PHASE")) steps.removeFirst();
+        return steps;
     }
 
     @Test

@@ -128,7 +128,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
-- For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first or you pass in the main phase and can do something at the beginning of combat. After `PASS_TURN` you do not attack.
+- For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first or you have a stop at the beginning of combat. After `PASS_TURN` you do not attack.
 - `prompt` is the rules text of the card that asks, or null. Show it: the kind alone does not say what the choice is for.
 - An option is a card, a player, an object on the stack, or something with a text in `labels`. `cards` shows the options that are not visible anywhere else.
 - `required` has the creatures that must attack or must block if they can. A declaration without them is refused.
@@ -226,8 +226,15 @@ draw it again from the view instead of animating the difference. These updates h
 
 The server passes for you when you have nothing to do:
 
-- With an empty stack you are asked in every step of both turns in which you could play something, counting lands you have not tapped yet. Only making mana does not count. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
-- You are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
+- With an empty stack `stopMode` says where you are asked, but only if you could play something, counting lands you have not tapped yet:
+
+  | `stopMode` | Your own turn | The opponent's turn |
+  |---|---|---|
+  | `EVERY_PHASE` (used from the start) | upkeep, draw, both main phases, after attackers, after blockers, end step | the same, and the beginning of combat |
+  | `ARENA_STYLE` | both main phases, after attackers, after blockers | beginning of combat, after attackers, after blockers, end step |
+
+- Only making mana does not count as playing something. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
+- With `EVERY_PHASE` you are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
 - Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.
@@ -238,13 +245,13 @@ A player can change this:
 |---|---|
 | Pass the rest of the turn, but ask me if I can respond to the opponent | `DECIDE` with `{"action": "PASS_TURN"}` |
 | Pass the rest of the turn whatever happens | `DECIDE` with `{"action": "PASS_TURN_NO_RESPONSES"}` |
-| Stops, holding priority, full control | `SET_AUTOMATION` |
+| Stop mode, stops, holding priority, full control | `SET_AUTOMATION` |
 
 ```json
-{"stops": {"ownTurnStops": ["UPKEEP"], "opponentTurnStops": ["BEGIN_COMBAT"], "holdPriorityAfterAction": false}, "fullControl": false}
+{"stops": {"ownTurnStops": ["UPKEEP"], "opponentTurnStops": ["BEGIN_COMBAT"], "holdPriorityAfterAction": false}, "fullControl": false, "stopMode": "ARENA_STYLE"}
 ```
 
-- Send all the fields. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
+- Send all the fields; without `stopMode` it becomes `EVERY_PHASE`. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
 - A stop asks you in that step even if you have nothing to play. `holdPriorityAfterAction` asks you before your own spell resolves. `fullControl` asks you every time you have priority.
 - Passing the turn ends when you choose to do something else, or with the turn. You still choose blockers. If it is your own turn, you do not attack.
 - Suggested keys, as in Arena: Space for `PASS`, Enter for `PASS_TURN`, Shift+Enter for `PASS_TURN_NO_RESPONSES`, Ctrl for full control.
