@@ -36,13 +36,15 @@ class AccountChanges {
     private final PlayerConnections connections;
     private final SessionRegistry sessions;
     private final ProblemReports reports;
+    private final TrainingGames training;
 
-    AccountChanges(AccountService accounts, GameLobby lobby, PlayerConnections connections, SessionRegistry sessions, ProblemReports reports) {
+    AccountChanges(AccountService accounts, GameLobby lobby, PlayerConnections connections, SessionRegistry sessions, ProblemReports reports, TrainingGames training) {
         this.accounts = accounts;
         this.lobby = lobby;
         this.connections = connections;
         this.sessions = sessions;
         this.reports = reports;
+        this.training = training;
     }
 
     @PostMapping(AttemptFilter.DELETE)
@@ -56,6 +58,7 @@ class AccountChanges {
             accounts.delete(player);
         });
         reports.deleteFrom(player);
+        training.deleteFrom(player);
         connections.closeAll(player);
     }
 

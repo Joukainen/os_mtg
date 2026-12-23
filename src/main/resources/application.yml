@@ -23,6 +23,10 @@ os-swe:
     key-file: ${OS_SWE_DATA_DIR:./data/local}/games.key
   # What players have reported, each with the game it is about.
   reports-folder: ${OS_SWE_DATA_DIR:./data/local}/reports
+  # The games of these players are kept for a training robot: what they saw and what they decided. Names with commas between; nobody without it.
+  training:
+    players: ${OS_SWE_TRAINING_PLAYERS:}
+    folder: ${OS_SWE_DATA_DIR:./data/local}/training
   # House rules: when a player has no time left, the opponent may claim the win.
   clock:
     # Without a connection.

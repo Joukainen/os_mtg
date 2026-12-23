@@ -3,6 +3,7 @@
 #   osswe new-password <player name>   makes a code that lets the player choose a new password
 #   osswe reports                      lists the problems players have reported
 #   osswe report <name of the report>  shows one of them, with the game it is about
+#   osswe training-games > <file>      packs the games that are kept for the training robot into a tar file
 set -euo pipefail
 umask 077
 cd /
@@ -49,5 +50,11 @@ case "${1:-}" in
         tr -d '\000-\010\013-\037\177' < "$data/reports/$2.json"
         echo
         ;;
-    *) fail "usage: osswe new-password <player name> | reports | report <name>" ;;
+    training-games)
+        [[ $# -eq 1 ]] || fail "usage: osswe training-games > <file>"
+        [[ -d $data/training ]] || fail "no games are kept yet"
+        [[ ! -t 1 ]] || fail "send this to a file: osswe training-games > games.tar"
+        as_osswe tar -C "$data" -cf - training
+        ;;
+    *) fail "usage: osswe new-password <player name> | reports | report <name> | training-games" ;;
 esac

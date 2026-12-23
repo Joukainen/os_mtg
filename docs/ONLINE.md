@@ -47,12 +47,18 @@ The copies are on the same disk as the original, so also fetch them to another c
 | `sudo osswe new-password "Player Name"` | Makes a code that works once in the next 48 hours. The player uses it with "I have a code for a new password" on the login page, and is logged out everywhere else |
 | `sudo osswe reports` | Lists the problems players have reported |
 | `sudo osswe report <name>` | Shows a report with what the player wrote, everything that happened in the game, and the whole table |
+| `sudo osswe training-games > games.tar` | Packs the games that are kept for a training robot |
 
 Whoever has a code can take over the account, and there is no email address to check. So be sure that you are talking to the player, and give
 the code to nobody else. Only a hash of it is stored.
 
 A report shows both hands and libraries, so do not read one from a game you are playing yourself. Reports are deleted after 90 days, and with
 the account of the player who sent them. At most 500 are kept, and a player can send 5 in an hour. They are not in the nightly copies.
+
+To make a training robot better, the server can keep the games of players you name: `bash install.sh <domain> <jar file> <player>`. Use it for
+yourself, or for somebody who has said yes. Leave the name out the next time you run the script to stop it. A file has what the player saw before each
+decision and what they decided, but not the hidden cards or the name of the opponent. At most 1000 games are kept, until the
+account is deleted. They are not in the nightly copies.
 
 The script does not change how you log in to the server with SSH. Use a key, and turn off login with a password when the key works.
 
@@ -76,12 +82,13 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 ## Files
 
-`OS_SWE_DATA_DIR` has two files and a folder. Git ignores them.
+`OS_SWE_DATA_DIR` has two files and two folders. Git ignores them.
 
 - `accounts.db`: accounts, profiles, saved decks, and games in progress.
 - `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
   `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
 - `reports/`: what players have reported, one readable file each. They are not encrypted, since whoever can read them can also read the key.
+- `training/`: the games of the players in `OS_SWE_TRAINING_PLAYERS`, one compressed file each. It is only there if somebody is named.
 
 ## Limits
 
