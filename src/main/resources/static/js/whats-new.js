@@ -1,8 +1,10 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 w",
+  version: "2026-12-23 x",
   items: [
+    "When several of your own abilities happen at the same time, you choose which happens first. \"Always in this order\" stops the question for the rest of the game.",
+    "Pyrotechnics: click a target once for each damage it gets. Forcefield only stops combat damage. Ring of Ma'rûf fetches a card from your sideboard. Whoever casts Word of Command chooses which lands are tapped.",
     "Quiet lute music on the start page. \"Music\" at the top turns it off or on, and Sound has a slider for it. It is always silent in games and drafts.",
     "Choose the rules before you challenge somebody or create a game: Swedish, Atlantic, Eternal Central, Pacific or X-points. \"Compare the rulesets\" explains them and shows what each card costs in X-points. Your opponent sees the rules in the challenge.",
     "All rulesets but the Swedish have mana burn: unused mana costs life when a step ends. The Next button says how much. You can save a deck that at least one of the rulesets allows.",

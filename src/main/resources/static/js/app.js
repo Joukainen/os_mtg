@@ -604,14 +604,15 @@ const choiceTitles = {
   MAY: "Do you want to do this?", CHOOSE_TARGET: "Choose a target", CHOOSE_COST: "Choose what to pay with",
   CHOOSE_PERMANENTS: "Choose permanents", CHOOSE_CARDS: "Choose cards", ORDER_CARDS: "Choose the order, top card first",
   LOOK_AT_CARDS: "Look at these cards", CHOOSE_OPTION: "Choose one", CHOOSE_SOURCE: "Choose a source of damage",
-  NEW_TARGETS: "Choose new targets for the copy?", KEEP_TAPPED: "Choose what stays tapped", UNTAP_ONLY_ONE: "Choose the one that untaps"
+  NEW_TARGETS: "Choose new targets for the copy?", KEEP_TAPPED: "Choose what stays tapped", UNTAP_ONLY_ONE: "Choose the one that untaps",
+  ORDER_TRIGGERS: "Choose which happens first"
 };
 
 /** What the button for choosing nothing says; other choices say "None". */
 const refusals = { PAY_COST: "Do not pay", COPY_ARTIFACT: "Do not copy", NEW_TARGETS: "Keep the targets", KEEP_TAPPED: "Untap everything" };
 
 /** Choices where the order of the chosen cards matters. */
-const orderedChoices = ["PUT_ON_BOTTOM", "ORDER_CARDS", "NEW_TARGETS"];
+const orderedChoices = ["PUT_ON_BOTTOM", "ORDER_CARDS", "NEW_TARGETS", "ORDER_TRIGGERS"];
 
 function renderDecision(decision, view) {
   window.feel?.redrawn();
@@ -1068,8 +1069,8 @@ function findVisibleCard(id) {
 }
 
 function chooseTarget(action, label, chosen = []) {
-  const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1);
-  state.pendingAction = { action, label, chosen, minimum, maximum };
+  const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1), divided = action.divided || 0;
+  state.pendingAction = { action, label, chosen, minimum, maximum, divided };
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
     const id = element.dataset.cardId || element.dataset.stackId;
     if (action.targets.includes(id)) element.classList.add("target-available");
@@ -1077,12 +1078,16 @@ function chooseTarget(action, label, chosen = []) {
   const root = $("decision-panel");
   root.replaceChildren();
   addHint(root, label);
-  addHint(root, maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
+  addHint(root, divided ? `Click a target once for each damage it gets, ${divided} in all.` : maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
     + (action.maximumX != null && action.kind === "CAST" ? " Each target after the first makes X one lower." : ""));
   // Cards that are not on the table get buttons instead.
   const elsewhere = action.targets.filter(id => !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
   state.pendingAction.buttons = new Map(elsewhere.map(id => [id, addActionButton(root, `Target: ${describe(id)}`, () => submitTarget(id), "secondary")]));
-  if (maximum > 1 || minimum === 0) addActionButton(root, "Targets chosen", () => submitTarget(null), "lead");
+  if (maximum > 1 || minimum === 0) state.pendingAction.done = addActionButton(root, "Targets chosen", () => submitTarget(null), "lead");
+  if (divided) {
+    addActionButton(root, "Start over", () => { chosen.length = 0; markChosenTargets(chosen); clearError(); }, "secondary");
+    markChosenTargets(chosen);
+  }
   addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
   for (const id of action.targets) {
     const player = state.view.players.find(item => item.id === id);
@@ -1108,6 +1113,12 @@ function chooseCardForAction(cardId) {
 function submitTarget(targetId) {
   const pending = state.pendingAction;
   if (!pending) return;
+  if (pending.divided && targetId) {
+    if (pending.chosen.length < pending.divided) pending.chosen.push(targetId);
+    markChosenTargets(pending.chosen);
+    showError(dividedDamage(pending));
+    return;
+  }
   if (pending.maximum > 1 && targetId) {
     const chosen = pending.chosen;
     if (chosen.includes(targetId)) chosen.splice(chosen.indexOf(targetId), 1);
@@ -1118,17 +1129,34 @@ function submitTarget(targetId) {
   }
   const targets = targetId ? [targetId] : pending.chosen;
   if (targets.length < pending.minimum) { showError(`Choose at least ${pending.minimum} target(s).`); return; }
+  if (pending.divided && targets.length < pending.divided) {
+    // One target gets everything. With several, the player says how much each of them gets.
+    if (new Set(targets).size > 1) { showError(dividedDamage(pending)); return; }
+    while (targets.length < pending.divided) targets.push(targets[0]);
+  }
   clearTargets();
   clearError();
   state.pendingAction = null;
   finishAction(pending.action, pending.label, targets);
 }
 
+/** How the damage is divided so far. */
+function dividedDamage({ chosen, divided }) {
+  const shares = [...new Set(chosen)].map(id => `${chosen.filter(other => other === id).length} to ${id === state.view.you ? "you" : describe(id)}`);
+  return `${shares.join(", ")}. ${chosen.length < divided ? `${divided - chosen.length} left.` : "Everything is divided."}`;
+}
+
 function markChosenTargets(chosen) {
+  const pending = state.pendingAction, share = id => pending?.divided && chosen.includes(id) ? `${chosen.filter(other => other === id).length}` : "";
+  document.querySelectorAll(".card-row [data-card-id]").forEach(element => {
+    if (share(element.dataset.cardId)) element.dataset.share = share(element.dataset.cardId);
+    else delete element.dataset.share;
+  });
+  if (pending?.divided && pending.done) pending.done.textContent = new Set(chosen).size === 1 && chosen.length < pending.divided ? `All ${pending.divided} to ${chosen[0] === state.view.you ? "you" : describe(chosen[0])}` : "Damage divided";
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", chosen.includes(element.dataset.cardId)));
   for (const id of ["own-name", "opponent-name"]) $(id).classList.toggle("selected", chosen.includes($(id).dataset.targetId));
   document.querySelectorAll("#named-players button").forEach(button => button.classList.toggle("selected", chosen.includes(button.dataset.playerId)));
-  state.pendingAction?.buttons?.forEach((button, id) => { button.textContent = `${chosen.includes(id) ? "✓ " : ""}Target: ${describe(id)}`; });
+  state.pendingAction?.buttons?.forEach((button, id) => { button.textContent = `${share(id) ? `${share(id)}: ` : chosen.includes(id) ? "✓ " : ""}Target: ${describe(id)}`; });
 }
 
 function clearTargets() {
@@ -1148,12 +1176,14 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
   if (decision.kind === "ORB_AIM") {
     addHint(root, `Click the creatures you lay together, ${maximum} at most. Each one more makes it harder to hit, and all of them are hit or none.`);
     document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", options.includes(element.dataset.cardId)));
-  } else addHint(root, `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`}, then confirm.${ordered ? " The order counts." : ""}${required.length ? " Some must attack." : ""}`);
+  } else if (decision.kind === "ORDER_TRIGGERS") addHint(root, "These happen at the same time. Click the one that should happen first, or confirm the order as it is.");
+  else addHint(root, `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`}, then confirm.${ordered ? " The order counts." : ""}${required.length ? " Some must attack." : ""}`);
   const buttons = new Map();
   for (const id of options) buttons.set(id, addActionButton(root, "", () => toggleSelected(id), "secondary"));
   state.pendingAction = { options, minimum, maximum, ordered, buttons };
   const bands = decision.kind === "DECLARE_ATTACKERS" ? addBandFields(root, options) : new Map();
   required.slice(0, maximum).forEach(id => state.selected.add(id));
+  if (decision.kind === "ORDER_TRIGGERS") options.forEach(id => state.selected.add(id));
   // The creature that the player clicked to attack with. More can be added.
   if (decision.kind === "DECLARE_ATTACKERS" && options.includes(state.attackWith) && state.selected.size < maximum) state.selected.add(state.attackWith);
   if (decision.kind === "DECLARE_ATTACKERS" && options.length > 1 && maximum >= options.length) {
@@ -1174,6 +1204,11 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     if (together.length) payload.bands = together;
     decide(payload);
   }, "lead");
+  if (decision.kind === "ORDER_TRIGGERS") {
+    state.pendingAction.first = true;
+    addActionButton(root, "Always in this order", () => decide({ action: "CHOOSE", cards: [...state.selected], always: true }), "secondary")
+      .title = "You are not asked about these again in this game.";
+  }
   if (decision.kind === "DECLARE_ATTACKERS") state.pendingAction.confirm = confirm;
   if (decision.kind === "ORB_AIM") state.pendingAction.flip = confirm;
   showSelected();
@@ -1198,6 +1233,8 @@ function addBandFields(root, options) {
 }
 
 function toggleSelected(id) {
+  // Everything is in the order already, and a click puts one of them in front.
+  if (state.pendingAction.first) { state.selected = new Set([id, ...state.selected]); showSelected(); return; }
   if (state.selected.has(id)) state.selected.delete(id);
   else if (state.selected.size < state.pendingAction.maximum) state.selected.add(id);
   else { showError(`You can select at most ${state.pendingAction.maximum}.`); return; }
