@@ -24,3 +24,7 @@ jobs:
           cache: maven
       - name: Verify
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Name the tests that failed
+        if: failure()
+        run: |
+          grep -hE '^(java|org)\.|<<< (FAILURE|ERROR)!' target/surefire-reports/*.txt | cut -c 1-300 | head -n 20 | sed 's/^/::error::/'

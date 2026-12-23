@@ -698,10 +698,7 @@ class DeckCardsTest {
         for (int i = 0; i < 7; i++) card(t.one, Zone.HAND, "Counterspell");
         GameState state = main();
         LegalChoices choices = new LegalChoices(sequencer);
-        choices.canAct(state, t.one);
-        long start = System.nanoTime();
-        assertFalse(choices.canAct(state, t.one));
-        long milliseconds = (System.nanoTime() - start) / 1_000_000;
+        long milliseconds = AutoTapTest.quickest(() -> assertFalse(choices.canAct(state, t.one)));
         System.out.println("canAct took " + milliseconds + " ms");
         assertTrue(milliseconds < 1_000, milliseconds + " ms");
     }

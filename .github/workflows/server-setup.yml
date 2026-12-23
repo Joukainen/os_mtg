@@ -38,10 +38,15 @@ jobs:
       - name: Check HTTPS, redirects and the login cookie
         run: |
           set -x
-          sleep 5
-          sudo cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ca.crt
-          sudo chmod a+r ca.crt
           resolve="--resolve osswe.localhost:443:127.0.0.1 --resolve www.osswe.localhost:443:127.0.0.1 --resolve osswe.localhost:80:127.0.0.1"
+          # Caddy needs a moment to make its certificates, and longer on a busy machine.
+          for name in osswe.localhost www.osswe.localhost; do
+            for second in $(seq 60); do
+              sudo install -m 0644 /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ca.crt || true
+              if curl -sSf --cacert ca.crt $resolve -o /dev/null "https://$name/login"; then break; fi
+              sleep 1
+            done
+          done
           curl -sSf --cacert ca.crt $resolve -D headers.txt -o login.html https://osswe.localhost/login
           grep -i '^strict-transport-security' headers.txt
           grep -i '^set-cookie: .*secure' headers.txt
