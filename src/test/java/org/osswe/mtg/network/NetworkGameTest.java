@@ -717,6 +717,42 @@ class NetworkGameTest {
         assertTrue(seen && events.contains("TURNED_FACE_UP"), events.toString());
     }
 
+    /** A card in a hand must not be named by the attack it was taken out of. */
+    @Test
+    void anAttackerThatIsReturnedToTheHandIsNoLongerShownAsAttacking() {
+        Map<String, Integer> deck = Map.of("Island", 24, "Flying Men", 4, "Merfolk of the Pearl Trident", 4, "Phantom Monster", 4, "Air Elemental", 4,
+                "Unsummon", 4, "Mox Sapphire", 4, "Sol Ring", 4, "Wall of Air", 4, "Prodigal Sorcerer", 4);
+        int returned = 0;
+        for (int seed = 0; seed < 25 && returned < 3; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            while (!view("anna").get("phase").asString().equals("FINISHED") && returned < 3) {
+                String player = decider();
+                JsonNode view = view(player), decision = view.get("decision");
+                Set<String> attackers = new HashSet<>();
+                view.get("attacks").forEach(attack -> attackers.add(attack.get("attackerId").asString()));
+                Set<String> unsummons = new HashSet<>();
+                view.get("hand").forEach(card -> { if (card.get("name").asString().equals("Unsummon")) unsummons.add(card.get("id").asString()); });
+                Map<String, ?> answer = null;
+                for (JsonNode action : decision.get("actions")) {
+                    Optional<String> target = texts(action.get("targets")).stream().filter(attackers::contains).findFirst();
+                    if (target.isPresent() && action.get("kind").asString().equals("CAST")) {
+                        answer = Map.of("action", "CAST", "cardId", action.get("cardId").asString(), "targetId", target.get());
+                    }
+                }
+                if (answer != null) returned++;
+                if (answer == null) answer = decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random);
+                // They are kept for an attack.
+                if (unsummons.contains(String.valueOf(answer.get("cardId"))) && attackers.isEmpty()) answer = Map.of("action", "PASS");
+                accept(player, answer);
+                assertHandsAreSecret();
+            }
+        }
+        assertEquals(3, returned);
+    }
+
     /** Knowledge Vault exiles cards face down. Nobody may recognize them, not even from their ids, and their owner only when they reach the hand. */
     @Test
     void cardsExiledFaceDownAreSecretOverTheNetwork() {
@@ -1299,6 +1335,7 @@ class NetworkGameTest {
             for (JsonNode message : messages) {
                 assertTrue(message.get("revision").asLong() > last);
                 last = message.get("revision").asLong();
+                assertFightersAreOnTheTable(message.get("payload").get("view"));
                 if (message == messages.getLast()) continue;
                 assertTrue(message.get("payload").get("view").get("waitingFor").isNull(), "Nobody is asked while the server moves on");
                 assertTrue(message.get("payload").get("view").get("decision").isNull());
@@ -1307,6 +1344,15 @@ class NetworkGameTest {
         assertEquals(view("anna").get("revision"), view("bo").get("revision"));
         assertFalse(latest.get(player).get("commandId").isNull());
         assertTrue(latest.get(other(player)).get("commandId").isNull());
+    }
+
+    private static void assertFightersAreOnTheTable(JsonNode view) {
+        Set<String> table = new HashSet<>();
+        view.get("players").forEach(player -> table.addAll(ids(player.get("battlefield"))));
+        for (JsonNode attack : view.get("attacks")) {
+            assertTrue(table.contains(attack.get("attackerId").asString()), "An attacker has left: " + attack);
+            assertTrue(table.containsAll(texts(attack.get("blockers"))) && table.containsAll(texts(attack.get("band"))), "A blocker has left: " + attack);
+        }
     }
 
     private void assertHandsAreSecret() {
