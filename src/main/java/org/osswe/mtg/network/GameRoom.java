@@ -625,13 +625,16 @@ final class GameRoom {
         return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit());
     }
 
+    /** A creature that has left stays in the engine's combat until the next step, but it is another object now, perhaps a card in a hand. */
     private List<AttackView> attacks() {
         CombatState combat = state.combat();
-        return combat == null ? List.of() : combat.attackers().stream().map(attacker -> new AttackView(attacker.instanceId(),
+        return combat == null ? List.of() : combat.attackers().stream().filter(this::isStillThere).map(attacker -> new AttackView(attacker.instanceId(),
                 combat.blocked().contains(attacker),
-                combat.blockersOf(attacker).stream().map(CardObjectReference::instanceId).toList(),
-                combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker)).map(CardObjectReference::instanceId).sorted().toList())).toList();
+                combat.blockersOf(attacker).stream().filter(this::isStillThere).map(CardObjectReference::instanceId).toList(),
+                combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker) && isStillThere(other)).map(CardObjectReference::instanceId).sorted().toList())).toList();
     }
+
+    private boolean isStillThere(CardObjectReference creature) { return state.cardInstances().get(creature.instanceId()).matches(creature); }
 
     private StackView onStack(StackObject object, DerivedGameState derived, PlayerId viewer) {
         UUID card = object.cardInstanceId() != null ? object.cardInstanceId() : object.sourceCardInstanceId();
