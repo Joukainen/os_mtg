@@ -1,7 +1,7 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 s",
+  version: "2026-12-23 t",
   items: [
     "A permanent that is a copy, such as Copy Artifact or Clone, is marked \"copy\" on the table. The list of what has happened tells what it copied, or that it did not copy anything.",
     "Choose your fighter: eight avatars, on the start page or when you create an account. Your opponent sees the one you choose.",
