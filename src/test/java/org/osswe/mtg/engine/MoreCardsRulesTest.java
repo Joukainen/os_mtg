@@ -132,6 +132,26 @@ class MoreCardsRulesTest extends CardRulesTest {
         }
     }
 
+    /** A copy chooses its own opponent as it enters, whoever controls the Rack it copies. */
+    @Test
+    void aCopiedRackHurtsTheOpponentOfWhoeverCopiedIt() {
+        for (boolean copiesOwn : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID rack = copiesOwn ? table.mine("The Rack") : table.theirs("The Rack"), copy = table.hand(table.t.one, "Copy Artifact");
+            for (int i = 0; i < 4; i++) table.hand(table.t.one, "Craw Wurm");
+            GameState state = table.resolve(table.cast(table.main(), table.t.one, copy, null));
+            while (table.sequencer.pendingChoice(state).isPresent()) {
+                assertTrue(table.sequencer.pendingChoice(state).orElseThrow().options().contains(rack));
+                state = table.resolve(table.choose(state, rack));
+            }
+            assertEquals("The Rack", state.cardDefinitions().get(state.cardInstances().get(copy).cardDefinitionId()).name());
+            // The second player has no cards in hand: 3 damage from each Rack of the first player.
+            state = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(copiesOwn ? 14 : 17, life(state, table.t.two));
+            assertEquals(20, life(state, table.t.one));
+        }
+    }
+
     @Test
     void cursedRackOnlyLowersTheHandSizeOfTheOpponent() {
         for (boolean theirs : List.of(true, false)) {
