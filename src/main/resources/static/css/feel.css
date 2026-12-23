@@ -79,3 +79,6 @@
 /* With little room, only the newest. */
 @media (max-height: 760px) { .game-log li:nth-child(n + 4) { display: none; } }
 @media (max-height: 559px), (max-width: 760px) and (orientation: portrait) { .game-log { padding-top: 4px; font-size: 12px; & li:nth-child(n + 2) { display: none; } } }
+
+/* The name of the game, the sound and the painting stay at the top while the start page scrolls. The draft lies above it. */
+.app-shell:has(#lobby:not([hidden])) > .topbar { position: sticky; top: 0; z-index: 7; border-image: linear-gradient(#17110efa, #17110efa) 0 fill / 0 / 14px 100vw 0; }
