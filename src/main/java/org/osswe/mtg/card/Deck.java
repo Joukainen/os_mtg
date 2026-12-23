@@ -7,12 +7,16 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * A constructed main deck that follows the general deck rules (CR 100.2a).
+ * A main deck that follows the general deck rules: CR 100.2a for constructed decks, and CR 100.2b for those made of drafted cards.
  *
  * <p>Restricted cards may appear once, counting the sideboard too. Ante cards are refused, since no game is played for ante.
  */
-public record Deck(List<CardDefinition> cards) {
+public record Deck(List<CardDefinition> cards, Kind kind) {
+    public enum Kind { CONSTRUCTED, LIMITED }
+
     public static final int MINIMUM_SIZE = 60;
+    /** For a deck of drafted cards. */
+    public static final int LIMITED_MINIMUM_SIZE = 40;
     public static final int MAXIMUM_COPIES = 4;
     public static final int MAXIMUM_SIDEBOARD_SIZE = 15;
     /** Ability key of a card that says "Remove this card from your deck before playing if you're not playing for ante." */
@@ -31,15 +35,17 @@ public record Deck(List<CardDefinition> cards) {
     public Deck {
         cards = List.copyOf(cards);
         List<String> problems = new ArrayList<>();
-        if (cards.size() < MINIMUM_SIZE) {
-            problems.add("The deck has " + cards.size() + " cards; at least " + MINIMUM_SIZE + " are needed");
+        int minimum = kind == Kind.LIMITED ? LIMITED_MINIMUM_SIZE : MINIMUM_SIZE;
+        if (cards.size() < minimum) {
+            problems.add("The deck has " + cards.size() + " cards; at least " + minimum + " are needed");
         }
         // No game is played for ante.
         cards.stream().filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).map(CardDefinition::name).distinct().sorted()
                 .forEach(name -> problems.add(name + " can only be played for ante"));
         Map<String, Integer> copies = new TreeMap<>();
+        // A drafted deck may have every copy that was drafted.
         for (CardDefinition card : cards) {
-            if (!isBasicLand(card)) copies.merge(card.name(), 1, Integer::sum);
+            if (kind == Kind.CONSTRUCTED && !isBasicLand(card)) copies.merge(card.name(), 1, Integer::sum);
         }
         copies.forEach((name, count) -> {
             if (count > MAXIMUM_COPIES) problems.add(count + " copies of " + name + "; at most " + MAXIMUM_COPIES + " are allowed");
@@ -48,8 +54,21 @@ public record Deck(List<CardDefinition> cards) {
         reject(problems);
     }
 
+    public Deck(List<CardDefinition> cards) { this(cards, Kind.CONSTRUCTED); }
+
     /** Builds a deck from card names and counts. All unknown cards are reported at once. */
-    public static Deck of(CardCatalog catalog, Map<String, Integer> counts) {
+    public static Deck of(CardCatalog catalog, Map<String, Integer> counts) { return new Deck(cards(catalog, counts)); }
+
+    /** Builds a deck from drafted cards and any number of basic lands. The drafted cards that are left out are the sideboard. */
+    public static Deck limited(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> counts) {
+        List<CardDefinition> cards = cards(catalog, counts), left = new ArrayList<>(drafted);
+        List<String> problems = cards.stream().filter(card -> !isBasicLand(card) && !left.remove(card)).map(CardDefinition::name).distinct()
+                .map(name -> "You have not drafted that many " + name).toList();
+        reject(problems);
+        return new Deck(cards, Kind.LIMITED);
+    }
+
+    private static List<CardDefinition> cards(CardCatalog catalog, Map<String, Integer> counts) {
         List<String> problems = new ArrayList<>();
         List<CardDefinition> cards = new ArrayList<>();
         new TreeMap<>(counts).forEach((name, count) -> {
@@ -62,7 +81,7 @@ public record Deck(List<CardDefinition> cards) {
             }, () -> problems.add("Unknown card: " + name));
         });
         reject(problems);
-        return new Deck(cards);
+        return cards;
     }
 
     /** What is wrong with a sideboard: it has at most 15 cards, and the limit of four copies counts both together (CR 100.4a). */
