@@ -127,6 +127,23 @@ class DraftTest {
     }
 
     @Test
+    void theOthersDoNotWaitLongForSomebodyWhoIsAway() {
+        Draft draft = draft(new Settings(1, 8, Duration.ofSeconds(10), Duration.ofSeconds(3)), "anna", "robot");
+        for (int missed = 0; missed < Draft.MISSED; missed++) {
+            assertFalse(draft.view("anna").hurried());
+            assertEquals(draft.view("anna").full(), draft.view("anna").left());
+            now = now.plus(draft.view("anna").left());
+            assertTrue(draft.timePasses());
+        }
+        assertTrue(draft.view("anna").hurried());
+        assertEquals(Draft.HURRIED, draft.view("anna").left());
+
+        draft.pick("anna", draft.view("anna").pack().getFirst().name());
+        assertFalse(draft.view("anna").hurried());
+        assertEquals(draft.settings().timeFor(draft.view("anna").pack().size()), draft.view("anna").left());
+    }
+
+    @Test
     void impossibleDraftsAreRefused() {
         assertThrows(IllegalArgumentException.class, () -> draft(SMALL, "anna"));
         assertThrows(IllegalArgumentException.class, () -> draft(SMALL, "anna", "anna"));

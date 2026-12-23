@@ -216,6 +216,8 @@ class DraftLobbyTest {
         assertFalse(texts(drafts.get("anna").get("building").get("drafted")).contains(own));
         sent.clear();
         buildAll("anna", "Bo");
+        assertEquals(25, playing("anna").get("deck").get("Plains").asInt());
+        assertEquals(25, playing("Bo").get("deck").get("Island").asInt());
         readyAll("anna", "Bo");
         send("anna", "SYNC", null);
         accepted("Bo", "CONCEDE", null);
@@ -253,6 +255,10 @@ class DraftLobbyTest {
         assertEquals(0, drafts.get("anna").get("picking").get("picks").size());
         waitFor(Duration.ofSeconds(1));
         assertEquals(1, drafts.get("anna").get("picking").get("picks").size());
+        assertFalse(drafts.get("anna").get("picking").get("hurried").asBoolean());
+        waitFor(Duration.ofSeconds(22));
+        assertTrue(drafts.get("anna").get("picking").get("hurried").asBoolean());
+        assertEquals(5_000, drafts.get("anna").get("picking").get("millisFull").asLong());
         for (int i = 0; i < 40 && phase("anna").equals("DRAFTING"); i++) waitFor(Duration.ofSeconds(25));
         assertEquals("BUILDING", phase("anna"));
         assertEquals(600, drafts.get("anna").get("building").get("secondsLeft").asInt());

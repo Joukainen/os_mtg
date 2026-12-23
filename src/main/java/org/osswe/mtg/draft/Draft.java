@@ -41,6 +41,11 @@ public final class Draft {
         public Duration timeFor(int cards) { return shortest.plus(perCard.multipliedBy(cards)); }
     }
 
+    /** After this many picks in a row without a choice, the player is probably away, and the others do not wait long for them. */
+    public static final int MISSED = 2;
+    /** The most time for a pick for such a player, until they take a card themselves. */
+    public static final Duration HURRIED = Duration.ofSeconds(5);
+
     /** @param robot true if nobody sits there */
     public record Player(String name, boolean robot) {}
 
@@ -52,10 +57,12 @@ public final class Draft {
      * @param pack    the cards to choose from; empty while the player waits for a pack
      * @param picks   what the player has taken, in order
      * @param left    the time for this pick; null while the player waits
+     * @param full    how much of it there was at the start; null while the player waits
+     * @param hurried whether there is less time because the player has let it run out several times
      * @param waiting how many packs lie in front of the player, with the one they look at
      * @param others  the players in the order of the table, starting to the left of this one
      */
-    public record View(int round, boolean toRight, List<CardDefinition> pack, List<CardDefinition> picks, Duration left, int waiting, boolean over, List<Other> others) {}
+    public record View(int round, boolean toRight, List<CardDefinition> pack, List<CardDefinition> picks, Duration left, Duration full, boolean hurried, int waiting, boolean over, List<Other> others) {}
 
     /** @param waiting how many packs lie in front of this player */
     public record Other(String name, boolean robot, int waiting, int picked) {}
@@ -75,6 +82,8 @@ public final class Draft {
         final List<CardDefinition> picks = new ArrayList<>();
         /** When the player got to see the first pack. */
         Instant since;
+        /** How many picks in a row the time has run out for. */
+        int missed;
 
         Seat(Player player) { this.player = player; }
     }
@@ -143,6 +152,7 @@ public final class Draft {
         CardDefinition chosen = seat.packs.isEmpty() ? null : seat.packs.peek().stream().filter(other -> other.name().equals(card)).findFirst().orElse(null);
         // It can have been taken for the player because the time was up.
         if (chosen == null) throw new IllegalArgumentException("This card is not in your pack");
+        seat.missed = 0;
         take(seat, chosen);
         goOn();
     }
@@ -150,7 +160,10 @@ public final class Draft {
     /** Picks for the players who have no time left. Call it now and then. Returns whether anything has changed. */
     public boolean timePasses() {
         List<Seat> late = seats.stream().filter(seat -> !seat.packs.isEmpty() && left(seat).isZero()).toList();
-        for (Seat seat : late) take(seat, DraftRobot.choose(seat.packs.peek(), seat.picks));
+        for (Seat seat : late) {
+            seat.missed++;
+            take(seat, DraftRobot.choose(seat.packs.peek(), seat.picks));
+        }
         goOn();
         return !late.isEmpty();
     }
@@ -164,7 +177,7 @@ public final class Draft {
             others.add(new Other(other.player.name(), other.player.robot(), other.packs.size(), other.picks.size()));
         }
         return new View(round, toRight(), seat.packs.isEmpty() ? List.of() : seat.packs.peek(), List.copyOf(seat.picks),
-                seat.packs.isEmpty() ? null : left(seat), seat.packs.size(), isOver(), others);
+                seat.packs.isEmpty() ? null : left(seat), seat.packs.isEmpty() ? null : full(seat), hurried(seat), seat.packs.size(), isOver(), others);
     }
 
     private Seat seat(String player) {
@@ -173,8 +186,15 @@ public final class Draft {
 
     private boolean toRight() { return round % 2 == 0; }
 
+    private static boolean hurried(Seat seat) { return seat.missed >= MISSED; }
+
+    private Duration full(Seat seat) {
+        Duration full = settings.timeFor(seat.packs.peek().size());
+        return hurried(seat) && full.compareTo(HURRIED) > 0 ? HURRIED : full;
+    }
+
     private Duration left(Seat seat) {
-        Duration left = settings.timeFor(seat.packs.peek().size()).minus(Duration.between(seat.since, time.instant()));
+        Duration left = full(seat).minus(Duration.between(seat.since, time.instant()));
         return left.isNegative() ? Duration.ZERO : left;
     }
 
