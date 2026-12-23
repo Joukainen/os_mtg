@@ -88,6 +88,8 @@ async function goToLoginIfNeeded() {
 
 function handleMessage(message) {
   if (message.type === "PONG") return;
+  if (["ERROR", "CONFIRM_PAYMENT", "GAME_SNAPSHOT"].includes(message.type)) state.sentFor = null;
+  if (["ERROR", "CONFIRM_PAYMENT"].includes(message.type)) window.feel?.letGo();
   if (message.type === "LOBBY") { handleLobby(message); return; }
   if (message.type === "CLOCK") {
     if (message.gameId === state.gameId) { window.painted?.clock(message.payload); setClock(message.payload); }
@@ -402,6 +404,8 @@ function renderGame(view, events = [], previous = null) {
   window.painted?.table(view);
   if (previous?.gameId === view.gameId) window.sounds?.hear(events, view, previous);
   if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
+  window.feel?.arrived(view);
+  window.feel?.asked(view);
   const liveIds = new Set([...(view.hand || []), ...(you.battlefield || []), ...(opponent.battlefield || [])].map(card => card.id));
   for (const [id, element] of state.cards) {
     if (!liveIds.has(id) && !element.isConnected) state.cards.delete(id);
@@ -548,6 +552,7 @@ const refusals = { PAY_COST: "Do not pay", COPY_ARTIFACT: "Do not copy", NEW_TAR
 const orderedChoices = ["PUT_ON_BOTTOM", "ORDER_CARDS", "NEW_TARGETS"];
 
 function renderDecision(decision, view) {
+  window.feel?.redrawn();
   $("spread")?.remove();
   clearTargets();
   showTaps([]);
@@ -575,22 +580,28 @@ function renderDecision(decision, view) {
     const taken = view.players[0].mulligans, cards = count => `${count} card${count === 1 ? "" : "s"}`;
     addHint(root, `${whoStarts(view)}${taken ? `If you keep, you choose ${cards(taken)} to put on the bottom of your library. ` : ""}`
       + `A mulligan gives you seven new cards, and ${cards(taken + 1)} to put on the bottom when you keep.`);
-    addActionButton(root, "Keep hand", () => decide({ action: "KEEP" }));
+    addActionButton(root, "Keep hand", () => decide({ action: "KEEP" }), "lead");
     addActionButton(root, "Mulligan", () => decide({ action: "MULLIGAN" }));
     // In a low window the hand is below the table, and it is what the choice is about.
     document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
     const coming = (decision.triggersNext || []).map(id => findVisibleCard(id)?.name).filter(Boolean);
     if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
-    if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
-    else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
+    if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }), "same-as-main");
+    else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary same-as-main");
     if (decision.allMana?.length > 1) {
       addActionButton(root, "Tap all mana", () => decide({ action: "ADD_ALL_MANA" }), "secondary tap-all").title = "Then double-click what you want to untap again.";
     }
     if (decision.undoMana?.length) {
       addActionButton(root, "Undo mana", () => decide({ action: "UNDO_MANA" }), "secondary").title = "Untaps everything whose mana you have not used. To untap one card, double-click it.";
     }
-    for (const action of decision.actions || []) renderLegalAction(root, action);
+    // Two copies of a card in the hand do the same, so one button is enough.
+    const seen = new Set();
+    for (const action of decision.actions || []) {
+      const card = ["PLAY_LAND", "CAST"].includes(action.kind) && view.hand.find(item => item.id === action.cardId), same = card && JSON.stringify([action.kind, card.name, action.ability, action.targets, action.maximumX]);
+      if (!same || !seen.has(same)) renderLegalAction(root, action);
+      seen.add(same);
+    }
     window.painted?.actions(root);
   } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
     renderBlackjackChoice(root, decision, view);
@@ -716,7 +727,7 @@ function renderChoice(root, decision, view) {
   }
   if (!decision.maximum) {
     for (const id of options) addHint(root, describe(id));
-    addActionButton(root, "Continue", () => choose([]));
+    addActionButton(root, "Continue", () => choose([]), "lead");
     return;
   }
   if (decision.maximum > 1 || decision.kind === "DECLARE_ATTACKERS") {
@@ -928,7 +939,7 @@ function renderPayment({ cost, taps, sources, reasons }) {
   };
   for (const source of sources) buttons.set(source.cardId, addActionButton(root, "", () => change(source.cardId), "secondary"));
   state.pendingAction = { payment: change };
-  addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }));
+  addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }), "lead");
   addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
   show();
 }
@@ -961,7 +972,7 @@ function finishAction(action, label, targets) {
     const x = Number(input.value);
     if (input.value === "" || !Number.isInteger(x) || x < 0 || x > highest) { showError(`Choose X from 0 to ${highest}.`); return; }
     decide({ ...payload, x });
-  });
+  }, "lead");
   addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
 }
 
@@ -988,7 +999,7 @@ function chooseTarget(action, label, chosen = []) {
   // Cards that are not on the table get buttons instead.
   const elsewhere = action.targets.filter(id => !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
   state.pendingAction.buttons = new Map(elsewhere.map(id => [id, addActionButton(root, `Target: ${describe(id)}`, () => submitTarget(id), "secondary")]));
-  if (maximum > 1 || minimum === 0) addActionButton(root, "Targets chosen", () => submitTarget(null));
+  if (maximum > 1 || minimum === 0) addActionButton(root, "Targets chosen", () => submitTarget(null), "lead");
   addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
   for (const id of action.targets) {
     const player = state.view.players.find(item => item.id === id);
@@ -1073,7 +1084,7 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     const together = [...groups.values()].filter(group => group.length > 1);
     if (together.length) payload.bands = together;
     decide(payload);
-  });
+  }, "lead");
   if (decision.kind === "DECLARE_ATTACKERS") state.pendingAction.confirm = confirm;
   showSelected();
   if (minimum === 0 && refusals[decision.kind]) addActionButton(root, refusals[decision.kind], () => decide({ action: "CHOOSE", cards: [] }), "secondary");
@@ -1116,7 +1127,7 @@ function showSelected() {
 
 function renderBlockChoice(root, decision) {
   const fields = new Map(), required = decision.required || [];
-  addHint(root, "Choose what each creature blocks. You can also click your creature and then the attacker.");
+  addHint(root, "Drag your creature to the attacker, click first one and then the other, or choose here.");
   for (const [blockerId, attackerIds] of Object.entries(decision.blocks || {})) {
     const several = (decision.blocksEach?.[blockerId] || 1) > 1, forced = required.includes(blockerId);
     const label = document.createElement("label");
@@ -1130,7 +1141,11 @@ function renderBlockChoice(root, decision) {
     root.append(label);
     fields.set(blockerId, select);
   }
-  const showBlocks = () => window.painted?.blocks([...fields].flatMap(([blockerId, select]) => [...select.selectedOptions].filter(option => option.value).map(option => [blockerId, option.value])));
+  const showBlocks = () => {
+    const pairs = [...fields].flatMap(([blockerId, select]) => [...select.selectedOptions].filter(option => option.value).map(option => [blockerId, option.value]));
+    confirm.textContent = pairs.length ? `Block with ${new Set(pairs.map(([blocker]) => blocker)).size}` : "No blocks";
+    window.painted?.blocks(pairs);
+  };
   fields.forEach(select => select.addEventListener("change", showBlocks));
   // The same choice on the table. A click on a creature that blocks already lets it stay out again.
   let blocker = null;
@@ -1149,7 +1164,7 @@ function renderBlockChoice(root, decision) {
     mark();
     showBlocks();
   } };
-  addActionButton(root, "Confirm blockers", () => {
+  const confirm = addActionButton(root, "", () => {
     const blocks = {}, moreBlocks = {};
     fields.forEach((select, blockerId) => {
       const chosen = [...select.selectedOptions].map(option => option.value).filter(Boolean);
@@ -1157,7 +1172,8 @@ function renderBlockChoice(root, decision) {
       else if (chosen.length) moreBlocks[blockerId] = chosen;
     });
     decide({ action: "BLOCK", blocks, moreBlocks });
-  });
+  }, "lead");
+  showBlocks();
 }
 
 function renderDamageChoice(root, decision) {
@@ -1197,14 +1213,15 @@ function renderDamageChoice(root, decision) {
     }
     root.append(fields);
   }
-  addActionButton(root, "Confirm damage", () => decide({ action: "ASSIGN_DAMAGE", damage }));
+  addActionButton(root, "Confirm damage", () => decide({ action: "ASSIGN_DAMAGE", damage }), "lead");
 }
 
 function decide(payload) {
-  if (!state.view || !state.gameId || window.painted?.busy()) return;
+  // A second click before the server has answered would be a decision about a table that is already gone.
+  if (!state.view || !state.gameId || window.painted?.busy() || state.sentFor === state.revision) return;
   clearError();
   state.sentPayload = payload;
-  send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload });
+  if (send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload })) state.sentFor = state.revision;
 }
 
 async function initialize() {
@@ -1232,7 +1249,7 @@ async function initialize() {
   for (const [prefix, index] of [["own", 0], ["opponent", 1]]) $(`${prefix}-graveyard`).addEventListener("click", () => { if (state.view) showPlayersPile(index, "graveyard"); });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
-  $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));
+  $("pass-button").addEventListener("click", () => { if (!window.feel?.press()) decide({ action: "PASS" }); });
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
   $("new-game-button").addEventListener("click", resetForNewGame);
   $("auto-pass-button").addEventListener("click", () => {
