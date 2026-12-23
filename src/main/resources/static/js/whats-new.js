@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 zc",
+  version: "2026-12-23 zd",
   items: [
+    "The Rack, Black Vise and Cursed Rack stay on the player who was chosen when they came into play, also when somebody steals them.",
     "What enchants a card now lies halfway under it, so you can see what is enchanted. An edge in another color tells that the other player controls it.",
     "Cards in your hand show their mana cost. When a card such as Power Artifact or Gloom changes a cost, the button says what it costs now.",
     "A draft for two now feels like a full table. Eight packs always go around, and ghosts draft between you. They only take cards, and play no matches.",
