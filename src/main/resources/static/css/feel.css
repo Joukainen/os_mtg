@@ -68,17 +68,29 @@
   }
 }
 
-/* The last five things that happened, with the newest first. The edge tells whose it is, as on the stack. */
+/* Everything that has happened, with the newest first. Five lines can be seen, and the rest by scrolling. The edge tells whose it is, as on the stack. */
 .game-log {
   margin-top: auto; padding-top: 8px; border-top: 1px solid #efe4cb26; font-size: 13px; line-height: 1.35;
-  & ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  --lines: 5;
+  & ol {
+    display: grid; gap: 4px; max-height: calc(var(--lines) * 1.35em + (var(--lines) - 1) * 4px); margin: 0; padding: 0; list-style: none;
+    overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #efe4cb55 transparent;
+  }
   & li { padding-left: 9px; border-left: 3px solid var(--bone, #efe4cb); color: var(--muted); overflow-wrap: anywhere; }
   & li.theirs { border-color: var(--verdigris, #6fa89a); }
   & li.fresh { color: var(--bone, #efe4cb); }
 }
-/* With little room, only the newest. */
-@media (max-height: 760px) { .game-log li:nth-child(n + 4) { display: none; } }
-@media (max-height: 559px), (max-width: 760px) and (orientation: portrait) { .game-log { padding-top: 4px; font-size: 12px; & li:nth-child(n + 2) { display: none; } } }
+/* With little room, fewer lines can be seen at once. */
+@media (max-height: 760px) { .game-log { --lines: 3; } }
+@media (max-height: 559px), (max-width: 760px) and (orientation: portrait) { .game-log { padding-top: 4px; font-size: 12px; --lines: 1; } }
 
 /* The name of the game, the sound and the painting stay at the top while the start page scrolls. The draft lies above it. */
 .app-shell:has(#lobby:not([hidden])) > .topbar { position: sticky; top: 0; z-index: 7; border-image: linear-gradient(#17110efa, #17110efa) 0 fill / 0 / 14px 100vw 0; }
+
+/* What a card can do, after a right click on it. */
+.card-menu {
+  position: fixed; z-index: 13; display: grid; gap: 6px; width: max-content; max-width: min(320px, 92vw); padding: 10px; box-sizing: border-box;
+  border: 1px solid var(--brass, var(--gold)); border-radius: 8px; background: #17110ef5; color: #efe6d2; box-shadow: 0 12px 34px #000b;
+  & strong { font-size: 15px; } & p { margin: 0; font-size: 14px; }
+  & .decision-button { width: 100%; margin: 0; min-height: 38px; text-align: left; }
+}

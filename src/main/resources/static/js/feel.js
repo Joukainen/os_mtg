@@ -223,7 +223,7 @@ window.feel = (() => {
     if (pulled.blocks) {
       if (!pulled.source.classList.contains("selected")) state.pendingAction?.onCard?.(pulled.id);
       state.pendingAction?.onCard?.(found);
-    } else attackWithCard(findVisibleCard(pulled.id));
+    } else attackWithCard(findVisibleCard(pulled.id), true);
   }
 
   /* ---- A large card to read ---- */

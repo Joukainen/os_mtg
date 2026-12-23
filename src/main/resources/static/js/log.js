@@ -1,8 +1,8 @@
-// The last five things that happened in the game, with the newest first. It only knows what the server has told this player.
+// Everything that has happened in the game, with the newest first. It only knows what the server has told this player.
 // Uses $ and shownName from the other files.
 
 window.gameLog = (() => {
-  const LINES = 5, KEPT = "game-log";
+  const KEPT = "game-log";
   /** The game that the lines are about. They are kept in this tab, since a page that is loaded again only gets the table and not what happened. */
   let game = null, lines = [];
 
@@ -103,19 +103,23 @@ window.gameLog = (() => {
       try { kept = JSON.parse(sessionStorage.getItem(KEPT)); } catch { }
       game = view.gameId;
       lines = kept?.game === game && Array.isArray(kept.lines) ? kept.lines : [];
-      draw(0);
+      $("game-log-lines").replaceChildren();
+      draw(lines, false);
     }
     const told = linesFor(events, view, previous);
     if (!told.length) return;
-    lines = [...lines, ...told].slice(-LINES);
+    lines = [...lines, ...told];
     try { sessionStorage.setItem(KEPT, JSON.stringify({ game, lines })); } catch { }
-    draw(told.length);
+    draw(told, true);
   }
 
-  function draw(fresh) {
+  /** Puts the new lines at the top. Whoever has scrolled down to read goes on reading the same lines. */
+  function draw(added, fresh) {
+    const list = $("game-log-lines"), read = list.scrollTop, height = list.scrollHeight;
     $("game-log").hidden = !lines.length;
-    $("game-log-lines").replaceChildren(...lines.map(([text, mine], index) => Object.assign(document.createElement("li"),
-      { textContent: text, className: `${mine ? "mine" : "theirs"}${index >= lines.length - fresh ? " fresh" : ""}` })).reverse());
+    list.querySelectorAll(".fresh").forEach(line => line.classList.remove("fresh"));
+    list.prepend(...added.map(([text, mine]) => Object.assign(document.createElement("li"), { textContent: text, className: `${mine ? "mine" : "theirs"}${fresh ? " fresh" : ""}` })).reverse());
+    list.scrollTop = read ? read + list.scrollHeight - height : 0;
   }
 
   return { heard };

@@ -432,6 +432,7 @@ function renderGame(view, events = [], previous = null) {
   renderCards($("own-board"), you.battlefield || [], "your battlefield");
   renderCards($("hand"), view.hand || [], "your hand");
   renderStack(view.stack || []);
+  window.cardMenu.close();
   renderBlackjack(view);
   renderShown(view);
   if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
@@ -674,7 +675,7 @@ function nextStepName(view) {
     || (yours ? "opponent's turn" : "your turn");
 }
 
-/** A double click attacks with a creature that can attack now, and taps any other source of mana, or untaps it if the mana has not been used. */
+/** A double click attacks with a creature that can attack now, and taps any other source of mana, also Mishra's Factory, or untaps it if the mana has not been used. */
 function doubleClickCard(card, event) {
   const decision = state.view?.decision;
   // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
@@ -689,8 +690,12 @@ function tapForMana(card) {
   if (mana.length === 1 && !mana[0].sacrifice) finishAction(mana[0], "", []);
 }
 
-/** A double click on your creature attacks with it, and then this returns true. A land that can become a creature, such as Mishra's Factory, becomes one first. */
-function attackWithCard(card) {
+/**
+ * Attacks with your creature after a double click or a pull, and then returns true.
+ *
+ * @param pulled whether the card was pulled to the opponent. A land that can become a creature, such as Mishra's Factory, then becomes one first
+ */
+function attackWithCard(card, pulled = false) {
   const view = state.view, decision = view?.decision;
   if (!decision || view.activePlayer !== view.you || state.pendingAction?.payment) return;
   if (decision.kind === "DECLARE_ATTACKERS") {
@@ -704,7 +709,7 @@ function attackWithCard(card) {
     decide({ action: "PASS" });
     return true;
   }
-  const becomes = (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+  const becomes = pulled && (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
   if (!becomes || card.summoningSick || card.tapped || view.stack.length || !["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) return;
   state.attackWith = state.attackNow = card.id;
   finishAction(becomes, `Activate ${card.name}`, []);

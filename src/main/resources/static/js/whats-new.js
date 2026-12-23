@@ -5,6 +5,7 @@ const whatsNew = {
   items: [
     "Falling Star can hit up to six creatures. Click those you lay together: you see what you need and the chance before you flip. Alone it takes 16 to 21 for one creature, 17 to 21 for two, and so on up to exactly 21 for six. Against your opponent you need the same from two creatures, and must beat them too.",
     "When you choose attackers, only the cards you have chosen are lifted. Mishra's Factory used to be lifted when it did not attack, and went down when you chose it.",
+    "Right-click one of your cards to see what it can do now, and choose. A double click on Mishra's Factory taps it for mana. To make it a creature, or to give another Assembly-Worker +1/+1, right-click it. On a phone, tap the card once.",
     "A permanent that is a copy, such as Copy Artifact or Clone, is marked \"copy\" on the table. The list of what has happened tells what it copied, or that it did not copy anything.",
     "Choose your fighter: eight avatars, on the start page or when you create an account. Your opponent sees the one you choose.",
     "Chaos Orb and Falling Star: you choose what to hit before the blackjack, by clicking it on the table. The blackjack is played in the middle of the screen, where both of you can follow it.",
@@ -15,7 +16,7 @@ const whatsNew = {
     "On the start page, the bar with the sound, the painting and the animations stays at the top while you scroll.",
     "\"Safety and your data\", at the bottom of the start page, tells what the server keeps and how to report a security hole. The browser now refuses all scripts that do not come from this server.",
     "You can delete your account, with your decks and everything else, on the login page.",
-    "To the right of the table you can read the last five things that happened, such as what was cast, who attacked and how much damage was dealt. The newest is first.",
+    "To the right of the table you can read everything that has happened in the game, such as what was cast, who attacked and how much damage was dealt. The newest is first. Scroll to see what came before.",
     "Draft: open a table for two to eight players, or sit down at one, under Draft on the start page. You pick from three packs of 15, build a deck of at least 40 cards and play the others. Robots draft on the empty seats, but do not play.",
     "Choose between two kinds of packs when you open a draft table. Strong packs begin with four strong cards, such as the Moxen, Sol Ring, Mana Drain and Serra Angel, and have a strong land as long as there are any. Standard packs are like the packs in a shop: two rares lie first, then four uncommons, eight commons and a land. They are shuffled anew for each draft, and no card is there twice.",
     "In a draft, a soft sound and the name of the tab tell you when the draft begins, when you shall build your deck and when a match is waiting, also if you are looking at another page. Between the rounds you can look at your deck.",
