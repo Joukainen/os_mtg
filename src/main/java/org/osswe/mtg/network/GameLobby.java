@@ -119,7 +119,7 @@ public class GameLobby {
     private void enter(GameRoom room) {
         for (String player : room.players()) {
             room.connected(player, () -> online.contains(player), (other, clock) -> { });
-            room.affiliation(player, profile(player).affiliation());
+            room.profile(player, profile(player));
             rooms.put(player, room);
             invitations.remove(player);
             challenges.forget(player);
@@ -273,11 +273,15 @@ public class GameLobby {
 
     synchronized boolean isChoosingDeck(String player) { return challenges.matchOf(player).isPresent(); }
 
-    synchronized void changeProfile(String player, Profile profile) {
+    /** @param avatar null to keep the one the player has */
+    synchronized void changeProfile(String player, String affiliation, String avatar, boolean hidden) {
+        Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, hidden);
         profiles.save(player, profile);
         known.put(player, profile);
-        roomOf(player).ifPresent(room -> room.affiliation(player, profile.affiliation()));
+        roomOf(player).ifPresent(room -> room.profile(player, profile));
     }
+
+    synchronized void changeAvatar(String player, String avatar) { changeProfile(player, profile(player).affiliation(), avatar, profile(player).hidden()); }
 
     /** Everything that is different for somebody since the last time. */
     synchronized News news() {
@@ -322,7 +326,7 @@ public class GameLobby {
     private LobbyView viewOf(String player) {
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !profile(other).hidden())
                 .sorted(Comparator.comparing((String name) -> name, String.CASE_INSENSITIVE_ORDER))
-                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
+                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.bestOf(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
@@ -335,10 +339,10 @@ public class GameLobby {
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
-        return new LobbyView.Challenge(shown, profile(shown).affiliation(), challenges.bestOf(from, to));
+        return new LobbyView.Challenge(shown, profile(shown).affiliation(), profile(shown).avatar(), challenges.bestOf(from, to));
     }
 
-    private Player shown(String player) { return new Player(player, profile(player).affiliation()); }
+    private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar()); }
 
     private Profile profile(String player) { return known.computeIfAbsent(player, profiles::of); }
 

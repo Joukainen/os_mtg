@@ -282,6 +282,12 @@ class LobbyTest {
         accepted("anna", "SET_PROFILE", profile);
         assertEquals("WAK", lobby("Bo").get("players").get(0).get("affiliation").asString());
         assertEquals("WAK", lobby("anna").get("you").get("affiliation").asString());
+        profile.put("avatar", "undertow");
+        accepted("anna", "SET_PROFILE", profile);
+        profile.remove("avatar");
+        accepted("anna", "SET_PROFILE", profile);
+        assertEquals("undertow", lobby("Bo").get("players").get(0).get("avatar").asString(), "It stays when it is left out");
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", "nobody")).get("code").asString());
         profile.put("affiliation", "[admin]");
         JsonNode refused = send("anna", "SET_PROFILE", profile);
         assertEquals("INVALID_PAYLOAD", refused.get("code").asString());
@@ -295,6 +301,8 @@ class LobbyTest {
         JsonNode players = latest.get("Bo").get("GAME_UPDATE").get("payload").get("view").get("players");
         assertTrue(players.get(0).get("affiliation").isNull());
         assertEquals("WAK", players.get(1).get("affiliation").asString());
+        assertEquals("undertow", players.get(1).get("avatar").asString());
+        assertTrue(players.get(0).get("avatar").isNull());
         assertEquals("anna", players.get(1).get("name").asString());
     }
 

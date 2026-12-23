@@ -40,6 +40,20 @@ Run the same command with a new jar to update. It first copies the accounts, and
 
 The copies are on the same disk as the original, so also fetch them to another computer now and then. They do not contain `games.key`.
 
+## What the owner can do
+
+| Command on the server | What it does |
+|---|---|
+| `sudo osswe new-password "Player Name"` | Makes a code that works once in the next 48 hours. The player uses it with "I have a code for a new password" on the login page, and is logged out everywhere else |
+| `sudo osswe reports` | Lists the problems players have reported |
+| `sudo osswe report <name>` | Shows a report with what the player wrote, everything that happened in the game, and the whole table |
+
+Whoever has a code can take over the account, and there is no email address to check. So be sure that you are talking to the player, and give
+the code to nobody else. Only a hash of it is stored.
+
+A report shows both hands and libraries, so do not read one from a game you are playing yourself. Reports are deleted after 90 days, and with
+the account of the player who sent them. At most 500 are kept, and a player can send 5 in an hour. They are not in the nightly copies.
+
 The script does not change how you log in to the server with SSH. Use a key, and turn off login with a password when the key works.
 
 `.github/workflows/server-setup.yml` runs the script on a clean Ubuntu 24.04 and 26.04 when something in `deploy` is changed.
@@ -62,11 +76,18 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 ## Files
 
-`OS_SWE_DATA_DIR` has two files. Git ignores both.
+`OS_SWE_DATA_DIR` has two files and a folder. Git ignores them.
 
 - `accounts.db`: accounts, profiles, saved decks, and games in progress.
 - `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
   `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
+- `reports/`: what players have reported, one readable file each. They are not encrypted, since whoever can read them can also read the key.
+
+## Limits
+
+- An address can create 20 accounts in an hour, and all addresses together 200.
+- A player can have 10 windows open, and send 80 messages at once and then 20 each second. More are refused, and after 400 refused ones the connection is closed.
+- The limits are kept in memory, so they start again when the server is restarted.
 
 ## Restarts and time
 
@@ -79,9 +100,8 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 ## Not solved yet
 
-- Anyone who can reach the server can create an account, and a lost password cannot be recovered.
+- Anyone who can reach the server can create an account.
 - Players can delete their own account on the login page. It stays in the copies from before that day until those are deleted, so putting back
   a copy also brings back accounts that were deleted.
 - A clan name is only what the player has written. Nobody checks who belongs to a clan.
-- There is no limit on how many messages a logged-in player may send.
 - Putting back a copy of the accounts has not been tried.

@@ -13,7 +13,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $EUID -eq 0 ]] || fail "run this as root"
 [[ $domain =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "'$domain' is not a domain name, such as arena.example.org"
 [[ -s $jar ]] || fail "cannot find the jar file '$jar'"
-for file in Caddyfile backup.sh osswe.service osswe-backup.service osswe-backup.timer; do
+for file in Caddyfile backup.sh osswe.sh osswe.service osswe-backup.service osswe-backup.timer; do
     [[ -f $here/$file ]] || fail "cannot find $here/$file"
 done
 . /etc/os-release
@@ -53,6 +53,8 @@ install -d -m 0755 /opt/osswe
 ln -sfn "/usr/lib/jvm/java-21-openjdk-$(dpkg --print-architecture)" /opt/osswe/java
 install -d -m 0700 -o osswe -g osswe /var/lib/osswe /var/backups/osswe
 install -m 0755 "$here/backup.sh" /opt/osswe/backup.sh
+install -m 0755 "$here/osswe.sh" /opt/osswe/osswe.sh
+ln -sfn /opt/osswe/osswe.sh /usr/local/bin/osswe
 install -m 0644 "$here/osswe.service" "$here/osswe-backup.service" "$here/osswe-backup.timer" /etc/systemd/system/
 echo "OS_SWE_ALLOWED_ORIGINS=https://$domain" > /etc/osswe.env
 

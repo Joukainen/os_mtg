@@ -100,8 +100,8 @@ public class GameCommandDispatcher {
         }
     }
 
-    /** The payload of {@code SET_PROFILE}. */
-    record ProfilePayload(String affiliation, Boolean hidden) {
+    /** The payload of {@code SET_PROFILE}. The avatar stays as it is if it is left out. */
+    record ProfilePayload(String affiliation, String avatar, Boolean hidden) {
         ProfilePayload {
             if (hidden == null) throw new IllegalArgumentException("hidden is required");
         }
@@ -220,7 +220,7 @@ public class GameCommandDispatcher {
                 }
                 case "SET_PROFILE" -> {
                     ProfilePayload profile = payload(command, ProfilePayload.class);
-                    lobby.changeProfile(authenticatedPlayer, new Profiles.Profile(profile.affiliation(), profile.hidden()));
+                    lobby.changeProfile(authenticatedPlayer, profile.affiliation(), profile.avatar(), profile.hidden());
                     yield Optional.empty();
                 }
                 case "DECIDE" -> {

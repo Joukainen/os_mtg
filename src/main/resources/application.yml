@@ -21,6 +21,8 @@ os-swe:
     # Games in progress are encrypted in the accounts file. Without a key here, one is created in the key file, which Git ignores.
     key: ${OS_SWE_GAME_KEY:}
     key-file: ${OS_SWE_DATA_DIR:./data/local}/games.key
+  # What players have reported, each with the game it is about.
+  reports-folder: ${OS_SWE_DATA_DIR:./data/local}/reports
   # House rules: when a player has no time left, the opponent may claim the win.
   clock:
     # Without a connection.

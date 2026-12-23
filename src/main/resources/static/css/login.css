@@ -27,3 +27,12 @@ button:disabled { opacity: .6; cursor: default; }
 #deleted { margin: 16px 0 0; color: inherit; }
 .danger { border-color: #c4614a; background: #7a2f20; color: #ffe9e2; }
 .link { margin-top: 10px; border-color: transparent; background: none; color: #d6b766; text-decoration: underline; }
+
+#avatars { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
+#avatars legend { padding: 0; font-weight: 600; }
+#avatars > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-top: .4rem; }
+#avatars label { position: relative; margin: 0; cursor: pointer; }
+#avatars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#avatars img { display: block; width: 100%; height: auto; border: 3px solid transparent; border-radius: 6px; }
+#avatars input:checked + img { border-color: #ffc93c; }
+#avatars input:focus-visible + img { outline: 2px solid #fff; outline-offset: 2px; }

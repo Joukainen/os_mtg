@@ -41,7 +41,7 @@ public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() { return PasswordEncoderFactories.createDelegatingPasswordEncoder(); }
 
-    /** Knows who is logged in where, so that all of it can end when an account is deleted. */
+    /** Knows who is logged in where, so that all of it can end when an account is deleted or gets a new password. */
     @Bean
     SessionRegistry sessionRegistry() { return new SessionRegistryImpl(); }
 
@@ -58,9 +58,9 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         // A missing file should answer 404 instead of redirecting to the login page.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/actuator/health",
+                        .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/avatars/**", "/actuator/health",
                                 "/login", "/login.html", "/security", "/security.html", "/api/account").permitAll()
-                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER).permitAll()
+                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.RESET).permitAll()
                         .anyRequest().authenticated())
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))

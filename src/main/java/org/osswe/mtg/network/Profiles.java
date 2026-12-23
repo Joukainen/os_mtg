@@ -1,18 +1,24 @@
 package org.osswe.mtg.network;
 
 import java.text.Normalizer;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Keeps what the players have chosen to show about themselves. */
 interface Profiles {
+    /** Our own fighters. Each has a picture with this name in static/avatars. */
+    Set<String> AVATARS = Set.of("dawnfist", "undertow", "gravehook", "cinderheel", "bramblehorn", "brassjaw", "thunderpalm", "duskveil");
+
     /**
      * @param affiliation a clan or team, shown as [clan] before the name; null if there is none
+     * @param avatar      the picture the player has chosen, one of {@link #AVATARS}; null if there is none
      * @param hidden      whether the player is left out of the list of those who are online
      */
-    record Profile(String affiliation, boolean hidden) {
+    record Profile(String affiliation, String avatar, boolean hidden) {
         /** The same letters as in names. Brackets are not allowed, so that nobody can imitate another name. */
         private static final Pattern AFFILIATION = Pattern.compile("[\\p{IsLatin}0-9_.'-]+( [\\p{IsLatin}0-9_.'-]+)*");
         private static final int LONGEST = 16;
+        static final Profile NONE = new Profile(null, null, false);
 
         public Profile {
             if (affiliation != null) affiliation = Normalizer.normalize(affiliation.strip(), Normalizer.Form.NFC);
@@ -20,6 +26,7 @@ interface Profiles {
             if (affiliation != null && (affiliation.length() > LONGEST || !AFFILIATION.matcher(affiliation).matches())) {
                 throw new IllegalArgumentException("Use up to " + LONGEST + " letters, digits, spaces and - _ . ' in the clan name");
             }
+            if (avatar != null && !AVATARS.contains(avatar)) throw new IllegalArgumentException("There is no such avatar");
         }
     }
 

@@ -18,7 +18,7 @@ everything: it tells the client which choices exist, and the client answers with
 | `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf`. See "Players online" | `LOBBY` to everybody who sees a difference |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
 | `CHOOSE_DECK` | a deck payload without `bestOf` | the same, and `GAME_UPDATE` to both players when both have chosen |
-| `SET_PROFILE` | `payload: {"affiliation": "WAK", "hidden": false}` | the same |
+| `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
@@ -50,10 +50,10 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 `LOBBY` has everything a player sees outside the games. It never says anything about the decks or games of others.
 
 ```json
-{"you": {"name": "anna", "affiliation": "WAK"}, "hidden": false,
- "players": [{"name": "Bo", "affiliation": null, "status": "FREE"}],
- "incoming": [{"name": "Bo", "affiliation": null, "bestOf": 3}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
+{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist"}, "hidden": false,
+ "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE"}],
+ "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3}], "outgoing": null, "match": null,
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
@@ -68,6 +68,9 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
+- `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
+  `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.svg`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
+  players of a game and the seats of a draft.
   Always send `name` alone. In a game it is in `players` of the view.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
@@ -132,7 +135,7 @@ empty seats, but play no matches. A player sits at one table at a time.
 
 ```json
 {"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "strong": false, "bestOf": 3,
- "players": [{"name": "anna", "affiliation": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
+ "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000, "hurried": false},
  "building": null, "playing": null}
@@ -251,6 +254,13 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - The clock stands still while both players are gone. The one who returns first must give the other the full 3 minutes.
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
+- `POST /api/account/avatar` with `{"avatar": "dawnfist"}` does the same as `SET_PROFILE`, for the login page. It answers 204, or 400.
+- `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with a code from the owner of the server, and
+  ends all logins. It answers 204, 400 `INVALID_PASSWORD`, 403 `INVALID_CODE` or 429.
+- `POST /api/problem` with `{"text": "...", "client": "..."}` reports a problem. The server adds the latest game of the player, and never sends it
+  back. `text` has at most 2000 characters, and `client` says which browser and version. It answers 204, or 400 `REFUSED` with a `message` to show.
+- A connection that sends too many messages gets the error `TOO_MANY_MESSAGES`, and is closed with code 1013 if it goes on. More than 10 connections of
+  one player are closed at once with the same code. Wait before connecting again.
 - `POST /api/account/delete` with `{"password": "..."}` deletes the account of the player who is logged in, with profile and decks, and ends all
   of their logins and connections (close code 1008). It answers 204, or 403 `WRONG_PASSWORD`, 409 `BUSY` during a game, match or draft, and 429 after
   too many attempts. The body of 403 and 409 has `code` and a `message` for the player. A 403 without `code` means that the CSRF token is missing.

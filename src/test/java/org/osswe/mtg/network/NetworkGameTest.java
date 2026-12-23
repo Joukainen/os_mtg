@@ -55,6 +55,7 @@ class NetworkGameTest {
         @Override public Map<UUID, byte[]> load() { return Map.copyOf(saved); }
     };
     private java.time.Instant now = java.time.Instant.EPOCH;
+    private GameLobby lobby;
     private GameCommandDispatcher dispatcher = startServer();
     private final Map<String, JsonNode> latest = new HashMap<>();
     /** Every message since the last accepted command. */
@@ -64,7 +65,7 @@ class NetworkGameTest {
     private GameCommandDispatcher startServer() {
         GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5),
                 Duration.ofSeconds(30), Duration.ofMinutes(10));
-        GameCommandDispatcher server = new GameCommandDispatcher(new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits), json);
+        GameCommandDispatcher server = new GameCommandDispatcher(lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits), json);
         for (String player : List.of("anna", "bo")) server.connectionChanged(player, () -> true, (to, message) -> { });
         return server;
     }
@@ -963,10 +964,24 @@ class NetworkGameTest {
                 JsonNode decision = view(player).get("decision");
                 accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
                 assertHandsAreSecret();
+                if (commands % 50 == 0) lobby.roomOf("anna").orElseThrow().record();
             }
             assertTrue(saved.isEmpty(), "A finished game is not kept");
         }
         assertTrue(subgames > 0 && openings > 0);
+    }
+
+    @Test
+    void aReportHasEverythingThatHappenedAndTheWholeTable() {
+        start(DECK, DECK);
+        String first = decider();
+        accept(first, Map.of("action", "KEEP"));
+        JsonNode record = json.readTree(SavedGame.JSON.writeValueAsString(lobby.roomOf("bo").orElseThrow().record()));
+        JsonNode kept = record.get("history").get(0);
+        assertEquals(first, kept.get("player").asString());
+        assertEquals("KEEP", kept.get("decision").get("action").asString());
+        assertEquals(gameId, record.get("now").get("gameId").asString());
+        assertTrue(record.get("now").has("opening"));
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.osswe.mtg.network.GameView.*;
 import org.osswe.mtg.network.SavedGame.PassingTurn;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -47,8 +48,8 @@ final class GameRoom {
     private ActedIn actedIn;
     /** Mana that can be taken back, or null. Not saved. */
     private MadeMana madeMana;
-    /** The clan or team of each player who has one. */
-    private final Map<PlayerId, String> affiliations = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What the players have chosen to show about themselves. */
+    private final Map<PlayerId, Profiles.Profile> profiles = new java.util.concurrent.ConcurrentHashMap<>();
     private final List<EngineEvent> firstDeal;
     private final Set<UUID> losers = new HashSet<>();
     private final GameClock clock;
@@ -57,6 +58,16 @@ final class GameRoom {
     private final BestOfThree match;
     /** The finished game before this one in the match, which is kept until this one is saved; otherwise null. */
     private final UUID previousGame;
+    /**
+     * What a player decided, or what came of it, for {@link #record}.
+     *
+     * @param decision null when the entry says what happened
+     */
+    private record Happened(long revision, int turn, GameStep step, String player, PlayerDecision decision, List<EngineEvent> events) {}
+
+    private static final int REMEMBERED = 2_000;
+    /** The latest that has happened, oldest first. Not saved: after a restart it begins again. */
+    private final java.util.ArrayDeque<Happened> history = new java.util.ArrayDeque<>();
     /** What the players receive when the current command is finished and saved. */
     private final List<Map.Entry<String, Update>> outbox = new ArrayList<>();
     /** Null once both players have kept their hands. */
@@ -178,7 +189,7 @@ final class GameRoom {
     }
 
     /** The players see it with the next change in the game. Like {@link #isFinished}, it does not wait for the room. */
-    void affiliation(String player, String affiliation) { affiliations.compute(seats.get(player), (id, former) -> affiliation); }
+    void profile(String player, Profiles.Profile profile) { profiles.put(seats.get(player), profile); }
 
     /** Remembers whether the player has a connection. The opponent is told, but nothing in the game changes. */
     synchronized void connected(String player, BooleanSupplier connected, BiConsumer<String, ClockView> publish) {
@@ -194,6 +205,7 @@ final class GameRoom {
         PlayerId actor = seats.get(player);
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         if (expectedRevision != state.revision()) throw new StaleRevision();
+        remember(player, decision, List.of());
         saveAndPublish(publish, () -> carryOut(actor, decision));
     }
 
@@ -270,12 +282,29 @@ final class GameRoom {
     private void save() {
         try {
             if (isOver()) store.delete(gameId);
-            else store.save(gameId, new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
-                    opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
-                    match == null ? null : match.saved()).toJson());
+            else store.save(gameId, saved().toJson());
         } catch (RuntimeException failure) {
             LOG.error("Game {} could not be saved", gameId, failure);
         }
+    }
+
+    private SavedGame saved() {
+        return new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
+                opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
+                match == null ? null : match.saved());
+    }
+
+    /** Everything about the game, also what is hidden, for whoever has to find a fault in it. It must never be sent to a player. */
+    synchronized ObjectNode record() {
+        ObjectNode record = SavedGame.JSON.createObjectNode();
+        record.set("history", SavedGame.JSON.valueToTree(history));
+        record.set("now", SavedGame.JSON.valueToTree(saved()));
+        return record;
+    }
+
+    private void remember(String player, PlayerDecision decision, List<EngineEvent> events) {
+        if (history.size() >= REMEMBERED) history.removeFirst();
+        history.add(new Happened(state.revision(), state.turnNumber(), state.step(), player, decision, List.copyOf(events)));
     }
 
     private void forget(UUID finished) {
@@ -349,6 +378,7 @@ final class GameRoom {
     private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
         if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
         state = result.state();
+        if (!result.events().isEmpty()) remember(null, null, result.events());
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
         int subgamesBefore = RulesSequencer.subgames(before);
         if (subgamesBefore != RulesSequencer.subgames(state)) {
@@ -533,7 +563,8 @@ final class GameRoom {
 
     private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
         PlayerState player = state.players().get(id);
-        return new PlayerInfo(id.value(), player.displayName(), affiliations.get(id), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+        Profiles.Profile profile = profiles.getOrDefault(id, Profiles.Profile.NONE);
+        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
                 player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),
                 cards(player.hand().stream().filter(card -> state.cardInstances().get(card).counters("note:locked") > 0 || isInPlay("hands_revealed")).toList(), derived, viewer),
