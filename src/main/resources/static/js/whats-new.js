@@ -5,6 +5,7 @@ const whatsNew = {
   items: [
     "On the start page, the bar with the sound, the painting and the animations stays at the top while you scroll.",
     "\"Safety and your data\", at the bottom of the start page, tells what the server keeps and how to report a security hole. The browser now refuses all scripts that do not come from this server.",
+    "You can delete your account, with your decks and everything else, on the login page.",
     "To the right of the table you can read the last five things that happened, such as what was cast, who attacked and how much damage was dealt. The newest is first.",
     "Draft: open a table for two to eight players, or sit down at one, under Draft on the start page. You pick from three packs of 15, build a deck of at least 40 cards and play the others. Robots draft on the empty seats, but do not play.",
     "Choose between two kinds of packs when you open a draft table. Strong packs begin with four strong cards, such as the Moxen, Sol Ring, Mana Drain and Serra Angel, and have a strong land as long as there are any. Standard packs are like the packs in a shop: two rares lie first, then four uncommons, eight commons and a land. They are shuffled anew for each draft, and no card is there twice.",
