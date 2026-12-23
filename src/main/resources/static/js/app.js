@@ -74,7 +74,8 @@ function connect() {
     goToLoginIfNeeded();
     if (!state.manuallyClosed) {
       clearTimeout(state.reconnectTimer);
-      state.reconnectTimer = setTimeout(connect, 1200);
+      // 1013: too many messages, or too many windows.
+      state.reconnectTimer = setTimeout(connect, event.code === 1013 ? 15000 : 1200);
     }
   });
   socket.addEventListener("error", () => setStatus("WebSocket error · check login and server", "offline"));
@@ -410,6 +411,8 @@ function renderGame(view, events = [], previous = null) {
   $("priority-value").textContent = !view.waitingFor ? "—" : view.waitingFor === view.you ? "YOU" : "OPPONENT";
   const you = view.players[0];
   const opponent = view.players[1];
+  showTableAvatar("opponent-name", opponent);
+  showTableAvatar("own-name", you);
   renderPlayer(opponent, "opponent");
   renderPlayer(you, "own");
   renderCards($("opponent-board"), opponent.battlefield || [], "opponent battlefield");

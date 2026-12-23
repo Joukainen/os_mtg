@@ -11,7 +11,9 @@
   <link rel="stylesheet" href="/css/sideboard.css">
   <link rel="stylesheet" href="/css/draft.css">
   <link rel="stylesheet" href="/css/blackjack.css">
+  <link rel="stylesheet" href="/css/avatars.css">
   <script src="/js/deck-list.js" defer></script>
+  <script src="/js/avatars.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/painted.js" defer></script>
@@ -23,13 +25,14 @@
   <script src="/js/sound.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
+  <script src="/js/report.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">OS</span><div><strong>OLD SCHOOL ARENA</strong><small>ALPHA — THE DARK</small></div></div>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
-      <div class="top-actions"><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="inspector-toggle" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button></div>
+      <div class="top-actions"><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button></div>
     </header>
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>
@@ -56,6 +59,7 @@
         <ul id="player-list"></ul>
         <small id="nobody-online">Nobody else is online right now.</small>
         <div class="own-profile">
+          <button type="button" id="choose-avatar">Choose your fighter</button>
           <label>Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
           <label><input type="checkbox" id="hide-me"> Hide me from this list</label>
         </div>
@@ -97,7 +101,7 @@
       </div>
       <div class="game-code-panel" id="game-code-panel" hidden><strong>Share this game code</strong><code id="game-code"></code><button class="decision-button secondary" id="copy-code">Copy code</button></div>
       <p class="lobby-status" id="lobby-status">Waiting for server connection…</p>
-      <p><a class="login-link" href="/security">Safety and your data</a></p>
+      <p><a class="login-link" href="/security">Safety and your data</a> · <button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
     </section>
 
     <section class="game-view" id="game" hidden>

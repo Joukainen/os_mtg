@@ -650,7 +650,7 @@ function captionPile(view, move, wait) {
 
 /**
  * The names of the players who can be chosen, in the middle of the table, so that nobody has to aim at the corner.
- * They are on the line across the table, or below the pile when something is on the stack.
+ * They are always on the line across the table, right below the opponent's cards. The pile fades while they are there.
  */
 function namePlayers(ids, choose) {
   $("named-players")?.remove();
@@ -674,9 +674,9 @@ function namePlayers(ids, choose) {
 function placeNames() {
   const names = $("named-players");
   if (!names) return;
-  const line = $("turn-steps").getBoundingClientRect(), caption = $("pile-caption")?.getBoundingClientRect(), zoom = zoomOfPage();
+  const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage();
   names.style.left = `${(line.left + line.width / 2) / zoom}px`;
-  names.style.top = `${(caption ? caption.bottom + 12 + names.offsetHeight * zoom / 2 : line.top + line.height / 2) / zoom}px`;
+  names.style.top = `${(line.top + line.height / 2) / zoom}px`;
 }
 
 function pileCard(item, mine) {

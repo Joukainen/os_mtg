@@ -67,7 +67,7 @@ window.blackjack = (() => {
     table = make("section", `blackjack-table${finished ? round.result === "HIT" ? " hit" : " miss" : ""}`);
     table.setAttribute("aria-label", "Blackjack");
     table.setAttribute("aria-live", "polite");
-    table.append(make("h3", "", `${round.card} is aimed at ${describe(round.aimId)}`));
+    table.append(make("h3", "", `${round.flipperId === view.you ? "You aim" : `${view.players[1].name} aims`} ${round.card} at ${describe(round.aimId)}`));
     const players = view.players.filter(player => player.id === round.flipperId || round.gentleman);
     if (Object.keys(round.hands).length) for (const player of players.reverse()) table.append(hand(player, round, view, before[player.id] || 0));
     table.append(make("p", "", words(round, view)));

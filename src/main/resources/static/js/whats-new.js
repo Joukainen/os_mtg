@@ -1,8 +1,13 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 q",
+  version: "2026-12-23 r",
   items: [
+    "Choose your fighter: eight avatars, on the start page or when you create an account. Your opponent sees the one you choose.",
+    "Chaos Orb and Falling Star: you choose what to hit before the blackjack, by clicking it on the table. The blackjack is played in the middle of the screen, where both of you can follow it.",
+    "When a spell can aim at a player, the names are shown in the middle of the table. Click one, or drop the spell on it.",
+    "Report a problem with the flag at the top, or at the bottom of the start page. The game goes with it, so that the fault can be found.",
+    "If you lose your password, the owner of the server can give you a code for a new one.",
     "The browser asks before you close the window in the middle of a game or a draft.",
     "On the start page, the bar with the sound, the painting and the animations stays at the top while you scroll.",
     "\"Safety and your data\", at the bottom of the start page, tells what the server keeps and how to report a security hole. The browser now refuses all scripts that do not come from this server.",

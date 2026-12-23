@@ -302,7 +302,7 @@ window.feel = (() => {
       if (!text && former.name && main.textContent !== former.name) main.textContent = former.name;
       main.disabled = Boolean(aiming);
     } else if (state.view.decision) {
-      const where = window.blackjack.isOpen() ? "Choose in the middle" : "Choose above";
+      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.pendingAction?.onCard ? "Choose on the table" : "Choose above";
       if (main.textContent !== where) main.textContent = where;
       main.disabled = true;
     }

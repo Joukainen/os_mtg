@@ -35,6 +35,7 @@ function handleLobby(message) {
   renderMatch(lobby.match);
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
+  showOwnAvatar(lobby.you);
   state.lobby = lobby;
   window.draft.lobby(lobby);
 }
@@ -45,7 +46,7 @@ function renderChallenges({ incoming }) {
     const row = document.createElement("div"), text = document.createElement("strong");
     row.className = "challenge";
     text.textContent = `${shownName(player)} challenges you to ${lengthText(player.bestOf)}`;
-    row.append(text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
+    row.append(...avatarOf(player), text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
       lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true));
     return row;
   }));
@@ -60,7 +61,7 @@ function renderPlayers({ players, outgoing }) {
     const asked = outgoing?.name === player.name;
     status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || "Free";
     status.dataset.status = player.status;
-    row.append(name, status);
+    row.append(...avatarOf(player), name, status);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
     else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf() })));
     return row;
@@ -88,6 +89,7 @@ function initializeLobby() {
   try { if (localStorage.getItem("best-of") === "3") document.querySelector("#length-choice [value='3']").checked = true; } catch { }
   $("length-choice").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
   $("affiliation").addEventListener("change", saveProfile);
+  $("choose-avatar").addEventListener("click", chooseAvatar);
   $("hide-me").addEventListener("change", saveProfile);
   $("match-ready").addEventListener("click", () => {
     try { lobbyCommand("CHOOSE_DECK", deckPayload()); }

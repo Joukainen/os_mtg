@@ -145,7 +145,7 @@ window.draft = (() => {
       item.classList.toggle("you", seat.name === (phase === "OPEN" ? state.lobby?.you.name : players[0].name));
       item.classList.toggle("robot", seat.robot);
       item.classList.toggle("offline", !seat.connected);
-      name.textContent = nameOf(seat);
+      name.replaceChildren(...avatarOf(seat), nameOf(seat));
       if (!seat.connected) item.title = "Offline right now";
       packs.className = "packs";
       if (phase === "DRAFTING") {

@@ -217,9 +217,11 @@
   & #effects, & #effects svg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; overflow: hidden; }
   & #effects > :not(svg) { position: absolute; margin: 0; }
   & #effects .game-card .card-rules { display: none; }
-  & #named-players { position: fixed; z-index: 10; translate: -50% -50%; display: flex; align-items: center; gap: 12px; }
-  & #named-players button { max-width: 60vw; padding: 7px 24px 9px; border: 2px solid var(--bone); border-radius: 4px; background: var(--ember); color: #1a0d07; font: 600 24px/1.2 var(--storybook); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: crosshair; box-shadow: 0 6px 18px #000b; }
+  & #named-players { position: fixed; z-index: 60; translate: -50% -50%; display: flex; align-items: center; gap: 12px; }
+  & #named-players button { max-width: 52vw; padding: 7px 24px 9px; border: 2px solid var(--bone); border-radius: 4px; background: var(--ember); color: #1a0d07; font: 600 24px/1.2 var(--storybook); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: crosshair; box-shadow: 0 6px 18px #000b; }
   & #named-players button.you { padding: 5px 14px 6px; font-size: 16px; }
+  /* Beside the middle, which is the opponent's. */
+  & #named-players button.you:not(:only-child) { position: absolute; left: calc(100% + 12px); }
   & #named-players button:hover, & #named-players button.selected { background: var(--brass); }
   /* The stack: a pile over the middle of the table, with the newest on top. The edge tells whose it is. */
   & .card-back { border: 1px solid #0d0908; border-radius: 3px; box-shadow: 0 1px 4px #000a; background: radial-gradient(ellipse, var(--brass) 48%, #0000 56%) center / 33% 38% no-repeat, linear-gradient(#5b2f1e, #3a1d14) center / 74% 82% no-repeat, var(--brass); }
@@ -232,7 +234,7 @@
   & .pile-label { position: absolute; inset: auto 0 0; padding: 2px; text-align: center; font: 700 12px/1.4 var(--plain-text); background: var(--whose); color: var(--ink); }
   & #effects .piled.target-available { pointer-events: auto; cursor: crosshair; }
   /* What you are choosing among must not be hidden by the pile. */
-  &:has(.card-row :is(.target-available, .selected)) #effects .piled:not(.target-available) { opacity: .25; }
+  &:has(.card-row :is(.target-available, .selected), #named-players) #effects .piled:not(.target-available) { opacity: .25; }
   & .app-shell:has(#game[hidden]) #effects { display: none; }
   & #effects #target-lines path { fill: none; stroke-width: 5; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 1px 2px #000); }
   & #effects .block { stroke: var(--brass); fill: var(--brass); } & #effects .mine { stroke: var(--ember); fill: var(--ember); } & #effects .theirs { stroke: var(--verdigris); fill: var(--verdigris); }
