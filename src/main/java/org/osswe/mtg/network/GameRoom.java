@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.engine.*;
 import org.osswe.mtg.engine.EngineEvent.EventType;
@@ -53,6 +54,10 @@ final class GameRoom {
     private final Set<UUID> losers = new HashSet<>();
     private final GameClock clock;
     private final GameStore store;
+    /** Null for a single game. */
+    private final BestOfThree match;
+    /** The finished game before this one in the match, which is kept until this one is saved; otherwise null. */
+    private final UUID previousGame;
     /** What the players receive when the current command is finished and saved. */
     private final List<Map.Entry<String, Update>> outbox = new ArrayList<>();
     /** Null once both players have kept their hands. */
@@ -62,6 +67,21 @@ final class GameRoom {
     private boolean movingOn;
 
     GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, one, deckOne, two, deckTwo, null, null, null, random, clock, store);
+    }
+
+    /** The first game of a match, or the next one. */
+    GameRoom(UUID gameId, BestOfThree match, UUID previousGame, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, first(match), match.deckOf(first(match)), second(match), match.deckOf(second(match)), match.beginner(), match, previousGame, random, clock, store);
+    }
+
+    private static String first(BestOfThree match) { return List.copyOf(match.players()).getFirst(); }
+
+    private static String second(BestOfThree match) { return List.copyOf(match.players()).getLast(); }
+
+    /** @param beginner null to flip a coin */
+    private GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, String beginner, BestOfThree match, UUID previousGame,
+                     RandomGenerator random, GameClock clock, GameStore store) {
         if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
         this.gameId = gameId;
         PlayerId first = PlayerId.create(), second = PlayerId.create();
@@ -73,16 +93,18 @@ final class GameRoom {
         choices = new LegalChoices(sequencer);
         autoPass = new AutoPass(choices);
         opening = setup.deal(new GameSetup.Seat(first, one, deckOne), new GameSetup.Seat(second, two, deckTwo),
-                setup.flipCoin(first, second));
+                beginner == null ? setup.flipCoin(first, second) : seats.get(beginner));
         firstDeal = opening.events();
         state = opening.table();
         this.clock = clock;
         this.store = store;
+        this.match = match;
+        this.previousGame = previousGame;
         clock.waitFor(deciding());
     }
 
     /** Goes on with a game that was being played when the server stopped. Nobody loses time while it is stopped. */
-    GameRoom(SavedGame saved, RandomGenerator random, GameClock clock, GameStore store) {
+    GameRoom(SavedGame saved, BestOfThree match, RandomGenerator random, GameClock clock, GameStore store) {
         gameId = saved.gameId();
         saved.seats().forEach(seat -> seats.put(seat.name(), seat.id()));
         automation.putAll(saved.automation());
@@ -97,6 +119,8 @@ final class GameRoom {
         state = saved.state();
         this.clock = clock;
         this.store = store;
+        this.match = match;
+        previousGame = null;
         clock.restore(saved.savedMillis());
         clock.waitFor(deciding());
     }
@@ -109,11 +133,34 @@ final class GameRoom {
     /** Does not wait for the room, since the lobby asks about all rooms. */
     boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
 
+    /** Whether the players are free to play somebody else. In a match, that is after the last game. */
+    boolean isOver() { return isFinished() && (match == null || match.isOver()); }
+
+    /** The match, if the next game of it can start now. */
+    Optional<BestOfThree> readyForNextGame() { return isFinished() && match != null && match.isReady() ? Optional.of(match) : Optional.empty(); }
+
+    /** The player is done with the sideboard. Both players see it, but not what was changed. */
+    synchronized void sideboard(String player, DeckList cards, Boolean begin, BiConsumer<String, MatchView> publish) {
+        if (match == null) throw new GameRuleViolation("You can only change your deck between the games of a match");
+        match.choose(player, cards, begin);
+        save();
+        seats.keySet().forEach(name -> publish.accept(name, match.view(name)));
+    }
+
+    /** Gives up the match between two games. Does nothing at any other time. */
+    synchronized void leaveMatch(String player, BiConsumer<String, MatchView> publish) {
+        if (match == null || !match.isSideboarding()) return;
+        match.forfeit(player);
+        save();
+        seats.keySet().forEach(name -> publish.accept(name, match.view(name)));
+    }
+
     synchronized GameView view(String player) { return viewOf(seats.get(player)); }
 
     /** Sends the first hands. Like every change, it is published while the room is locked, so updates keep their order. */
     synchronized void begin(BiConsumer<String, Update> publish) {
         save();
+        if (previousGame != null) forget(previousGame);
         seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
     }
 
@@ -186,15 +233,20 @@ final class GameRoom {
         finish(now, List.of(), sequencer.concede(now, player));
     }
 
-    /** Wins the whole game, with all subgames, because the opponent has used too much time. */
+    /** Wins the whole game, with all subgames, and the match, because the opponent has used too much time. */
     synchronized void claimWin(String player, BiConsumer<String, Update> publish) {
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         PlayerId slow = deciding();
         if (slow == null || slow.equals(seats.get(player)) || !clock.untilClaim().isZero()) {
             throw new GameRuleViolation("Your opponent still has time");
         }
-        saveAndPublish(publish, () -> { while (!isFinished()) lose(slow); });
+        saveAndPublish(publish, () -> {
+            if (match != null) match.forfeit(nameOf(slow));
+            while (!isFinished()) lose(slow);
+        });
     }
+
+    private String nameOf(PlayerId id) { return seats.entrySet().stream().filter(seat -> seat.getValue().equals(id)).findFirst().orElseThrow().getKey(); }
 
     /** Players only see what has been saved, so a restart never takes back something they have seen. A refused command changes nothing. */
     private void saveAndPublish(BiConsumer<String, Update> publish, Runnable command) {
@@ -211,11 +263,20 @@ final class GameRoom {
     /** The game goes on even if it cannot be saved. */
     private void save() {
         try {
-            if (isFinished()) store.delete(gameId);
+            if (isOver()) store.delete(gameId);
             else store.save(gameId, new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
-                    opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis()).toJson());
+                    opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
+                    match == null ? null : match.saved()).toJson());
         } catch (RuntimeException failure) {
             LOG.error("Game {} could not be saved", gameId, failure);
+        }
+    }
+
+    private void forget(UUID finished) {
+        try {
+            store.delete(finished);
+        } catch (RuntimeException failure) {
+            LOG.error("The finished game {} could not be deleted", finished, failure);
         }
     }
 
@@ -287,6 +348,9 @@ final class GameRoom {
         if (subgamesBefore != RulesSequencer.subgames(state)) {
             passingTurn.clear();
             actedIn = null;
+        }
+        if (isFinished() && match != null) {
+            match.gameEnded(losers.size() != 1 ? null : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).findFirst().orElseThrow().getKey());
         }
         movingOn = shouldMoveOn();
         clock.waitFor(movingOn ? null : deciding());
@@ -404,7 +468,7 @@ final class GameRoom {
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
                 viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
-                finished ? null : clockView(viewer));
+                finished ? null : clockView(viewer), match == null ? null : match.view(nameOf(viewer)));
     }
 
     private ClockView clockView(PlayerId viewer) {

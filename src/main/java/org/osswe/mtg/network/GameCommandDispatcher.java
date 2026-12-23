@@ -20,10 +20,44 @@ public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
     private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN");
 
-    /** The payload of {@code CREATE_GAME} and {@code JOIN_GAME}: the number of copies by card name. */
-    record DeckPayload(Map<String, Integer> deck) {
+    /**
+     * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
+     *
+     * @param sideboard may be left out
+     * @param bestOf    1 or 3 games; only for {@code CREATE_GAME}, and 1 if it is left out
+     */
+    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf) {
         DeckPayload {
-            if (deck == null || deck.containsValue(null)) throw new IllegalArgumentException("A deck is required");
+            requireCards(deck, sideboard);
+            bestOf = checkedBestOf(bestOf);
+        }
+    }
+
+    private static void requireCards(Map<String, Integer> deck, Map<String, Integer> sideboard) {
+        if (deck == null || deck.containsValue(null)) throw new IllegalArgumentException("A deck is required");
+        if (sideboard != null && sideboard.containsValue(null)) throw new IllegalArgumentException("The sideboard must say how many of each card");
+    }
+
+    private static int checkedBestOf(Integer bestOf) {
+        if (bestOf == null) return 1;
+        if (bestOf != 1 && bestOf != BestOfThree.GAMES) throw new IllegalArgumentException("bestOf must be 1 or " + BestOfThree.GAMES);
+        return bestOf;
+    }
+
+    /**
+     * The payload of {@code SIDEBOARD}.
+     *
+     * @param begin whether you begin the next game; only for the player who chooses, and may be left out
+     */
+    record SideboardPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Boolean begin) {
+        SideboardPayload { requireCards(deck, sideboard); }
+    }
+
+    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 if it is left out. */
+    record ChallengePayload(String player, Integer bestOf) {
+        ChallengePayload {
+            if (player == null) throw new IllegalArgumentException("A player is required");
+            bestOf = checkedBestOf(bestOf);
         }
     }
 
@@ -71,11 +105,15 @@ public class GameCommandDispatcher {
         try {
             return switch (command.type()) {
                 case "PING" -> Optional.of(ServerMessage.pong(command.commandId()));
-                case "CREATE_GAME" -> Optional.of(ServerMessage.game("GAME_CREATED", command.commandId(),
-                        lobby.create(authenticatedPlayer, payload(command, DeckPayload.class).deck()), null, null));
+                case "CREATE_GAME" -> {
+                    DeckPayload cards = payload(command, DeckPayload.class);
+                    yield Optional.of(ServerMessage.game("GAME_CREATED", command.commandId(),
+                            lobby.create(authenticatedPlayer, cards.deck(), cards.sideboard(), cards.bestOf()), null, null));
+                }
                 case "JOIN_GAME" -> {
                     if (command.gameId() == null) throw new IllegalArgumentException("gameId is required");
-                    lobby.join(authenticatedPlayer, command.gameId(), payload(command, DeckPayload.class).deck())
+                    DeckPayload cards = payload(command, DeckPayload.class);
+                    lobby.join(authenticatedPlayer, command.gameId(), cards.deck(), cards.sideboard())
                             .begin(publisher(authenticatedPlayer, command, push));
                     yield Optional.empty();
                 }
@@ -84,7 +122,8 @@ public class GameCommandDispatcher {
                     yield Optional.of(sync(authenticatedPlayer, command));
                 }
                 case "CHALLENGE" -> {
-                    lobby.challenge(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    ChallengePayload challenge = payload(command, ChallengePayload.class);
+                    lobby.challenge(authenticatedPlayer, challenge.player(), challenge.bestOf());
                     yield Optional.empty();
                 }
                 case "WITHDRAW_CHALLENGE" -> {
@@ -100,12 +139,21 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "CHOOSE_DECK" -> {
-                    lobby.chooseDeck(authenticatedPlayer, payload(command, DeckPayload.class).deck())
+                    DeckPayload cards = payload(command, DeckPayload.class);
+                    lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
                             .ifPresent(room -> room.begin(publisher(authenticatedPlayer, command, push)));
                     yield Optional.empty();
                 }
                 case "LEAVE_MATCH" -> {
                     lobby.leaveMatch(authenticatedPlayer);
+                    lobby.roomOf(authenticatedPlayer).ifPresent(room -> room.leaveMatch(authenticatedPlayer, matchPublisher(room, push)));
+                    yield Optional.empty();
+                }
+                case "SIDEBOARD" -> {
+                    SideboardPayload cards = payload(command, SideboardPayload.class);
+                    GameRoom room = room(authenticatedPlayer, command);
+                    // The next game starts when the news are told, right after this.
+                    room.sideboard(authenticatedPlayer, lobby.deckList(cards.deck(), cards.sideboard()), cards.begin(), matchPublisher(room, push));
                     yield Optional.empty();
                 }
                 case "SET_PROFILE" -> {
@@ -157,8 +205,18 @@ public class GameCommandDispatcher {
         tellNews(push);
     }
 
-    /** Tells the players what has changed outside the games. Call it now and then, since challenges run out by themselves. */
-    void tellNews(BiConsumer<String, ServerMessage> push) { send(lobby.news(), push); }
+    /**
+     * Tells the players what has changed outside the games, and starts the next games of the matches that are ready.
+     * Call it now and then, since challenges and the time for sideboards run out by themselves.
+     */
+    void tellNews(BiConsumer<String, ServerMessage> push) {
+        lobby.startNextGames().forEach(room -> room.begin(publisher(null, null, push)));
+        send(lobby.news(), push);
+    }
+
+    private BiConsumer<String, GameView.MatchView> matchPublisher(GameRoom room, BiConsumer<String, ServerMessage> push) {
+        return (player, match) -> push.accept(player, ServerMessage.game("MATCH", null, room.gameId(), null, jsonMapper.valueToTree(match)));
+    }
 
     private void send(GameLobby.News news, BiConsumer<String, ServerMessage> push) {
         news.views().forEach((player, view) -> push.accept(player, ServerMessage.game("LOBBY", null, null, news.number(), jsonMapper.valueToTree(view))));

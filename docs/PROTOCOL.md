@@ -12,16 +12,17 @@ everything: it tells the client which choices exist, and the client answers with
 | `type` | Needs | Answer |
 |---|---|---|
 | `PING` | | `PONG` |
-| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}}` | `GAME_CREATED` with the `gameId` to give to the opponent |
-| `JOIN_GAME` | `gameId` and a deck payload | `GAME_UPDATE` to both players |
+| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "bestOf": 3}`; `sideboard` may be left out, and `bestOf` is 1 (the default) or 3 | `GAME_CREATED` with the `gameId` to give to the opponent |
+| `JOIN_GAME` | `gameId` and a deck payload without `bestOf`, which the other player has chosen | `GAME_UPDATE` to both players |
 | `SYNC` | | `LOBBY`, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
-| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`, see "Players online" | `LOBBY` to everybody who sees a difference |
+| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf`. See "Players online" | `LOBBY` to everybody who sees a difference |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
-| `CHOOSE_DECK` | a deck payload | the same, and `GAME_UPDATE` to both players when both have chosen |
+| `CHOOSE_DECK` | a deck payload without `bestOf` | the same, and `GAME_UPDATE` to both players when both have chosen |
 | `SET_PROFILE` | `payload: {"affiliation": "WAK", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
+| `SIDEBOARD` | `gameId` and new cards, see "Best of three" | `MATCH` to both players, and `GAME_UPDATE` with the next game when both are ready |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -33,6 +34,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `GAME_UPDATE` | `{"view": ..., "events": [...]}` |
 | `GAME_SNAPSHOT` | `{"view": ...}` |
 | `CLOCK` | the same as `view.clock`; the opponent has lost the connection or come back. Nothing else has changed, and `revision` is null |
+| `MATCH` | the same as `view.match`, when something in it has changed between two games. `revision` is null |
 | `LOBBY` | who is online, challenges and your profile, see "Players online" |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
@@ -48,7 +50,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 ```json
 {"you": {"name": "anna", "affiliation": "WAK"}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "status": "FREE"}],
- "incoming": [{"name": "Bo", "affiliation": null}], "outgoing": null, "match": null}
+ "incoming": [{"name": "Bo", "affiliation": null, "bestOf": 3}], "outgoing": null, "match": null}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
@@ -57,10 +59,10 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
   withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
-- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "opponentConnected": true, "ready": false,
+- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "bestOf": 3, "opponentConnected": true, "ready": false,
   "opponentReady": false}` for both. Each sends `CHOOSE_DECK`, and may change it until the other is ready too. The game then starts. The
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
-- Two players who challenge each other have agreed.
+- Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
   Always send `name` alone. In a game it is in `players` of the view.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
@@ -81,7 +83,30 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 - The shared decks are in `src/main/resources/decks/shared-decks.json`. They cannot be changed or deleted by a request. A player who saves one
   gets an own copy. The server does not start if one of them cannot be played.
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
-- Games do not use the sideboard yet. `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` take the main deck only.
+- `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` do not use the saved decks. They take the cards of the deck and the sideboard.
+
+## Best of three
+
+Two games must be won to win the match. `view.match` is null in a single game, and otherwise:
+
+```json
+{"bestOf": 3, "game": 1, "yourWins": 0, "opponentsWins": 1, "winner": null,
+ "sideboarding": {"main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "ready": false, "opponentReady": false,
+                  "youChoose": true, "youBegin": true, "secondsLeft": 180}}
+```
+
+- `game` counts from 1. A drawn game does not count as a win for anyone, so there can be more than three. `winner` is the name of the player who has won the match.
+- `sideboarding` is there when a game is finished and the match is not. `main` and `sideboard` are your own cards. You are never told anything
+  about the opponent's, except `opponentReady`.
+- Answer with `SIDEBOARD` and `{"deck": {...}, "sideboard": {...}, "begin": true}`. It must be the same cards as before, together. The deck needs at
+  least 60, and the sideboard can have at most 15. It can be sent again until the opponent is ready too.
+- The loser of the last game chooses who begins the next one: `youChoose` is then true, and `begin` may be sent. It is `true` if it is left out. Only that player may send it.
+  After a draw, the same player chooses again. A coin is flipped for the first game.
+- The next game starts when both are ready, or after 3 minutes with the cards each player has sent, or had in the last game. It is a `GAME_UPDATE` with another
+  `gameId` and a `game` that is one higher.
+- `CONCEDE` gives up only the game. `LEAVE_MATCH` between two games gives up the match; during a game it does nothing. `CLAIM_WIN` wins the whole match.
+- Both players are `PLAYING` until the match is over. The match goes on after a restart of the server.
+- The numbers of cards are rules (CR 100.2a, 100.4a), and so is who chooses (CR 103.1). The 3 minutes, and that too much time loses the match, are choices for this server.
 
 ## The view
 
@@ -98,6 +123,7 @@ The exact fields are in `GameView.java`. The most important ones:
 - `summoningSick` is also true for a land that came this turn and can become a creature, such as Mishra's Factory. It can be tapped for mana, but it could not attack.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
 - `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.
+- `match`: the match this game belongs to, see "Best of three". Null for a single game.
 - `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
 - A face-down creature (Illusionary Mask) looks like a 2/2 without a name. Only its controller gets its real name, in `rulesText`.
 

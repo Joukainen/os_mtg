@@ -72,6 +72,7 @@ public record Deck(List<CardDefinition> cards) {
         if (size > MAXIMUM_SIDEBOARD_SIZE) problems.add("The sideboard has " + size + " cards; at most " + MAXIMUM_SIDEBOARD_SIZE + " are allowed");
         new TreeMap<>(sideboard).forEach((name, count) -> {
             int inDeck = main.getOrDefault(name, 0), total = count + inDeck, allowed = RESTRICTED.contains(name) ? 1 : MAXIMUM_COPIES;
+            if (catalog.find(name).filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).isPresent()) problems.add(name + " can only be played for ante");
             // Too many in the deck alone is reported with the deck.
             if (total > allowed && inDeck <= allowed && catalog.find(name).filter(Deck::isBasicLand).isEmpty()) {
                 problems.add(total + " copies of " + name + " in the deck and sideboard together; at most " + allowed + (allowed == 1 ? " is" : " are") + " allowed");

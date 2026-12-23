@@ -1,7 +1,7 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.CardCatalog;
-import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.osswe.mtg.network.LobbyView.OnlinePlayer;
 import org.osswe.mtg.network.LobbyView.Player;
@@ -31,7 +31,7 @@ import java.util.function.BooleanSupplier;
 public class GameLobby {
     private static final Logger LOG = LoggerFactory.getLogger(GameLobby.class);
 
-    private record Invitation(UUID gameId, Deck deck) {}
+    private record Invitation(UUID gameId, DeckList deck, int bestOf) {}
 
     /**
      * What has to be sent to the players.
@@ -70,13 +70,21 @@ public class GameLobby {
         this.time = time;
         this.limits = limits;
         challenges = new Challenges(time);
+        List<GameRoom> loaded = new java.util.ArrayList<>();
         store.load().forEach((gameId, json) -> {
             try {
-                enter(new GameRoom(SavedGame.fromJson(json), new SecureRandom(), new GameClock(limits, time), store));
+                SavedGame saved = SavedGame.fromJson(json);
+                BestOfThree match = saved.match() == null ? null : new BestOfThree(catalog, time, saved.match());
+                loaded.add(new GameRoom(saved, match, new SecureRandom(), new GameClock(limits, time), store));
             } catch (RuntimeException unreadable) {
                 // It is kept, since the version of the server that wrote it can still read it.
                 LOG.error("Saved game {} cannot be continued", gameId, unreadable);
             }
+        });
+        // If the server stopped just as the next game of a match began, the one before it is there too.
+        loaded.stream().sorted(Comparator.comparing(room -> !room.isFinished())).forEach(room -> {
+            roomOf(room.players().iterator().next()).ifPresent(former -> store.delete(former.gameId()));
+            enter(room);
         });
     }
 
@@ -104,26 +112,44 @@ public class GameLobby {
     }
 
     /** Opens a game that another player can join with the returned id. It replaces the player's earlier invitation. */
-    synchronized UUID create(String player, Map<String, Integer> deck) {
+    synchronized UUID create(String player, Map<String, Integer> deck, Map<String, Integer> sideboard, int bestOf) {
         requireFree(player);
-        Invitation invitation = new Invitation(UUID.randomUUID(), Deck.of(catalog, deck));
+        Invitation invitation = new Invitation(UUID.randomUUID(), DeckList.of(catalog, deck, sideboard), bestOf);
         invitations.put(player, invitation);
         return invitation.gameId();
     }
 
-    synchronized GameRoom join(String player, UUID gameId, Map<String, Integer> deck) {
+    synchronized GameRoom join(String player, UUID gameId, Map<String, Integer> deck, Map<String, Integer> sideboard) {
         requireFree(player);
         String host = invitations.entrySet().stream().filter(entry -> entry.getValue().gameId().equals(gameId))
                 .map(Map.Entry::getKey).findFirst().orElseThrow(() -> new GameRuleViolation("There is no open game with this id"));
         if (host.equals(player)) throw new GameRuleViolation("You cannot join your own game");
-        return start(gameId, host, invitations.get(host).deck(), player, Deck.of(catalog, deck));
+        return start(gameId, invitations.get(host).bestOf(), host, invitations.get(host).deck(), player, DeckList.of(catalog, deck, sideboard));
     }
 
-    private GameRoom start(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo) {
-        GameRoom room = new GameRoom(gameId, one, deckOne, two, deckTwo, new SecureRandom(), new GameClock(limits, time), store);
+    private GameRoom start(UUID gameId, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
+        SecureRandom random = new SecureRandom();
+        GameClock clock = new GameClock(limits, time);
+        GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne.deck(catalog), two, deckTwo.deck(catalog), random, clock, store)
+                : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
         enter(room);
         return room;
     }
+
+    /** Starts the next game of every match where both players are done with their sideboards, or have no more time for it. */
+    synchronized List<GameRoom> startNextGames() {
+        List<GameRoom> last = rooms.values().stream().distinct().filter(room -> room.readyForNextGame().isPresent()).toList();
+        return last.stream().map(room -> {
+            BestOfThree match = room.readyForNextGame().orElseThrow();
+            match.startNextGame();
+            GameRoom next = new GameRoom(UUID.randomUUID(), match, room.gameId(), new SecureRandom(), new GameClock(limits, time), store);
+            enter(next);
+            return next;
+        }).toList();
+    }
+
+    /** Checks a deck that a player wants to go on with in a match. */
+    DeckList deckList(Map<String, Integer> main, Map<String, Integer> sideboard) { return DeckList.of(catalog, main, sideboard); }
 
     synchronized Optional<GameRoom> roomOf(String player) { return Optional.ofNullable(rooms.get(player)); }
 
@@ -132,13 +158,13 @@ public class GameLobby {
         return Optional.ofNullable(invitations.get(player)).map(Invitation::gameId);
     }
 
-    synchronized void challenge(String player, String opponent) {
+    synchronized void challenge(String player, String opponent, int bestOf) {
         requireFree(player);
         if (player.equals(opponent)) throw new GameRuleViolation("You cannot challenge yourself");
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
         boolean visible = online.contains(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
         if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
-        challenges.challenge(player, opponent);
+        challenges.challenge(player, opponent, bestOf);
         withdrawInvitations(player);
     }
 
@@ -161,8 +187,8 @@ public class GameLobby {
     }
 
     /** Chooses a deck for the game the player has agreed to. Returns the game when both have chosen. */
-    synchronized Optional<GameRoom> chooseDeck(String player, Map<String, Integer> deck) {
-        return challenges.choose(player, Deck.of(catalog, deck)).map(match -> start(UUID.randomUUID(),
+    synchronized Optional<GameRoom> chooseDeck(String player, Map<String, Integer> deck, Map<String, Integer> sideboard) {
+        return challenges.choose(player, DeckList.of(catalog, deck, sideboard)).map(match -> start(UUID.randomUUID(), match.bestOf(),
                 match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two())));
     }
 
@@ -196,10 +222,14 @@ public class GameLobby {
                 .map(other -> new OnlinePlayer(other, profile(other).affiliation(), isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
-            return new LobbyView.Match(shown(opponent), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
+            return new LobbyView.Match(shown(opponent), agreed.bestOf(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
         }).orElse(null);
-        return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(this::shown).toList(),
-                challenges.outgoing(player).map(this::shown).orElse(null), match);
+        return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
+                challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match);
+    }
+
+    private LobbyView.Challenge challenge(String shown, String from, String to) {
+        return new LobbyView.Challenge(shown, profile(shown).affiliation(), challenges.bestOf(from, to));
     }
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation()); }
@@ -208,13 +238,13 @@ public class GameLobby {
 
     private boolean isPlaying(String player) {
         GameRoom room = rooms.get(player);
-        return room != null && !room.isFinished();
+        return room != null && !room.isOver();
     }
 
     private boolean isBusy(String player) { return isPlaying(player) || challenges.matchOf(player).isPresent(); }
 
     private void requireFree(String player) {
-        if (isPlaying(player)) throw new GameRuleViolation("You are already in a game");
+        if (isPlaying(player)) throw new GameRuleViolation(rooms.get(player).isFinished() ? "Your match is not over yet" : "You are already in a game");
         challenges.removeOld();
         challenges.matchOf(player).ifPresent(match -> {
             throw new GameRuleViolation("You have agreed to play against " + match.opponentOf(player) + ". Choose a deck, or cancel first");
