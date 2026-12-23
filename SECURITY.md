@@ -1,21 +1,10 @@
-# Security Policy
+# Security
 
-## Supported Versions
+## Report a security hole
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Please do not open a public issue. Use [Report a vulnerability](https://github.com/Joukainen/os_swe_mtg/security/advisories/new), which only
+the maintainers can read. Tell what somebody could do with the hole, and how to repeat it. Test on your own computer, not on a server where
+others play.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
-
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Only the newest version is maintained. The code is on the branches that [README.md](README.md) names, and
+[the security file there](https://github.com/Joukainen/os_swe_mtg/blob/feat/claude-painted-table/SECURITY.md) tells what is checked automatically.
