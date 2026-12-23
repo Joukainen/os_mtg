@@ -62,14 +62,15 @@ function renderPlayers({ players, outgoing }) {
     const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
     name.textContent = shownName(player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || "Free";
+    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Free");
     status.dataset.status = player.status;
     row.append(...avatarOf(player), name, status);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
     else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() })));
     return row;
   }));
-  $("nobody-online").hidden = players.length > 0;
+  $("nobody-online").textContent = `Nobody else is online right now.${players.length ? " You can play against a robot." : ""}`;
+  $("nobody-online").hidden = players.some(player => !player.robot);
 }
 
 function renderMatch(match) {

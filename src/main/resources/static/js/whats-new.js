@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 x",
+  version: "2026-12-23 y",
   items: [
+    "Nobody to play against? Challenge a robot in the list of players. It accepts at once, plays one of the decks for everyone, and follows the rules you choose, also in a best of three. It sees only what a player in its seat would see.",
     "When several of your own abilities happen at the same time, you choose which happens first. \"Always in this order\" stops the question for the rest of the game.",
     "Pyrotechnics: click a target once for each damage it gets. Forcefield only stops combat damage. Ring of Ma'rûf fetches a card from your sideboard. Whoever casts Word of Command chooses which lands are tapped.",
     "Quiet lute music on the start page. \"Music\" at the top turns it off or on, and Sound has a slider for it. It is always silent in games and drafts.",
