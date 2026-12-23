@@ -126,6 +126,8 @@ window.draft = (() => {
     $("draft-main").disabled = !ready;
     $("draft-leave").textContent = phase === "OVER" ? "Back to start" : phase === "OPEN" ? "Leave the table" : "Leave the draft";
     $("draft-leave").classList.toggle("alone", phase === "OVER");
+    $("draft-learning").hidden = phase === "OVER";
+    $("draft-learning-box").checked = view.learning;
   }
 
   function winners(standings) {
@@ -388,12 +390,13 @@ window.draft = (() => {
       else if (view.phase === "PLAYING") lobbyCommand("READY_FOR_MATCH");
       else if (chosen) take(chosen);
     });
+    $("draft-learning-box").addEventListener("change", event => lobbyCommand("TRAIN_ROBOTS", { allowed: event.target.checked }));
     $("draft-leave").addEventListener("click", async () => {
       const serious = ["DRAFTING", "PLAYING"].includes(view.phase);
       if (!serious || await ask(view.phase === "DRAFTING" ? "Leave the draft? A robot takes your seat, and you cannot come back." : "Leave the draft? You do not play more rounds.", "Leave the draft")) lobbyCommand("LEAVE_DRAFT");
     });
     addEventListener("keydown", event => {
-      if (panel.hidden || event.key !== " " || event.repeat || document.querySelector("dialog[open]") || event.target.closest?.("#draft-leave")) return;
+      if (panel.hidden || event.key !== " " || event.repeat || document.querySelector("dialog[open]") || event.target.closest?.("#draft-leave, #draft-learning")) return;
       event.preventDefault();
       if (!$("draft-main").hidden && !$("draft-main").disabled) $("draft-main").click();
     });

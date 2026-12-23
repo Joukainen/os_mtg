@@ -1,6 +1,6 @@
 /* A draft lies over the lobby, on the same painting as the table. */
 .draft {
-  position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 10px; padding: 14px 20px;
+  position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; gap: 10px; padding: 14px 20px;
   background: linear-gradient(#17110ed0, #17110ee8), var(--painting, none) center / cover, #17110e; color: var(--bone); user-select: none;
 
   & header { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; }
@@ -10,12 +10,20 @@
   & #draft-time { margin-left: auto; min-width: 130px; padding: 0 0 5px; font-size: 18px; font-variant-numeric: tabular-nums; text-align: right;
     background: linear-gradient(var(--brass), var(--brass)) right bottom / calc(var(--left, 0) * 100%) 3px no-repeat; }
   & #draft-time.soon { color: #f0906a; font-weight: 700; background-image: linear-gradient(var(--ember), var(--ember)); }
-  & footer { grid-row: 5; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+  & footer { grid-row: 6; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
   & #draft-note { flex: 1; color: #c9bda3; font-size: 15px; text-align: right; }
   & #draft-main { min-width: 260px; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
   & #draft-main:disabled { opacity: .45; }
   & #draft-leave.alone { order: 2; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
 }
+.draft-learning {
+  grid-row: 5; justify-self: center; display: flex; align-items: baseline; gap: 8px; max-width: 620px; font-size: 15px; cursor: pointer;
+  &[hidden] { display: none; }
+  & input { flex: none; accent-color: var(--brass); }
+  & small { display: block; color: #c9bda3; font-size: 13px; line-height: 1.4; }
+}
+/* The cards need the room, and the player has read it at the table. */
+.draft:not([data-phase="OPEN"]) .draft-learning { justify-self: start; & small { display: none; } }
 /* The table: who sits beside you, how many packs wait there, and which way they go. */
 .draft-seats {
   display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0 0 7px; list-style: none; border-bottom: 3px solid #efe4cb26;
@@ -51,7 +59,7 @@
 /* On a wide screen the pack lies beside what you have, so both get the whole height. */
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .draft { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 18px; }
-  .draft > :is(header, footer, .draft-seats, .draft-rounds) { grid-column: 1 / -1; }
+  .draft > :is(header, footer, .draft-seats, .draft-rounds, .draft-learning) { grid-column: 1 / -1; }
   .draft-pack { grid-area: 3 / 1; }
   .draft-picks { grid-area: 3 / 2; height: auto; }
 }
@@ -135,12 +143,12 @@
 }
 /* The deck is shown under the standings, or beside them when there is room. */
 .draft:is([data-phase="PLAYING"], [data-phase="OVER"]) {
-  grid-template-rows: auto auto fit-content(42dvh) minmax(0, 1fr) auto;
+  grid-template-rows: auto auto fit-content(42dvh) minmax(0, 1fr) auto auto;
   & .draft-picks { grid-area: 4 / 1; height: auto; }
 }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .draft:is([data-phase="PLAYING"], [data-phase="OVER"]) {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
     & .draft-picks { grid-area: 3 / 1; }
     & .draft-rounds { grid-area: 3 / 2; }
   }
