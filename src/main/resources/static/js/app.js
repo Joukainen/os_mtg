@@ -45,11 +45,14 @@ function clearError() {
   $("notice").textContent = "";
 }
 
+/** The version of docs/PROTOCOL.md that this client follows. */
+const PROTOCOL = 1;
+
 function connect() {
   if (state.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.socket.readyState)) return;
   state.manuallyClosed = false;
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(`${scheme}//${location.host}/ws/games`);
+  const socket = new WebSocket(`${scheme}//${location.host}/ws/games?protocol=${PROTOCOL}`);
   state.socket = socket;
   setStatus("Connecting…", "connecting");
   socket.addEventListener("open", () => {
@@ -69,6 +72,13 @@ function connect() {
   socket.addEventListener("close", (event) => {
     // The server ends the connection with 1008 when the login is over.
     if (event.code === 1008) { goToLogin(); return; }
+    // 4001 and 4002: the server speaks another version, so this page is from before or after an update.
+    if ([4001, 4002].includes(event.code)) {
+      setStatus("Reload the page to go on", "offline");
+      enableLobby(false);
+      showError("The server has another version of the game than this page. Reload the page to get the right one.");
+      return;
+    }
     setStatus("Connection lost · reconnecting…", "offline");
     enableLobby(false);
     goToLoginIfNeeded();
