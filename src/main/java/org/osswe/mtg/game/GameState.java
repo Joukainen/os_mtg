@@ -3,8 +3,11 @@ package org.osswe.mtg.game;
 import org.osswe.mtg.card.CardDefinition;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,7 +31,12 @@ public record GameState(
         Objects.requireNonNull(status, "status is required");
         Objects.requireNonNull(priority, "priority is required");
         Objects.requireNonNull(scheduled, "scheduled is required");
-        players = Map.copyOf(players == null ? Map.of() : players);
+        // Always in the same order. The order of Map.copyOf can depend on the order the players were put in, and that
+        // changes when a saved game is read again; the choices offered and the order of triggers must not.
+        Map<PlayerId, PlayerState> sorted = new LinkedHashMap<>();
+        Map.copyOf(players == null ? Map.of() : players).entrySet().stream().sorted(Map.Entry.comparingByKey(Comparator.comparing(PlayerId::value)))
+                .forEach(entry -> sorted.put(entry.getKey(), entry.getValue()));
+        players = Collections.unmodifiableMap(sorted);
         cardDefinitions = Map.copyOf(cardDefinitions == null ? Map.of() : cardDefinitions);
         cardInstances = Map.copyOf(cardInstances == null ? Map.of() : cardInstances);
         stack = List.copyOf(stack == null ? List.of() : stack);
@@ -153,6 +161,13 @@ public record GameState(
     }
 
     /** Replaces what spells have set up for later. */
+    /** The same game with a later revision, for a state that is used again after something has been undone. */
+    public GameState withRevision(long newRevision) {
+        return new GameState(gameId, newRevision, turnNumber, activePlayerId, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
+                untilEndOfTurn, scheduled);
+    }
+
     public GameState withScheduled(Scheduled newScheduled) {
         return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
                 cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,

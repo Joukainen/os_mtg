@@ -37,14 +37,19 @@ public final class RulesSequencer {
         ORB_GENTLEMAN,
         /** Chaos Orb and Falling Star: choose the card itself to draw another card, or none to stand. */
         ORB_DRAW,
-        /** The permanent that Chaos Orb hits, or the creature that Falling Star hits. */
-        ORB_HIT,
+        /** Before the blackjack: the permanent that Chaos Orb is to hit, or the creatures that Falling Star is to hit. */
+        ORB_AIM,
         /** The creature that a triggered ability will destroy. */
         CHOOSE_UPKEEP_TARGET,
         /** "You may": choose the source of the ability to do it, or none. */
         MAY,
         /** The target of a triggered ability of yours. */
         CHOOSE_TARGET,
+        /**
+         * Your triggered abilities that go on the stack at the same time, in the order they are to happen: the first one resolves first.
+         * An option is the ability and not its card. Only asked if they are different.
+         */
+        ORDER_TRIGGERS,
         /** What to sacrifice, discard or exile as a cost. */
         CHOOSE_COST,
         /** Permanents, or cards from the zone they are listed in, for the object on top of the stack. */
@@ -236,6 +241,43 @@ public final class RulesSequencer {
         return afterAction(spells.activateManaAbility(state, project(state), actor, permanentId, ability), actor);
     }
 
+    /** Everything the player with priority can tap for mana without anything else happening. Empty for anyone else. */
+    public List<AutoTap.Tap> allMana(GameState state, PlayerId actor) {
+        return state.status() != GameStatus.ACTIVE || state.priority().playerWithPriority().filter(actor::equals).isEmpty() ? List.of()
+                : new AutoTap(spells, this::project, state, project(state), actor).everything();
+    }
+
+    /** Uses these mana abilities one after the other. */
+    public EngineResult tapForMana(GameState given, PlayerId actor, List<AutoTap.Tap> taps) {
+        GameState state = given;
+        List<EngineEvent> events = new ArrayList<>();
+        for (AutoTap.Tap tap : taps) {
+            ManaAbility ability = manaAbilities(state, tap.cardId()).stream().filter(one -> one.mana().equals(tap.mana()))
+                    .min(Comparator.comparing(ManaAbility::sacrifice)).orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana"));
+            EngineResult made = activateManaAbility(state, actor, tap.cardId(), ability);
+            events.addAll(made.events());
+            state = made.state();
+        }
+        return new EngineResult(state, events);
+    }
+
+    /** Whether nothing has happened except that untapped permanents were tapped for mana. Only then can it be undone. */
+    public static boolean onlyMadeMana(GameState before, EngineResult result) {
+        return result.events().stream().allMatch(event -> event.type() == EngineEvent.EventType.MANA_ADDED) && result.state().stack().equals(before.stack())
+                && result.state().scheduled().waiting().equals(before.scheduled().waiting()) && before.players().values().stream()
+                .allMatch(player -> result.state().players().get(player.id()).battlefield().equals(player.battlefield()));
+    }
+
+    /**
+     * Takes back mana that has not been spent. It is a convenience and not a rule, and nothing but the mana may have happened since.
+     *
+     * @param start the game before the mana was made
+     * @param kept  the mana that is still made
+     */
+    public EngineResult undoMana(GameState state, PlayerId actor, GameState start, List<AutoTap.Tap> kept) {
+        return new EngineResult(tapForMana(start, actor, kept).state().withRevision(state.revision() + 1), List.of());
+    }
+
     public EngineResult castSpell(GameState given, PlayerId actor, SpellEngine.CastRequest request) {
         GameState state = looked(given);
         EngineResult cast = spells.cast(state, project(state), actor, request);
@@ -271,7 +313,7 @@ public final class RulesSequencer {
         if (abilities.size() != 1 || AutoTap.isLeftToThePlayer(abilities.getFirst())) return AutoTap.Plan.NONE;
         ActivatedAbility ability = abilities.getFirst();
         int paidX = ability.fixedX() ? state.cardInstances().get(cardId).counters("pin") : x;
-        return tapper.plan(SpellEngine.abilityCosts(state, derived, actor, cardId, ability, paidX), null, ability.tap() ? cardId : null, targets).orElse(AutoTap.Plan.NONE);
+        return tapper.plan(SpellEngine.abilityCosts(state, derived, actor, cardId, ability, paidX), null, cardId, targets).orElse(AutoTap.Plan.NONE);
     }
 
     /** Uses mana abilities and casts a spell with the mana. Abilities that trigger go on the stack above the spell (CR 601.2g, 603.3). */
@@ -323,6 +365,7 @@ public final class RulesSequencer {
         if (state.scheduled().paused() != null) {
             return Optional.of(switch (state.scheduled().paused().reason()) {
                 case UNTAP -> untapChoice(state);
+                case ORDER_TRIGGERS -> triggerOrder(state);
                 case TRIGGER_TARGET, CHOOSE_UPKEEP_TARGET -> pausedEffects.pending(state);
                 default -> commanded(state, pausedEffects.pending(state));
             });
@@ -424,7 +467,7 @@ public final class RulesSequencer {
         EventLog events = new EventLog();
         GameState next = switch (choice.kind()) {
             case SEARCH_LIBRARY, PAY_COST, COPY_ARTIFACT, SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES, RETURN_TO_HAND,
-                 ORB_GENTLEMAN, ORB_DRAW, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
+                 ORB_GENTLEMAN, ORB_DRAW, ORB_AIM, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
                     // Whoever makes mana keeps priority.
                     proceed(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
             case CHOOSE_COST -> {
@@ -436,6 +479,10 @@ public final class RulesSequencer {
             case CHOOSE_TARGET -> {
                 PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
                 yield givePriority(aim(PausedEffects.resume(state), chosen.getFirst(), events), receiver, List.of(), events);
+            }
+            case ORDER_TRIGGERS -> {
+                PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
+                yield givePriority(ordered(PausedEffects.resume(state), chosen), receiver, List.of(), events);
             }
             case KEEP_OR_MULLIGAN, PUT_ON_BOTTOM -> {
                 GameState dealt = Subgame.answer(state, actor, choice.kind(), chosen, openings, events);
@@ -603,11 +650,11 @@ public final class RulesSequencer {
         return state.cardInstances().values().stream().filter(card -> card.zone() == Zone.BATTLEFIELD);
     }
 
-    /** Seven, unless a permanent of the player has {@code no_maximum_hand_size}, or one of the opponent {@code opponents_hand_size=<number>}. */
+    /** Seven, unless a permanent of the player has {@code no_maximum_hand_size}, or {@code opponents_hand_size=<number>} on one that was chosen for them. That stays so when it is stolen. */
     private int maximumHandSize(GameState state, PlayerId player) {
         DerivedGameState derived = project(state);
         if (Damage.has(derived, state.players().get(player), "no_maximum_hand_size")) return Integer.MAX_VALUE;
-        return state.players().get(opponentOf(state, player)).battlefield().stream().flatMap(id -> derived.characteristics(id).abilities().stream())
+        return onBattlefield(state).filter(card -> !card.ownerId().equals(player)).map(CardInstance::instanceId).flatMap(id -> derived.characteristics(id).abilities().stream())
                 .filter(key -> key.startsWith("opponents_hand_size=")).mapToInt(key -> Integer.parseInt(key.substring("opponents_hand_size=".length())))
                 .min().orElse(MAXIMUM_HAND_SIZE);
     }
@@ -714,7 +761,7 @@ public final class RulesSequencer {
     }
 
     private GameState endStep(GameState state, EventLog events) {
-        GameState ended = emptyManaPools(state);
+        GameState ended = emptyManaPools(ManaBurn.burn(state, events));
         // After a cleanup step in which players had priority, another cleanup step begins (CR 514.3a).
         if (state.step() == GameStep.CLEANUP) return beginStep(ended, GameStep.CLEANUP, events);
         if (state.step() == GameStep.END_COMBAT) ended = without(ended.withCombat(null), "combat", null);
@@ -727,6 +774,20 @@ public final class RulesSequencer {
             }
         }
         return beginStep(ended, stepAfter(state), events);
+    }
+
+    /**
+     * What would trigger at the beginning of the coming draw step or end step, if nothing changes before that. Empty in
+     * the steps that do not come right before one of those.
+     */
+    List<StackObject> triggersNext(GameState state) {
+        if (state.status() != GameStatus.ACTIVE || state.step() != GameStep.UPKEEP && state.step() != GameStep.POSTCOMBAT_MAIN) return List.of();
+        GameStep step = stepAfter(state);
+        if (step != GameStep.DRAW && step != GameStep.END_STEP) return List.of();
+        GameState then = state.next(state.players(), state.cardInstances(), state.stack(), step, PriorityState.closed());
+        List<StackObject> triggers = new ArrayList<>(TriggeredAbilities.atBeginningOfStep(then, project(then)));
+        if (step == GameStep.DRAW) triggers.addAll(artifacts.howlingMineTriggers(then, then.activePlayerId()));
+        return triggers;
     }
 
     private static GameStep stepAfter(GameState state) {
@@ -751,7 +812,7 @@ public final class RulesSequencer {
         if (settlement.awaitingChoice() || settlement.state() != observed) {
             return openPriority(settlement, state.activePlayerId(), events);
         }
-        GameState ended = emptyManaPools(observed);
+        GameState ended = emptyManaPools(ManaBurn.burn(observed, events));
         Map<PlayerId, PlayerState> players = new HashMap<>();
         ended.players().forEach((id, player) -> players.put(id, player.withLandPlays(0)));
         return nextTurn(ended.next(players, ended.cardInstances(), ended.stack(), ended.step(), ended.priority()), events);
@@ -829,10 +890,9 @@ public final class RulesSequencer {
     }
 
     /**
-     * Puts waiting triggers on the stack. The active player's triggers go first (CR 603.3b). A player with several different
-     * triggers at once cannot choose their order yet; the order is always the same.
+     * Puts waiting triggers on the stack. The active player's triggers go first, and each player chooses the order of their own (CR 603.3b).
      *
-     * @return the same state if there is nothing to do; paused if a trigger needs a target to be chosen
+     * @return the same state if there is nothing to do; paused if a player must choose the order, or a target
      */
     private GameState placeTriggers(GameState state, List<EngineEvent> events) {
         if (state.scheduled().paused() != null) return state;
@@ -848,6 +908,7 @@ public final class RulesSequencer {
         }));
         while (!next.scheduled().waiting().isEmpty()) {
             StackObject trigger = next.scheduled().waiting().getFirst();
+            if (needsOrder(next, derived)) return next.withScheduled(next.scheduled().pause(Scheduled.PauseReason.ORDER_TRIGGERS, trigger.controllerId(), 0));
             List<SpellAbility> steps = Effects.steps(next, trigger);
             if (steps.isEmpty() || !trigger.targets().isEmpty() || !SpellAbility.target(steps).targeted()) {
                 next = place(next, trigger, events);
@@ -859,6 +920,52 @@ public final class RulesSequencer {
             next = targets.isEmpty() ? next.withScheduled(next.scheduled().with(edit -> edit.waiting.removeFirst())) : aim(next, targets.getFirst(), events);
         }
         return next;
+    }
+
+    /** On a trigger whose place among the others has been chosen. */
+    private static final String ORDERED = "ordered";
+
+    /** The waiting triggers of the player whose turn it is to put theirs on the stack, without those that have no legal target (CR 603.3d). */
+    private List<StackObject> together(GameState state, DerivedGameState derived) {
+        PlayerId player = state.scheduled().waiting().getFirst().controllerId();
+        return state.scheduled().waiting().stream().filter(trigger -> trigger.controllerId().equals(player)).filter(trigger -> {
+            List<SpellAbility> steps = Effects.steps(state, trigger);
+            return steps.isEmpty() || !trigger.targets().isEmpty() || !SpellAbility.target(steps).targeted() || !spells.triggerTargets(state, derived, trigger).isEmpty();
+        }).toList();
+    }
+
+    /** The same ability of two cards with the same name does the same in any order. */
+    private boolean needsOrder(GameState state, DerivedGameState derived) {
+        List<StackObject> triggers = together(state, derived);
+        return triggers.stream().anyMatch(trigger -> !trigger.memory().numbers().containsKey(ORDERED))
+                && triggers.stream().map(trigger -> List.of(sourceName(state, trigger), trigger.abilityKey())).distinct().count() > 1;
+    }
+
+    private static String sourceName(GameState state, StackObject trigger) {
+        UUID source = Amounts.source(trigger);
+        return source == null || !state.cardInstances().containsKey(source) ? "" : Effects.definition(state, source).name();
+    }
+
+    private PendingChoice triggerOrder(GameState state) {
+        // What is placed last resolves first.
+        List<StackObject> triggers = together(state, project(state)).reversed();
+        Map<UUID, String> labels = new HashMap<>();
+        for (StackObject trigger : triggers) labels.put(trigger.objectId(), TriggeredAbilities.text(state, trigger));
+        return new PendingChoice(ChoiceKind.ORDER_TRIGGERS, state.scheduled().paused().playerId(), triggers.stream().map(StackObject::objectId).toList(),
+                triggers.size(), triggers.size(), labels);
+    }
+
+    /** @param chosen the triggers in the order they are to resolve */
+    private static GameState ordered(GameState state, List<UUID> chosen) {
+        return state.withScheduled(state.scheduled().with(edit -> {
+            List<StackObject> placed = new ArrayList<>();
+            for (UUID id : chosen.reversed()) {
+                StackObject trigger = edit.waiting.stream().filter(one -> one.objectId().equals(id)).findFirst().orElseThrow();
+                edit.waiting.remove(trigger);
+                placed.add(trigger.withMemory(trigger.memory().with(ORDERED, 1)));
+            }
+            edit.waiting.addAll(0, placed);
+        }));
     }
 
     /** Gives the first waiting trigger its target. */

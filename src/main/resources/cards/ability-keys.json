@@ -1398,7 +1398,7 @@
     "name": "Falling Star",
     "oracleText": "Flip Falling Star onto the playing area from a height of at least one foot. Falling Star deals 3 damage to each creature it lands on. Tap all creatures dealt damage by Falling Star. If Falling Star doesn't turn completely over at least once during the flip, it has no effect.",
     "abilities": [
-      "spell:flip_orb::&damage:3:@chosen&[dealt>0]tap::@chosen"
+      "spell:flip_orb::&damage:3:@chosen&tap::@chosen_damaged"
     ]
   },
   {
@@ -2276,7 +2276,7 @@
     "abilities": [
       "stays_tapped",
       "mana_tap:CCC",
-      "when:upkeep you::pay:{4}:&[yes]untap::@this",
+      "when:upkeep you::[this=tapped]pay:{4}:&[yes]untap::@this",
       "when:draw_step you:this=tapped:damage:1:@you"
     ]
   },
@@ -3457,7 +3457,7 @@
     "name": "Word of Command",
     "oracleText": "Look at target opponent's hand and choose a card from it. You control that player until Word of Command finishes resolving. The player plays that card if able. While doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card. If the chosen card is cast as a spell, you control the player while that spell is resolving.",
     "abilities": [
-      "spell:target::opponent&unique:command_hand:&[able<2]look:hand:&choose_among:1:&unique:note_card:&choose_option:command_mode:&unique:command_targets:&choose_among:command_min-command_max:&unique:command_aim:&[able<1]again::&choose_number:command_x:&unique:command_play:"
+      "spell:target::opponent&unique:command_hand:&[able<2]look:hand:&choose_among:1:&unique:note_card:&choose_option:command_mode:&unique:command_targets:&choose_among:command_min-command_max:&unique:command_aim:&[able<1]again::&choose_number:command_x:&unique:command_lands:&choose_among:0-command_lands:&unique:command_play:"
     ]
   },
   {

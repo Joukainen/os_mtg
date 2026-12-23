@@ -10,12 +10,15 @@ import java.util.function.Function;
 /**
  * Word of Command: one player plays a card from the hand of another, who pays for it with their own lands (CR 608.2g, 723).
  *
- * <p>The spell is put below Word of Command, because that is still resolving. The lands are tapped automatically, and no more
- * of them than the spell needs. A fact says who makes the choices for the spell while it is paid for and while it resolves.
+ * <p>The spell is put below Word of Command, because that is still resolving. Whoever cast Word of Command chooses which lands
+ * are tapped, and no more of them than the spell needs. A fact says who makes the choices for the spell while it is paid for and while it resolves.
  */
 final class Command {
     /** {@code player} makes the choices for the spell {@code target}, which was cast from {@code card}. */
     static final String COMMANDED = "commanded";
+    /** How many lands may be chosen to pay for the spell. */
+    static final String LANDS = "command_lands";
+    private static final String AIM = "aim ";
     private static final SpellEngine SPELLS = new SpellEngine();
 
     private Command() {}
@@ -138,6 +141,46 @@ final class Command {
         return Effects.remember(state, memory -> memory.with("able", highest < 0 ? 0 : 1).with("command_x", Math.max(0, highest)));
     }
 
+    /** X, once it has been chosen. */
+    private static int chosenX(GameState state, DerivedGameState derived, StackObject word, UUID card, String mode, List<UUID> targets) {
+        Integer fixed = SpellEngine.impliedX(state, derived, SpellEngine.targetStep(Effects.definition(state, card), mode), targets);
+        int x = fixed != null ? fixed : word.memory().numbers().getOrDefault("number", 0);
+        // Some spells need an X that is not zero.
+        while (x < word.memory().numbers().get("command_x") && !isPossible(state, derived, victim(word), card, mode, targets, x)) x++;
+        return x;
+    }
+
+    /** The lands to choose between, and how many of them the spell needs. */
+    private record Offer(List<UUID> lands, int needed) { static final Offer NONE = new Offer(List.of(), 0); }
+
+    /** Remembers the targets, and offers the lands before {@code choose_among} if it matters which of them are tapped. */
+    static GameState offerLands(GameState state, DerivedGameState derived, StackObject word) {
+        UUID card = Effects.noted(word);
+        List<UUID> targets = word.memory().chosen();
+        Offer offer = card == null ? Offer.NONE : lands(state, derived, word, card, targets);
+        return Effects.remember(state, memory -> {
+            StackObject.Memory next = memory.withChosen(offer.lands()).with(LANDS, offer.needed());
+            for (int i = 0; i < targets.size(); i++) next = next.with(AIM + targets.get(i), i + 1);
+            return next;
+        });
+    }
+
+    private static Offer lands(GameState state, DerivedGameState derived, StackObject word, UUID card, List<UUID> targets) {
+        PlayerId victim = victim(word);
+        if (Effects.definition(state, card).isLand() || modes(state, derived, victim, card).isEmpty()) return Offer.NONE;
+        String mode = mode(state, derived, word, card);
+        int x = chosenX(state, derived, word, card, mode, targets);
+        List<ManaCost> costs = SpellEngine.spellCosts(state, derived, victim, card, mode, targets.size(), x);
+        List<UUID> usable = payments(state, derived, victim, card).values().stream().flatMap(List::stream).map(Tap::land).distinct().toList();
+        try {
+            int needed = taps(state, derived, victim, card, costs, List.of()).size();
+            // Two untapped Mountains are the same.
+            return needed == 0 || needed == usable.size() || usable.stream().map(id -> Effects.definition(state, id).name()).distinct().count() < 2 ? Offer.NONE : new Offer(usable, needed);
+        } catch (GameRuleViolation impossible) {
+            return Offer.NONE;
+        }
+    }
+
     /** "The player plays that card if able." */
     static GameState play(GameState state, StackObject word, Function<GameState, DerivedGameState> project, List<EngineEvent> events) {
         UUID card = Effects.noted(word);
@@ -147,16 +190,16 @@ final class Command {
         DerivedGameState derived = project.apply(state);
         if (modes(state, derived, victim, card).isEmpty()) return state;
         String mode = mode(state, derived, word, card);
-        List<UUID> targets = word.memory().chosen();
-        Integer fixed = SpellEngine.impliedX(state, derived, SpellEngine.targetStep(Effects.definition(state, card), mode), targets);
-        int x = fixed != null ? fixed : word.memory().numbers().getOrDefault("number", 0);
-        // Some spells need an X that is not zero.
-        while (x < word.memory().numbers().get("command_x") && !isPossible(state, derived, victim, card, mode, targets, x)) x++;
+        Map<String, Integer> numbers = word.memory().numbers();
+        // A game that was saved by an older version has not asked about lands.
+        boolean asked = numbers.containsKey(LANDS);
+        List<UUID> targets = !asked ? word.memory().chosen() : Effects.held(word, AIM).stream().sorted(Comparator.comparing(id -> numbers.get(AIM + id))).toList();
+        int x = chosenX(state, derived, word, card, mode, targets);
         List<ManaCost> costs = SpellEngine.spellCosts(state, derived, victim, card, mode, targets.size(), x);
         List<EngineEvent> happened = new ArrayList<>();
         try {
             GameState next = state;
-            for (Tap tap : taps(state, derived, victim, card, costs)) {
+            for (Tap tap : taps(state, derived, victim, card, costs, asked ? word.memory().chosen() : List.of())) {
                 EngineResult made = SPELLS.makeMana(next, project.apply(next), victim, tap.land(), tap.ability());
                 happened.addAll(made.events());
                 next = made.state();
@@ -175,14 +218,21 @@ final class Command {
         }
     }
 
-    /** The lands to tap. Those that hurt are spared first. */
-    private static List<Tap> taps(GameState state, DerivedGameState derived, PlayerId victim, UUID card, List<ManaCost> costs) {
+    /** The lands to tap. As many as possible of the wanted ones are used, and otherwise those that hurt are spared first. */
+    private static List<Tap> taps(GameState state, DerivedGameState derived, PlayerId victim, UUID card, List<ManaCost> costs, List<UUID> wanted) {
         ManaPool held = unusable(state, derived, victim, card);
-        var enough = payments(state, derived, victim, card).entrySet().stream().filter(entry -> SpellEngine.suggest(entry.getKey().minus(held), costs).isPresent()).findFirst()
+        // The first way is as good as any other, unless another one makes better use of the wanted lands.
+        return payments(state, derived, victim, card).entrySet().stream().filter(entry -> SpellEngine.suggest(entry.getKey().minus(held), costs).isPresent())
+                .limit(wanted.isEmpty() ? 1 : Long.MAX_VALUE).map(entry -> needed(state, derived, entry.getKey(), entry.getValue(), held, costs, wanted))
+                .min(Comparator.comparing((List<Tap> taps) -> taps.stream().filter(tap -> !wanted.contains(tap.land())).count()))
                 .orElseThrow(() -> new GameRuleViolation("There is not enough mana"));
-        ManaPool pool = enough.getKey();
-        List<Tap> needed = new ArrayList<>(enough.getValue());
-        for (Tap tap : enough.getValue().stream().sorted(Comparator.comparing((Tap one) -> one.ability().damage() == 0 && !one.ability().sacrifice())).toList()) {
+    }
+
+    private static List<Tap> needed(GameState state, DerivedGameState derived, ManaPool all, List<Tap> taps, ManaPool held, List<ManaCost> costs, List<UUID> wanted) {
+        ManaPool pool = all;
+        List<Tap> needed = new ArrayList<>(taps);
+        for (Tap tap : taps.stream().sorted(Comparator.comparing((Tap one) -> wanted.contains(one.land()))
+                .thenComparing(one -> one.ability().damage() == 0 && !one.ability().sacrifice())).toList()) {
             ManaPool without = pool.minus(SPELLS.producedMana(state, derived, tap.land(), tap.ability()));
             if (SpellEngine.suggest(without.minus(held), costs).isEmpty()) continue;
             pool = without;

@@ -3,6 +3,7 @@ package org.osswe.mtg.network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
@@ -23,6 +24,9 @@ public class PlayerConnections {
     private static final Logger LOG = LoggerFactory.getLogger(PlayerConnections.class);
     private static final int SEND_TIME_LIMIT_MILLIS = 5_000;
     private static final int BUFFER_LIMIT_BYTES = 1_000_000;
+
+    /** The most connections of one player. */
+    static final int MOST = 10;
 
     /** A browser answers every ping, so a connection that has been silent this long is lost even if nobody closed it. */
     private static final Duration SILENCE_LIMIT = Duration.ofSeconds(60);
@@ -50,6 +54,20 @@ public class PlayerConnections {
     }
 
     void close(WebSocketSession session) { connections.remove(session.getId()); }
+
+    /** Closes every connection of the player. The handler is told about each of them as usual. */
+    void closeAll(String player) {
+        for (Connection connection : connections.values()) {
+            if (!connection.player.equals(player)) continue;
+            try {
+                connection.session.close(CloseStatus.POLICY_VIOLATION.withReason("The login has ended"));
+            } catch (Exception alreadyGone) {
+                LOG.debug("Could not close connection {}", connection.session.getId(), alreadyGone);
+            }
+        }
+    }
+
+    long count(String player) { return connections.values().stream().filter(connection -> connection.player.equals(player)).count(); }
 
     boolean isConnected(String player) { return connections.values().stream().anyMatch(connection -> connection.player.equals(player)); }
 

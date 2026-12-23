@@ -10,5 +10,29 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .hint { margin: 8px 0 0; color: #a9b5ac; font-size: 14px; }
 .message { min-height: 24px; margin: 12px 0; color: #ffb5a0; font-size: 15px; }
 button, .button { display: block; width: 100%; padding: 12px; border: 1px solid #9d8654; border-radius: 6px; background: #514329; color: #f5e4b5; font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+.about { margin: 16px 0 0; font-size: 14px; text-align: center; }
+a { color: #d6b766; }
+.safety { margin-top: 22px; padding: 14px 16px 16px; border: 1px solid #6d8a78; border-radius: 6px; background: #22332a; }
+.safety h2 { margin: 0 0 4px; font: 500 19px/1.3 Georgia, serif; }
+.safety p { margin: 0 0 8px; font-size: 15px; }
+.text { max-width: 680px; }
+.text h2 { margin: 26px 0 6px; font: 500 20px/1.3 Georgia, serif; }
+.text :is(p, ul) { margin: 0 0 10px; }
+.text ul { padding-left: 20px; }
+.text li { margin-bottom: 6px; }
 button:disabled { opacity: .6; cursor: default; }
+#delete-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid #3a4a40; }
+#delete-form h2 { margin: 0 0 8px; font: 500 20px/1.3 Georgia, serif; }
+#delete-form p { margin: 0 0 8px; }
+#deleted { margin: 16px 0 0; color: inherit; }
+.danger { border-color: #c4614a; background: #7a2f20; color: #ffe9e2; }
 .link { margin-top: 10px; border-color: transparent; background: none; color: #d6b766; text-decoration: underline; }
+
+#avatars { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
+#avatars legend { padding: 0; font-weight: 600; }
+#avatars > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-top: .4rem; }
+#avatars label { position: relative; margin: 0; cursor: pointer; }
+#avatars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#avatars img { display: block; width: 100%; height: auto; border: 3px solid transparent; border-radius: 6px; }
+#avatars input:checked + img { border-color: #ffc93c; }
+#avatars input:focus-visible + img { outline: 2px solid #fff; outline-offset: 2px; }

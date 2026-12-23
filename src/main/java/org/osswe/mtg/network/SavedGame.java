@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.GameOpening;
 import org.osswe.mtg.game.CardObjectReference;
 import org.osswe.mtg.game.GameState;
@@ -15,6 +16,7 @@ import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
@@ -29,11 +31,14 @@ import java.util.function.Function;
  *
  * @param opening     null once both players have kept their hands
  * @param savedMillis the thinking time each player has saved; missing for one who has what everybody starts with
+ * @param ruleset     what both decks followed; {@code SWEDISH} for drafted cards
+ * @param match       null for a single game. Between two games, it is saved with the one that is finished
  */
 record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening, GameState state, Set<UUID> losers,
-                 Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis) {
+                 Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
+                 Ruleset ruleset, BestOfThree.Saved match) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 2;
+    static final int FORMAT = 6;
 
     record Seat(String name, PlayerId id) {}
 
@@ -41,7 +46,7 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
     record PassingTurn(int turn, boolean responses) {}
 
     /** Reads and writes only the components of the records, and fails instead of guessing when something is missing or unknown. */
-    private static final JsonMapper JSON = JsonMapper.builder()
+    static final JsonMapper JSON = JsonMapper.builder()
             .changeDefaultVisibility(all -> all.withFieldVisibility(Visibility.ANY)
                     .withGetterVisibility(Visibility.NONE).withIsGetterVisibility(Visibility.NONE))
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
@@ -63,6 +68,34 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
             // It had the time that was used instead. The players get the time everybody starts with.
             old.remove("usedMillis");
             old.putObject("savedMillis");
+            old.put("format", 2);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 2) {
+            // There were only single games.
+            old.putNull("match");
+            // The stop mode came without a new number, so some games of this format have it.
+            for (JsonNode settings : old.path("automation")) if (!settings.has("stopMode")) ((ObjectNode) settings).putNull("stopMode");
+            old.put("format", 3);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 3) {
+            // There were no drafts.
+            for (JsonNode seat : old.path("match").path("seats")) ((ObjectNode) seat.get("cards")).put("kind", "CONSTRUCTED");
+            old.put("format", 4);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 4) {
+            // Falling Star could only hit one creature. In a subgame, the games around it are saved inside it.
+            for (JsonNode state = old.path("state"); state.isObject(); state = state.path("scheduled").path("outer")) {
+                if (!(state.path("scheduled").path("blackjack") instanceof ObjectNode round)) continue;
+                JsonNode aim = round.remove("aim");
+                ArrayNode aims = round.putArray("aims");
+                if (aim != null && !aim.isNull()) aims.add(aim);
+            }
+            old.put("format", 5);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 5) {
+            // Everybody played by the Swedish rules.
+            old.put("ruleset", "SWEDISH");
+            for (JsonNode seat : old.path("match").path("seats")) ((ObjectNode) seat.get("cards")).put("ruleset", "SWEDISH");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);

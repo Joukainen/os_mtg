@@ -1,11 +1,13 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.AutoTap;
 import org.osswe.mtg.engine.LegalChoices.DamageDivision;
 import org.osswe.mtg.engine.LegalChoices.LegalAction;
 import org.osswe.mtg.game.GameStep;
 import org.osswe.mtg.game.ManaPool;
 import org.osswe.mtg.game.PlayerStopPreferences;
+import org.osswe.mtg.game.StopMode;
 import org.osswe.mtg.game.StackObjectKind;
 
 import java.util.List;
@@ -28,11 +30,35 @@ import java.util.UUID;
  * @param automation your own settings for automatic passing
  * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
  * @param clock      how much time is left; null when the game is finished
+ * @param ruleset    what the players agreed on; {@code SWEDISH} for drafted cards
+ * @param match      the match this game belongs to; null for a single game
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock) {
+                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, Ruleset ruleset, MatchView match) {
+
+    /**
+     * Also the payload of {@code MATCH}.
+     *
+     * @param bestOf       always 3
+     * @param game         the number of this game, from 1; a draw counts too
+     * @param winner       the name of the player who won the match; null until it is over
+     * @param sideboarding null while a game is played and when the match is over
+     */
+    public record MatchView(int bestOf, int game, int yourWins, int opponentsWins, String winner, SideboardingView sideboarding) {}
+
+    /**
+     * What you may change between two games. Your opponent's cards are never here.
+     *
+     * @param limited       whether the cards are drafted. The deck then needs 40 cards, and any number of basic lands can be added
+     * @param ready         whether you have sent {@code SIDEBOARD}
+     * @param youChoose     whether you choose who begins the next game, because you lost the last one
+     * @param youBegin      what you have chosen, or true if you have not; null if it is not your choice
+     * @param secondsLeft   how long until the game starts with the cards as they are, when the message was sent
+     */
+    public record SideboardingView(Map<String, Integer> main, Map<String, Integer> sideboard, boolean limited, boolean ready, boolean opponentReady,
+                                   boolean youChoose, Boolean youBegin, long secondsLeft) {}
 
     /**
      * Also the payload of {@code CLOCK}. All numbers are seconds when the message was sent.
@@ -46,9 +72,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      */
     public record ClockView(long yourTime, long opponentsTime, Long freeTime, boolean opponentConnected, Long claimIn) {}
 
-    /** @param fullControl true to be asked every time you have priority */
-    public record Automation(PlayerStopPreferences stops, boolean fullControl) {
+    /**
+     * @param fullControl true to be asked every time you have priority
+     * @param stopMode    where you are asked otherwise; left out by older clients and in older saved games
+     */
+    public record Automation(PlayerStopPreferences stops, boolean fullControl, StopMode stopMode) {
         public Automation {
+            if (stopMode == null) stopMode = StopMode.STANDARD;
             if (stops == null) throw new IllegalArgumentException("stops is required");
         }
     }
@@ -57,11 +87,12 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
 
     /**
      * @param affiliation the clan or team the player has written; null if there is none
+     * @param avatar    the picture the player has chosen; null if there is none
      * @param mulligans the number of mulligans taken so far; only counted during the opening hands
      * @param revealed  cards in hand that a card says must be revealed
      * @param topCard   the top card of the library while it must be revealed; otherwise null
      */
-    public record PlayerInfo(UUID id, String name, String affiliation, int life, int poison, ManaPool mana, int handSize, int librarySize,
+    public record PlayerInfo(UUID id, String name, String affiliation, String avatar, int life, int poison, ManaPool mana, int handSize, int librarySize,
                              int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile,
                              List<CardView> revealed, CardView topCard) {}
 
@@ -81,9 +112,11 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param totals    what each hand is worth; missing for a hand that is hidden
      * @param result    {@code PLAYING}, {@code HIT} or {@code MISS}
      * @param card      the name of the card that is flipped
+     * @param aimIds    the permanents that are hit if the flip succeeds
+     * @param lowestHit what the flipper needs to hit alone, and against an opponent too with several in {@code aimIds}
      */
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
-                                String result, String card) {}
+                                String result, String card, List<UUID> aimIds, int lowestHit) {}
 
     /** @param band the other attackers in the same band */
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}
@@ -101,12 +134,17 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param prompt    the rules text of the card that asks; null if it does not come from a card
      * @param required  for {@code DECLARE_ATTACKERS} creatures that must attack, and for {@code DECLARE_BLOCKERS} those that must block
      * @param blocksEach for {@code DECLARE_BLOCKERS}, how many attackers a creature may block, if it is more than one
+     * @param attackers for {@code PRIORITY} in your own turn before the attack, the creatures that can attack if you pass now
+     * @param triggersNext for {@code PRIORITY}, the opponent's cards that trigger at the beginning of the coming draw step or end step
+     * @param allMana   for {@code PRIORITY}, what {@code ADD_ALL_MANA} would tap
+     * @param undoMana  for {@code PRIORITY}, the permanents that {@code UNDO_MANA} can untap, because their mana has not been used
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
                                Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions, Map<UUID, String> labels,
-                               String prompt, List<UUID> required, Map<UUID, Integer> blocksEach) {
+                               String prompt, List<UUID> required, Map<UUID, Integer> blocksEach, List<UUID> attackers, List<UUID> triggersNext,
+                               List<UUID> allMana, List<UUID> undoMana) {
         DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum) {
-            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of());
+            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
 

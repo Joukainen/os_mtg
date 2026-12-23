@@ -87,11 +87,58 @@ class DeckLibraryTest {
     }
 
     @Test
-    void anUnfinishedDeckIsSavedWithWhatIsWrong() throws Exception {
-        String problem = body(save("Anna", "Draft", Map.of("Mountain", 10, "Lightning Bolt", 3),
-                Map.of("Lightning Bolt", 2, "Plains", 14))).get("problem").asString();
+    void everyPlayerGetsTheSharedDecksButNobodyCanChangeThem() throws Exception {
+        JsonNode shared = body(send("Anna", get("/api/decks/shared")));
+        assertEquals(shared, body(send("Bo", get("/api/decks/shared"))));
+        assertEquals(java.util.List.of("Robs 2.0 by Baronen", "Weenie Special by LeifisLeif", "Angels in Stasis arguing by Joukainen",
+                "Autumn is coming Grixis Flying-Tempobolt by Joukainen", "UWb Midrange by Monomachos"),
+                shared.valueStream().map(deck -> deck.get("name").asString() + " by " + deck.get("creator").asString()).toList());
+        JsonNode robs = shared.get(0);
+        assertEquals("Robs 2.0", robs.get("name").asString());
+        assertEquals(61, robs.get("main").valueStream().mapToInt(JsonNode::asInt).sum());
+        assertEquals(15, robs.get("sideboard").valueStream().mapToInt(JsonNode::asInt).sum());
+        assertEquals("Baronen", robs.get("creator").asString());
+        assertTrue(decks("Anna").isEmpty(), "They are not among the player's own decks");
+
+        assertEquals(404, send("Anna", delete("/api/decks/" + robs.get("id").asString())).getStatus());
+        JsonNode copy = body(save("Anna", "Robs 2.0", MAIN, Map.of()));
+        assertNotEquals(robs.get("id"), copy.get("id"));
+        assertEquals(shared, body(send("Anna", get("/api/decks/shared"))));
+        assertEquals(401, mvc.perform(get("/api/decks/shared")).andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    void aDeckThatBreaksARuleIsNotSavedAndSaysWhy() throws Exception {
+        MockHttpServletResponse answer = save("Anna", "Draft", Map.of("Mountain", 10, "Lightning Bolt", 3), Map.of("Lightning Bolt", 2, "Plains", 14));
+        assertEquals(400, answer.getStatus());
+        String problem = body(answer).get("message").asString();
         assertTrue(problem.contains("13 cards") && problem.contains("5 copies of Lightning Bolt") && problem.contains("16 cards"), problem);
         assertFalse(problem.contains("Plains"));
+        MockHttpServletResponse lotus = save("Anna", "Two lotus", Map.of("Mountain", 58, "Black Lotus", 2), Map.of());
+        assertEquals(400, lotus.getStatus());
+        assertTrue(body(lotus).get("message").asString().contains("2 copies of Black Lotus; it is restricted"), body(lotus).toString());
+        assertTrue(decks("Anna").isEmpty());
+    }
+
+    @Test
+    void aDeckCanFollowOtherRulesThanTheSwedish() throws Exception {
+        JsonNode burn = body(save("Anna", "Burn", MAIN, Map.of()));
+        assertEquals("[\"SWEDISH\",\"ATLANTIC\",\"ETERNAL_CENTRAL\",\"PACIFIC\",\"X_POINTS\"]", burn.get("rulesets").toString());
+        JsonNode strips = body(save("Anna", "Strips", Map.of("Mountain", 56, "Strip Mine", 4), Map.of()));
+        assertEquals("[\"ETERNAL_CENTRAL\",\"PACIFIC\"]", strips.get("rulesets").toString());
+        assertTrue(strips.get("problem").isNull());
+        assertEquals(strips, decks("Anna").get(1));
+        for (JsonNode shared : body(send("Bo", get("/api/decks/shared")))) assertEquals("SWEDISH", shared.get("rulesets").get(0).asString());
+    }
+
+    @Test
+    void theRulesetsAreExplained() throws Exception {
+        JsonNode rulesets = body(send("Anna", get("/api/decks/rulesets")));
+        assertEquals(5, rulesets.size());
+        assertEquals(java.util.List.of("SWEDISH", "Swedish", false, 0, 22), java.util.List.of(rulesets.get(0).get("id").asString(), rulesets.get(0).get("title").asString(),
+                rulesets.get(0).get("manaBurn").asBoolean(), rulesets.get(0).get("maximumPoints").asInt(), rulesets.get(0).get("restricted").size()));
+        assertEquals(java.util.List.of(10, 6, 27), java.util.List.of(rulesets.get(4).get("maximumPoints").asInt(), rulesets.get(4).get("points").get("Ancestral Recall").asInt(),
+                rulesets.get(4).get("points").size()));
     }
 
     @Test

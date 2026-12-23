@@ -83,7 +83,7 @@ final class Damage {
             }
             for (Shield shield : state.scheduled().shields()) {
                 if (left <= 0) break;
-                if (!next.scheduled().shields().contains(shield) || !applies(state, shield, recipient, source, from)) continue;
+                if (!next.scheduled().shields().contains(shield) || !applies(state, shield, recipient, source, from) || shield.result().equals(ONLY_COMBAT) && !combat) continue;
                 int stopped = shield.amount() < 0 ? left : Math.min(left, shield.amount());
                 next = next.withScheduled(next.scheduled().with(edit -> {
                     int index = edit.shields.indexOf(shield);
@@ -98,7 +98,7 @@ final class Damage {
                         next = Zones.withPlayer(next, gaining.withLifeTotal(gaining.lifeTotal() + stopped));
                     }
                     case "half" -> left -= left / 2;
-                    case "all_but_1" -> left = 1;
+                    case ONLY_COMBAT -> left = 1;
                     // Eye for an Eye is the source of this damage.
                     case "reflect" -> next = deal(next, derived, shield.other(), new PlayerId(recipient), from.controllerId().value(), left, false, events);
                     case "redirect" -> {
@@ -135,6 +135,9 @@ final class Damage {
         }
         return Zones.withCard(next, now.withMarkedDamage(now.markedDamage() + left));
     }
+
+    /** Forcefield: all but 1 of the next combat damage. Other damage from the creature does not use up the shield. */
+    private static final String ONLY_COMBAT = "all_but_1";
 
     private static boolean applies(GameState state, Shield shield, UUID recipient, UUID source, DerivedCharacteristics from) {
         boolean possible = !shield.result().equals("redirect") || state.players().containsKey(new PlayerId(shield.other()))

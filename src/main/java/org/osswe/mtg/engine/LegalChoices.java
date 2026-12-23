@@ -28,13 +28,16 @@ public final class LegalChoices {
      *                 effects of a "choose one" spell
      * @param text     the rules text of that ability or effect
      * @param minimumTargets how many targets must be chosen at least
+     * @param divided        damage that the player divides as they choose among the targets, by naming a target once for each; 0 for anything else
      * @param taps     what would be tapped automatically for the lowest cost; empty if the mana pool is enough
+     * @param changedCost what it costs now, such as {@code {1}}, when other cards have changed the printed cost; otherwise null.
+     *                    Always null for a cost with X
      */
     public record LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
-                              int maximumTargets, String ability, String text, int minimumTargets, List<UUID> taps) {
+                              int maximumTargets, String ability, String text, int minimumTargets, List<UUID> taps, int divided, String changedCost) {
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
                     int maximumTargets, String ability, String text) {
-            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets), List.of());
+            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets), List.of(), 0, null);
         }
 
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice) {
@@ -111,7 +114,27 @@ public final class LegalChoices {
      * True if the player could play a land, use an ability or cast a spell now, also with mana they have not
      * made yet. Making mana does not count as doing something.
      */
-    public boolean canAct(GameState state, PlayerId actor) {
+    public boolean canAct(GameState state, PlayerId actor) { return canAct(state, actor, action -> true); }
+
+    /** The same, but without what a player would hardly want to do at this moment, so that they need not be asked. */
+    boolean canActUsefully(GameState state, PlayerId actor) {
+        DerivedGameState derived = sequencer.project(state);
+        return canAct(state, actor, action -> action.ability() == null || !ActivatedAbility.isKey(action.ability())
+                || !ActivatedAbility.parse(action.ability()).makesCreature() || isTimeToMakeCreature(state, derived, actor, action));
+    }
+
+    /** A land becomes a creature to attack or to block. It must be able to, and something else must pay for it. */
+    private boolean isTimeToMakeCreature(GameState state, DerivedGameState derived, PlayerId actor, LegalAction action) {
+        CardInstance permanent = state.cardInstances().get(action.cardId());
+        if (!state.stack().isEmpty() || permanent.tapped() || derived.characteristics(action.cardId()).isCreature()) return false;
+        boolean ownTurn = actor.equals(state.activePlayerId());
+        if (ownTurn ? state.step().compareTo(GameStep.DECLARE_ATTACKERS) >= 0 || !state.presentSinceControllersTurnBegan(permanent)
+                : state.step().compareTo(GameStep.DECLARE_BLOCKERS) >= 0) return false;
+        return new AutoTap(spells, sequencer::project, state, derived, actor)
+                .taps(SpellEngine.abilityCosts(state, derived, actor, action.cardId(), ActivatedAbility.parse(action.ability()), 0), null, action.cardId(), List.of()).isPresent();
+    }
+
+    private boolean canAct(GameState state, PlayerId actor, java.util.function.Predicate<LegalAction> counts) {
         // One pool that can pay for each cost is enough, because nothing else depends on which mana it is.
         Set<ManaPool> pools = possiblePools(state, actor), useful = new LinkedHashSet<>();
         useful.add(pools.iterator().next());
@@ -127,7 +150,7 @@ public final class LegalChoices {
             Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
             players.put(actor, players.get(actor).withManaPool(pool));
             GameState paid = state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
-            return actions(paid, actor).stream().anyMatch(action -> action.kind() != ActionKind.ADD_MANA);
+            return actions(paid, actor).stream().anyMatch(action -> action.kind() != ActionKind.ADD_MANA && counts.test(action));
         });
     }
 
@@ -168,6 +191,19 @@ public final class LegalChoices {
             if (most > 1) result.put(blocker, most);
         }
         return result;
+    }
+
+    /** The creatures that can attack if the player goes on now, in their own turn before the attack. */
+    public List<UUID> attackersNext(GameState state, PlayerId actor) {
+        boolean beforeAttack = state.step() == GameStep.PRECOMBAT_MAIN || state.step() == GameStep.BEGIN_COMBAT;
+        return beforeAttack && actor.equals(state.activePlayerId()) && state.stack().isEmpty() ? combat.possibleAttackers(state, sequencer.project(state)) : List.of();
+    }
+
+    /** The opponent's cards that trigger at the beginning of the next step, when that is a draw step or an end step. This is the last chance to do something before them. */
+    public List<UUID> triggersNext(GameState state, PlayerId actor) {
+        if (!state.stack().isEmpty()) return List.of();
+        return sequencer.triggersNext(state).stream().filter(trigger -> !trigger.controllerId().equals(actor))
+                .map(StackObject::sourceCardInstanceId).filter(Objects::nonNull).distinct().toList();
     }
 
     /** Attackers that must be declared, while attackers are being declared. */
@@ -222,14 +258,16 @@ public final class LegalChoices {
                 }, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
                 .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
-                                x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null)));
+                                x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null),
+                        step != null && step.amount().equals("divide_four") ? found.maximum() : 0,
+                        changed(definition.manaCost(), SpellEngine.spellCosts(state, derived, player.id(), card, mode, Math.min(1, found.minimum()), 0))));
     }
 
     private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability, AutoTap given) {
         CardInstance card = state.cardInstances().get(permanent);
         AutoTap tapper = AutoTap.isLeftToThePlayer(ability) ? null : given;
         boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
-        UUID never = ability.tap() ? permanent : null;
+        UUID never = permanent;
         return action(spells, state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
                 x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
                 (targets, x) -> {
@@ -241,7 +279,13 @@ public final class LegalChoices {
                 .map(found -> new LegalAction(ActionKind.USE_ABILITY, permanent, found.targets(), found.maximumX(), null, ability.sacrifice(),
                         found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText(), derived.characteristics(permanent).abilities()), found.minimum(),
                         taps(tapper, found, ability.fixedX() ? Integer.valueOf(card.counters("pin")) : SpellEngine.impliedX(state, derived, ability.effect(), first(found)),
-                                x -> SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, x), null, never)));
+                                x -> SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, x), null, never), 0,
+                        changed(ability.manaCost(), SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, 0))));
+    }
+
+    /** The first of the ways to pay as text, if it is not the printed cost. With X the cost is not known before X is chosen. */
+    private static String changed(ManaCost printed, List<ManaCost> now) {
+        return printed.xSymbols() > 0 || now.getFirst().equals(printed) ? null : AutoTap.text(now.getFirst());
     }
 
     /** The game after enough has been tapped for the cost; the same game if only the mana pool counts. */

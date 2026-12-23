@@ -14,18 +14,28 @@ class StoredProfilesTest {
 
     @Test
     void aProfileIsKeptAndCanBeChanged() {
-        assertEquals(new Profile(null, false), profiles.of("Nobody"));
-        profiles.save("Åsa", new Profile("Göteborg OS", true));
-        assertEquals(new Profile("Göteborg OS", true), profiles.of("Åsa"));
-        profiles.save("Åsa", new Profile("  ", false));
-        assertEquals(new Profile(null, false), profiles.of("Åsa"));
+        assertEquals(new Profile(null, null, false), profiles.of("Nobody"));
+        profiles.save("Åsa", new Profile("Göteborg OS", "dawnfist", true));
+        assertEquals(new Profile("Göteborg OS", "dawnfist", true), profiles.of("Åsa"));
+        profiles.save("Åsa", new Profile("  ", null, false));
+        assertEquals(new Profile(null, null, false), profiles.of("Åsa"));
+    }
+
+    @Test
+    void everyAvatarHasAPictureAndNoOthersAreAllowed() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> new Profile(null, "../secret", false));
+        for (String avatar : Profiles.AVATARS) {
+            try (var picture = getClass().getResourceAsStream("/static/avatars/" + avatar + ".webp")) {
+                assertEquals("WEBP", new String(picture.readAllBytes(), 8, 4, java.nio.charset.StandardCharsets.US_ASCII), avatar);
+            }
+        }
     }
 
     @Test
     void anAffiliationCannotImitateAnotherNameOrBreakTheList() {
         for (String wrong : new String[] {"a]Bo [b", "<b>x</b>", "two  spaces", "Раша", "12345678901234567", "a\nb", "a\u202Eb"}) {
-            assertThrows(IllegalArgumentException.class, () -> new Profile(wrong, false), wrong);
+            assertThrows(IllegalArgumentException.class, () -> new Profile(wrong, null, false), wrong);
         }
-        assertEquals("N.E. '94", new Profile(" N.E. '94 ", false).affiliation());
+        assertEquals("N.E. '94", new Profile(" N.E. '94 ", null, false).affiliation());
     }
 }

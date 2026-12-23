@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.SpellEngine;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -54,6 +55,7 @@ class NetworkGameTest {
         @Override public Map<UUID, byte[]> load() { return Map.copyOf(saved); }
     };
     private java.time.Instant now = java.time.Instant.EPOCH;
+    private GameLobby lobby;
     private GameCommandDispatcher dispatcher = startServer();
     private final Map<String, JsonNode> latest = new HashMap<>();
     /** Every message since the last accepted command. */
@@ -63,7 +65,7 @@ class NetworkGameTest {
     private GameCommandDispatcher startServer() {
         GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5),
                 Duration.ofSeconds(30), Duration.ofMinutes(10));
-        GameCommandDispatcher server = new GameCommandDispatcher(new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits), json);
+        GameCommandDispatcher server = new GameCommandDispatcher(lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits), json);
         for (String player : List.of("anna", "bo")) server.connectionChanged(player, () -> true, (to, message) -> { });
         return server;
     }
@@ -111,7 +113,11 @@ class NetworkGameTest {
     }
 
     private void automate(String player, List<String> own, List<String> opponents, boolean hold, boolean fullControl) {
-        Map<String, ?> settings = Map.of("fullControl", fullControl, "stops", Map.of("ownTurnStops", own,
+        automate(player, own, opponents, hold, fullControl, "EVERY_PHASE");
+    }
+
+    private void automate(String player, List<String> own, List<String> opponents, boolean hold, boolean fullControl, String stopMode) {
+        Map<String, ?> settings = Map.of("fullControl", fullControl, "stopMode", stopMode, "stops", Map.of("ownTurnStops", own,
                 "opponentTurnStops", opponents, "holdPriorityAfterAction", hold));
         assertNull(send(player, "SET_AUTOMATION", settings, null));
         assertEquals("GAME_SNAPSHOT", latest.get(player).get("type").asString());
@@ -120,10 +126,29 @@ class NetworkGameTest {
 
     private void startAutomatic(Map<String, Integer> anna, Map<String, Integer> bo) {
         received.values().forEach(List::clear);
-        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", anna), null);
+        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(anna)), null);
         assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
         gameId = created.get("gameId").asString();
-        assertNull(send("bo", "JOIN_GAME", Map.of("deck", bo), null));
+        assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo)), null));
+    }
+
+    /**
+     * Many decks here were written with four of a restricted card, so that it is drawn often. The server allows one,
+     * so the other copies become basic lands of the deck.
+     */
+    private static final CardCatalog RULES_CATALOG = CardCatalog.load();
+
+    private static Map<String, Integer> legal(Map<String, Integer> deck) {
+        Map<String, Integer> result = new TreeMap<>(deck);
+        String land = deck.keySet().stream().filter(name -> RULES_CATALOG.find(name).orElseThrow().typeLine().startsWith("Basic Land"))
+                .sorted().findFirst().orElse(null);
+        for (String name : deck.keySet()) {
+            int extra = deck.get(name) - 1;
+            if (extra <= 0 || !Ruleset.SWEDISH.restricted().contains(name)) continue;
+            result.put(name, 1);
+            if (land != null) result.merge(land, extra, Integer::sum);
+        }
+        return result;
     }
 
     private String decider() { return view("anna").get("decision").isNull() ? "bo" : "anna"; }
@@ -319,22 +344,54 @@ class NetworkGameTest {
     }
 
     @Test
-    void withoutAnythingElseToPlayYouAreOnlyAskedAboutLands() {
+    void withoutAnythingElseToPlayYouAreAskedOnceInYourFirstMainPhase() { onlyLands("ARENA_STYLE", 0); }
+
+    @Test
+    void whenYouStopInEveryPhaseYouAreAlsoAskedOnceInYourSecondMainPhase() { onlyLands("EVERY_PHASE", 19); }
+
+    private void onlyLands(String stopMode, int expectedSecondMainPhases) {
         startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
-        int questions = 0;
+        for (String player : List.of("anna", "bo")) automate(player, List.of(), List.of(), false, false, stopMode);
+        int lands = 0, secondMainPhases = 0;
         while (view("anna").get("turn").asInt() < 20) {
             String player = decider();
             JsonNode decision = view(player).get("decision");
-            if (decision.get("kind").asString().equals("PRIORITY")) {
-                questions++;
+            if (asked(player, "POSTCOMBAT_MAIN", true)) {
+                secondMainPhases++;
+                accept(player, Map.of("action", "PASS"));
+            } else if (decision.get("kind").asString().equals("PRIORITY")) {
                 assertTrue(asked(player, "PRECOMBAT_MAIN", true));
+                lands++;
                 accept(player, Map.of("action", "PLAY_LAND", "cardId", action(decision, "PLAY_LAND").orElseThrow().get("cardId").asString()));
             } else {
                 accept(player, decision.get("kind").asString().equals("KEEP_OR_MULLIGAN") ? Map.of("action", "KEEP")
                         : simpleAnswer(decision, new Random(1)));
             }
         }
-        assertEquals(19, questions);
+        assertEquals(19, lands);
+        assertEquals(expectedSecondMainPhases, secondMainPhases);
+    }
+
+    @Test
+    void allManaCanBeTappedAndTakenBackUntilItIsUsed() {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && view("anna").get("decision").get("allMana").size() > 2 && hasBoltAndMana("anna"));
+        JsonNode before = view("anna").get("players").get(0);
+        int lands = view("anna").get("decision").get("allMana").size();
+        assertEquals(0, view("anna").get("decision").get("undoMana").size());
+        accept("anna", Map.of("action", "ADD_ALL_MANA"));
+        assertEquals(lands, view("anna").get("decision").get("undoMana").size());
+        assertTrue(view("bo").get("decision").isNull());
+        accept("anna", Map.of("action", "UNDO_MANA", "cardId", view("anna").get("decision").get("undoMana").get(0).asString()));
+        assertEquals(lands - 1, view("anna").get("decision").get("undoMana").size());
+        accept("anna", Map.of("action", "UNDO_MANA"));
+        assertEquals(before, view("anna").get("players").get(0));
+        assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
+        accept("anna", tapMountain("anna"));
+        accept("anna", castBolt("anna"));
+        if (!view("anna").get("decision").isNull()) assertEquals(0, view("anna").get("decision").get("undoMana").size());
+        JsonNode refused = send("anna", "DECIDE", Map.of("action", "UNDO_MANA"), view("anna").get("revision").asLong());
+        assertEquals("ERROR", refused.get("type").asString());
     }
 
     @Test
@@ -347,6 +404,44 @@ class NetworkGameTest {
         accept("anna", castBolt("anna"));
         assertEquals(1, received.get("bo").getFirst().get("payload").get("view").get("stack").size(), "The spell is shown first");
         assertEquals(life - 3, view("bo").get("players").get(0).get("life").asInt());
+    }
+
+    @Test
+    void theStopModeDecidesWhereAnInstantStopsTheOpponentsTurn() {
+        assertEquals(List.of("UPKEEP", "DRAW", "PRECOMBAT_MAIN", "BEGIN_COMBAT", "POSTCOMBAT_MAIN", "END_STEP"), stopsInTheOpponentsTurn("EVERY_PHASE"));
+        send("anna", "CONCEDE", null, null);
+        latest.clear();
+        gameId = null;
+        assertEquals(List.of("BEGIN_COMBAT", "END_STEP"), stopsInTheOpponentsTurn("ARENA_STYLE"));
+    }
+
+    @Test
+    void theStopModeCanBeLeftOutButNotMadeUp() {
+        startAutomatic(BOLTS, BOLTS);
+        Map<String, ?> stops = Map.of("ownTurnStops", List.of(), "opponentTurnStops", List.of(), "holdPriorityAfterAction", false);
+        automate("anna", List.of(), List.of(), false, false, "EVERY_PHASE");
+        assertNull(send("anna", "SET_AUTOMATION", Map.of("stops", stops, "fullControl", false), null));
+        assertEquals("ARENA_STYLE", view("anna").get("automation").get("stopMode").asString());
+        assertError("INVALID_PAYLOAD", send("anna", "SET_AUTOMATION", Map.of("stops", stops, "fullControl", false, "stopMode", "SOMETIMES"), null));
+    }
+
+    /** From the first turn of the opponent in which Anna can cast an instant. */
+    private List<String> stopsInTheOpponentsTurn(String stopMode) {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        automate("anna", List.of(), List.of("UPKEEP"), false, false, stopMode);
+        playUntil(() -> asked("anna", "UPKEEP", false) && hasBoltAndMana("anna"));
+        automate("anna", List.of(), List.of(), false, false, stopMode);
+        int turn = view("anna").get("turn").asInt();
+        List<String> steps = new ArrayList<>();
+        while (view("anna").get("turn").asInt() == turn) {
+            String player = decider();
+            if (player.equals("anna")) steps.add(view("anna").get("step").asString());
+            JsonNode decision = view(player).get("decision");
+            accept(player, decision.get("kind").asString().equals("PRIORITY") ? Map.of("action", "PASS") : simpleAnswer(decision, new Random(1)));
+        }
+        // The first question was asked because of the stop.
+        if (!stopMode.equals("EVERY_PHASE")) steps.removeFirst();
+        return steps;
     }
 
     @Test
@@ -392,7 +487,8 @@ class NetworkGameTest {
             playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && hasBoltAndMana("anna") && hasBoltAndMana("bo"));
             int turn = view("anna").get("turn").asInt();
             accept("anna", Map.of("action", action));
-            assertTrue(asked("bo", "END_STEP", false), "The opponent may still act");
+            assertTrue(asked("bo", "BEGIN_COMBAT", false), "The opponent may still act");
+            while (!asked("bo", "END_STEP", false)) accept("bo", Map.of("action", "PASS"));
             accept("bo", tapMountain("bo"));
             accept("bo", castBolt("bo"));
             // Only the first kind of passing still asks about the opponent's spells.
@@ -524,7 +620,7 @@ class NetworkGameTest {
     void rareChoicesAreAcceptedOverTheNetwork() {
         Map<String, Integer> deck = Map.of("Island", 24, "Copy Artifact", 4, "Chaos Orb", 4, "Stasis", 4, "Recall", 4,
                 "Black Vise", 4, "Mox Sapphire", 4, "Fellwar Stone", 4, "Mishra's Factory", 4, "Sol Ring", 4);
-        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_HIT"));
+        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_AIM"));
     }
 
     /** In gentleman blackjack nobody knows the other player's cards before they have finished drawing. */
@@ -550,7 +646,7 @@ class NetworkGameTest {
     void fallingStarIsPlayedOverTheNetwork() {
         Map<String, Integer> deck = Map.of("Mountain", 24, "Falling Star", 4, "Hill Giant", 4, "Mons's Goblin Raiders", 4, "Ironclaw Orcs", 4,
                 "Sol Ring", 4, "Mox Ruby", 4, "Gray Ogre", 4, "Hurloon Minotaur", 4, "Uthden Troll", 4);
-        playPowerGames(deck, deck, 2, Set.of("ORB_GENTLEMAN", "ORB_DRAW", "ORB_HIT", "HIDDEN_HAND"));
+        playPowerGames(deck, deck, 2, Set.of("ORB_GENTLEMAN", "ORB_DRAW", "ORB_AIM", "HIDDEN_HAND"));
     }
 
     /** Plays whole games, and then until every wanted kind of choice has been answered. */
@@ -621,6 +717,108 @@ class NetworkGameTest {
         assertTrue(seen && events.contains("TURNED_FACE_UP"), events.toString());
     }
 
+    /** A card in a hand must not be named by the attack it was taken out of. */
+    @Test
+    void anAttackerThatIsReturnedToTheHandIsNoLongerShownAsAttacking() {
+        Map<String, Integer> deck = Map.of("Island", 24, "Flying Men", 4, "Merfolk of the Pearl Trident", 4, "Phantom Monster", 4, "Air Elemental", 4,
+                "Unsummon", 4, "Mox Sapphire", 4, "Sol Ring", 4, "Wall of Air", 4, "Prodigal Sorcerer", 4);
+        int returned = 0;
+        for (int seed = 0; seed < 25 && returned < 3; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            while (!view("anna").get("phase").asString().equals("FINISHED") && returned < 3) {
+                String player = decider();
+                JsonNode view = view(player), decision = view.get("decision");
+                Set<String> attackers = new HashSet<>();
+                view.get("attacks").forEach(attack -> attackers.add(attack.get("attackerId").asString()));
+                Set<String> unsummons = new HashSet<>();
+                view.get("hand").forEach(card -> { if (card.get("name").asString().equals("Unsummon")) unsummons.add(card.get("id").asString()); });
+                Map<String, ?> answer = null;
+                for (JsonNode action : decision.get("actions")) {
+                    Optional<String> target = texts(action.get("targets")).stream().filter(attackers::contains).findFirst();
+                    if (target.isPresent() && action.get("kind").asString().equals("CAST")) {
+                        answer = Map.of("action", "CAST", "cardId", action.get("cardId").asString(), "targetId", target.get());
+                    }
+                }
+                if (answer != null) returned++;
+                if (answer == null) answer = decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random);
+                // They are kept for an attack.
+                if (unsummons.contains(String.valueOf(answer.get("cardId"))) && attackers.isEmpty()) answer = Map.of("action", "PASS");
+                accept(player, answer);
+                assertHandsAreSecret();
+            }
+        }
+        assertEquals(3, returned);
+    }
+
+    /** A token that dies is not kept anywhere, and the game must go on in the middle of its combat. */
+    @Test
+    void aTokenCanDieInCombat() {
+        Map<String, Integer> deck = Map.of("Island", 26, "The Hive", 4, "Sol Ring", 4, "Black Lotus", 4, "Mox Sapphire", 4, "Mox Jet", 4, "Mox Ruby", 4, "Mox Pearl", 4,
+                "Flying Men", 4, "Phantom Monster", 2);
+        int died = 0;
+        for (int seed = 0; seed < 60 && died < 3; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            for (int commands = 0; commands < 1_500 && !view("anna").get("phase").asString().equals("FINISHED") && died < 3; commands++) {
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                if (!Set.of("DECLARE_BLOCKERS", "COMBAT_DAMAGE").contains(view("anna").get("step").asString())) continue;
+                org.osswe.mtg.game.GameState state = SavedGame.fromJson(saved.get(UUID.fromString(gameId))).state();
+                if (state.combat() != null && java.util.stream.Stream.concat(state.combat().attackers().stream(), state.combat().blocks().keySet().stream())
+                        .anyMatch(fighter -> !state.cardInstances().containsKey(fighter.instanceId()))) died++;
+            }
+        }
+        assertEquals(3, died);
+    }
+
+    /** Knowledge Vault exiles cards face down. Nobody may recognize them, not even from their ids, and their owner only when they reach the hand. */
+    @Test
+    void cardsExiledFaceDownAreSecretOverTheNetwork() {
+        Map<String, Integer> deck = Map.of("Island", 24, "Knowledge Vault", 4, "Sol Ring", 4, "Mox Sapphire", 4, "Air Elemental", 4, "Timetwister", 4,
+                "Merfolk of the Pearl Trident", 4, "Flying Men", 4, "Phantom Monster", 4, "Unsummon", 4);
+        int piled = 0, taken = 0;
+        for (int seed = 0; seed < 25 && (piled < 20 || taken < 3); seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && (piled < 20 || taken < 3); commands++) {
+                assertTrue(commands < 5_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                org.osswe.mtg.game.GameState state = SavedGame.fromJson(saved.get(UUID.fromString(gameId))).state();
+                Set<String> shown = new HashSet<>();
+                for (JsonNode one : view("anna").get("players")) for (JsonNode card : one.get("exile")) {
+                    if (card.get("name").asString().equals("Face-down card")) assertTrue(shown.add(card.get("id").asString()), "Each card has its own id");
+                }
+                int hidden = 0;
+                for (org.osswe.mtg.game.CardInstance card : state.cardInstances().values()) {
+                    if (card.zone() != org.osswe.mtg.game.Zone.EXILE || card.counters("note:face_down") == 0) continue;
+                    hidden++;
+                    for (String each : List.of("anna", "bo")) {
+                        assertFalse(latest.get(each).toString().contains(card.instanceId().toString()), "A face-down card can be recognized by " + each);
+                    }
+                }
+                assertEquals(hidden, shown.size());
+                piled += hidden;
+                for (JsonNode message : received.get("anna")) for (JsonNode event : message.get("payload").get("events")) {
+                    if (event.get("from").asString("").equals("EXILE") && event.get("to").asString("").equals("HAND")) taken++;
+                }
+            }
+        }
+        assertTrue(piled >= 20 && taken >= 3, piled + " and " + taken);
+    }
+
     /** Word of Command shows a hand to the other player, but only while they choose from it, and lets them answer for its owner. */
     @Test
     void anotherPlayersHandIsOnlyShownWhileAWordOfCommandIsAnswered() {
@@ -656,6 +854,80 @@ class NetworkGameTest {
             }
         }
         assertTrue(shown >= 5 && searchedForAnother > 0, shown + " and " + searchedForAnother);
+    }
+
+    /** A player who wants the same order every time is not asked again, and the server uses that order. */
+    @Test
+    void aChosenOrderOfTriggersCanBeKept() {
+        Map<String, Integer> deck = Map.of("Mountain", 52, "Copper Tablet", 4, "The Rack", 4);
+        List<String> wanted = List.of("Copper Tablet", "The Rack");
+        Set<Integer> turns = new HashSet<>();
+        for (int seed = 0; seed < 40 && turns.size() < 4; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            turns.clear();
+            start(deck, Map.of("Mountain", 60));
+            Set<Set<String>> known = new HashSet<>();
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && turns.size() < 4; commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode view = view(player), decision = view.get("decision");
+                if (decision.get("kind").asString().equals("ORDER_TRIGGERS")) {
+                    Map<String, String> labels = new HashMap<>();
+                    decision.get("labels").properties().forEach(entry -> labels.put(entry.getKey(), entry.getValue().asString()));
+                    assertTrue(known.add(Set.copyOf(labels.values())), "Asked again");
+                    List<String> order = texts(decision.get("options")).stream().sorted(Comparator.comparing(id -> wanted.indexOf(labels.get(id).split(":")[0]))).toList();
+                    accept(player, Map.of("action", "CHOOSE", "cards", order, "always", true));
+                    continue;
+                }
+                List<String> stack = new ArrayList<>();
+                for (JsonNode object : view.get("stack")) stack.addFirst(object.get("card").get("name").asString());
+                if (new HashSet<>(stack).equals(Set.copyOf(wanted)) && view.get("step").asString().equals("UPKEEP")) {
+                    assertEquals(stack.stream().sorted(Comparator.comparing(wanted::indexOf)).toList(), stack);
+                    turns.add(view.get("turn").asInt());
+                }
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+            }
+        }
+        assertTrue(turns.size() >= 4);
+    }
+
+    /** The sideboard of the deck is what Ring of Ma'rûf finds, also after a restart. The opponent only sees that the hand grows. */
+    @Test
+    void theRingFetchesACardFromTheSideboard() {
+        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(Map.of("Mountain", 56, "Ring of Ma'rûf", 4)), "sideboard", Map.of("Shatter", 2, "Flashfires", 1)), null);
+        assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
+        gameId = created.get("gameId").asString();
+        assertNull(send("bo", "JOIN_GAME", Map.of("deck", Map.of("Forest", 60)), null));
+        automate("anna", List.of(), List.of(), false, true);
+        for (int commands = 0; ; commands++) {
+            assertTrue(commands < 5_000, "The Ring was never used");
+            String player = decider();
+            JsonNode decision = view(player).get("decision");
+            if (decision.get("kind").asString().equals("CHOOSE_OPTION")) break;
+            List<JsonNode> actions = StreamSupport.stream(decision.get("actions").spliterator(), false).toList();
+            // It replaces a draw later in the same turn.
+            boolean upkeep = view(player).get("step").asString().equals("UPKEEP") && view(player).get("activePlayer").equals(view(player).get("you"));
+            JsonNode next = Stream.of(upkeep ? "USE_ABILITY" : "CAST", "CAST", "PLAY_LAND").flatMap(kind -> actions.stream().filter(action -> action.get("kind").asString().equals(kind))).findFirst().orElse(null);
+            Map<String, Object> answer = new HashMap<>(Map.of("action", "PASS"));
+            if (next != null) {
+                answer.putAll(Map.of("action", next.get("kind").asString(), "cardId", next.get("cardId").asString()));
+                for (String key : List.of("mana", "ability")) if (!next.get(key).isNull()) answer.put(key, next.get(key).asString());
+            }
+            accept(player, decision.get("kind").asString().equals("PRIORITY") ? answer : simpleAnswer(decision, new Random(commands)));
+        }
+        restart();
+        assertEquals("anna", decider());
+        Map<String, String> names = new HashMap<>();
+        view("anna").get("decision").get("labels").properties().forEach(entry -> names.put(entry.getValue().asString(), entry.getKey()));
+        assertEquals(Set.of("Shatter", "Flashfires"), names.keySet());
+        int before = view("bo").get("players").get(1).get("handSize").asInt();
+        accept("anna", Map.of("action", "CHOOSE", "cards", List.of(names.get("Flashfires"))));
+        assertTrue(StreamSupport.stream(view("anna").get("hand").spliterator(), false).anyMatch(card -> card.get("name").asString().equals("Flashfires")));
+        assertEquals(before + 1, view("bo").get("players").get(1).get("handSize").asInt());
+        assertFalse(received.get("bo").toString().contains("Flashfires"));
+        restart();
     }
 
     /** Whole games with a game inside the game. Conceding the inner game does not end the outer one. */
@@ -742,6 +1014,10 @@ class NetworkGameTest {
                     assertEquals(view(player).get("you"), view(player).get("activePlayer"));
                     String chosen = decision.get("options").get(0).asString();
                     accept(player, Map.of("action", "CHOOSE", "cards", List.of(chosen)));
+                    // Another ability of the same upkeep, such as that of Juzám Djinn, can have to be put in order first.
+                    for (JsonNode next = view(player).get("decision"); next.get("kind").asString().equals("ORDER_TRIGGERS"); next = view(player).get("decision")) {
+                        accept(player, simpleAnswer(next, random));
+                    }
                     assertTrue(view(player).get("stack").toString().contains(chosen));
                     return;
                 }
@@ -786,7 +1062,8 @@ class NetworkGameTest {
         if (value.isObject()) {
             Map<String, Object> fields = new HashMap<>();
             boolean action = value.has("minimumTargets");
-            value.properties().forEach(field -> fields.put(field.getKey(), action && field.getKey().equals("taps") ? field.getValue().size()
+            // Mana cannot be taken back after a restart.
+            value.properties().stream().filter(field -> !field.getKey().equals("undoMana")).forEach(field -> fields.put(field.getKey(), action && field.getKey().equals("taps") ? field.getValue().size()
                     : Set.of("colors", "abilities").contains(field.getKey()) || action && field.getKey().equals("targets") ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
             return fields;
         }
@@ -801,6 +1078,7 @@ class NetworkGameTest {
         for (String player : List.of("anna", "bo")) {
             JsonNode view = send(player, "SYNC", null, null).get("payload").get("view");
             assertEquals(unordered(view(player)), unordered(view));
+            assertTrue(view.get("decision").isNull() || view.get("decision").get("undoMana").isEmpty());
         }
     }
 
@@ -825,10 +1103,24 @@ class NetworkGameTest {
                 JsonNode decision = view(player).get("decision");
                 accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
                 assertHandsAreSecret();
+                if (commands % 50 == 0) lobby.roomOf("anna").orElseThrow().record();
             }
             assertTrue(saved.isEmpty(), "A finished game is not kept");
         }
         assertTrue(subgames > 0 && openings > 0);
+    }
+
+    @Test
+    void aReportHasEverythingThatHappenedAndTheWholeTable() {
+        start(DECK, DECK);
+        String first = decider();
+        accept(first, Map.of("action", "KEEP"));
+        JsonNode record = json.readTree(SavedGame.JSON.writeValueAsString(lobby.roomOf("bo").orElseThrow().record()));
+        JsonNode kept = record.get("history").get(0);
+        assertEquals(first, kept.get("player").asString());
+        assertEquals("KEEP", kept.get("decision").get("action").asString());
+        assertEquals(gameId, record.get("now").get("gameId").asString());
+        assertTrue(record.get("now").has("opening"));
     }
 
     @Test
@@ -954,11 +1246,42 @@ class NetworkGameTest {
         start(DECK, DECK);
         String seats = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
         String id = view("anna").get("you").asString();
-        String former = seats.replace("\"format\":2", "\"format\":1").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
-        assertTrue(former.contains("\"format\":1") && former.contains("usedMillis"));
+        String former = seats.replace("\"format\":6", "\"format\":1").replace(",\"ruleset\":\"SWEDISH\"", "").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
+        assertTrue(former.contains("\"format\":1") && former.contains("usedMillis") && !former.contains("stopMode"));
         saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         dispatcher = startServer();
         assertTime(30, 300, 300);
+    }
+
+    /** Falling Star could only be aimed at one creature. */
+    @Test
+    void aFlipSavedByTheFormerVersionGoesOn() {
+        Map<String, Integer> deck = Map.of("Mountain", 28, "Falling Star", 4, "Hill Giant", 4, "Mons's Goblin Raiders", 4, "Ironclaw Orcs", 4,
+                "Sol Ring", 4, "Mox Ruby", 4, "Gray Ogre", 4, "Hurloon Minotaur", 4);
+        for (int seed = 0; seed < 40; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            while (!view("anna").get("phase").asString().equals("FINISHED")) {
+                String player = decider();
+                JsonNode decision = view(player).get("decision"), round = view(player).get("blackjack");
+                if (!decision.get("kind").asString().equals("ORB_DRAW") || round.get("aimIds").size() != 1) {
+                    accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                    continue;
+                }
+                String now = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
+                String aim = round.get("aimIds").get(0).asString();
+                String former = now.replace("\"format\":6", "\"format\":4").replace(",\"ruleset\":\"SWEDISH\"", "").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
+                assertTrue(former.contains("\"format\":4") && former.contains("\"aim\":") && !former.contains("\"aims\""));
+                saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                dispatcher = startServer();
+                assertEquals(unordered(round), unordered(send(player, "SYNC", null, null).get("payload").get("view").get("blackjack")));
+                accept(player, Map.of("action", "CHOOSE", "cards", List.of()));
+                return;
+            }
+        }
+        fail("Nobody flipped Falling Star");
     }
 
     @Test
@@ -1041,6 +1364,7 @@ class NetworkGameTest {
             for (JsonNode message : messages) {
                 assertTrue(message.get("revision").asLong() > last);
                 last = message.get("revision").asLong();
+                assertFightersAreOnTheTable(message.get("payload").get("view"));
                 if (message == messages.getLast()) continue;
                 assertTrue(message.get("payload").get("view").get("waitingFor").isNull(), "Nobody is asked while the server moves on");
                 assertTrue(message.get("payload").get("view").get("decision").isNull());
@@ -1049,6 +1373,15 @@ class NetworkGameTest {
         assertEquals(view("anna").get("revision"), view("bo").get("revision"));
         assertFalse(latest.get(player).get("commandId").isNull());
         assertTrue(latest.get(other(player)).get("commandId").isNull());
+    }
+
+    private static void assertFightersAreOnTheTable(JsonNode view) {
+        Set<String> table = new HashSet<>();
+        view.get("players").forEach(player -> table.addAll(ids(player.get("battlefield"))));
+        for (JsonNode attack : view.get("attacks")) {
+            assertTrue(table.contains(attack.get("attackerId").asString()), "An attacker has left: " + attack);
+            assertTrue(table.containsAll(texts(attack.get("blockers"))) && table.containsAll(texts(attack.get("band"))), "A blocker has left: " + attack);
+        }
     }
 
     private void assertHandsAreSecret() {
@@ -1067,8 +1400,11 @@ class NetworkGameTest {
                         .filter(event -> Set.of("GRAVEYARD", "BATTLEFIELD").contains(event.get("from").asString(""))
                                 && event.get("to").asString("").equals("HAND") || event.get("type").asString().equals("CARD_REVEALED"))
                         .map(event -> event.get("cardId").asString()).collect(Collectors.toSet());
+                // So is one that another spell still targets, such as the second of two Unsummons on the same creature.
+                Set<String> targeted = new HashSet<>();
+                seen.get(i).get("payload").get("view").get("stack").forEach(object -> targeted.addAll(texts(object.get("targets"))));
                 for (String card : ids(others.get(i).get("payload").get("view").get("hand"))) {
-                    if (known.contains(card)) continue;
+                    if (known.contains(card) || targeted.contains(card)) continue;
                     // Timetwister shows which cards leave the graveyard, but not that one of them was drawn again.
                     String leftGraveyard = events == null ? null : StreamSupport.stream(events.spliterator(), false)
                             .filter(event -> event.get("from").asString("").equals("GRAVEYARD") && event.get("to").asString("").equals("LIBRARY")

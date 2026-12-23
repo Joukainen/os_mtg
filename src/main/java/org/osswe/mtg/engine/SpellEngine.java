@@ -413,6 +413,7 @@ public final class SpellEngine {
         if (x < 0 || x > 0 && !choosesX || x > 1000) throw new GameRuleViolation("Invalid value for X");
         ManaPool payment = suggest(available(state, actor, null, derived), abilityCosts(state, derived, actor, permanentId, ability, x))
                 .orElseThrow(() -> new GameRuleViolation("There is not enough mana in the mana pool"));
+        if (ability.key().contains("unique:mask_cards:")) payment = FaceDown.payment(state, actor, available(state, actor, null, derived), payment);
         String unmet = ability.unmetCondition(state, derived, actor, permanent);
         if (unmet != null) throw new GameRuleViolation(unmet);
         if (player.lifeTotal() < ability.life()) throw new GameRuleViolation("There is not enough life to pay");

@@ -3,6 +3,8 @@
 # The key for the games is not copied, so a copy alone does not reveal any hidden cards.
 set -euo pipefail
 umask 077
+# install.sh runs this as another user from a folder that user cannot read, and find would then fail.
+cd /
 
 folder=/var/backups/osswe
 copy=$folder/accounts-$(date -u +%Y%m%dT%H%M%SZ).db

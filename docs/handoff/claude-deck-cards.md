@@ -37,8 +37,7 @@ Names, costs, types and Oracle texts come from the Scryfall bulk data that
 
 ## Known limitations
 
-- A player with several different triggers at the same time cannot choose their order. It is always the same.
-- Fireball needs at least one target.
+- Fireball needs at least one target, as the rules say (CR 107.1c).
 - An any-color source counts as one mana when the server decides if a cost can be paid.
 - Banned and restricted lists are not checked.
 - The client changes have no automated test, because the project has no JavaScript test setup.

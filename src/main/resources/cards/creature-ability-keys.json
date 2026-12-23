@@ -523,7 +523,7 @@
     "oracleText": "This creature doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {1}. If you do, untap this creature.",
     "abilities": [
       "stays_tapped",
-      "when:upkeep you::pay:{1}:&[yes]untap::@this",
+      "when:upkeep you::[this=tapped]pay:{1}:&[yes]untap::@this",
       "originally_arabian_nights"
     ]
   },
@@ -1323,7 +1323,7 @@
     "oracleText": "This creature doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {U}{U}{U}. If you do, untap this creature.\nThis creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.",
     "abilities": [
       "stays_tapped",
-      "when:upkeep you::pay:{U}{U}{U}:&[yes]untap::@this",
+      "when:upkeep you::[this=tapped]pay:{U}{U}{U}:&[yes]untap::@this",
       "attack_needs=island",
       "sacrifice_without:island",
       "originally_arabian_nights"

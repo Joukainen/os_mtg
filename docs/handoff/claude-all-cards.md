@@ -39,11 +39,9 @@ Names, costs, types and Oracle texts come from the same Scryfall bulk data as be
 ## Known limitations
 
 - Falling Star uses the blackjack of Chaos Orb and hits at most one creature. The project owner decided it on 2026-12-21.
-- A player with several different triggers at the same time cannot choose their order.
-- Fireball needs at least one target. Pyrotechnics divides its damage evenly.
-- Forcefield prevents damage of any kind from the chosen creature, not only combat damage.
-- Ring of Ma'rûf finds nothing, because there are no sideboards. In a subgame it cannot fetch from the main game.
-- The engine chooses which mana is spent on X for Illusionary Mask, and which lands are tapped for Word of Command.
+- Ring of Ma'rûf fetches from the sideboard. In a subgame it finds nothing, neither there nor in the main game.
+- When there is more mana in the pool than X, the engine spends what fits the most creatures in the hand on Illusionary Mask. To decide it yourself, make only the mana you want to spend.
+- Fireball needs at least one target. That is the rule and not a simplification: when damage is divided among "any number" of targets, at least one must be chosen if possible (CR 107.1c).
 - Banned and restricted lists are not checked.
 - The client has no automated test in the project, because there is no JavaScript test setup.
 

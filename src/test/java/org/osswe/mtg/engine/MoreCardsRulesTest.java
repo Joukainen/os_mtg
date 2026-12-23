@@ -59,6 +59,128 @@ class MoreCardsRulesTest extends CardRulesTest {
     }
 
     @Test
+    void powerArtifactMakesAbilitiesCheaperButNeverFree() {
+        UUID monolith = mine("Basalt Monolith"), other = mine("Basalt Monolith"), rod = mine("Rod of Ruin"), power = hand(t.one, "Power Artifact"), second = hand(t.one, "Power Artifact");
+        GameState before = main();
+        assertNull(changedCost(before, monolith));
+        GameState state = resolve(cast(before, t.one, power, monolith));
+        assertEquals("{1}", changedCost(state, monolith));
+        assertNull(changedCost(state, other));
+        // With exactly the three mana it makes, it untaps and leaves two.
+        state = sequencer.activateManaAbility(empty(state, t.one), t.one, monolith, sequencer.manaAbilities(state, monolith).getFirst()).state();
+        state = resolve(sequencer.activateAbility(state, t.one, monolith, null).state());
+        assertFalse(state.cardInstances().get(monolith).tapped());
+        assertEquals(2, state.players().get(t.one).manaPool().total());
+        // "This effect can't reduce the mana in that cost to less than one mana."
+        assertEquals("{1}", changedCost(resolve(cast(state, t.one, second, monolith)), monolith));
+        assertEquals("{1}", changedCost(resolve(cast(state, t.one, second, rod)), rod));
+    }
+
+    private String changedCost(GameState state, UUID permanent) {
+        return new LegalChoices(sequencer).actions(rich(state), t.one).stream()
+                .filter(action -> action.kind() == LegalChoices.ActionKind.USE_ABILITY && action.cardId().equals(permanent)).findFirst().orElseThrow().changedCost();
+    }
+
+    @Test
+    void gloomShowsWhatAWhiteSpellCostsNow() {
+        UUID swords = hand(t.one, "Swords to Plowshares");
+        theirs("Gloom"); theirs("Hill Giant");
+        assertEquals("{3}{W}", new LegalChoices(sequencer).actions(main(), t.one).stream()
+                .filter(action -> action.cardId().equals(swords)).findFirst().orElseThrow().changedCost());
+    }
+
+    /** The cards in hand when the upkeep begins count, before the card for the turn is drawn. */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"0, 3, 0", "1, 2, 0", "2, 1, 0", "3, 0, 0", "4, 0, 0", "5, 0, 1", "7, 0, 3"})
+    void racksAndVisesCountTheHandOfTheOpponent(int cards, int rack, int vise) {
+        for (String name : List.of("The Rack", "Black Vise", "Cursed Rack")) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            table.theirs(name);
+            for (int i = 0; i < cards; i++) table.hand(table.t.one, "Craw Wurm");
+            table.hand(table.t.two, "Craw Wurm");
+            GameState state = table.main();
+            assertEquals(20 - switch (name) { case "The Rack" -> rack; case "Black Vise" -> vise; default -> 0; }, life(state, table.t.one), name + " with " + cards);
+            assertEquals(20, life(state, table.t.two), name);
+        }
+    }
+
+    @Test
+    void twoRacksBothDealDamage() {
+        theirs("The Rack"); theirs("The Rack");
+        hand(t.one, "Craw Wurm");
+        assertEquals(16, life(main(), t.one));
+    }
+
+    /** The player is chosen as the artifact enters, so a stolen Rack goes on hurting whom it was meant for. */
+    @Test
+    void aStolenRackStillHurtsThePlayerWhoWasChosen() {
+        for (String name : List.of("The Rack", "Black Vise", "Cursed Rack")) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID rack = table.hand(table.t.one, name), steal = table.hand(table.t.two, "Steal Artifact");
+            for (int i = 0; !name.equals("The Rack") && i < 7; i++) table.hand(table.t.two, "Craw Wurm");
+            GameState state = table.resolve(table.cast(table.main(), table.t.one, rack, null));
+            state = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            state = table.resolve(table.cast(state, table.t.two, steal, rack));
+            assertEquals(table.t.two, table.sequencer.project(state).characteristics(rack).controllerId(), name);
+            int one = life(state, table.t.one), two = life(state, table.t.two);
+            GameState mine = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(name.equals("Cursed Rack") ? 4 : name.equals("The Rack") ? 1 : 7, mine.players().get(table.t.two).hand().size(), name);
+            assertEquals(one, life(mine, table.t.one), name);
+            GameState theirs = table.passUntil(table.nextTurn(mine), GameStep.PRECOMBAT_MAIN);
+            assertEquals(two - switch (name) { case "The Rack" -> 2; case "Black Vise" -> 3; default -> 0; }, life(theirs, table.t.two), name);
+            assertEquals(one, life(theirs, table.t.one), name);
+        }
+    }
+
+    /** A copy chooses its own opponent as it enters, whoever controls the Rack it copies. */
+    @Test
+    void aCopiedRackHurtsTheOpponentOfWhoeverCopiedIt() {
+        for (boolean copiesOwn : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID rack = copiesOwn ? table.mine("The Rack") : table.theirs("The Rack"), copy = table.hand(table.t.one, "Copy Artifact");
+            for (int i = 0; i < 4; i++) table.hand(table.t.one, "Craw Wurm");
+            GameState state = table.resolve(table.cast(table.main(), table.t.one, copy, null));
+            while (table.sequencer.pendingChoice(state).isPresent()) {
+                assertTrue(table.sequencer.pendingChoice(state).orElseThrow().options().contains(rack));
+                state = table.resolve(table.choose(state, rack));
+            }
+            assertEquals("The Rack", state.cardDefinitions().get(state.cardInstances().get(copy).cardDefinitionId()).name());
+            // The second player has no cards in hand: 3 damage from each Rack of the first player.
+            state = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(copiesOwn ? 14 : 17, life(state, table.t.two));
+            assertEquals(20, life(state, table.t.one));
+        }
+    }
+
+    /** Underworld Dreams hurts in the same step, which can look like Mana Vault doing it twice. */
+    @Test
+    void aTappedManaVaultHurtsOnceInEachDrawStep() {
+        for (boolean tapped : List.of(true, false)) for (boolean dreams : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID vault = table.theirs("Mana Vault");
+            if (dreams) table.mine("Underworld Dreams");
+            GameState state = table.main();
+            state = Zones.withCard(state, state.cardInstances().get(vault).withTapped(tapped));
+            GameState theirs = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(20 - (tapped ? 1 : 0) - (dreams ? 1 : 0), life(theirs, table.t.two));
+            assertEquals(1, theirs.players().get(table.t.two).hand().size());
+        }
+    }
+
+    @Test
+    void cursedRackOnlyLowersTheHandSizeOfTheOpponent() {
+        for (boolean theirs : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            table.add(theirs ? table.t.two : table.t.one, Zone.BATTLEFIELD, "Cursed Rack");
+            for (int i = 0; i < 6; i++) table.hand(table.t.one, "Craw Wurm");
+            GameState next = table.nextTurn(table.main());
+            assertEquals(theirs ? 4 : 6, next.players().get(table.t.one).hand().size());
+            assertEquals(20, life(next, table.t.one));
+            assertEquals(20, life(next, table.t.two));
+        }
+    }
+
+    @Test
     void landTaxFetchesBasicLandsWhenTheOpponentHasMore() {
         mine("Land Tax"); theirs("Island"); theirs("Island");
         t.library(t.one, 12);

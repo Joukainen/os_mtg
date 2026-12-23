@@ -80,6 +80,9 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         return steps.stream().anyMatch(step -> step.operation() == SpellAbility.Operation.ADD_MANA) && steps.stream().noneMatch(SpellAbility::targeted);
     }
 
+    /** Whether the permanent becomes a creature for a while, like Mishra's Factory. */
+    boolean makesCreature() { return steps.stream().anyMatch(step -> step.operation() == SpellAbility.Operation.BECOME_CREATURE); }
+
     boolean has(String word) { return Arrays.asList(condition.split(",")).contains(word); }
 
     /** Whether a permanent decides X, so that the player does not choose it. */

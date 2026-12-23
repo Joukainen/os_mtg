@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Allows a number of attempts per key in a period. Counts are kept in memory. */
-final class AttemptLimiter {
+public final class AttemptLimiter {
     private record Attempts(int count, Instant end) {}
 
     private final int maximum;
@@ -15,14 +15,14 @@ final class AttemptLimiter {
     private final Clock clock;
     private final Map<String, Attempts> attempts = new HashMap<>();
 
-    AttemptLimiter(int maximum, Duration period, Clock clock) {
+    public AttemptLimiter(int maximum, Duration period, Clock clock) {
         this.maximum = maximum;
         this.period = period;
         this.clock = clock;
     }
 
     /** Counts an attempt. Returns false if there have been too many. */
-    synchronized boolean allow(String key) {
+    public synchronized boolean allow(String key) {
         Instant now = clock.instant();
         attempts.values().removeIf(old -> !old.end().isAfter(now));
         Attempts current = attempts.getOrDefault(key, new Attempts(0, now.plus(period)));

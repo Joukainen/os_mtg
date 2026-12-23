@@ -1,53 +1,61 @@
-# os_swe_mtg
+# OS SWE MTG
 
-Online 1v1 Swedish Old School Magic client and rules engine, restricted to Alpha–The Dark.
+Play Swedish Old School Magic online, one against one, with the cards from Alpha to The Dark. It runs in the browser, and the server knows the rules.
 
-## Status: architecture foundation under review
+## Status
 
-This repository is being migrated from the earlier JavaScript prototype (v52) to a Java 21 / Spring Boot backend. The v52 prototype remains a separate historical reference and is not treated as a complete rules engine.
+Two players can log in, choose decks and play whole games against each other, and the project is now being tested. Expect faults, and please report them.
 
-The current branch contains a deliberately narrow foundation:
+What works:
 
-- Java 21 and Spring Boot 4.2.0.
-- Separate `CardDefinition`, `CardPrinting`, and `CardInstance` models.
-- A mana-cost parser for coloured, colourless, generic and X symbols.
-- A two-player immutable `GameState`, explicit zones, per-copy identity, stack model and priority state.
-- Validation that each card instance appears in exactly one matching zone.
-- A pure `GameEngine` slice for the normal turn draw (once per turn) and special-action land play.
-- Immutable derived characteristics and an initial continuous-effect projection engine for layers 1–7.
-- A state-based-action evaluator, simultaneous action batches, and a settlement loop with replacement/trigger integration hooks.
-- A WebSocket JSON envelope that uses the authenticated WebSocket principal instead of trusting a player ID in the payload.
-- Player-specific view projection and baseline JUnit tests.
+- **The cards:** the catalog has the 883 different cards from Alpha to The Dark. 876 can be played. The other seven are the ante cards, and a deck with one of them is refused.
+- **The rules:** the server handles casting, mana, the stack, combat, triggers and lasting effects. It refuses actions that are against the rules. With this many cards there will still be faults.
+- **Players:** accounts, a list of who is online, challenges, and best of three with sideboards.
+- **Decks:** a deck builder with saved decks. The restricted list is followed.
+- **Draft:** up to eight seats, with robots that pick cards in the empty ones. The players then build decks and meet each other.
+- **Time and lost connections:** each player has saved time, and a game goes on after a lost connection or a restart of the server.
 
-**This is not yet a playable online game.** Casting and mana payment, priority passing, stack resolution, trigger detection/APNAP ordering, replacement-effect processing, combat, authenticated lobby/match lifecycle, reconnect, deck builder, sideboard and Scryfall import are not complete. The new layer/SBA code is an initial rules-engine slice, not full Comprehensive Rules coverage; see [the architecture note](docs/architecture/layers-and-state-based-actions.md) for supported rules and explicit model gaps. Game-changing WebSocket commands are deliberately rejected rather than simulated.
+The painted table, with pictures, motion and sounds, is on the branch `feat/claude-painted-table`, and so are the pages for the draft. That is the version to try.
 
-## Requirements
+Not done yet: watching the games of others, and chat. A game against a robot is not possible.
 
-- JDK 21
-- Maven 3.6.3 or later
+## Can I trust it?
 
-## Run checks
+- **All of the code is here to read.** [SECURITY.md](SECURITY.md) tells what is checked automatically, and how to report a security hole.
+- **The server shuffles** with the secure random numbers of Java. It never sends a browser the opponent's hand or the order of a library, unless the rules let the player see them.
+- **An account needs a name and a password, not an email address.** Players can delete the account themselves. The page `/security` on the server lists everything that is kept.
+- **What cannot be proved:** nobody can see from the outside that a server runs exactly this code. You also have to trust those who run it.
 
-```bash
-mvn --batch-mode verify
-```
+## Try it on your own computer
 
-## Run the application
+You need JDK 21 and Maven 3.6.3 or later.
 
 ```bash
 mvn spring-boot:run
 ```
 
-The WebSocket endpoint is `/ws/games`. Two players can create, join and play a game with the messages in `docs/PROTOCOL.md`. Players create an account and log in at `/login`; see `docs/handoff/claude-accounts.md`. Do not expose the server to the internet without HTTPS; see `docs/ONLINE.md`.
+Open `http://localhost:8080` and create an account. To play against yourself, open a second browser, or a private window, with another account.
 
-## Branch strategy
+Run all the tests with:
 
-- `main`: stable baseline only.
-- `develop`: integration branch.
-- `architecture/java-spring-foundation`: current architecture and code-review proposal.
+```bash
+mvn --batch-mode verify
+```
 
-Changes should enter `develop` through pull requests. Do not commit experimental engine work directly to `main`.
+Do not open the server to the internet without HTTPS. [docs/ONLINE.md](docs/ONLINE.md) tells how to set it up.
 
-## Card data policy
+## For developers
 
-The intended card pool is Alpha, Beta, Unlimited, Arabian Nights, Antiquities, Revised, Legends and The Dark only. Scryfall data import and licensing review are separate milestones; this branch does not bundle Scryfall data or card images.
+The server is written in Java 21 with Spring Boot, and the client is plain JavaScript without a build step. The rules engine does not use Spring.
+
+- [docs/PROTOCOL.md](docs/PROTOCOL.md): the messages between the browser and the server.
+- [docs/RULES_ENGINE_DESIGN.md](docs/RULES_ENGINE_DESIGN.md) and [the note about layers](docs/architecture/layers-and-state-based-actions.md): how the rules engine is built.
+- [docs/handoff](docs/handoff): what each part does, and what it does not do yet.
+
+Changes are proposed in pull requests from a branch of their own. `main` only gets what is stable, so the newest code is on the branches.
+
+## Rights
+
+The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Magic: The Gathering, which belongs to Wizards of the Coast. This is an unofficial project by players, without any connection to them.
+
+The names, costs, types and rules texts of the cards come from [Scryfall](https://scryfall.com). The repository has no pictures of Magic cards.

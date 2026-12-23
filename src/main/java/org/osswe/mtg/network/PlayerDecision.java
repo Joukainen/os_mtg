@@ -9,7 +9,7 @@ import java.util.UUID;
 /**
  * The payload of {@code DECIDE}. Only the fields that belong to the action are used.
  *
- * @param cardId   the card or permanent to use
+ * @param cardId   the card or permanent to use. For {@code UNDO_MANA}, the only one to untap, or null for all of them
  * @param targetId the target of {@code CAST} or {@code USE_ABILITY}
  * @param x        the value of X for {@code CAST} and {@code USE_ABILITY}; not needed when the targets decide it
  * @param mana     for {@code ADD_MANA} the mana to add; for {@code CAST} an optional exact payment
@@ -21,14 +21,16 @@ import java.util.UUID;
  * @param moreTargets the targets after the first
  * @param bands    for {@code CHOOSE} of attackers, groups of them that attack as bands
  * @param taps     for {@code CAST} and {@code USE_ABILITY}, what to tap for mana first; null to let the server find it
+ * @param always   for {@code CHOOSE} of the order of triggers: use this order without asking whenever the same abilities trigger together in this game
  * @param moreBlocks for {@code BLOCK}, all attackers by blocker for creatures that block several
  */
 public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
-                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps) {
+                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps, Boolean always) {
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
+        ADD_ALL_MANA, UNDO_MANA,
         CHOOSE, BLOCK, ASSIGN_DAMAGE
     }
 
@@ -55,6 +57,11 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
         };
         if (needsCard && cardId == null) throw new IllegalArgumentException("cardId is required for " + action);
         if (action == Action.ADD_MANA && mana == null) throw new IllegalArgumentException("mana is required for " + action);
+    }
+
+    /** The same decision, with what the server is told to tap for it. */
+    PlayerDecision paidWith(List<AutoTap.Tap> chosen) {
+        return new PlayerDecision(action, cardId, targetId, x, mana, cards, blocks, damage, ability, moreTargets, bands, moreBlocks, chosen, always);
     }
 
     private static boolean hasNull(Map<?, ?> map) {

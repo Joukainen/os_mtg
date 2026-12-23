@@ -184,7 +184,7 @@ final class Effects {
 
     /**
      * What replaces the player's next draw; null if nothing does. {@code may_skip_draw} is Island Sanctuary, the fact
-     * {@code next_draw} Aladdin's Lamp (and Ring of Ma'rûf with zero cards, since there are none outside the game), and {@code draws_are_discards} Chains of Mephistopheles.
+     * {@code next_draw} Aladdin's Lamp, or Ring of Ma'rûf with zero cards, and {@code draws_are_discards} Chains of Mephistopheles.
      */
     private Replacement replacement(GameState state, PlayerId player, List<String> applied) {
         boolean drawStep = state.step() == GameStep.DRAW && state.activePlayerId().equals(player);
@@ -195,6 +195,7 @@ final class Effects {
             return new Replacement(sanctuary, "sanctuary", "may::&[yes]fact:" + CombatEngine.SANCTUARY + land + ":@you&[no]unique:draw_on:", 0, null);
         }
         for (Scheduled.Fact lamp : state.scheduled().facts("next_draw")) {
+            if (lamp.player().equals(player) && lamp.amount() == 0) return new Replacement(lamp.card().instanceId(), "ring", "choose_option:outside:&unique:from_outside:", 0, lamp);
             if (lamp.player().equals(player)) {
                 return new Replacement(lamp.card().instanceId(), "lamp", "unique:top_cards:&choose_among:1:&unique:rest_to_bottom:&[X>0]unique:draw_on:", lamp.amount(), lamp);
             }
@@ -443,9 +444,8 @@ final class Effects {
             case CHOOSE_GRAVEYARD -> matching(state, derived, player, source, !described.contains("owned_by=") ? chooser.graveyard()
                     : state.players().values().stream().flatMap(owner -> owner.graveyard().stream()).toList(), described);
             case CHOOSE_AMONG -> object.memory().chosen();
-            // Sorted, so that the order of the library stays unknown.
-            case CHOOSE_LIBRARY -> matching(state, derived, player, source, chooser.library(), described).stream()
-                    .sorted(Comparator.comparing((UUID id) -> definition(state, id).name()).thenComparing(Comparator.naturalOrder())).toList();
+            // In the order they lie. Every card that searches a library also shuffles it.
+            case CHOOSE_LIBRARY -> matching(state, derived, player, source, chooser.library(), described);
             case CHOOSE_TOP -> {
                 List<UUID> library = state.players().get(firstTarget(object) != null && state.players().containsKey(new PlayerId(firstTarget(object)))
                         ? new PlayerId(firstTarget(object)) : player).library();
@@ -463,21 +463,49 @@ final class Effects {
         // "1" exactly one, "0-3" up to three, "0-*" any number.
         String[] range = step.amount().isEmpty() ? new String[] {"1"} : step.amount().split("(?<=\\w)-(?=[\\w*])", 2);
         int most = range[range.length - 1].equals("*") ? options.size() : Math.min(options.size(), amount(range[range.length - 1], state, derived, object, player));
-        return new Question(player, options, Math.max(0, Math.min(most, amount(range[0], state, derived, object, player))), Math.max(0, most), Map.of());
+        Map<UUID, String> labels = new HashMap<>();
+        if (step.amount().endsWith(Command.LANDS)) options.forEach(id -> labels.put(id, "Tap " + definition(state, id).name()));
+        return new Question(player, options, Math.max(0, Math.min(most, amount(range[0], state, derived, object, player))), Math.max(0, most), labels);
     }
 
     /**
      * What can be chosen in a {@code choose_option} step. {@code mana} is for the mana abilities of the land that is
      * remembered, and {@code hack} and {@code sleight} for the words of the target that can be changed, and
-     * {@code command_mode} for the effects of a spell that Word of Command makes somebody cast.
+     * {@code command_mode} for the effects of a spell that Word of Command makes somebody cast, and {@code outside} for the
+     * names of the cards that the player owns outside the game.
      */
     private static List<String> optionLabels(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, PlayerId player) {
         return switch (step.amount()) {
             case "mana" -> List.copyOf(manaOptions(state, derived, player, noted(object)).keySet());
             case "hack", "sleight" -> TextChange.options(state, firstTarget(object), step.amount());
             case "command_mode" -> Command.modeLabels(state, derived, object);
+            case "outside" -> outside(state, player);
             default -> List.of(step.amount().split("\\|"));
         };
+    }
+
+    private static List<String> outside(GameState state, PlayerId player) {
+        return state.scheduled().facts(GameSetup.OUTSIDE).stream().filter(fact -> fact.player().equals(player))
+                .map(fact -> state.cardDefinitions().get(fact.target()).name()).distinct().sorted().toList();
+    }
+
+    /** Puts the chosen card from outside the game into the player's hand; nothing happens if they have none. */
+    static GameState fromOutside(GameState state, StackObject object) {
+        PlayerId player = object.controllerId();
+        List<String> names = outside(state, player);
+        if (names.isEmpty()) return state;
+        String name = names.get(Math.min(object.memory().numbers().getOrDefault("option", 0), names.size() - 1));
+        Scheduled.Fact fetched = state.scheduled().facts(GameSetup.OUTSIDE).stream()
+                .filter(fact -> fact.player().equals(player) && state.cardDefinitions().get(fact.target()).name().equals(name)).findFirst().orElseThrow();
+        UUID card = UUID.randomUUID();
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        cards.put(card, new CardInstance(card, fetched.target(), player, player, Zone.HAND, false, 0, Map.of()));
+        PlayerState owner = state.players().get(player);
+        List<UUID> hand = new ArrayList<>(owner.hand());
+        hand.add(card);
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        players.put(player, owner.withZones(owner.library(), hand, owner.battlefield(), owner.graveyard(), owner.exile(), owner.landPlaysThisTurn()));
+        return state.next(players, cards, state.stack(), state.step(), state.priority()).withScheduled(state.scheduled().with(edit -> edit.facts.remove(fetched)));
     }
 
     /** What a player can do for mana with a permanent, with a word for each. */
@@ -558,6 +586,8 @@ final class Effects {
                         ? List.of(card.instanceId()) : List.of();
             }
             case "@chosen" -> object.memory().chosen().stream().filter(id -> state.cardInstances().containsKey(id) || state.players().containsKey(new PlayerId(id))).toList();
+            // Those of them that the latest damage was dealt to, and not prevented.
+            case "@chosen_damaged" -> object.memory().chosen().stream().filter(id -> object.memory().numbers().containsKey("dealt " + id)).toList();
             case "@enchanted" -> enchanted(state, object);
             case "@event" -> object.memory().event() == null || !unchanged(state, object.memory().event()) ? List.of() : List.of(object.memory().event().targetId());
             // What an ability that a spell gave to a player is about; see unique:guardian.
@@ -642,8 +672,12 @@ final class Effects {
                     int amount = Amounts.value(step.amount(), state, derived, object, firstTarget(object), player);
                     next = Damage.deal(next, derived, source, you, id, amount, false, events);
                 }
-                int dealt = events.subList(before, events.size()).stream().filter(event -> event.type() == EventType.DAMAGE_DEALT).mapToInt(EngineEvent::amount).sum();
+                List<EngineEvent> hits = events.subList(before, events.size()).stream().filter(event -> event.type() == EventType.DAMAGE_DEALT).toList();
+                int dealt = hits.stream().mapToInt(EngineEvent::amount).sum();
                 next = remember(next, memory -> memory.with("dealt", dealt));
+                if (step.targetFilter().equals("@chosen")) {
+                    for (EngineEvent hit : hits) if (hit.amount() > 0) next = remember(next, memory -> memory.with("dealt " + hit.targetId(), hit.amount()));
+                }
             }
             case DIVIDED_DAMAGE -> {
                 int each = amount(step.amount(), state, derived, object, you) / Math.max(1, about.size());

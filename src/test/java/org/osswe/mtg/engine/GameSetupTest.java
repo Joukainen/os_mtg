@@ -46,6 +46,17 @@ class GameSetupTest {
         assertEquals(14, opening.events().stream().filter(e -> e.type() == EventType.CARD_DRAWN).count());
     }
 
+    /** The cards outside the game are known, but they are in no zone. */
+    @Test
+    void theSideboardIsOutsideTheGame() {
+        CardCatalog catalog = CardCatalog.load();
+        var tranquility = catalog.find("Tranquility").orElseThrow();
+        GameState table = setup.deal(new Seat(one, "A", DECK, List.of(tranquility, tranquility)), new Seat(two, "B", DECK), one, false).table();
+        assertEquals(120, table.cardInstances().size());
+        assertEquals(tranquility, table.cardDefinitions().get(tranquility.oracleId()));
+        assertEquals(List.of(one, one), table.scheduled().facts(GameSetup.OUTSIDE).stream().map(Scheduled.Fact::player).toList());
+    }
+
     @Test
     void shufflingFollowsTheRandomSource() {
         assertEquals(names(new GameSetup(new Random(5))), names(new GameSetup(new Random(5))));

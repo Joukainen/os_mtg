@@ -42,7 +42,10 @@ final class Subgame {
         List<PlayerId> both = List.copyOf(outer.players().keySet());
         PlayerId first = setup.flipCoin(both.get(0), both.get(1));
         GameState table = new GameState(outer.gameId(), outer.revision() + 1, 1, first, GameStep.UNTAP, GameStatus.ACTIVE, players, outer.cardDefinitions(), cards,
-                List.of(), PriorityState.closed(), false, Map.of(), null, List.of(), Scheduled.nothing().with(edit -> edit.outer = outer));
+                List.of(), PriorityState.closed(), false, Map.of(), null, List.of(), Scheduled.nothing().with(edit -> {
+                    edit.outer = outer;
+                    outer.scheduled().facts(ManaBurn.KEY).forEach(edit.facts::add);
+                }));
         events.add(EngineEvent.of(EventType.SUBGAME_BEGAN, first.value(), null));
         return with(setup.open(table), events);
     }

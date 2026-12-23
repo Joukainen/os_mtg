@@ -1,6 +1,8 @@
 package org.osswe.mtg.deck;
 
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.deck.DeckLibrary.SavedDeck;
+import org.osswe.mtg.deck.DeckLibrary.SharedDeck;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,15 +16,20 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/** The logged-in player's own decks. The player always comes from the login, never from the request. */
+/** The logged-in player's own decks, and the decks that are shared with everyone. The player always comes from the login, never from the request. */
 @RestController
 @RequestMapping("/api/decks")
 public class DeckController {
     record DeckToSave(String name, Map<String, Integer> main, Map<String, Integer> sideboard) {}
+
+    /** @param maximumPoints 0 for rules without points */
+    record RulesetView(Ruleset id, String title, Set<String> restricted, Map<String, Integer> points, int maximumPoints, boolean manaBurn, String source) {}
 
     private final DeckLibrary decks;
 
@@ -30,6 +37,14 @@ public class DeckController {
 
     @GetMapping
     List<SavedDeck> all(Principal player) { return decks.decksOf(player.getName()); }
+
+    @GetMapping("/shared")
+    List<SharedDeck> shared() { return decks.sharedDecks(); }
+
+    @GetMapping("/rulesets")
+    List<RulesetView> rulesets() {
+        return Arrays.stream(Ruleset.values()).map(rules -> new RulesetView(rules, rules.title(), rules.restricted(), rules.points(), rules.maximumPoints(), rules.manaBurn(), rules.source())).toList();
+    }
 
     @PostMapping
     SavedDeck save(Principal player, @RequestBody DeckToSave deck) {

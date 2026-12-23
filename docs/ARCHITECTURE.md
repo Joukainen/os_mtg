@@ -30,7 +30,8 @@ The rules engine must remain independent of Spring, WebSocket, HTTP and persiste
 - `game`: aggregate state, players, card instances, zones, stack objects, priority and game steps.
 - `engine`: command validation and pure state transitions.
 - `rules`: turn-based actions, priority checkpoints, trigger collection/APNAP, stack resolution, SBAs, continuous effects and combat (to be added in separate modules).
-- `match`: best-of-three lifecycle, deck registration and sideboarding (future).
+- `network` also has the best-of-three lifecycle with deck registration and sideboarding (`BestOfThree`).
+- `draft`: the cube, the packs, the robots that pick, the pairings and the course of a draft (`DraftTable`), without network or Spring. `network.Drafts` keeps the tables and saves them.
 - `network`: authenticated WebSocket transport and player-specific views.
 - `catalog`: local, version-pinned Alpha–The Dark catalogue and preload manifest (future).
 
@@ -47,6 +48,20 @@ The rules engine must remain independent of Spring, WebSocket, HTTP and persiste
 - The server validates revision, ownership, timing, priority, costs, targets and game rules before applying a state transition.
 - Each player receives a different `PlayerView`; hidden library order and opposing hands must never be serialized to the other player.
 - All accepted commands append authoritative events and increment a monotonically increasing revision (event log is a later milestone).
+
+## Clients on other platforms
+
+The browser is the first client, not the only one. It must be possible to make another, for example in Godot, without changing a rule.
+
+- Rules, card data, choices and hidden information stay on the server. A client shows what it gets and sends back one of the choices it was offered. It never works out by itself whether something is legal.
+- Everything a client needs is in [PROTOCOL.md](PROTOCOL.md). A message carries data and plain text, never HTML, CSS, pixels or names of files.
+- When a change needs knowledge that every client would have to repeat, the server sends it. A client may still arrange, color and animate as it likes.
+
+What is tied to the browser today:
+
+- The login is a session cookie with a CSRF token. An installed client needs a login of its own kind.
+- Some behavior is only in the browser client: "Next" passes until the next part of the turn, Channel uses its ability many times in a row, and the explanations of the rulesets are written there.
+- Choices such as stops, sound and motion are kept in the browser and do not follow the account.
 
 ## Deliberate first-slice scope
 

@@ -3,6 +3,16 @@
 The client connects to `/ws/games` with a logged-in session and exchanges JSON text messages. The server decides
 everything: it tells the client which choices exist, and the client answers with one of them. All ids are UUID strings.
 
+## Versions
+
+This is version 1. Say which version your client follows when it connects: `/ws/games?protocol=1`. Without it, the server takes it for version 1.
+
+- `GET /api/protocol` answers `{"version": 1, "oldest": 1}` without a login: the version of the server, and the oldest one that still works.
+- A connection with a version the server does not speak is closed at once, with code 4001 if the client is too old and 4002 if it is newer than the
+  server. Tell the player, and do not connect again.
+- The version goes up when a client that follows the one before would no longer work. New fields and new types of messages do not count, so a client
+  must leave alone what it does not know.
+
 ## Client to server
 
 ```json
@@ -12,16 +22,18 @@ everything: it tells the client which choices exist, and the client answers with
 | `type` | Needs | Answer |
 |---|---|---|
 | `PING` | | `PONG` |
-| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}}` | `GAME_CREATED` with the `gameId` to give to the opponent |
-| `JOIN_GAME` | `gameId` and a deck payload | `GAME_UPDATE` to both players |
-| `SYNC` | | `LOBBY`, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
-| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`, see "Players online" | `LOBBY` to everybody who sees a difference |
+| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "bestOf": 3, "ruleset": "SWEDISH"}`; `sideboard` may be left out, `bestOf` is 1 (the default) or 3, and `ruleset` is `SWEDISH` if it is left out. See "Rulesets" | `GAME_CREATED` with the `gameId` to give to the opponent |
+| `JOIN_GAME` | `gameId` and a deck payload without `bestOf`, which the other player has chosen. `ruleset` must be the one of the game, so that nobody plays by other rules than they expect | `GAME_UPDATE` to both players |
+| `SYNC` | `gameId` of the game that is shown, if any | `LOBBY`, `DRAFT` if you are in one, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME`. A game that is over, with no match that goes on, is only sent when its `gameId` is given |
+| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf` and `ruleset`. See "Players online" | `LOBBY` to everybody who sees a difference |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
-| `CHOOSE_DECK` | a deck payload | the same, and `GAME_UPDATE` to both players when both have chosen |
-| `SET_PROFILE` | `payload: {"affiliation": "WAK", "hidden": false}` | the same |
+| `CHOOSE_DECK` | a deck payload without `bestOf` and `ruleset`. The deck must follow the rules that were agreed | the same, and `GAME_UPDATE` to both players when both have chosen |
+| `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
+| `SIDEBOARD` | `gameId` and new cards, see "Best of three" | `MATCH` to both players, and `GAME_UPDATE` with the next game when both are ready |
+| `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -33,7 +45,9 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `GAME_UPDATE` | `{"view": ..., "events": [...]}` |
 | `GAME_SNAPSHOT` | `{"view": ...}` |
 | `CLOCK` | the same as `view.clock`; the opponent has lost the connection or come back. Nothing else has changed, and `revision` is null |
+| `MATCH` | the same as `view.match`, when something in it has changed between two games. `revision` is null |
 | `LOBBY` | who is online, challenges and your profile, see "Players online" |
+| `DRAFT` | the draft you are in, see "Draft" |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
 
@@ -46,22 +60,28 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 `LOBBY` has everything a player sees outside the games. It never says anything about the decks or games of others.
 
 ```json
-{"you": {"name": "anna", "affiliation": "WAK"}, "hidden": false,
- "players": [{"name": "Bo", "affiliation": null, "status": "FREE"}],
- "incoming": [{"name": "Bo", "affiliation": null}], "outgoing": null, "match": null}
+{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist"}, "hidden": false,
+ "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE", "robot": false}],
+ "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
   that is lower than the last, but start again after connecting.
-- `players` are the others who are online and not hidden, `FREE` or `PLAYING`.
+- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`. With `"robot": true` the server plays. Robots are last, take
+  every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
+- `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
   withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
-- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "opponentConnected": true, "ready": false,
+- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "bestOf": 3, "ruleset": "SWEDISH", "opponentConnected": true, "ready": false,
   "opponentReady": false}` for both. Each sends `CHOOSE_DECK`, and may change it until the other is ready too. The game then starts. The
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
-- Two players who challenge each other have agreed.
+- Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
+- `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
+  `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
+  players of a game and the seats of a draft.
   Always send `name` alone. In a game it is in `players` of the view.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
@@ -73,12 +93,107 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 | Request | Answer |
 |---|---|
 | `GET /api/decks` | all decks of the player, ordered by name |
+| `GET /api/decks/shared` | the decks that every player can use, as `{"id": ..., "name": ..., "creator": "...", "main": {...}, "sideboard": {...}}`. `creator` can be null |
+| `GET /api/decks/rulesets` | see "Rulesets" |
 | `POST /api/decks` with `{"name": "Burn", "main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}}` | the saved deck; it replaces the player's deck with the same name |
 | `DELETE /api/decks/<id>` | 204, or 404 if the player has no such deck |
 
 - A deck is `{"id": ..., "name": ..., "main": {...}, "sideboard": {...}, "problem": null}`. `problem` says why it cannot be played yet, such as too few cards.
+- The shared decks are in `src/main/resources/decks/shared-decks.json`. They cannot be changed or deleted by a request. A player who saves one
+  gets an own copy. The server does not start if one of them cannot be played.
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
-- Games do not use the sideboard yet. `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` take the main deck only.
+- `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` do not use the saved decks. They take the cards of the deck and the sideboard.
+
+## Rulesets
+
+The players agree on one of these before they play: `SWEDISH`, `ATLANTIC`, `ETERNAL_CENTRAL`, `PACIFIC` or `X_POINTS`. `GET /api/decks/rulesets` explains them, in the
+order they should be shown: `[{"id": "X_POINTS", "title": "X-points", "restricted": ["Ancestral Recall", ...], "points": {"Ancestral Recall": 6, ...},
+"maximumPoints": 10, "manaBurn": true, "source": "https://..."}, ...]`. `points` is empty and `maximumPoints` is 0 for rules without points.
+
+- Points are counted for every copy in the deck and the sideboard together.
+- Saved and shared decks have `rulesets`: those they can be played by. A deck that no ruleset allows is not saved.
+- `GameView.ruleset` says what the game is played by. Drafted decks have their own rules, and are always `SWEDISH` here.
+- With mana burn, a player loses 1 life for each mana that is unspent when a step or phase ends (`MANA_BURNED`). It is not damage.
+- Fallen Empires is legal in all of them but the Swedish, but its cards are not in the game yet. A name in `points` can therefore be missing from the catalog.
+- Every list was read at its `source`. A change there must also be made in `Ruleset.java`.
+
+## Best of three
+
+Two games must be won to win the match. `view.match` is null in a single game, and otherwise:
+
+```json
+{"bestOf": 3, "game": 1, "yourWins": 0, "opponentsWins": 1, "winner": null,
+ "sideboarding": {"main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "ready": false, "opponentReady": false,
+                  "youChoose": true, "youBegin": true, "secondsLeft": 180, "limited": false}}
+```
+
+- `game` counts from 1. A drawn game does not count as a win for anyone, so there can be more than three. `winner` is the name of the player who has won the match.
+- `sideboarding` is there when a game is finished and the match is not. `main` and `sideboard` are your own cards. You are never told anything
+  about the opponent's, except `opponentReady`.
+- Answer with `SIDEBOARD` and `{"deck": {...}, "sideboard": {...}, "begin": true}`. It must be the same cards as before, together. The deck needs at
+  least 60, and the sideboard can have at most 15. When `limited` is true, the cards come from a draft: the deck needs at least 40, the
+  sideboard has no limit, and any number of basic lands can be added without being in `sideboard`. It can be sent again until the opponent is ready too.
+- The loser of the last game chooses who begins the next one: `youChoose` is then true, and `begin` may be sent. It is `true` if it is left out. Only that player may send it.
+  After a draw, the same player chooses again. A coin is flipped for the first game.
+- The next game starts when both are ready, or after 3 minutes with the cards each player has sent, or had in the last game. It is a `GAME_UPDATE` with another
+  `gameId` and a `game` that is one higher.
+- `CONCEDE` gives up only the game. `LEAVE_MATCH` between two games gives up the match; during a game it does nothing. `CLAIM_WIN` wins the whole match.
+- Both players are `PLAYING` until the match is over. The match goes on after a restart of the server.
+- The numbers of cards are rules (CR 100.2a, 100.4a), and so is who chooses (CR 103.1). The 3 minutes, and that too much time loses the match, are choices for this server.
+
+## Draft
+
+Two to eight players pick cards from packs, build decks of at least 40 cards and play Swiss rounds against each other. Robots take the
+empty seats, build decks and play the matches. Matches between two robots are played without pauses, and nobody can watch them. A player sits at one table at a time.
+
+`seats` says how many play. Eight packs always go around the table, so ghosts draft on the places that are left when `seats` is less than
+eight, spread between the others. They take cards like robots, play no matches, and are gone from `players` when the picks are over.
+
+| `type` | `payload` | When |
+|---|---|---|
+| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out | not in a game, a match or another draft |
+| `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
+| `START_DRAFT` | | only `host`, while the table is `OPEN` |
+| `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
+| `BUILD_DECK` | `{"deck": {"Mountain": 9, ...}, "ready": true}` | only drafted cards and basic lands. With `ready: false` it is kept, however small it is |
+| `READY_FOR_MATCH` | | before a round |
+| `TRAIN_ROBOTS` | `{"allowed": true}` | at a table, until the draft is over. See `learning` |
+| `LEAVE_DRAFT` | | always. During the picks a robot takes the seat |
+
+`DRAFT` is sent to each player when something in it is different, and after `SYNC`. Its `revision` works like the one of `LOBBY`.
+
+```json
+{"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "strong": false, "bestOf": 3,
+ "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "ghost": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
+ "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
+             "millisLeft": 41000, "millisFull": 46000, "hurried": false},
+ "building": null, "playing": null, "learning": false}
+```
+
+- `phase` is `OPEN`, `DRAFTING`, `BUILDING`, `PLAYING` or `OVER`. While the table is open, `players` stand in the order they sat down. After
+  that you are the first, the next one sits to your left, and so on around the table.
+- `cards` is the pack in front of you, and empty while you wait. `picks` are your own. You are never told what the others have picked, which
+  packs wait for you or who holds which card; only how many packs and picks each has.
+- `robot` is also true for a player who has left, and then a robot picks but nobody plays. A robot that plays is always `ready`. Its name has a space.
+  `ghost` is true for one that only drafts, and `robot` is then true as well.
+- `learning` says whether you let the robots learn from this draft, and is false until you send `TRAIN_ROBOTS`. If it is true when the draft is over
+  or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
+- `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
+- `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
+  "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],
+  "deck": {"Mountain": 9, ...}}`. `deck` is your own, and nobody else is told what is in it. `two` is null for a
+  player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
+- With `strong`, a pack of 15 has four strong cards first, then three uncommons, seven commons and a land, which is a strong one as long as
+  there are any. The strong cards are in `cards/strong-cards.json`.
+- Otherwise, a pack of 15 has two rares first, then four uncommons, eight commons and a land that is not basic, all drawn at random from the cube,
+  where there is one of each card. The rarities are those of the first set of each card, see `cards/rarities.json`. The order stays the same
+  while the pack goes around.
+- When the time for a pick is up, the server picks. After two such picks in a row, `hurried` is true and the player has only 5 seconds for each
+  pick, so that the others do not wait for somebody who is away. All of the time comes back when the player takes a card. When the time for building is up, it completes the deck.
+  It does so earlier for a player who has had no connection for 2 minutes, if everybody else is ready.
+- The draft goes on after a restart of the server. A result is shown for 30 minutes.
+- Choices for this server, which can be changed: 10 seconds and 3 more for each card in the pack, 10 minutes to build, 1 minute before a
+  round, three rounds (one for two players), and 3 points for a win and 1 for a draw.
 
 ## The view
 
@@ -89,10 +204,13 @@ The exact fields are in `GameView.java`. The most important ones:
 - `waitingFor`: the player who must act. `decision` is null when that is not you. Both are null while the server passes for a player; the next update follows at once.
 - `blackjack`: the latest flip of Chaos Orb or Falling Star of this turn, or null. Cards can be hidden from the other player while they are drawn. See "Chaos Orb and Falling Star".
 - `automation`: your settings for automatic passing. The opponent never sees them.
-- Cards have a stable `id` for the whole game. Use it as the key of the card element.
+- Cards have a stable `id` for the whole game. Use it as the key of the card element. A card that is exiled face down has another `id`, which
+  only stands for its place in the pile, and `cardId` is null when it goes there.
 - Cards in the opponent's hand and in libraries are never sent, only their number. The exceptions are `decision.cards`, when a card lets you search or look at them, and `revealed` and `topCard` of a player, which a card says that both players may see.
+- `summoningSick` is also true for a land that came this turn and can become a creature, such as Mishra's Factory. It can be tapped for mana, but it could not attack.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
 - `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.
+- `match`: the match this game belongs to, see "Best of three". Null for a single game.
 - `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
 - A face-down creature (Illusionary Mask) looks like a 2/2 without a name. Only its controller gets its real name, in `rulesText`.
 
@@ -111,6 +229,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `MAY` | "You may": the one option means yes, none means no | `{"action": "CHOOSE", "cards": [...]}` |
 | `CHOOSE_OPTION` | choose one of `options`; `labels` says what each means, such as a color, a number or a card name. There can be hundreds of card names | `{"action": "CHOOSE", "cards": [...]}` |
 | `ORDER_CARDS` | all of `options`, with the card that ends up on top first | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORDER_TRIGGERS` | your abilities that triggered at the same time: all of `options`, with the one that is to happen first in front. `labels` has the card and what the ability says. Only asked if they are different. With `"always": true` the server uses the same order without asking when the same abilities trigger together again in this game; it forgets that if it is restarted | `{"action": "CHOOSE", "cards": [...], "always": false}` |
 | `LOOK_AT_CARDS` | show `options`; there is nothing to choose | `{"action": "CHOOSE"}` |
 | `NEW_TARGETS` | new targets for a copy of a spell, in the order of the old ones, or none to keep them | `{"action": "CHOOSE", "cards": [...]}` |
 | `KEEP_TAPPED`, `UNTAP_ONLY_ONE` | in the untap step: what stays tapped, or the only one that untaps | `{"action": "CHOOSE", "cards": [...]}` |
@@ -119,10 +238,12 @@ The exact fields are in `GameView.java`. The most important ones:
 | `COPY_ARTIFACT` | choose the permanent to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
 | `SACRIFICE_LANDS`, `DISCARD_CARDS`, `SACRIFICE_CREATURES` | choose what to lose to Balance; `DISCARD_CARDS` is also used by Recall | `{"action": "CHOOSE", "cards": [...]}` |
 | `RETURN_TO_HAND` | choose cards in your graveyard | `{"action": "CHOOSE", "cards": [...]}` |
-| `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_HIT` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORB_AIM`, `ORB_GENTLEMAN`, `ORB_DRAW` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
+- For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first or you have a stop at the beginning of combat. After `PASS_TURN` you do not attack.
+- For `PRIORITY`, `triggersNext` has the opponent's cards that will trigger at the beginning of the next step, if that is a draw step or an end step and nothing changes before it. Show their names as a small hint.
 - `prompt` is the rules text of the card that asks, or null. Show it: the kind alone does not say what the choice is for.
 - An option is a card, a player, an object on the stack, or something with a text in `labels`. `cards` shows the options that are not visible anywhere else.
 - `required` has the creatures that must attack or must block if they can. A declaration without them is refused.
@@ -139,11 +260,16 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 | `CAST` | `{"action": "CAST", "cardId": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 | `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "ability": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 
+- `{"action": "ADD_ALL_MANA"}` taps everything in `allMana` for mana. That is all you can tap without anything else happening: nothing that is sacrificed, deals damage or triggers. A permanent with several colors makes the one your hand asks most for.
+- `{"action": "UNDO_MANA"}` untaps everything in `undoMana` and takes its mana back. With a `cardId` it untaps only that permanent. This is possible until you do anything else than making mana, and not after the server has restarted.
+
 - Send a `targetId` from `targets` if that list is not empty. A target can be a player, a permanent, an object on the stack or a card in a graveyard. Send `x` from 0 to `maximumX` if it is not null.
 - `CAST` and `USE_ABILITY` are offered when the mana pool and what can be tapped are enough. `taps` has the permanents that would be tapped for the lowest cost, and is empty if the pool is enough. Another X or more targets can need more.
+- `changedCost`, for example `"{1}"`, is what a `CAST` or `USE_ABILITY` costs now when other cards have changed the printed cost, such as Power Artifact or Gloom. Otherwise, and for a cost with X, it is null.
 - For `CAST`, `mana`, for example `"RRC"`, says exactly what to spend from the pool. Nothing is then tapped automatically.
 - A permanent can have several abilities, one action for each. Send back `ability` as it is; `text` is the rules text to show.
 - Choose from `minimumTargets` to `maximumTargets` of the targets. Send the first as `targetId` and the others as `moreTargets`. For Fireball, each target after the first makes the highest `x` one lower.
+- When `divided` is not 0, the player divides that much damage as they choose (Pyrotechnics). Name a target once for each damage it gets, `divided` names in all. With fewer names, the server spreads the damage evenly.
 - `CAST` also has `ability` and `text` for a "choose one" spell, with one action for each choice.
 - In a division, `power` must be dealt in full. `attackerId` is the creature that deals the damage, which can also be a blocker. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
 
@@ -164,6 +290,16 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - The clock stands still while both players are gone. The one who returns first must give the other the full 3 minutes.
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
+- `POST /api/account/avatar` with `{"avatar": "dawnfist"}` does the same as `SET_PROFILE`, for the login page. It answers 204, or 400.
+- `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with a code from the owner of the server, and
+  ends all logins. It answers 204, 400 `INVALID_PASSWORD`, 403 `INVALID_CODE` or 429.
+- `POST /api/problem` with `{"text": "...", "client": "..."}` reports a problem. The server adds the latest game of the player, and never sends it
+  back. `text` has at most 2000 characters, and `client` says which browser and version. It answers 204, or 400 `REFUSED` with a `message` to show.
+- A connection that sends too many messages gets the error `TOO_MANY_MESSAGES`, and is closed with code 1013 if it goes on. More than 10 connections of
+  one player are closed at once with the same code. Wait before connecting again.
+- `POST /api/account/delete` with `{"password": "..."}` deletes the account of the player who is logged in, with profile and decks, and ends all
+  of their logins and connections (close code 1008). It answers 204, or 403 `WRONG_PASSWORD`, 409 `BUSY` during a game, match or draft, and 429 after
+  too many attempts. The body of 403 and 409 has `code` and a `message` for the player. A 403 without `code` means that the CSRF token is missing.
 
 ## Automatic tapping
 
@@ -185,6 +321,7 @@ If there is only one sensible way, the action happens at once. If there is a dou
 | Reason | Meaning |
 |---|---|
 | `COLORS` | another way leaves more of a color that a card in your hand or an ability of yours needs |
+| `MANA_BURN` | some mana is left over, and it costs life by the rules of this game if it is not spent |
 | `OTHER_USE` | another way leaves a creature, or a permanent with another ability, untapped |
 | `CONSEQUENCE` | tapping it has a price, such as the damage from City of Brass, or it does not untap |
 | `SACRIFICE` | something is sacrificed |
@@ -195,17 +332,20 @@ Illusionary Mask, are never paid for or used automatically.
 ## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `gentleman`, `hands` and `totals` by player, and
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` (what is hit if the flip succeeds), `lowestHit` (the total that is needed alone), `gentleman`, `hands` and `totals` by player, and
 `result` (`PLAYING`, `HIT` or `MISS`).
 
-1. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
+1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and one to six creatures for Falling Star, `maximum` in the decision. It is chosen
+   when the card resolves and is not a target, so nobody can respond to it. Without anything to hit there is no blackjack.
+2. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
    recommend; none means "play alone". If they choose the option, the opponent gets the same question and must also agree.
-2. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
+3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.
-3. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
-4. `ORB_HIT` asks the flipper what is hit. Chaos Orb destroys that permanent, and is itself destroyed anyway. Falling Star
-   deals 3 damage to that creature and taps it if it was dealt damage.
+4. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
+   Each creature after the first makes Falling Star harder: 17 to 21 for two, 18 for three, 19 for four, 20 for five and exactly 21 for six.
+   From two creatures, the flipper needs that total in gentleman blackjack too, and must also beat the opponent.
+5. After a hit, Chaos Orb destroys the permanent, and is itself destroyed anyway. Falling Star deals 3 damage to each of the creatures, and taps those that were dealt damage.
 
 ## Shahrazad
 
@@ -218,9 +358,20 @@ draw it again from the view instead of animating the difference. These updates h
 
 ## Automatic passing
 
-The server passes for you when you have nothing to do, in the style of MTG Arena:
+The server passes for you when you have nothing to do:
 
-- With an empty stack you are asked in your main phases, after blockers are declared, when the opponent attacks, and in the opponent's end step. You are asked only if you could play something, counting lands you have not tapped yet.
+- With an empty stack `stopMode` says where you are asked, but only if you could play something, counting lands you have not tapped yet:
+
+  | `stopMode` | Your own turn | The opponent's turn |
+  |---|---|---|
+  | `EVERY_PHASE` | upkeep, draw, both main phases, after attackers, after blockers, end step | the same, and the beginning of combat |
+  | `ARENA_STYLE` (used from the start) | both main phases, after attackers, after blockers | beginning of combat, after attackers, after blockers, end step |
+
+  `ARENA_STYLE` also asks you in the step before a draw step or an end step in which one of the opponent's cards will trigger, such as Howling Mine.
+
+- Only making mana does not count as playing something. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
+- You are always asked when you come to your own first main phase, also when you have nothing to play, unless you have passed the turn. After you have done something there, you are asked again only if you can do more. Otherwise the game goes on to the attack.
+- With `EVERY_PHASE` you are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
 - Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.
@@ -231,13 +382,13 @@ A player can change this:
 |---|---|
 | Pass the rest of the turn, but ask me if I can respond to the opponent | `DECIDE` with `{"action": "PASS_TURN"}` |
 | Pass the rest of the turn whatever happens | `DECIDE` with `{"action": "PASS_TURN_NO_RESPONSES"}` |
-| Stops, holding priority, full control | `SET_AUTOMATION` |
+| Stop mode, stops, holding priority, full control | `SET_AUTOMATION` |
 
 ```json
-{"stops": {"ownTurnStops": ["UPKEEP"], "opponentTurnStops": ["BEGIN_COMBAT"], "holdPriorityAfterAction": false}, "fullControl": false}
+{"stops": {"ownTurnStops": ["UPKEEP"], "opponentTurnStops": ["BEGIN_COMBAT"], "holdPriorityAfterAction": false}, "fullControl": false, "stopMode": "ARENA_STYLE"}
 ```
 
-- Send all the fields. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
+- Send all the fields; without `stopMode` it becomes `ARENA_STYLE`. The settings replace the earlier ones and last for this game, so send them again when a new game starts.
 - A stop asks you in that step even if you have nothing to play. `holdPriorityAfterAction` asks you before your own spell resolves. `fullControl` asks you every time you have priority.
 - Passing the turn ends when you choose to do something else, or with the turn. You still choose blockers. If it is your own turn, you do not attack.
 - Suggested keys, as in Arena: Space for `PASS`, Enter for `PASS_TURN`, Shift+Enter for `PASS_TURN_NO_RESPONSES`, Ctrl for full control.
@@ -250,6 +401,7 @@ A player can change this:
 |---|---|
 | `CARD_MOVED` | `playerId` (owner), `cardId`, `from`, `to` |
 | `DAMAGE_DEALT` | `cardId` (source), `targetId` (creature or player), `amount` |
+| `MANA_BURNED` | `playerId`, `amount`: the life the player lost for unspent mana. It is followed by `LIFE_CHANGED` |
 | `LIFE_CHANGED` | `playerId`, `amount` (negative for a loss) |
 | `TAPPED`, `UNTAPPED` | `cardId` |
 | `SPELL_CAST`, `ABILITY_ACTIVATED`, `BLOCKER_DECLARED` | `cardId`, `targetId` |

@@ -119,7 +119,7 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         /** Recall is resolving; the number is how many cards to discard, and then to return. */
         RECALL_DISCARD, RECALL_RETURN,
         /** Chaos Orb or Falling Star is resolving: the players agree on how to play, draw cards, and choose what is hit. */
-        ORB_GENTLEMAN, ORB_DRAW, ORB_HIT,
+        ORB_GENTLEMAN, ORB_DRAW, ORB_AIM,
         /** The upkeep has begun, and the active player chooses the target of a triggered ability. */
         CHOOSE_UPKEEP_TARGET,
         /** The object on top of the stack is resolving; the number is which of its steps asks for a choice. */
@@ -131,7 +131,9 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         /** The untap step: the active player chooses what stays tapped. The number is which rule asks. */
         UNTAP,
         /** Shahrazad is resolving, and goes on when the subgame is over. */
-        SUBGAME
+        SUBGAME,
+        /** The player chooses the order of their waiting triggered abilities. The number is as for {@code TRIGGER_TARGET}. */
+        ORDER_TRIGGERS
     }
 
     /** @param number what it means depends on the reason */

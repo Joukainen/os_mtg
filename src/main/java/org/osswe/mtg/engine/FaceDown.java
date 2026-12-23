@@ -29,6 +29,35 @@ final class FaceDown {
         }).toList();
     }
 
+    /**
+     * The mana to spend on X. The player may choose it, but there is only something to choose when more is left in the pool. Then
+     * it is what can pay for the most creature cards in their hand, and otherwise the suggested payment.
+     */
+    static ManaPool payment(GameState state, PlayerId player, ManaPool pool, ManaPool suggested) {
+        List<ManaCost> costs = state.players().get(player).hand().stream().map(id -> Effects.definition(state, id)).filter(card -> SpellEngine.hasType(card, "Creature"))
+                .map(CardDefinition::manaCost).toList();
+        ManaPool best = suggested;
+        long most = costs.stream().filter(cost -> suggested.suggestPayment(cost, 0).isPresent()).count();
+        for (ManaPool other : payments(pool, suggested.total())) {
+            long paid = costs.stream().filter(cost -> other.suggestPayment(cost, 0).isPresent()).count();
+            if (paid <= most) continue;
+            most = paid;
+            best = other;
+        }
+        return best;
+    }
+
+    private static List<ManaPool> payments(ManaPool pool, int total) {
+        List<ManaPool> ways = new ArrayList<>();
+        for (int w = 0; w <= Math.min(pool.white(), total); w++) for (int u = 0; u <= Math.min(pool.blue(), total - w); u++)
+            for (int b = 0; b <= Math.min(pool.black(), total - w - u); b++) for (int r = 0; r <= Math.min(pool.red(), total - w - u - b); r++)
+                for (int g = 0; g <= Math.min(pool.green(), total - w - u - b - r); g++) {
+                    int colorless = total - w - u - b - r - g;
+                    if (colorless <= pool.colorless()) ways.add(new ManaPool(w, u, b, r, g, colorless));
+                }
+        return ways;
+    }
+
     /** The ability on the stack knows which mana was spent. */
     static StackObject.Memory spent(StackObject.Memory memory, ManaPool payment) {
         return memory.with("paid_W", payment.white()).with("paid_U", payment.blue()).with("paid_B", payment.black())

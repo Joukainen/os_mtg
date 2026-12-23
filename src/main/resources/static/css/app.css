@@ -129,7 +129,6 @@ body { min-height: 100%; }
 .game-view .player-zone .card-row{height:auto;min-height:130px;flex:1 1 auto;align-items:center;overflow-x:auto;overflow-y:visible;padding:12px 8px 16px;gap:12px}
 .game-view .middle-rail{margin:0;padding:10px 0}
 .game-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#full-control-button[aria-pressed="true"]{border-color:#b99b5d;color:#f2d99a;background:#554326}
 @media(max-width:900px){.game-view .table{min-height:560px;grid-template-rows:minmax(205px,1fr) auto minmax(205px,1fr);padding:10px;gap:8px}.game-view .player-zone{min-height:205px}.game-view .player-zone .card-row{min-height:145px;justify-content:flex-start}}
 @media(max-width:520px){.game-view .table{min-height:590px;grid-template-rows:minmax(215px,1fr) auto minmax(215px,1fr)}.game-view .player-zone{min-height:215px}.game-controls{gap:5px}.game-controls .decision-button{padding:7px 8px;font-size:10px}}
 
@@ -177,3 +176,60 @@ body { min-height: 100%; }
 .whats-new h2 small { color: var(--muted); font-size: 11px; }
 .whats-new ul { margin: 10px 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 .players-online[hidden], .match-panel[hidden], .lobby-actions[hidden], .challenges[hidden], .whats-new[hidden] { display: none; }
+
+/* The lobby is as high as it needs to be, so that nothing is cut off below a long deck list. The list scrolls by itself when it is very long. */
+.app-shell:has(#lobby:not([hidden])) { height: auto; min-height: 100dvh; overflow: visible; }
+.deck-editor textarea { max-height: calc(45dvh / var(--zoom)); overflow-y: auto; }
+/* A long deck name must not make the page wider than a phone. */
+.deck-editor { grid-template-columns: minmax(0, 1fr); }
+body { background-attachment: fixed; }
+
+/* Large screens: everything grows with the window, as with the zoom of the browser. The table only grows when all of it still fits.
+   Viewport units grow too, so they are divided by the same number. */
+:root { --zoom: 1; }
+@media (min-width: 1200px) { :root { --zoom: 1.2; } }
+@media (min-width: 1700px) { :root { --zoom: 1.45; } }
+@media (min-width: 2300px) { :root { --zoom: 1.75; } }
+@media (min-width: 3200px) { :root { --zoom: 2.3; } }
+:root:has(#game:not([hidden])) { --zoom: 1; }
+@media (min-width: 1300px) and (min-height: 1230px) { :root:has(#game:not([hidden])) { --zoom: 1.1; } }
+@media (min-width: 1500px) and (min-height: 1340px) { :root:has(#game:not([hidden])) { --zoom: 1.2; } }
+@media (min-width: 1700px) and (min-height: 1500px) { :root:has(#game:not([hidden])) { --zoom: 1.35; } }
+@media (min-width: 2300px) and (min-height: 1800px) { :root:has(#game:not([hidden])) { --zoom: 1.6; } }
+@media (min-width: 1200px) {
+  .app-shell, .inspector { zoom: var(--zoom); }
+  .app-shell { height: calc(100dvh / var(--zoom)); }
+  .app-shell:has(#lobby:not([hidden])), .app-shell:has(#game:not([hidden])) { height: auto; min-height: calc(100dvh / var(--zoom)); }
+  .decision-dock { max-height: calc(45dvh / var(--zoom)); }
+  /* Room for the table: the connection is only shown when something is wrong, and the hand has one short heading. */
+  .app-shell:has(#game:not([hidden])) .connection-banner[data-state="online"], .hand-dock .dock-heading .eyebrow { display: none; }
+  .hand-dock { padding-top: 0; }
+  .hand-dock .dock-heading { align-items: center; }
+}
+
+/* A pile that can be opened, and the card that an action belongs to. */
+.pile-button { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dotted var(--gold); padding: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.pile-cards { display: grid; gap: 6px; margin-top: 10px; }
+.pile-cards .decision-button { text-align: left; }
+button.stack-item { display: block; width: 100%; background: none; color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
+.game-card.acting { box-shadow: 0 0 0 3px #e5c16e, 0 0 14px #e5c16e; }
+.question { zoom: var(--zoom); max-width: 380px; padding: 20px; border: 1px solid #9d8654; border-radius: 10px; background: #18231d; color: var(--text); box-shadow: var(--shadow); }
+.question::backdrop { background: #000a; }
+.question p { margin: 0 0 16px; line-height: 1.5; }
+.question div { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* A land that has become a creature is moved 1 cm toward the opponent. */
+.game-card { transition: translate 250ms ease; }
+#own-board .game-card.raised { translate: 0 -1cm; }
+#opponent-board .game-card.raised { translate: 0 1cm; }
+.game-view .player-zone #own-board.has-raised { padding-top: calc(12px + 1cm); }
+.game-view .player-zone #opponent-board.has-raised { padding-bottom: calc(16px + 1cm); }
+@media (prefers-reduced-motion: reduce) { .game-card { transition: none; } }
+
+/* The card inspector stays in place on the screen, so a long text or pile scrolls inside it. */
+.inspector { max-height: calc(100dvh / var(--zoom) - 100px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* Channel: a slider from 1 life up to all of it, upright as the owner asked. */
+.life-for-mana { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.life-for-mana label { font-size: 11px; color: var(--muted); min-width: 92px; }
+.life-for-mana input[type=range] { writing-mode: vertical-lr; direction: rtl; height: 120px; width: 22px; accent-color: var(--gold); }

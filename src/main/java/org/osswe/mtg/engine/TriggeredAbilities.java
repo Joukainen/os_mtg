@@ -59,7 +59,7 @@ final class TriggeredAbilities {
     /**
      * {@code upkeep:<whose>:<damage or gain>:<amount>}: something happens to the player whose upkeep it is. The amount is
      * a number, {@code above<number>} or {@code below<number>} for the difference from the cards in their hand, or
-     * {@code count=<filter>} for the permanents they control.
+     * {@code count=<filter>} for the permanents they control. {@code opponent} is the one who was chosen as the permanent entered.
      */
     private static final String UPKEEP = "upkeep:";
     /** "When you control no" permanent that matches the filter after the colon, "sacrifice this." */
@@ -68,6 +68,11 @@ final class TriggeredAbilities {
     private static final String SACRIFICE_WITH = "sacrifice_with:";
     /** With a number after it: "Whenever this becomes blocked, it gets +N/+N for each creature blocking it beyond the first." */
     private static final String RAMPAGE = "rampage_";
+    /**
+     * "As this enters, choose an opponent." That stays the same player when somebody else gains control of the permanent. No card puts
+     * such a permanent onto the battlefield under another player's control, so with two players it is always the opponent of its owner.
+     */
+    private static final String CHOSEN_OPPONENT = "chosen_opponent";
     private static final String DELAYED_MANA = "delayed_mana:";
     static final String WHEN = "when:";
     private static final String FROM_GRAVEYARD = "from_graveyard:", FROM_EXILE = "from_exile:";
@@ -113,7 +118,7 @@ final class TriggeredAbilities {
             String[] parts = argument.split(":", 3);
             String amount = parts[2].startsWith("above") ? "hand-" + parts[2].substring(5) : parts[2].startsWith("below") ? parts[2].substring(5) + "-hand"
                     : parts[2].startsWith("count=") ? "theirs=" + parts[2].substring(6) + " you_control" : parts[2];
-            return "when:upkeep " + parts[0] + "::" + (parts[1].equals("damage") ? "damage:" : "gain_life:") + amount + ":@active";
+            return "when:upkeep " + (parts[0].equals("opponent") ? CHOSEN_OPPONENT : parts[0]) + "::" + (parts[1].equals("damage") ? "damage:" : "gain_life:") + amount + ":@active";
         }
         if (key.startsWith(SACRIFICE_WITHOUT)) return "when:state:none=" + argument + " you_control:sacrifice::@this";
         if (key.startsWith(SACRIFICE_WITH)) return "when:state:any=" + argument + " you_control:sacrifice::@this";
@@ -124,7 +129,7 @@ final class TriggeredAbilities {
         return switch (key) {
             case DAMAGE_WHEN_OPPONENT_DRAWS -> "when:draws opponent::damage:1:@that_player";
             case DAMAGE_WHEN_TAPPED -> "when:tapped this::damage:1:@you";
-            case UPKEEP_DAMAGE_ABOVE_FOUR_CARDS -> "when:upkeep opponent::damage:hand-4:@active";
+            case UPKEEP_DAMAGE_ABOVE_FOUR_CARDS -> "when:upkeep " + CHOSEN_OPPONENT + "::damage:hand-4:@active";
             case ENTERS_TAP_ENCHANTED -> "when:enters this::tap::@enchanted";
             default -> null;
         };
@@ -182,6 +187,17 @@ final class TriggeredAbilities {
             edit.delayed.removeAll(observer.begun);
             edit.lasting.removeIf(effect -> !TemporaryEffects.lasts(state, effect));
         }));
+    }
+
+    /** What would trigger if the step of this state began now. */
+    static List<StackObject> atBeginningOfStep(GameState state, DerivedGameState derived) {
+        Map<UUID, LastSeen> now = new HashMap<>();
+        for (PlayerState player : state.players().values()) {
+            for (UUID each : player.battlefield()) now.put(each, new LastSeen(state.cardInstances().get(each), derived.characteristics(each)));
+        }
+        Observer observer = new Observer(state, derived, now, now);
+        observer.begins(state.step());
+        return observer.triggers;
     }
 
     /** Whether an ability would trigger if this permanent was tapped for mana now. */
@@ -413,11 +429,12 @@ final class TriggeredAbilities {
         private boolean concerns(When when, LastSeen source, UUID about, UUID second, PlayerId player) {
             PlayerId controller = source.characteristics().controllerId();
             String filter = when.other().isEmpty() ? when.about() : when.other();
-            if (Set.of("you", "opponent", "each", "player").contains(filter)) {
+            if (Set.of("you", "opponent", CHOSEN_OPPONENT, "each", "player").contains(filter)) {
                 if (about != null && !state.players().containsKey(new PlayerId(about)) && !when.event().equals("plays_land")) return false;
                 if (!switch (filter) {
                     case "you" -> controller.equals(player);
                     case "opponent" -> !controller.equals(player);
+                    case CHOSEN_OPPONENT -> !source.card().ownerId().equals(player);
                     default -> true;
                 }) return false;
             } else if (filter.equals("enchanted")) {
@@ -535,6 +552,20 @@ final class TriggeredAbilities {
                 yield Zones.withPlayer(state, player.withManaPool(player.manaPool().plus(ManaPool.of("C".repeat(amount)))));
             }
         };
+    }
+
+    /** The name of the card and what the triggered ability says, for a player who chooses between triggers. */
+    static String text(GameState state, StackObject trigger) {
+        UUID source = Amounts.source(trigger);
+        if (source == null || !state.cardInstances().containsKey(source)) return "A triggered ability";
+        CardDefinition card = definition(state, state.cardInstances().get(source));
+        List<String> lines = card.oracleText().lines().filter(line -> line.startsWith("At ") || line.startsWith("When")).toList();
+        // The key does not say which line it is, but it uses the same words. If that decides nothing, all of them are shown.
+        Set<String> words = Arrays.stream(trigger.abilityKey().toLowerCase(Locale.ROOT).split("[^a-z]+")).filter(word -> word.length() > 3).collect(java.util.stream.Collectors.toSet());
+        java.util.function.ToLongFunction<String> shared = line -> Arrays.stream(line.toLowerCase(Locale.ROOT).split("[^a-z]+")).distinct().filter(words::contains).count();
+        long most = lines.stream().mapToLong(shared).max().orElse(0);
+        List<String> best = lines.stream().filter(line -> shared.applyAsLong(line) == most).toList();
+        return lines.isEmpty() ? card.name() : card.name() + ": " + String.join(" ", best);
     }
 
     static StackObject trigger(CardInstance source, String key, List<TargetReference> targets) {

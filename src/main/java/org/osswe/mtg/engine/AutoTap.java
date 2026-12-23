@@ -33,11 +33,13 @@ public final class AutoTap {
     public enum Doubt {
         /** Another way leaves more of a color that the player may need this turn. */
         COLORS,
-        /** Another way leaves a creature, or a permanent with another ability, untapped. */
+        /** Another way leaves a creature, or a permanent with another ability, untapped, or a land that has become a creature is tapped. */
         OTHER_USE,
         /** Something happens because a permanent is tapped, such as damage, or it does not untap. */
         CONSEQUENCE,
-        SACRIFICE
+        SACRIFICE,
+        /** Some mana is left over, and by the rules of this game it costs life if it is not spent. */
+        MANA_BURN
     }
 
     /**
@@ -52,8 +54,11 @@ public final class AutoTap {
     /** The game after the permanents have been tapped. */
     record Paid(GameState state, DerivedGameState derived, List<EngineEvent> events) {}
 
-    /** One mana ability, and what it really makes. {@code special} is a permanent the player may want for something else. */
-    private record Option(UUID permanent, ManaAbility ability, ManaPool mana, Set<Character> colors, boolean special, boolean consequence) {
+    /** One mana ability, and what it really makes. {@code otherUse} is higher the more likely the player wants the permanent for something else. */
+    private record Option(UUID permanent, ManaAbility ability, ManaPool mana, Set<Character> colors, int otherUse, boolean consequence) {
+        boolean special() { return otherUse > 0; }
+
+
         /** What must be avoided before anything else is considered. */
         long base() { return (ability.sacrifice() ? 100_000_000L : 0) + (consequence ? 1_000_000L : 0) + 1_000L * mana.total(); }
     }
@@ -64,6 +69,7 @@ public final class AutoTap {
     private record Solution(ManaCost cost, long price, List<Option> options) {}
 
     private static final String COLORS = "WUBRG";
+    private static final int ANIMATED = 20;
 
     private final SpellEngine spells;
     private final Function<GameState, DerivedGameState> project;
@@ -83,11 +89,16 @@ public final class AutoTap {
             List<ManaAbility> abilities = spells.manaAbilities(state, derived, id).stream().filter(ability -> spells.canMakeMana(state, derived, player, id, ability)).toList();
             if (abilities.isEmpty()) continue;
             DerivedCharacteristics c = derived.characteristics(id);
-            boolean special = c.isCreature() || !ActivatedAbility.all(c.abilities()).isEmpty();
+            List<ActivatedAbility> others = ActivatedAbility.all(c.abilities());
+            // The player has paid to make it a creature, and it could not attack or block if it were tapped.
+            boolean makesCreature = others.stream().anyMatch(ActivatedAbility::makesCreature);
+            // One that came this turn could not attack, so it is tapped before the others.
+            boolean isNew = makesCreature && player.equals(state.activePlayerId()) && !state.presentSinceControllersTurnBegan(state.cardInstances().get(id));
+            int otherUse = makesCreature && c.isCreature() ? ANIMATED : isNew ? 3 : c.isCreature() || !others.isEmpty() ? 4 : 0;
             boolean consequence = c.abilities().contains(ArtifactRulesEngine.STAYS_TAPPED) || TriggeredAbilities.triggersWhenTappedForMana(state, derived, id);
             Set<Character> colors = new HashSet<>();
             abilities.forEach(ability -> letters(spells.producedMana(state, derived, id, ability)).forEach((letter, count) -> colors.add(letter)));
-            sources.add(abilities.stream().map(ability -> new Option(id, ability, spells.producedMana(state, derived, id, ability), colors, special,
+            sources.add(abilities.stream().map(ability -> new Option(id, ability, spells.producedMana(state, derived, id, ability), colors, otherUse,
                     consequence || ability.damage() > 0)).toList());
         }
     }
@@ -99,10 +110,29 @@ public final class AutoTap {
     int most() { return sources.stream().mapToInt(options -> options.stream().mapToInt(option -> option.mana().total()).max().orElse(0)).sum(); }
 
     /**
+     * Everything that can be tapped for mana without anything else happening, so that it can be undone. A permanent with several colors
+     * makes the one that the hand and the player's own permanents ask most for, after what the others make.
+     */
+    List<Tap> everything() {
+        Map<Character, Integer> missing = demand(null);
+        List<Tap> taps = new ArrayList<>();
+        sources.stream().map(options -> options.stream().filter(option -> !option.ability().sacrifice() && option.ability().damage() == 0).toList())
+                .filter(options -> !options.isEmpty() && !TriggeredAbilities.triggersWhenTappedForMana(state, derived, options.getFirst().permanent()))
+                .sorted(Comparator.comparing(options -> options.getFirst().colors().size())).forEach(options -> {
+                    Option chosen = options.stream().max(Comparator.comparingInt(option -> letters(option.mana()).entrySet().stream()
+                            .mapToInt(made -> Math.min(made.getValue(), missing.getOrDefault(made.getKey(), 0))).sum())).orElseThrow();
+                    letters(chosen.mana()).forEach((color, count) -> missing.merge(color, -count, Integer::sum));
+                    taps.add(new Tap(chosen.permanent(), chosen.ability().mana()));
+                });
+        return taps;
+    }
+
+    /**
      * What to tap for a spell or an ability, or empty if the cost cannot be paid.
      *
      * @param card  the spell, or null for an ability; some mana can only be spent on certain spells
-     * @param never a permanent that cannot be used, because its own ability taps it; may be null
+     * @param never the permanent whose ability is paid for, or null for a spell. Often it is needed untapped, such as Mishra's Factory, which
+     *              could not attack or block. The player can still tap it first.
      * @param avoid permanents that are targets
      */
     Optional<List<Tap>> taps(List<ManaCost> ways, UUID card, UUID never, Collection<UUID> avoid) {
@@ -117,12 +147,15 @@ public final class AutoTap {
         List<Option> used = best.get().options();
         if (used.stream().anyMatch(option -> option.ability().sacrifice())) doubts.add(Doubt.SACRIFICE);
         if (used.stream().anyMatch(Option::consequence)) doubts.add(Doubt.CONSEQUENCE);
-        if (isMoreThanNeeded(best.get(), ways, card, usable, option -> option.special() || avoid.contains(option.permanent()))) doubts.add(Doubt.OTHER_USE);
+        if (used.stream().anyMatch(option -> option.otherUse() == ANIMATED)
+                || isMoreThanNeeded(best.get(), ways, card, usable, option -> option.special() || avoid.contains(option.permanent()))) doubts.add(Doubt.OTHER_USE);
         demand(card).forEach((color, wanted) -> {
             long left = usable.stream().filter(options -> options.getFirst().colors().contains(color)
                     && used.stream().noneMatch(option -> option.permanent().equals(options.getFirst().permanent()))).count();
             if (left < wanted && isMoreThanNeeded(best.get(), ways, card, usable, option -> option.colors().contains(color))) doubts.add(Doubt.COLORS);
         });
+        if (ManaBurn.applies(state) && SpellEngine.available(state, player, card, derived).total() + used.stream().mapToInt(option -> option.mana().total()).sum()
+                > best.get().cost().manaValue()) doubts.add(Doubt.MANA_BURN);
         return Optional.of(new Plan(taps(best.get()), doubts, usable.stream().map(options -> new Source(options.getFirst().permanent(),
                 options.stream().map(option -> option.ability().mana()).distinct().toList())).toList(), text(best.get().cost())));
     }
@@ -163,7 +196,7 @@ public final class AutoTap {
         Map<Character, Integer> demand = demand(card);
         return solve(ways, card, usable(card, never), option -> {
             int colors = option.colors().stream().filter(color -> COLORS.indexOf(color) >= 0).mapToInt(color -> 1 + Math.min(3, demand.getOrDefault(color, 0))).sum();
-            return option.base() + colors + (option.special() ? 4 : 0) + (avoid.contains(option.permanent()) ? 30 : 0);
+            return option.base() + colors + option.otherUse() + (avoid.contains(option.permanent()) ? 30 : 0);
         });
     }
 
@@ -264,7 +297,7 @@ public final class AutoTap {
         return letters;
     }
 
-    private static String text(ManaCost cost) {
+    static String text(ManaCost cost) {
         StringBuilder text = new StringBuilder(cost.generic() > 0 ? "{" + cost.generic() + "}" : "");
         letters(new ManaPool(cost.white(), cost.blue(), cost.black(), cost.red(), cost.green(), cost.colorless()))
                 .entrySet().stream().sorted(Comparator.comparing(entry -> "CWUBRG".indexOf(entry.getKey())))

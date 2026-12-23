@@ -76,7 +76,7 @@
       <section class="table" aria-label="Live battlefield">
         <section class="player-zone opponent-zone">
           <div class="player-bar"><div><span class="eyebrow">OPPONENT</span><h2 id="opponent-name">Opponent</h2></div>
-            <div class="player-stats"><span class="life"><b id="opponent-life">20</b><small>LIFE</small></span><span><b id="opponent-hand-count">7</b><small>HAND</small></span><span><b id="opponent-library-count">53</b><small>LIBRARY</small></span><span><b id="opponent-graveyard-count">0</b><small>GRAVEYARD</small></span></div>
+            <div class="player-stats"><span class="life"><b id="opponent-life">20</b><small>LIFE</small></span><span><b id="opponent-hand-count">7</b><small>HAND</small></span><span><b id="opponent-library-count">53</b><small>LIBRARY</small></span><button type="button" class="pile-button" id="opponent-graveyard" title="See the cards"><b id="opponent-graveyard-count">0</b><small>GRAVEYARD</small></button></div>
           </div>
           <div class="zone-label">BATTLEFIELD <span>OPPONENT CONTROL</span></div><div class="card-row" id="opponent-board"></div>
         </section>
@@ -89,13 +89,13 @@
         <section class="player-zone own-zone">
           <div class="zone-label">BATTLEFIELD <span>YOUR CONTROL</span></div><div class="card-row" id="own-board"></div>
           <div class="player-bar"><div><span class="eyebrow">YOU</span><h2 id="own-name">You</h2></div>
-            <div class="player-stats"><span class="life"><b id="own-life">20</b><small>LIFE</small></span><span><b id="own-hand-count">7</b><small>HAND</small></span><span><b id="own-library-count">53</b><small>LIBRARY</small></span><span><b id="own-graveyard-count">0</b><small>GRAVEYARD</small></span></div>
+            <div class="player-stats"><span class="life"><b id="own-life">20</b><small>LIFE</small></span><span><b id="own-hand-count">7</b><small>HAND</small></span><span><b id="own-library-count">53</b><small>LIBRARY</small></span><button type="button" class="pile-button" id="own-graveyard" title="See the cards"><b id="own-graveyard-count">0</b><small>GRAVEYARD</small></button></div>
           </div>
           <div class="mana-row"><span class="eyebrow">MANA POOL</span><span class="mana white" id="mana-white">W 0</span><span class="mana blue" id="mana-blue">U 0</span><span class="mana black" id="mana-black">B 0</span><span class="mana red" id="mana-red">R 0</span><span class="mana green" id="mana-green">G 0</span><span class="mana colorless" id="mana-colorless">C 0</span></div>
         </section>
       </section>
       <section class="hand-dock"><div class="dock-heading"><div><span class="eyebrow">YOUR PRIVATE ZONE</span><h2>Hand</h2></div><span class="muted">Select a card to inspect</span></div><div class="hand-row" id="hand"></div></section>
-      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="full-control-button" aria-pressed="false">Full control: OFF</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
+      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="auto-pass-button" aria-pressed="true">Auto-pass: ON</button><button class="decision-button secondary" id="stop-mode-button">Stops: Arena style</button><button class="decision-button secondary" id="new-game-button">New game</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
       <footer class="bottom-bar"><div class="event-line" id="event-line">Waiting for game events</div><button class="end-button" id="end-button" disabled>Pass priority</button></footer>
     </section>
   </main>
