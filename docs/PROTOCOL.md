@@ -146,6 +146,9 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 | `CAST` | `{"action": "CAST", "cardId": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 | `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "ability": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 
+- `{"action": "ADD_ALL_MANA"}` taps everything in `allMana` for mana. That is all you can tap without anything else happening: nothing that is sacrificed, deals damage or triggers. A permanent with several colors makes the one your hand asks most for.
+- `{"action": "UNDO_MANA"}` untaps everything in `undoMana` and takes its mana back. With a `cardId` it untaps only that permanent. This is possible until you do anything else than making mana, and not after the server has restarted.
+
 - Send a `targetId` from `targets` if that list is not empty. A target can be a player, a permanent, an object on the stack or a card in a graveyard. Send `x` from 0 to `maximumX` if it is not null.
 - `CAST` and `USE_ABILITY` are offered when the mana pool and what can be tapped are enough. `taps` has the permanents that would be tapped for the lowest cost, and is empty if the pool is enough. Another X or more targets can need more.
 - For `CAST`, `mana`, for example `"RRC"`, says exactly what to spend from the pool. Nothing is then tapped automatically.
@@ -237,7 +240,8 @@ The server passes for you when you have nothing to do:
   `ARENA_STYLE` also asks you in the step before a draw step or an end step in which one of the opponent's cards will trigger, such as Howling Mine.
 
 - Only making mana does not count as playing something. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
-- You are always asked in your own first main phase, also when you have nothing to play, unless you have passed the turn. With `EVERY_PHASE` the same goes for your second main phase.
+- You are always asked when you come to your own first main phase, also when you have nothing to play, unless you have passed the turn. After you have done something there, you are asked again only if you can do more. Otherwise the game goes on to the attack.
+- With `EVERY_PHASE` you are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
 - Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.

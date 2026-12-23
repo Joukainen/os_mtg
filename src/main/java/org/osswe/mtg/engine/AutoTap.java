@@ -108,6 +108,24 @@ public final class AutoTap {
     int most() { return sources.stream().mapToInt(options -> options.stream().mapToInt(option -> option.mana().total()).max().orElse(0)).sum(); }
 
     /**
+     * Everything that can be tapped for mana without anything else happening, so that it can be undone. A permanent with several colors
+     * makes the one that the hand and the player's own permanents ask most for, after what the others make.
+     */
+    List<Tap> everything() {
+        Map<Character, Integer> missing = demand(null);
+        List<Tap> taps = new ArrayList<>();
+        sources.stream().map(options -> options.stream().filter(option -> !option.ability().sacrifice() && option.ability().damage() == 0).toList())
+                .filter(options -> !options.isEmpty() && !TriggeredAbilities.triggersWhenTappedForMana(state, derived, options.getFirst().permanent()))
+                .sorted(Comparator.comparing(options -> options.getFirst().colors().size())).forEach(options -> {
+                    Option chosen = options.stream().max(Comparator.comparingInt(option -> letters(option.mana()).entrySet().stream()
+                            .mapToInt(made -> Math.min(made.getValue(), missing.getOrDefault(made.getKey(), 0))).sum())).orElseThrow();
+                    letters(chosen.mana()).forEach((color, count) -> missing.merge(color, -count, Integer::sum));
+                    taps.add(new Tap(chosen.permanent(), chosen.ability().mana()));
+                });
+        return taps;
+    }
+
+    /**
      * What to tap for a spell or an ability, or empty if the cost cannot be paid.
      *
      * @param card  the spell, or null for an ability; some mana can only be spent on certain spells

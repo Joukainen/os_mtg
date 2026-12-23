@@ -343,9 +343,9 @@ class NetworkGameTest {
     }
 
     @Test
-    void withoutAnythingElseToPlayYouAreOnlyAskedInYourOwnMainPhases() {
+    void withoutAnythingElseToPlayYouAreAskedOnceInEachOfYourOwnMainPhases() {
         startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
-        int lands = 0, firstMainPhases = 0, secondMainPhases = 0;
+        int lands = 0, secondMainPhases = 0;
         while (view("anna").get("turn").asInt() < 20) {
             String player = decider();
             JsonNode decision = view(player).get("decision");
@@ -354,17 +354,37 @@ class NetworkGameTest {
                 accept(player, Map.of("action", "PASS"));
             } else if (decision.get("kind").asString().equals("PRIORITY")) {
                 assertTrue(asked(player, "PRECOMBAT_MAIN", true));
-                Optional<JsonNode> land = action(decision, "PLAY_LAND");
-                if (land.isPresent()) lands++; else firstMainPhases++;
-                accept(player, land.isPresent() ? Map.of("action", "PLAY_LAND", "cardId", land.get().get("cardId").asString()) : Map.of("action", "PASS"));
+                lands++;
+                accept(player, Map.of("action", "PLAY_LAND", "cardId", action(decision, "PLAY_LAND").orElseThrow().get("cardId").asString()));
             } else {
                 accept(player, decision.get("kind").asString().equals("KEEP_OR_MULLIGAN") ? Map.of("action", "KEEP")
                         : simpleAnswer(decision, new Random(1)));
             }
         }
         assertEquals(19, lands);
-        assertEquals(19, firstMainPhases);
         assertEquals(19, secondMainPhases);
+    }
+
+    @Test
+    void allManaCanBeTappedAndTakenBackUntilItIsUsed() {
+        startAutomatic(BOLTS, Map.of("Mountain", 60));
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && view("anna").get("decision").get("allMana").size() > 2 && hasBoltAndMana("anna"));
+        JsonNode before = view("anna").get("players").get(0);
+        int lands = view("anna").get("decision").get("allMana").size();
+        assertEquals(0, view("anna").get("decision").get("undoMana").size());
+        accept("anna", Map.of("action", "ADD_ALL_MANA"));
+        assertEquals(lands, view("anna").get("decision").get("undoMana").size());
+        assertTrue(view("bo").get("decision").isNull());
+        accept("anna", Map.of("action", "UNDO_MANA", "cardId", view("anna").get("decision").get("undoMana").get(0).asString()));
+        assertEquals(lands - 1, view("anna").get("decision").get("undoMana").size());
+        accept("anna", Map.of("action", "UNDO_MANA"));
+        assertEquals(before, view("anna").get("players").get(0));
+        assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
+        accept("anna", tapMountain("anna"));
+        accept("anna", castBolt("anna"));
+        if (!view("anna").get("decision").isNull()) assertEquals(0, view("anna").get("decision").get("undoMana").size());
+        JsonNode refused = send("anna", "DECIDE", Map.of("action", "UNDO_MANA"), view("anna").get("revision").asLong());
+        assertEquals("ERROR", refused.get("type").asString());
     }
 
     @Test
@@ -896,7 +916,8 @@ class NetworkGameTest {
         if (value.isObject()) {
             Map<String, Object> fields = new HashMap<>();
             boolean action = value.has("minimumTargets");
-            value.properties().forEach(field -> fields.put(field.getKey(), action && field.getKey().equals("taps") ? field.getValue().size()
+            // Mana cannot be taken back after a restart.
+            value.properties().stream().filter(field -> !field.getKey().equals("undoMana")).forEach(field -> fields.put(field.getKey(), action && field.getKey().equals("taps") ? field.getValue().size()
                     : Set.of("colors", "abilities").contains(field.getKey()) || action && field.getKey().equals("targets") ? new HashSet<>(texts(field.getValue())) : unordered(field.getValue())));
             return fields;
         }
@@ -911,6 +932,7 @@ class NetworkGameTest {
         for (String player : List.of("anna", "bo")) {
             JsonNode view = send(player, "SYNC", null, null).get("payload").get("view");
             assertEquals(unordered(view(player)), unordered(view));
+            assertTrue(view.get("decision").isNull() || view.get("decision").get("undoMana").isEmpty());
         }
     }
 
