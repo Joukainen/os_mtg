@@ -276,6 +276,14 @@ final class GameRoom {
         });
     }
 
+    /** Whether the game waits for a decision from this player. */
+    synchronized boolean waitsFor(String player) { return seats.get(player).equals(deciding()); }
+
+    synchronized boolean canClaimWin(String player) {
+        PlayerId slow = deciding();
+        return slow != null && !slow.equals(seats.get(player)) && clock.untilClaim() != null && clock.untilClaim().isZero();
+    }
+
     private String nameOf(PlayerId id) { return seats.entrySet().stream().filter(seat -> seat.getValue().equals(id)).findFirst().orElseThrow().getKey(); }
 
     /** Players only see what has been saved, so a restart never takes back something they have seen. A refused command changes nothing. */

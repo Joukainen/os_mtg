@@ -61,14 +61,15 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 
 ```json
 {"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist"}, "hidden": false,
- "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE"}],
+ "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
  "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
   that is lower than the last, but start again after connecting.
-- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`.
+- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`. With `"robot": true` the server plays. Robots are last, take
+  every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
 - `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
