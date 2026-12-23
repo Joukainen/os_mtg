@@ -173,6 +173,56 @@ class AccountTest {
         for (int i = 0; i < 12; i++) assertEquals(204, login("anna", PASSWORD, new MockHttpSession()));
     }
 
+    private MockHttpServletResponse delete(String password, MockHttpSession session) throws Exception {
+        return send(withToken(post("/api/account/delete")).session(session).contentType("application/json")
+                .content(JsonMapper.shared().writeValueAsString(Map.of("password", password))));
+    }
+
+    private int rows(String table) { return database.sql("SELECT COUNT(*) FROM " + table).query(Integer.class).single(); }
+
+    @Test
+    void aDeletedAccountLeavesNothingBehind() throws Exception {
+        for (String table : new String[] {"deck", "profile"}) database.sql("DELETE FROM " + table).update();
+        for (String name : new String[] {"Anna", "Bo"}) {
+            register(name, PASSWORD);
+            String key = AccountService.key(name);
+            database.sql("INSERT INTO deck (id, owner_key, name_key, name, main, sideboard) VALUES (?, ?, 'd', 'D', '{}', '{}')").params(name, key).update();
+            database.sql("INSERT INTO profile (owner_key, affiliation, hidden) VALUES (?, 'Clan', TRUE)").param(key).update();
+        }
+        MockHttpSession here = new MockHttpSession(), elsewhere = new MockHttpSession(), other = new MockHttpSession();
+        assertEquals(204, login("Anna", PASSWORD, here));
+        assertEquals(204, login("Anna", PASSWORD, elsewhere));
+        assertEquals(204, login("Bo", PASSWORD, other));
+
+        MockHttpServletResponse wrong = delete("something else", here);
+        assertEquals(403, wrong.getStatus());
+        assertTrue(wrong.getContentAsString().contains("WRONG_PASSWORD"));
+        assertEquals(2, rows("account"));
+
+        assertEquals(204, delete(PASSWORD, here).getStatus());
+        for (String table : new String[] {"account", "deck", "profile"}) assertEquals(1, rows(table), table);
+        assertEquals("{\"name\":null}", nameOf(here));
+        assertEquals("{\"name\":\"Bo\"}", nameOf(other));
+        assertEquals(401, login("Anna", PASSWORD, new MockHttpSession()));
+
+        // Somebody else takes the name before the old login is used again.
+        assertEquals(201, register("Anna", "another long password").getStatus());
+        assertEquals("{\"name\":null}", nameOf(elsewhere));
+        assertEquals(1, rows("deck"));
+    }
+
+    @Test
+    void onlyThePlayerCanDeleteTheAccount() throws Exception {
+        register("Anna", PASSWORD);
+        assertEquals(401, delete(PASSWORD, new MockHttpSession()).getStatus());
+        MockHttpSession session = new MockHttpSession();
+        login("Anna", PASSWORD, session);
+        assertEquals(403, send(post("/api/account/delete").session(session).contentType("application/json").content("{\"password\":\"" + PASSWORD + "\"}")).getStatus());
+        for (int i = 0; i < 9; i++) assertEquals(403, delete("a guess " + i, session).getStatus());
+        assertEquals(429, delete(PASSWORD, session).getStatus());
+        assertEquals(1, rows("account"));
+    }
+
     @Test
     void browsersAreSentToTheLoginPage() throws Exception {
         MockHttpServletResponse page = send(get("/").accept("text/html"));

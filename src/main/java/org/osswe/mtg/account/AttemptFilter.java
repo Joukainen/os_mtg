@@ -15,15 +15,18 @@ import java.time.Duration;
 public final class AttemptFilter extends OncePerRequestFilter {
     public static final String LOGIN = "/login";
     public static final String REGISTER = "/api/account/register";
+    public static final String DELETE = "/api/account/delete";
 
     private final AttemptLimiter addresses;
     private final AttemptLimiter names;
     private final AttemptLimiter registrations;
+    private final AttemptLimiter deletions;
 
     public AttemptFilter(Clock clock) {
         addresses = new AttemptLimiter(100, Duration.ofMinutes(15), clock);
         names = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         registrations = new AttemptLimiter(20, Duration.ofHours(1), clock);
+        deletions = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
     }
 
     @Override
@@ -33,6 +36,8 @@ public final class AttemptFilter extends OncePerRequestFilter {
         boolean allowed = !request.getMethod().equals("POST") || switch (path) {
             case LOGIN -> addresses.allow(request.getRemoteAddr()) && names.allow(nameAndAddress(request));
             case REGISTER -> registrations.allow(request.getRemoteAddr());
+            // Somebody who finds an open browser must not be able to guess the password there.
+            case DELETE -> deletions.allow(request.getRemoteAddr());
             default -> true;
         };
         if (allowed) {

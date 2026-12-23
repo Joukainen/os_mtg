@@ -251,6 +251,9 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - The clock stands still while both players are gone. The one who returns first must give the other the full 3 minutes.
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
+- `POST /api/account/delete` with `{"password": "..."}` deletes the account of the player who is logged in, with profile and decks, and ends all
+  of their logins and connections (close code 1008). It answers 204, or 403 `WRONG_PASSWORD`, 409 `BUSY` during a game, match or draft, and 429 after
+  too many attempts. The body of 403 and 409 has `code` and a `message` for the player. A 403 without `code` means that the CSRF token is missing.
 
 ## Automatic tapping
 

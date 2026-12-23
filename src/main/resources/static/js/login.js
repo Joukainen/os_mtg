@@ -62,6 +62,38 @@ byId("logout").addEventListener("click", async () => {
   await showAccount();
 });
 
+function askToDelete(asking) {
+  byId("delete-form").hidden = !asking;
+  byId("delete-open").hidden = asking;
+  byId("delete-password").value = byId("delete-message").textContent = "";
+  if (asking) byId("delete-password").focus();
+}
+
+async function deleteAccount() {
+  const answer = await post("/api/account/delete", JSON.stringify({ password: byId("delete-password").value }), "application/json");
+  if (answer.status === 429) return "Too many attempts. Try again later.";
+  if (!answer.ok) return (await answer.json().catch(() => ({}))).message ?? "The account could not be deleted. Reload the page and try again.";
+  askToDelete(false);
+  await showAccount();
+  byId("deleted").hidden = false;
+  return "";
+}
+
+byId("delete-open").addEventListener("click", () => askToDelete(true));
+byId("delete-cancel").addEventListener("click", () => askToDelete(false));
+byId("delete-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  byId("delete-submit").disabled = true;
+  byId("delete-message").textContent = "";
+  try {
+    byId("delete-message").textContent = await deleteAccount();
+  } catch {
+    byId("delete-message").textContent = "The server does not answer.";
+  } finally {
+    byId("delete-submit").disabled = false;
+  }
+});
+
 showAccount().catch(() => {
   byId("account-form").hidden = false;
   byId("message").textContent = "The server does not answer.";

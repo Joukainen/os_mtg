@@ -80,6 +80,8 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 ## Not solved yet
 
 - Anyone who can reach the server can create an account, and a lost password cannot be recovered.
+- Players can delete their own account on the login page. It stays in the copies from before that day until those are deleted, so putting back
+  a copy also brings back accounts that were deleted.
 - A clan name is only what the player has written. Nobody checks who belongs to a clan.
 - There is no limit on how many messages a logged-in player may send.
 - Putting back a copy of the accounts has not been tried.
