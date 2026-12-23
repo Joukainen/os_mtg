@@ -132,6 +132,41 @@ class MoreCardsRulesTest extends CardRulesTest {
         }
     }
 
+    /** A copy chooses its own opponent as it enters, whoever controls the Rack it copies. */
+    @Test
+    void aCopiedRackHurtsTheOpponentOfWhoeverCopiedIt() {
+        for (boolean copiesOwn : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID rack = copiesOwn ? table.mine("The Rack") : table.theirs("The Rack"), copy = table.hand(table.t.one, "Copy Artifact");
+            for (int i = 0; i < 4; i++) table.hand(table.t.one, "Craw Wurm");
+            GameState state = table.resolve(table.cast(table.main(), table.t.one, copy, null));
+            while (table.sequencer.pendingChoice(state).isPresent()) {
+                assertTrue(table.sequencer.pendingChoice(state).orElseThrow().options().contains(rack));
+                state = table.resolve(table.choose(state, rack));
+            }
+            assertEquals("The Rack", state.cardDefinitions().get(state.cardInstances().get(copy).cardDefinitionId()).name());
+            // The second player has no cards in hand: 3 damage from each Rack of the first player.
+            state = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(copiesOwn ? 14 : 17, life(state, table.t.two));
+            assertEquals(20, life(state, table.t.one));
+        }
+    }
+
+    /** Underworld Dreams hurts in the same step, which can look like Mana Vault doing it twice. */
+    @Test
+    void aTappedManaVaultHurtsOnceInEachDrawStep() {
+        for (boolean tapped : List.of(true, false)) for (boolean dreams : List.of(true, false)) {
+            MoreCardsRulesTest table = new MoreCardsRulesTest();
+            UUID vault = table.theirs("Mana Vault");
+            if (dreams) table.mine("Underworld Dreams");
+            GameState state = table.main();
+            state = Zones.withCard(state, state.cardInstances().get(vault).withTapped(tapped));
+            GameState theirs = table.passUntil(table.nextTurn(state), GameStep.PRECOMBAT_MAIN);
+            assertEquals(20 - (tapped ? 1 : 0) - (dreams ? 1 : 0), life(theirs, table.t.two));
+            assertEquals(1, theirs.players().get(table.t.two).hand().size());
+        }
+    }
+
     @Test
     void cursedRackOnlyLowersTheHandSizeOfTheOpponent() {
         for (boolean theirs : List.of(true, false)) {
