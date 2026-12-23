@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101714">
+  <title>Safety and your data · OS SWE Arena</title>
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+  <main class="text">
+    <p class="brand">OLD SCHOOL ARENA</p>
+    <h1>Safety and your data</h1>
+
+    <h2>What runs on your computer</h2>
+    <p>Nothing is installed. The game is a web page, and your browser keeps it apart from your files and from other pages. It only runs scripts from this server, and your browser is told to refuse all others.</p>
+
+    <h2>What the server keeps</h2>
+    <ul>
+      <li>Your player name, and your clan if you write one. There is no email address, and you do not need to use your real name.</li>
+      <li>Your password as a BCrypt hash, which cannot be read back. Still, use a password that you do not use anywhere else.</li>
+      <li>The decks you save.</li>
+      <li>Games and drafts that are not finished, encrypted. They are deleted when they are over.</li>
+      <li>Your network address for a short time, to stop people who guess passwords.</li>
+      <li>Backup copies of the accounts, the decks and the encrypted games for 14 days.</li>
+    </ul>
+    <p>There are no advertisements and no tracking. The two cookies are for your login and for protecting it. Settings such as the volume stay in your browser.</p>
+
+    <h2>Fair games</h2>
+    <p>The server shuffles, and it never sends your browser the cards in your opponent's hand or the order of a library, unless the rules let you see them.</p>
+
+    <h2>See for yourself</h2>
+    <p>All of the code is open to read at <a href="https://github.com/Joukainen/os_swe_mtg" rel="noopener">github.com/Joukainen/os_swe_mtg</a>. An automatic check looks for known kinds of security holes when it changes. This does not prove that the code has no faults, and nobody can see from the outside that a server runs exactly the code it shows. You also have to trust those who run it.</p>
+
+    <h2>If you find a security hole</h2>
+    <p>Please do not write about it in public before it is closed. <a href="https://github.com/Joukainen/os_swe_mtg/security/advisories/new" rel="noopener">Report it privately on GitHub</a>.</p>
+
+    <p class="about"><a href="/">Back to the game</a></p>
+  </main>
+</body>
+</html>

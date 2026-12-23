@@ -16,6 +16,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
 import java.time.Clock;
@@ -27,6 +28,13 @@ import java.util.Set;
  */
 @Configuration
 public class SecurityConfiguration {
+    /**
+     * The browser only runs scripts, uses styles and connects to addresses of this server, and never a script or a style that is written
+     * into a page. So a name or a deck that somebody has filled with code does nothing. The small pictures in the styles are "data:".
+     */
+    static final String CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+            + "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+
     @Bean
     PasswordEncoder passwordEncoder() { return PasswordEncoderFactories.createDelegatingPasswordEncoder(); }
 
@@ -40,9 +48,11 @@ public class SecurityConfiguration {
                         // A missing file should answer 404 instead of redirecting to the login page.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/actuator/health",
-                                "/login", "/login.html", "/api/account").permitAll()
+                                "/login", "/login.html", "/security", "/security.html", "/api/account").permitAll()
                         .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER).permitAll()
                         .anyRequest().authenticated())
+                .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
                 // The page sends the XSRF-TOKEN cookie back in the X-XSRF-TOKEN header.
                 .csrf(CsrfConfigurer::spa)
                 .formLogin(login -> login.loginPage("/login").loginProcessingUrl(AttemptFilter.LOGIN)
