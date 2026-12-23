@@ -49,6 +49,21 @@ The rules engine must remain independent of Spring, WebSocket, HTTP and persiste
 - Each player receives a different `PlayerView`; hidden library order and opposing hands must never be serialized to the other player.
 - All accepted commands append authoritative events and increment a monotonically increasing revision (event log is a later milestone).
 
+## Clients on other platforms
+
+The browser is the first client, not the only one. It must be possible to make another, for example in Godot, without changing a rule.
+
+- Rules, card data, choices and hidden information stay on the server. A client shows what it gets and sends back one of the choices it was offered. It never works out by itself whether something is legal.
+- Everything a client needs is in [PROTOCOL.md](PROTOCOL.md). A message carries data and plain text, never HTML, CSS, pixels or names of files.
+- When a change needs knowledge that every client would have to repeat, the server sends it. A client may still arrange, color and animate as it likes.
+
+What is tied to the browser today:
+
+- The login is a session cookie with a CSRF token. An installed client needs a login of its own kind.
+- The protocol has no version. The browser always gets the newest client from the server, but an installed one can be old, and must then be told so.
+- Some behavior is only in the browser client: "Next" passes until the next part of the turn, Channel uses its ability many times in a row, and the explanations of the rulesets are written there.
+- Choices such as stops, sound and motion are kept in the browser and do not follow the account.
+
 ## Deliberate first-slice scope
 
 The current code only implements foundational models, a tested mana parser, a normal draw-step card movement with a `CARD_DRAWN` event, and special-action land play. It intentionally does not claim to implement casting, paying mana, stack resolution, triggers, APNAP, SBAs or a complete turn loop yet.
