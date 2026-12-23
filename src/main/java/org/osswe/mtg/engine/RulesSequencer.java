@@ -729,6 +729,20 @@ public final class RulesSequencer {
         return beginStep(ended, stepAfter(state), events);
     }
 
+    /**
+     * What would trigger at the beginning of the coming draw step or end step, if nothing changes before that. Empty in
+     * the steps that do not come right before one of those.
+     */
+    List<StackObject> triggersNext(GameState state) {
+        if (state.status() != GameStatus.ACTIVE || state.step() != GameStep.UPKEEP && state.step() != GameStep.POSTCOMBAT_MAIN) return List.of();
+        GameStep step = stepAfter(state);
+        if (step != GameStep.DRAW && step != GameStep.END_STEP) return List.of();
+        GameState then = state.next(state.players(), state.cardInstances(), state.stack(), step, PriorityState.closed());
+        List<StackObject> triggers = new ArrayList<>(TriggeredAbilities.atBeginningOfStep(then, project(then)));
+        if (step == GameStep.DRAW) triggers.addAll(artifacts.howlingMineTriggers(then, then.activePlayerId()));
+        return triggers;
+    }
+
     private static GameStep stepAfter(GameState state) {
         // CR 103.8a: the player who plays first skips the draw step of their first turn.
         if (state.step() == GameStep.UPKEEP && state.turnNumber() == 1) return GameStep.PRECOMBAT_MAIN;

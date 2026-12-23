@@ -107,12 +107,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param required  for {@code DECLARE_ATTACKERS} creatures that must attack, and for {@code DECLARE_BLOCKERS} those that must block
      * @param blocksEach for {@code DECLARE_BLOCKERS}, how many attackers a creature may block, if it is more than one
      * @param attackers for {@code PRIORITY} in your own turn before the attack, the creatures that can attack if you pass now
+     * @param triggersNext for {@code PRIORITY}, the opponent's cards that trigger at the beginning of the coming draw step or end step
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
                                Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions, Map<UUID, String> labels,
-                               String prompt, List<UUID> required, Map<UUID, Integer> blocksEach, List<UUID> attackers) {
+                               String prompt, List<UUID> required, Map<UUID, Integer> blocksEach, List<UUID> attackers, List<UUID> triggersNext) {
         DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum) {
-            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(), List.of());
+            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(), List.of(), List.of());
         }
     }
 

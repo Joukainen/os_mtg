@@ -70,6 +70,52 @@ class AutoPassTest extends CardRulesTest {
     }
 
     @Test
+    void inTheArenaStyleYouAreAskedBeforeSomethingOfTheOpponentsTriggers() {
+        UUID mine = theirs("Howling Mine");
+        everyoneHasABolt();
+        GameState turn = nextTurn(nextTurn(main()));
+        assertEquals(t.one, turn.activePlayerId());
+        assertEquals(List.of(mine), new LegalChoices(sequencer).triggersNext(turn, t.one));
+        assertEquals(List.of(), new LegalChoices(sequencer).triggersNext(turn, t.two));
+        // In the draw step the trigger itself is on the stack, and can be answered.
+        assertEquals(EnumSet.of(GameStep.UPKEEP, GameStep.DRAW, GameStep.PRECOMBAT_MAIN, GameStep.POSTCOMBAT_MAIN), asked(turn, t.one, StopMode.ARENA_STYLE));
+        // Your own triggers are no news to you.
+        assertEquals(EnumSet.of(GameStep.BEGIN_COMBAT, GameStep.END_STEP), asked(turn, t.two, StopMode.ARENA_STYLE));
+    }
+
+    @Test
+    void theHintAlsoStopsInTheOpponentsSecondMainPhase() {
+        UUID raiders = theirs("Erg Raiders");
+        everyoneHasABolt();
+        GameState turn = nextTurn(main());
+        assertEquals(t.two, turn.activePlayerId());
+        assertEquals(List.of(raiders), new LegalChoices(sequencer).triggersNext(passUntil(turn, GameStep.POSTCOMBAT_MAIN), t.one));
+        assertTrue(asked(turn, t.one, StopMode.ARENA_STYLE).contains(GameStep.POSTCOMBAT_MAIN));
+    }
+
+    /** Pestilence is sacrificed in the end step only when there are no creatures. */
+    @Test
+    void theHintLooksAtTheConditionOfTheTrigger() {
+        UUID pestilence = theirs("Pestilence");
+        GameState state = passUntil(main(), GameStep.POSTCOMBAT_MAIN);
+        assertEquals(List.of(pestilence), new LegalChoices(sequencer).triggersNext(state, t.one));
+        mine("Grizzly Bears");
+        assertEquals(List.of(), new LegalChoices(sequencer).triggersNext(passUntil(main(), GameStep.POSTCOMBAT_MAIN), t.one));
+    }
+
+    @Test
+    void theHintDoesNotStopAPlayerWhoCanDoNothingOrATappedHowlingMine() {
+        UUID mine = theirs("Howling Mine");
+        GameState turn = nextTurn(nextTurn(main()));
+        assertEquals(List.of(mine), new LegalChoices(sequencer).triggersNext(turn, t.one));
+        assertFalse(isAsked(pools(turn, ManaPool.empty(), null), t.one, StopMode.ARENA_STYLE));
+        Map<UUID, CardInstance> cards = new HashMap<>(turn.cardInstances());
+        cards.put(mine, cards.get(mine).withTapped(true));
+        GameState tapped = turn.next(turn.players(), cards, turn.stack(), turn.step(), turn.priority());
+        assertEquals(List.of(), new LegalChoices(sequencer).triggersNext(tapped, t.one));
+    }
+
+    @Test
     void inTheArenaStyleTheSecondMainPhaseStopsOnlyWithSomethingToPlay() {
         assertFalse(isAsked(nothingToPlay(GameStep.POSTCOMBAT_MAIN), t.one, StopMode.ARENA_STYLE));
     }
