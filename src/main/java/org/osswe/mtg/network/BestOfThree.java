@@ -103,6 +103,13 @@ final class BestOfThree {
         sideboardingSince = null;
     }
 
+    /** Gives up the match, but only between two games. Checked and done in one step, so that the next game cannot start in between. */
+    synchronized boolean forfeitBetweenGames(String loser) {
+        if (sideboardingSince == null) return false;
+        forfeit(loser);
+        return true;
+    }
+
     /** The player is done with the sideboard. They may change it again until the other one is done too. */
     synchronized void choose(String player, Map<String, Integer> main, Map<String, Integer> sideboard, Boolean beginNext) {
         requireSideboarding();

@@ -170,8 +170,7 @@ final class GameRoom {
 
     /** Gives up the match between two games. Does nothing at any other time. */
     synchronized void leaveMatch(String player, BiConsumer<String, MatchView> publish) {
-        if (match == null || !match.isSideboarding()) return;
-        match.forfeit(player);
+        if (match == null || !match.forfeitBetweenGames(player)) return;
         save();
         seats.keySet().forEach(name -> publish.accept(name, match.view(name)));
     }
