@@ -16,7 +16,7 @@ import java.util.function.Function;
 final class Command {
     /** {@code player} makes the choices for the spell {@code target}, which was cast from {@code card}. */
     static final String COMMANDED = "commanded";
-    /** How many lands there are to choose between when the spell is paid for. */
+    /** How many lands may be chosen to pay for the spell. */
     static final String LANDS = "command_lands";
     private static final String AIM = "aim ";
     private static final SpellEngine SPELLS = new SpellEngine();
@@ -150,20 +150,24 @@ final class Command {
         return x;
     }
 
+    /** The lands to choose between, and how many of them the spell needs. */
+    private record Offer(List<UUID> lands, int needed) { static final Offer NONE = new Offer(List.of(), 0); }
+
     /** Remembers the targets, and offers the lands before {@code choose_among} if it matters which of them are tapped. */
     static GameState offerLands(GameState state, DerivedGameState derived, StackObject word) {
         UUID card = Effects.noted(word);
-        List<UUID> targets = word.memory().chosen(), lands = card == null ? List.of() : lands(state, derived, word, card, targets);
+        List<UUID> targets = word.memory().chosen();
+        Offer offer = card == null ? Offer.NONE : lands(state, derived, word, card, targets);
         return Effects.remember(state, memory -> {
-            StackObject.Memory next = memory.withChosen(lands).with(LANDS, lands.size());
+            StackObject.Memory next = memory.withChosen(offer.lands()).with(LANDS, offer.needed());
             for (int i = 0; i < targets.size(); i++) next = next.with(AIM + targets.get(i), i + 1);
             return next;
         });
     }
 
-    private static List<UUID> lands(GameState state, DerivedGameState derived, StackObject word, UUID card, List<UUID> targets) {
+    private static Offer lands(GameState state, DerivedGameState derived, StackObject word, UUID card, List<UUID> targets) {
         PlayerId victim = victim(word);
-        if (Effects.definition(state, card).isLand() || modes(state, derived, victim, card).isEmpty()) return List.of();
+        if (Effects.definition(state, card).isLand() || modes(state, derived, victim, card).isEmpty()) return Offer.NONE;
         String mode = mode(state, derived, word, card);
         int x = chosenX(state, derived, word, card, mode, targets);
         List<ManaCost> costs = SpellEngine.spellCosts(state, derived, victim, card, mode, targets.size(), x);
@@ -171,9 +175,9 @@ final class Command {
         try {
             int needed = taps(state, derived, victim, card, costs, List.of()).size();
             // Two untapped Mountains are the same.
-            return needed == 0 || needed == usable.size() || usable.stream().map(id -> Effects.definition(state, id).name()).distinct().count() < 2 ? List.of() : usable;
+            return needed == 0 || needed == usable.size() || usable.stream().map(id -> Effects.definition(state, id).name()).distinct().count() < 2 ? Offer.NONE : new Offer(usable, needed);
         } catch (GameRuleViolation impossible) {
-            return List.of();
+            return Offer.NONE;
         }
     }
 

@@ -832,6 +832,43 @@ class NetworkGameTest {
         assertTrue(turns.size() >= 4);
     }
 
+    /** The sideboard of the deck is what Ring of Ma'rûf finds, also after a restart. The opponent only sees that the hand grows. */
+    @Test
+    void theRingFetchesACardFromTheSideboard() {
+        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(Map.of("Mountain", 56, "Ring of Ma'rûf", 4)), "sideboard", Map.of("Shatter", 2, "Flashfires", 1)), null);
+        assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
+        gameId = created.get("gameId").asString();
+        assertNull(send("bo", "JOIN_GAME", Map.of("deck", Map.of("Forest", 60)), null));
+        automate("anna", List.of(), List.of(), false, true);
+        for (int commands = 0; ; commands++) {
+            assertTrue(commands < 5_000, "The Ring was never used");
+            String player = decider();
+            JsonNode decision = view(player).get("decision");
+            if (decision.get("kind").asString().equals("CHOOSE_OPTION")) break;
+            List<JsonNode> actions = StreamSupport.stream(decision.get("actions").spliterator(), false).toList();
+            // It replaces a draw later in the same turn.
+            boolean upkeep = view(player).get("step").asString().equals("UPKEEP") && view(player).get("activePlayer").equals(view(player).get("you"));
+            JsonNode next = Stream.of(upkeep ? "USE_ABILITY" : "CAST", "CAST", "PLAY_LAND").flatMap(kind -> actions.stream().filter(action -> action.get("kind").asString().equals(kind))).findFirst().orElse(null);
+            Map<String, Object> answer = new HashMap<>(Map.of("action", "PASS"));
+            if (next != null) {
+                answer.putAll(Map.of("action", next.get("kind").asString(), "cardId", next.get("cardId").asString()));
+                for (String key : List.of("mana", "ability")) if (!next.get(key).isNull()) answer.put(key, next.get(key).asString());
+            }
+            accept(player, decision.get("kind").asString().equals("PRIORITY") ? answer : simpleAnswer(decision, new Random(commands)));
+        }
+        restart();
+        assertEquals("anna", decider());
+        Map<String, String> names = new HashMap<>();
+        view("anna").get("decision").get("labels").properties().forEach(entry -> names.put(entry.getValue().asString(), entry.getKey()));
+        assertEquals(Set.of("Shatter", "Flashfires"), names.keySet());
+        int before = view("bo").get("players").get(1).get("handSize").asInt();
+        accept("anna", Map.of("action", "CHOOSE", "cards", List.of(names.get("Flashfires"))));
+        assertTrue(StreamSupport.stream(view("anna").get("hand").spliterator(), false).anyMatch(card -> card.get("name").asString().equals("Flashfires")));
+        assertEquals(before + 1, view("bo").get("players").get(1).get("handSize").asInt());
+        assertFalse(received.get("bo").toString().contains("Flashfires"));
+        restart();
+    }
+
     /** Whole games with a game inside the game. Conceding the inner game does not end the outer one. */
     @Test
     void aSubgameCanBePlayedAndConcededOverTheNetwork() {
