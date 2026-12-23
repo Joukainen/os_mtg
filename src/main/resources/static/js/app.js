@@ -68,7 +68,7 @@ function connect() {
   });
   socket.addEventListener("close", (event) => {
     // The server ends the connection with 1008 when the login is over.
-    if (event.code === 1008) { location.href = "/login"; return; }
+    if (event.code === 1008) { goToLogin(); return; }
     setStatus("Connection lost · reconnecting…", "offline");
     enableLobby(false);
     goToLoginIfNeeded();
@@ -84,9 +84,20 @@ function connect() {
 async function goToLoginIfNeeded() {
   try {
     const { name } = await (await fetch("/api/account", { cache: "no-store" })).json();
-    if (name === null) location.href = "/login";
+    if (name === null) goToLogin();
   } catch { /* The server is not running yet. */ }
 }
+
+function goToLogin() {
+  state.loggedOut = true;
+  location.href = "/login";
+}
+
+/** The browser asks before a window is closed by mistake in the middle of a game or a draft. The browser chooses the words. */
+window.addEventListener("beforeunload", event => {
+  const playing = state.view && !window.match.isOver(state.view);
+  if (!state.loggedOut && (playing || window.draft.isGoingOn())) event.preventDefault();
+});
 
 function handleMessage(message) {
   if (message.type === "PONG") return;

@@ -42,6 +42,9 @@ window.draft = (() => {
     showTitle();
   }
 
+  /** Whether the player has something to lose by going away. */
+  const isGoingOn = () => Boolean(view) && (["DRAFTING", "BUILDING"].includes(view.phase)
+    || view.phase === "PLAYING" && (view.playing.round < view.playing.rounds || waitsForMatch()));
   const waitsForMatch = () => Boolean(view.playing?.matches.some(match => !match.started && !match.over && [match.one, match.two].includes(you().name)));
 
   /** Whether something new needs the player. A new pack is only heard by those who look at another page. */
@@ -399,5 +402,5 @@ window.draft = (() => {
     setInterval(() => { drawTime(); showTitle(); }, 100);
   }
 
-  return { lobby, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view) };
+  return { lobby, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn };
 })();

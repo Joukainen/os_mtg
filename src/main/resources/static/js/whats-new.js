@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 p",
+  version: "2026-12-23 q",
   items: [
+    "The browser asks before you close the window in the middle of a game or a draft.",
     "On the start page, the bar with the sound, the painting and the animations stays at the top while you scroll.",
     "\"Safety and your data\", at the bottom of the start page, tells what the server keeps and how to report a security hole. The browser now refuses all scripts that do not come from this server.",
     "You can delete your account, with your decks and everything else, on the login page.",
