@@ -24,9 +24,10 @@ import java.util.function.Predicate;
  * @param picking  only while you draft
  * @param building only while the decks are built
  * @param playing  during the rounds and afterwards
+ * @param learning whether you let the robots learn from your draft; the others are not told
  */
 record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolean withPower, boolean strong, int bestOf, List<Seat> players,
-                 Picking picking, Building building, Playing playing) {
+                 Picking picking, Building building, Playing playing, boolean learning) {
     /**
      * @param robot     true for a robot, and for a player who has left
      * @param connected always true for a robot
@@ -89,7 +90,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
                 playing = new Playing(table.round(), table.roundsToPlay(), table.left().plusMillis(999).toSeconds(), table.currentRound(), table.standings(), you.deck());
             }
         }
-        return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing);
+        return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing, table.learning(player).allowed());
     }
 
     private static Seat seat(Entrant entrant, int packs, int picked, Function<String, Player> shown, Predicate<String> online) {

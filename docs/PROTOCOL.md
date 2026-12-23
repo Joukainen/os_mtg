@@ -154,6 +154,7 @@ empty seats, but play no matches. A player sits at one table at a time.
 | `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
 | `BUILD_DECK` | `{"deck": {"Mountain": 9, ...}, "ready": true}` | only drafted cards and basic lands. With `ready: false` it is kept, however small it is |
 | `READY_FOR_MATCH` | | before a round |
+| `TRAIN_ROBOTS` | `{"allowed": true}` | at a table, until the draft is over. See `learning` |
 | `LEAVE_DRAFT` | | always. During the picks a robot takes the seat |
 
 `DRAFT` is sent to each player when something in it is different, and after `SYNC`. Its `revision` works like the one of `LOBBY`.
@@ -163,13 +164,15 @@ empty seats, but play no matches. A player sits at one table at a time.
  "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000, "hurried": false},
- "building": null, "playing": null}
+ "building": null, "playing": null, "learning": false}
 ```
 
 - `phase` is `OPEN`, `DRAFTING`, `BUILDING`, `PLAYING` or `OVER`. While the table is open, `players` stand in the order they sat down. After
   that you are the first, the next one sits to your left, and so on around the table.
 - `cards` is the pack in front of you, and empty while you wait. `picks` are your own. You are never told what the others have picked, which
   packs wait for you or who holds which card; only how many packs and picks each has.
+- `learning` says whether you let the robots learn from this draft, and is false until you send `TRAIN_ROBOTS`. If it is true when the draft is over
+  or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
   "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],

@@ -74,9 +74,9 @@ public class GameLobby {
               @Value("${os-swe.clock.turn}") Duration turn,
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
-              @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard) {
+              @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training) {
         this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
-                new Draft.Settings(packs, packSize, pick, perCard));
+                new Draft.Settings(packs, packSize, pick, perCard), training);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -84,13 +84,17 @@ public class GameLobby {
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits, Draft.Settings draft) {
+        this(catalog, store, profiles, time, limits, draft, TrainingGames.NONE);
+    }
+
+    GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits, Draft.Settings draft, TrainingGames training) {
         this.catalog = catalog;
         this.store = store;
         this.profiles = profiles;
         this.time = time;
         this.limits = limits;
         challenges = new Challenges(time);
-        drafts = new Drafts(catalog, draft, store, time);
+        drafts = new Drafts(catalog, draft, store, time, training);
         List<GameRoom> loaded = new java.util.ArrayList<>();
         List<byte[]> savedDrafts = new java.util.ArrayList<>();
         store.load().forEach((gameId, json) -> {
@@ -205,6 +209,8 @@ public class GameLobby {
     synchronized void pick(String player, String card) { drafts.table(player).pick(player, card); }
 
     synchronized void buildDeck(String player, Map<String, Integer> deck, boolean ready) { drafts.table(player).build(player, deck, ready); }
+
+    synchronized void allowLearning(String player, boolean allowed) { drafts.table(player).allowLearning(player, allowed); }
 
     synchronized void readyForDraftMatch(String player) { drafts.table(player).ready(player); }
 
@@ -358,8 +364,9 @@ public class GameLobby {
      */
     synchronized void forget(String player, Runnable delete) {
         requireFree(player);
-        delete.run();
+        // Leaving can keep what the robots may learn, so it comes before everything is deleted.
         drafts.leaveOld(player);
+        delete.run();
         stopLooking(player);
         rooms.remove(player);
         online.remove(player);
