@@ -256,8 +256,9 @@ window.draft = (() => {
 
   function buildDeck() {
     const { building, players } = view, ready = players.slice(1).filter(seat => !seat.robot), done = ready.filter(seat => seat.ready).length;
+    const gone = ready.filter(seat => !seat.ready && !seat.connected).map(nameOf).join(" and ");
     window.match.build({
-      id: view.id, ...building, at, others: ready.length ? `${done} of ${plural(ready.length, "other")} ready. ` : "",
+      id: view.id, ...building, at, others: ready.length ? `${done} of ${plural(ready.length, "other")} ready. ${gone ? `${gone}: offline right now. ` : ""}` : "",
       send: (deck, finished) => send("BUILD_DECK", { payload: { deck, ready: finished } })
     });
   }

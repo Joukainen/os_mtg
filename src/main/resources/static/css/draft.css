@@ -80,20 +80,21 @@
 }
 .curve-side { grid-area: 1 / 7 / -1 / auto; display: flex; flex-direction: column; min-height: 0; padding-left: 8px; border-left: 2px solid #efe4cb26; }
 .curve-side > * { flex: none; }
-/* The last land can be cut off at the bottom, since its name tells what it is. */
+/* A few lands lie as a pile, and the last one can be cut off at the bottom, since its name tells what it is. */
 @media (min-width: 761px) {
   :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack.lands {
-    flex: 1 1 0; min-height: calc(var(--land-strips, 0) * 17px + 54px); overflow: clip;
+    flex: 1 1 0; min-height: calc(var(--land-strips, 0) * 22px + 54px); overflow: clip;
+    & > * { min-height: 22px; }
     & > :last-child { flex: 0 1 auto; min-height: 48px; }
   }
-}
-/* In a low window the lands of a deck are only names, in two columns, so that they can be reached without scrolling. */
-@media (min-width: 761px) and (max-height: 800px) {
-  .sideboarding.limited .sideboard-cards.curve .curve-side .stack.lands {
-    flex: none; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 5px;
-    & > :is(*, :last-child) { min-height: 0; height: 25px; overflow: clip; border-radius: 3px; }
-    & .copies { min-width: 20px; padding: 0 5px; }
+  /* Many lands are only names, beside each other when there is room, and the pie gets smaller, so that all of them can be seen. */
+  :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve.many-lands .curve-side .stack.lands {
+    flex: none; min-height: 0; padding-bottom: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 2px 5px;
+    & > :is(*, :last-child) { min-height: 0; height: 20px; overflow: clip; border-radius: 3px; }
+    & .copies { min-width: 18px; padding: 0 4px; font-size: 12px; line-height: 18px; }
+    & .mana-cost { display: none; }
   }
+  .curve-side .color-share { flex: 0 1 min(156px, 17dvh); min-height: 58px; & svg { height: 100%; margin: 0 auto; } }
 }
 /* The colors are those of the mana signs, always in the same order. The gaps are the color of what lies behind. */
 .color-share {
@@ -109,7 +110,7 @@
   & :is(th, td):first-child { padding-left: 0; text-align: left; }
   & tr:first-child th { color: #c9bda3; font-size: 11px; }
   & :is(td:nth-child(2), td:nth-child(5)) { font-size: 15px; font-weight: 700; }
-  & :is(td:nth-child(3), td:nth-child(4), td:nth-child(6), .without) { color: #d9ceb6; }
+  & :is(td:nth-child(3), td:nth-child(4), td:nth-child(6)) { color: #d9ceb6; }
   & i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #cfc6b4; color: #17110e; font: 700 11px/1 var(--plain-text); }
   & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
   & .missing td:nth-child(5) { color: #ff9d83; }

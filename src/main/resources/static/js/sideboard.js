@@ -230,6 +230,7 @@ window.match = (() => {
       root.querySelectorAll(`.stack.${kind}`).forEach((stack, index) => placeTiles(stack, kinds[kind][index].map(name => tileFor(former, name, copies[name], pile))));
     }
     root.style.setProperty("--land-strips", Math.max(0, kinds.land[0].length - 1));
+    root.classList.toggle("many-lands", kinds.land[0].length > (innerHeight > 800 ? 6 : 3));
     placeTiles(root.querySelector(".stack.lands"), kinds.land[0].map(name => tileFor(former, name, copies[name], pile)));
     drawShare(root.querySelector(".color-share"), copies);
     if (pile === "main") drawManaBase(root.querySelector(".mana-base"), copies);
@@ -270,11 +271,13 @@ window.match = (() => {
       for (const sign of made) (land ? lands : others)[sign].push([name, number]);
       if (land && !made.length) without.push([name, number]);
     }
+    // A color that no cost has is only worth a line if there is a source that makes nothing else the deck needs.
+    const isWorthALine = sign => symbols[sign] || [...lands[sign], ...others[sign]].some(([name]) => !usefulMana(name, symbols).some(made => symbols[made]));
     const total = list => list.reduce((sum, [, number]) => sum + number, 0), names = list => list.map(([name, number]) => `${number} ${name}`).join(", ");
-    const sources = Object.fromEntries(Object.keys(colors).map(color => [color, total(lands[color]) + total(others[color])]));
+    const sources = Object.fromEntries(Object.keys(colors).filter(isWorthALine).map(color => [color, total(lands[color]) + total(others[color])]));
     const all = Object.values(sources).reduce((sum, number) => sum + number, 0), share = all ? percentages(sources, all) : {};
-    const rows = signs.filter(sign => symbols[sign] || lands[sign].length || others[sign].length);
-    root.hidden = !rows.length && !without.length;
+    const rows = signs.filter(isWorthALine);
+    root.hidden = !rows.length;
     const cell = (tag, text, title = "") => Object.assign(document.createElement(tag), { textContent: text, title });
     const row = (...cells) => { const line = document.createElement("tr"); line.append(...cells); return line; };
     const heading = row(cell("th", ""), cell("th", "Costs", "How many mana symbols of each color the costs have. The pie shows them in percent"),
@@ -288,8 +291,10 @@ window.match = (() => {
       line.classList.toggle("missing", Boolean(symbols[sign]) && !sum);
       return line;
     });
-    if (without.length) lines.push(row(Object.assign(cell("td", `${total(without)} land${total(without) > 1 ? "s" : ""} without mana`, names(without)), { colSpan: 6, className: "without" })));
     root.replaceChildren(heading, ...lines);
+    const label = root.parentElement.querySelector(".land-label");
+    label.title = names(without);
+    if (without.length) label.append(`, ${total(without)} without mana`);
   }
 
   /** A pie of the colored mana symbols in the costs, which is what the lands must pay for. */

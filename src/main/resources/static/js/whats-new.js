@@ -1,14 +1,16 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 n",
+  version: "2026-12-23 o",
   items: [
     "To the right of the table you can read the last five things that happened, such as what was cast, who attacked and how much damage was dealt. The newest is first.",
     "Draft: open a table for two to eight players, or sit down at one, under Draft on the start page. You pick from three packs of 15, build a deck of at least 40 cards and play the others. Robots draft on the empty seats, but do not play.",
     "Choose between two kinds of packs when you open a draft table. Strong packs begin with four strong cards, such as the Moxen, Sol Ring, Mana Drain and Serra Angel, and have a strong land as long as there are any. Standard packs are like the packs in a shop: two rares lie first, then four uncommons, eight commons and a land. They are shuffled anew for each draft, and no card is there twice.",
+    "In a draft, a soft sound and the name of the tab tell you when the draft begins, when you shall build your deck and when a match is waiting, also if you are looking at another page. Between the rounds you can look at your deck.",
+    "Nobody has to wait long for a drafter who is away. After two picks without an answer they have five seconds for each card, until they take one themselves. If they have lost the connection for two minutes when everybody else has built a deck, theirs is completed for them.",
     "The cards you draft lie as on a table: a column for each cost, creatures above the other spells. A pie shows how the colored mana symbols in the costs are divided between the colors.",
     "Drag the line between your deck and the other cards to make the deck wider or narrower. Double-click it for the usual width. A full deck no longer pushes its own top out of sight.",
-    "While you build a drafted deck, a small table under the pie shows how many mana symbols of each color the costs have, and how many sources you have of it: lands, other cards such as Moxen, and both together. A dual land counts for both colors.",
+    "While you build a drafted deck, a small table under the pie shows how many mana symbols of each color the costs have, and how many sources you have of it: lands, other cards such as Moxen, and both together. A dual land counts for both colors. When you have many different lands, they are a list of names, so that you can see all of them.",
     "In the draft, double-click a card or drag it over to your own cards to take it. If the time runs out, you get the card you have clicked.",
     "Z takes back the last thing you did: a card you hold, a choice you have not finished, or else the last land you tapped for mana you have not used. On a phone there is an Undo button.",
     "When a game is over, the large button takes you back to the start page. If you log in again after that, you come to the start page too.",
