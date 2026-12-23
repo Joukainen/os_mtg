@@ -6,6 +6,13 @@ window.blackjack = (() => {
   const shownFor = 3500;
   let table = null, closing = null, over = "";
 
+  // How often the best play of one hand reaches 16, 17 and so on without passing 21: each possible draw from a new deck, counted.
+  const chances = [80, 72, 62, 51, 38, 18];
+  const range = lowest => lowest < 21 ? `${lowest} to 21` : "exactly 21";
+  /** What it takes to hit this many permanents at once. */
+  const odds = count => `${range(15 + count)} (${chances[count - 1]}%)`;
+  const aimText = ids => ids.length > 3 ? `${ids.length} creatures` : ids.map(describe).join(ids.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
+
   const make = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
   const isPainted = () => Boolean(document.documentElement.dataset.table);
 
@@ -37,15 +44,17 @@ window.blackjack = (() => {
 
   /** What the player is asked, or what has happened. */
   function words(round, view) {
-    const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = describe(round.aimId), kind = view.decision?.kind;
+    const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.`;
     if (kind === "ORB_GENTLEMAN") {
-      return yours ? `Play against ${opponent}: beat them without passing 21. Alone, you need 16 to 21.`
+      return yours ? `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`
         : `${opponent} suggests gentleman blackjack against you. If you win or tie, it misses.`;
     }
     if (kind === "ORB_DRAW") {
       if (!yours) return `You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
-      return round.gentleman ? `${opponent} draws after you, and does not see your cards yet.` : "You need 16 to 21.";
+      const need = `You need ${range(round.lowestHit)}.`;
+      if (!round.gentleman) return need;
+      return `${round.aimIds.length > 1 ? `${need} ` : ""}${opponent} draws after you, and does not see your cards yet.`;
     }
     return Object.keys(round.hands).length ? `${opponent} is playing…` : `${opponent} is choosing how to play…`;
   }
@@ -67,14 +76,14 @@ window.blackjack = (() => {
     table = make("section", `blackjack-table${finished ? round.result === "HIT" ? " hit" : " miss" : ""}`);
     table.setAttribute("aria-label", "Blackjack");
     table.setAttribute("aria-live", "polite");
-    table.append(make("h3", "", `${round.flipperId === view.you ? "You aim" : `${view.players[1].name} aims`} ${round.card} at ${describe(round.aimId)}`));
+    table.append(make("h3", "", `${round.flipperId === view.you ? "You aim" : `${view.players[1].name} aims`} ${round.card} at ${aimText(round.aimIds)}`));
     const players = view.players.filter(player => player.id === round.flipperId || round.gentleman);
     if (Object.keys(round.hands).length) for (const player of players.reverse()) table.append(hand(player, round, view, before[player.id] || 0));
     table.append(make("p", "", words(round, view)));
     if (["ORB_GENTLEMAN", "ORB_DRAW"].includes(view.decision?.kind)) table.append(buttons(round, view));
     document.querySelector(".app-shell").append(table);
     place();
-    state.cards.get(round.aimId)?.classList.add("flip-aim");
+    for (const id of round.aimIds) state.cards.get(id)?.classList.add("flip-aim");
     if (!finished) return;
     over = id;
     closing = setTimeout(close, shownFor);
@@ -106,5 +115,5 @@ window.blackjack = (() => {
   addEventListener("resize", place);
   addEventListener("pointerdown", closeResult, true);
   addEventListener("keydown", closeResult, true);
-  return { show, close, isOpen: () => Boolean(table) };
+  return { show, close, odds, range, aimText, isOpen: () => Boolean(table) };
 })();

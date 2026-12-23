@@ -823,12 +823,12 @@ function renderBlackjackChoice(root, decision, view) {
     return;
   }
   const yes = () => decide({ action: "CHOOSE", cards: decision.options }), no = () => decide({ action: "CHOOSE", cards: [] });
-  const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card", aim = describe(view.blackjack.aimId);
+  const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card", aim = window.blackjack.aimText(view.blackjack.aimIds);
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
     hint.textContent = flipping
-      ? `Recommended: play blackjack against your opponent. Beat them without passing 21 and ${name} hits ${aim}. Alone you need 16 to 21.`
+      ? `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)} and also beat them` : "beat them without passing 21"}.`
       : `Your opponent aims ${name} at ${aim} and suggests blackjack against you. If you win or tie, it misses.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
@@ -837,7 +837,7 @@ function renderBlackjackChoice(root, decision, view) {
   }
   const round = view.blackjack;
   root.querySelector("h3").textContent = `You have ${round.totals[view.you]}`;
-  hint.textContent = round.hands[view.you].join(" ") + (flipping ? round.gentleman ? " · Your opponent draws after you." : " · You need 16 to 21."
+  hint.textContent = round.hands[view.you].join(" ") + (flipping ? round.gentleman ? " · Your opponent draws after you." : ` · You need ${window.blackjack.range(round.lowestHit)}.`
     : ` · You need ${round.totals[round.flipperId]} to stop ${name}.`);
   root.append(hint);
   addActionButton(root, "Draw a card", yes, "secondary");
@@ -1122,7 +1122,10 @@ function clearTargets() {
 /** Several options, chosen with buttons or by clicking the cards on the table. */
 function addSelectionPrompt(root, options, minimum, maximum, view) {
   const decision = view.decision, ordered = orderedChoices.includes(decision.kind), required = decision.required || [];
-  addHint(root, `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`}, then confirm.${ordered ? " The order counts." : ""}${required.length ? " Some must attack." : ""}`);
+  if (decision.kind === "ORB_AIM") {
+    addHint(root, `Click the creatures you lay together, ${maximum} at most. Each one more makes it harder to hit, and all of them are hit or none.`);
+    document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", options.includes(element.dataset.cardId)));
+  } else addHint(root, `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`}, then confirm.${ordered ? " The order counts." : ""}${required.length ? " Some must attack." : ""}`);
   const buttons = new Map();
   for (const id of options) buttons.set(id, addActionButton(root, "", () => toggleSelected(id), "secondary"));
   state.pendingAction = { options, minimum, maximum, ordered, buttons };
@@ -1149,6 +1152,7 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     decide(payload);
   }, "lead");
   if (decision.kind === "DECLARE_ATTACKERS") state.pendingAction.confirm = confirm;
+  if (decision.kind === "ORB_AIM") state.pendingAction.flip = confirm;
   showSelected();
   if (minimum === 0 && refusals[decision.kind]) addActionButton(root, refusals[decision.kind], () => decide({ action: "CHOOSE", cards: [] }), "secondary");
 }
@@ -1179,7 +1183,8 @@ function toggleSelected(id) {
 
 function showSelected() {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", state.selected.has(element.dataset.cardId)));
-  const { buttons, ordered, confirm } = state.pendingAction, chosen = [...state.selected];
+  const { buttons, ordered, confirm, flip } = state.pendingAction, chosen = [...state.selected];
+  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length}: ${window.blackjack.odds(chosen.length)}` : "Choose what to hit";
   if (confirm) confirm.textContent = chosen.length ? `Attack with ${chosen.length}` : "No attack";
   buttons.forEach((button, id) => {
     const mark = !chosen.includes(id) ? "" : ordered ? `${chosen.indexOf(id) + 1}. ` : "✓ ";
