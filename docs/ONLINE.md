@@ -64,21 +64,22 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 `OS_SWE_DATA_DIR` has two files. Git ignores both.
 
-- `accounts.db`: accounts, and games in progress.
+- `accounts.db`: accounts, profiles, saved decks, and games in progress.
 - `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
   `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
 
 ## Restarts and time
 
 - A game is saved after every decision, before the players see the result. After a restart, the players log in again and go on.
-- An invitation that nobody has accepted is lost. So is the result of a game that was already finished.
+- An invitation or challenge that has not led to a game is lost. So is the result of a game that was already finished.
 - Prefer to update the server when nobody is playing. A new version keeps a saved game that it cannot read and writes an error in the log,
   but the players cannot go on with it.
-- The limits for `CLAIM_WIN` are house rules, in `os-swe.clock` in `application.yml`: 3 minutes without a connection, 10 minutes for
-  one decision, 60 minutes for all decisions in a game. They are not from any tournament rules.
+- The limits for `CLAIM_WIN` are house rules, in `os-swe.clock` in `application.yml`: 3 minutes without a connection, 30 seconds
+  free for each decision but at most 3 minutes in one turn, and saved time that starts at 5 minutes and grows by 30 seconds for each quick turn, up to 10 minutes. They are not from any tournament rules.
 
 ## Not solved yet
 
 - Anyone who can reach the server can create an account, and a lost password cannot be recovered.
+- A clan name is only what the player has written. Nobody checks who belongs to a clan.
 - There is no limit on how many messages a logged-in player may send.
 - Putting back a copy of the accounts has not been tried.

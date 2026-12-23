@@ -43,6 +43,8 @@ final class GameRoom {
     private final AutoPass autoPass;
     private final Map<PlayerId, Automation> automation = new HashMap<>();
     private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
+    /** The clan or team of each player who has one. */
+    private final Map<PlayerId, String> affiliations = new java.util.concurrent.ConcurrentHashMap<>();
     private final List<EngineEvent> firstDeal;
     private final Set<UUID> losers = new HashSet<>();
     private final GameClock clock;
@@ -51,7 +53,7 @@ final class GameRoom {
     private final List<Map.Entry<String, Update>> outbox = new ArrayList<>();
     /** Null once both players have kept their hands. */
     private GameOpening opening;
-    private GameState state;
+    private volatile GameState state;
     /** True while the server is about to act for the player it would otherwise wait for. */
     private boolean movingOn;
 
@@ -91,7 +93,7 @@ final class GameRoom {
         state = saved.state();
         this.clock = clock;
         this.store = store;
-        clock.restore(saved.usedMillis());
+        clock.restore(saved.savedMillis());
         clock.waitFor(deciding());
     }
 
@@ -100,7 +102,8 @@ final class GameRoom {
     /** The names of the players. */
     Set<String> players() { return seats.keySet(); }
 
-    synchronized boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
+    /** Does not wait for the room, since the lobby asks about all rooms. */
+    boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
 
     synchronized GameView view(String player) { return viewOf(seats.get(player)); }
 
@@ -116,6 +119,9 @@ final class GameRoom {
         save();
         publish.accept(view(player));
     }
+
+    /** The players see it with the next change in the game. Like {@link #isFinished}, it does not wait for the room. */
+    void affiliation(String player, String affiliation) { affiliations.compute(seats.get(player), (id, former) -> affiliation); }
 
     /** Remembers whether the player has a connection. The opponent is told, but nothing in the game changes. */
     synchronized void connected(String player, BooleanSupplier connected, BiConsumer<String, ClockView> publish) {
@@ -201,7 +207,7 @@ final class GameRoom {
         try {
             if (isFinished()) store.delete(gameId);
             else store.save(gameId, new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
-                    opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.usedMillis()).toJson());
+                    opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis()).toJson());
         } catch (RuntimeException failure) {
             LOG.error("Game {} could not be saved", gameId, failure);
         }
@@ -237,9 +243,11 @@ final class GameRoom {
         if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
         state = result.state();
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
-        if (RulesSequencer.subgames(before) != RulesSequencer.subgames(state)) passingTurn.clear();
+        int subgamesBefore = RulesSequencer.subgames(before);
+        if (subgamesBefore != RulesSequencer.subgames(state)) passingTurn.clear();
         movingOn = shouldMoveOn();
         clock.waitFor(movingOn ? null : deciding());
+        if (subgamesBefore == RulesSequencer.subgames(state) && before.turnNumber() < state.turnNumber()) clock.turnEnded(before.activePlayerId());
         seats.forEach((name, id) -> {
             List<EventView> events = new ArrayList<>(EventView.ofOpening(openingEvents, null, id));
             events.addAll(EventView.ofGame(result.events(), before, state, id));
@@ -348,9 +356,9 @@ final class GameRoom {
 
     private ClockView clockView(PlayerId viewer) {
         PlayerId opponent = seats.values().stream().filter(id -> !id.equals(viewer)).findFirst().orElseThrow();
-        java.time.Duration claim = clock.untilClaim();
-        return new ClockView(clock.left(viewer).toSeconds(), clock.left(opponent).toSeconds(), clock.isConnected(opponent),
-                claim == null ? null : claim.plusMillis(999).toSeconds());
+        java.time.Duration free = clock.freeLeft(), claim = clock.untilClaim();
+        return new ClockView(clock.left(viewer).toSeconds(), clock.left(opponent).toSeconds(), free == null ? null : free.toSeconds(),
+                clock.isConnected(opponent), claim == null ? null : claim.plusMillis(999).toSeconds());
     }
 
     /** The player the game waits for, or null when it is finished. */
@@ -400,7 +408,7 @@ final class GameRoom {
 
     private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
         PlayerState player = state.players().get(id);
-        return new PlayerInfo(id.value(), player.displayName(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+        return new PlayerInfo(id.value(), player.displayName(), affiliations.get(id), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
                 player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),
                 cards(player.hand().stream().filter(card -> state.cardInstances().get(card).counters("note:locked") > 0 || isInPlay("hands_revealed")).toList(), derived, viewer),

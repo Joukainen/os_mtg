@@ -55,6 +55,7 @@ function connect() {
   socket.addEventListener("open", () => {
     setStatus("Connected", "online");
     enableLobby(true);
+    lobbyNumber = -1;
     send("SYNC");
   });
   socket.addEventListener("message", (event) => {
@@ -87,6 +88,7 @@ async function goToLoginIfNeeded() {
 
 function handleMessage(message) {
   if (message.type === "PONG") return;
+  if (message.type === "LOBBY") { handleLobby(message); return; }
   if (message.type === "CLOCK") {
     if (message.gameId === state.gameId) setClock(message.payload);
     return;
@@ -363,9 +365,12 @@ function renderClock() {
   const yours = view.waitingFor === view.you, theirs = Boolean(view.waitingFor) && !yours;
   const time = seconds => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, "0")}`;
   const claimIn = clock.claimIn === null ? null : Math.max(0, clock.claimIn - passed);
-  const parts = [`You ${time(clock.yourTime - (yours ? passed : 0))}`, `Opponent ${time(clock.opponentsTime - (theirs ? passed : 0))}`];
+  // The saved time runs only after the free time for this decision.
+  const free = Math.max(0, clock.freeTime - passed), used = Math.max(0, passed - clock.freeTime);
+  const parts = [`Saved time: you ${time(clock.yourTime - (yours ? used : 0))}`, `opponent ${time(clock.opponentsTime - (theirs ? used : 0))}`];
+  if (view.waitingFor && clock.freeTime !== null) parts.unshift(free ? `Free time ${time(free)}` : yours ? "Using your saved time" : "Using the opponent's saved time");
   if (!clock.opponentConnected) parts.push(theirs && claimIn ? `Opponent is offline, you can claim the win in ${time(claimIn)}` : "Opponent is offline");
-  if (yours && claimIn !== null && claimIn <= 120) parts.push(claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now");
+  if (yours && claimIn !== null && claimIn <= 60) parts.push(claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now");
   $("clock").textContent = parts.join(" · ");
   $("claim-button").hidden = !theirs || claimIn !== 0;
 }
@@ -377,7 +382,7 @@ function renderFullControl(enabled) {
 }
 
 function renderPlayer(player, prefix) {
-  $(`${prefix}-name`).textContent = player.name || (prefix === "own" ? "You" : "Opponent");
+  $(`${prefix}-name`).textContent = player.name && shownName(player) || (prefix === "own" ? "You" : "Opponent");
   $(`${prefix}-life`).textContent = player.life;
   $(`${prefix}-hand-count`).textContent = player.handSize;
   $(`${prefix}-library-count`).textContent = player.librarySize;
@@ -927,6 +932,7 @@ async function initialize() {
   updateDeckField();
   $("create-game").addEventListener("click", createGame);
   $("join-game").addEventListener("click", joinGame);
+  initializeLobby();
   $("inspector-toggle").addEventListener("click", () => {
     $("inspector").hidden = !$("inspector").hidden;
     $("inspector-toggle").setAttribute("aria-expanded", String(!$("inspector").hidden));

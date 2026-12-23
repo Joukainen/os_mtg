@@ -9,11 +9,13 @@ import org.osswe.mtg.network.GameView.Automation;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.KeyDeserializer;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.Map;
@@ -25,13 +27,13 @@ import java.util.function.Function;
  * Everything that is needed to go on with a game after the server has been restarted. It contains both hands and the
  * order of the libraries, so it must never be sent to a player.
  *
- * @param opening    null once both players have kept their hands
- * @param usedMillis how long each player has been thinking
+ * @param opening     null once both players have kept their hands
+ * @param savedMillis the thinking time each player has saved; missing for one who has what everybody starts with
  */
 record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening, GameState state, Set<UUID> losers,
-                 Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> usedMillis) {
+                 Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 1;
+    static final int FORMAT = 2;
 
     record Seat(String name, PlayerId id) {}
 
@@ -56,7 +58,14 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
     byte[] toJson() { return JSON.writeValueAsBytes(this); }
 
     static SavedGame fromJson(byte[] json) {
-        SavedGame game = JSON.readValue(json, SavedGame.class);
+        JsonNode saved = JSON.readTree(json);
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 1) {
+            // It had the time that was used instead. The players get the time everybody starts with.
+            old.remove("usedMillis");
+            old.putObject("savedMillis");
+            old.put("format", FORMAT);
+        }
+        SavedGame game = JSON.treeToValue(saved, SavedGame.class);
         if (game.format() != FORMAT) throw new IllegalArgumentException("Unknown format " + game.format());
         return game;
     }
