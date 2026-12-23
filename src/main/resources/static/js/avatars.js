@@ -8,7 +8,7 @@ function avatarOf(player) {
   if (!avatarNames[player?.avatar]) return [];
   const picture = document.createElement("img");
   picture.className = "avatar";
-  picture.src = `/avatars/${player.avatar}.svg`;
+  picture.src = `/avatars/${player.avatar}.webp`;
   picture.alt = "";
   picture.title = avatarNames[player.avatar];
   picture.draggable = false;

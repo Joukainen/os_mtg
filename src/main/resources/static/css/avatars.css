@@ -6,6 +6,8 @@
 :root[data-table] .player-bar > div:first-child > .avatar { grid-row: auto; margin-block: -3px; }
 #choose-avatar { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 #choose-avatar:not(:has(.avatar)) { padding-left: 10px; min-height: 34px; }
+/* So small, only the face can be made out. */
+:is(.player-bar, .players-online, .challenge, .draft-seats) .avatar { object-view-box: inset(6% 19% 32% 19%); }
 .draft-seats .avatar { width: 26px; height: 26px; margin-right: 6px; }
 .question h2 { margin: 0 0 12px; font: 500 20px/1.2 var(--storybook, Georgia, serif); }
 .question.avatar-choice { max-width: 520px; }
