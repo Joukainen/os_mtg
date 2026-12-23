@@ -16,6 +16,7 @@
   <script src="/js/painted.js" defer></script>
   <script src="/js/feel.js" defer></script>
   <script src="/js/sideboard.js" defer></script>
+  <script src="/js/log.js" defer></script>
   <script src="/js/draft.js" defer></script>
   <script src="/js/sound.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
@@ -110,6 +111,7 @@
           <div class="stack-panel"><div class="panel-heading">STACK</div><div id="stack-list"><div class="stack-empty">The stack is empty</div></div></div>
           <div class="stack-panel" id="blackjack-panel" hidden><div class="panel-heading">BLACKJACK FLIP</div><div id="blackjack-hands"></div></div>
           <div class="stack-panel" id="shown-panel" hidden><div class="panel-heading">REVEALED AND EXILED</div><div id="shown-cards"></div></div>
+          <section class="game-log" id="game-log" aria-label="What just happened" hidden><ol id="game-log-lines"></ol></section>
         </section>
         <section class="player-zone own-zone">
           <div class="zone-label">BATTLEFIELD <span>YOUR CONTROL</span></div><div class="card-row" id="own-board"></div>

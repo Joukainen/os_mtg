@@ -67,3 +67,15 @@
     & .game-controls > :is(#pass-turn-button, #auto-pass-button, #stop-mode-button, #concede-button) { grid-area: auto; order: 3; }
   }
 }
+
+/* The last five things that happened, with the newest first. The edge tells whose it is, as on the stack. */
+.game-log {
+  margin-top: auto; padding-top: 8px; border-top: 1px solid #efe4cb26; font-size: 13px; line-height: 1.35;
+  & ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  & li { padding-left: 9px; border-left: 3px solid var(--bone, #efe4cb); color: var(--muted); overflow-wrap: anywhere; }
+  & li.theirs { border-color: var(--verdigris, #6fa89a); }
+  & li.fresh { color: var(--bone, #efe4cb); }
+}
+/* With little room, only the newest. */
+@media (max-height: 760px) { .game-log li:nth-child(n + 4) { display: none; } }
+@media (max-height: 559px), (max-width: 760px) and (orientation: portrait) { .game-log { padding-top: 4px; font-size: 12px; & li:nth-child(n + 2) { display: none; } } }
