@@ -14,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.InstantSource;
+import java.util.Optional;
 
 @Component
 public class GameWebSocketHandler extends TextWebSocketHandler {
@@ -34,6 +35,11 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         if (session.getPrincipal() == null) {
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Authenticated session required"));
+            return;
+        }
+        Optional<CloseStatus> refusal = ClientProtocol.refusal(session.getUri());
+        if (refusal.isPresent()) {
+            session.close(refusal.get());
             return;
         }
         if (connections.count(session.getPrincipal().getName()) >= PlayerConnections.MOST) {
