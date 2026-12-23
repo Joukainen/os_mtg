@@ -5,7 +5,7 @@ import org.osswe.mtg.game.*;
 import java.util.Objects;
 
 /**
- * Decides when to pass for a player, so that they are asked in every step in which they can do something, and not in the others.
+ * Decides when to pass for a player, so that they are asked only where they can do something and have chosen to stop.
  *
  * <p>This is a convenience, not a rule: the player still receives priority, and the pass is an ordinary pass.
  */
@@ -15,7 +15,7 @@ public final class AutoPass {
     public AutoPass(LegalChoices choices) { this.choices = Objects.requireNonNull(choices); }
 
     /** True if the player with priority should pass without being asked. */
-    public boolean passes(GameState state, PlayerId player, PlayerStopPreferences stops) {
+    public boolean passes(GameState state, PlayerId player, PlayerStopPreferences stops, StopMode mode) {
         if (!state.stack().isEmpty()) {
             // Your own spell or ability resolves unless you hold priority to respond to it.
             return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() : !choices.canActUsefully(state, player);
@@ -23,10 +23,22 @@ public final class AutoPass {
         boolean ownTurn = player.equals(state.activePlayerId());
         if (stops.wantsStop(ownTurn, state.step())) return false;
         // The owner wants the second main phase to be a fixed stop, also for a player with nothing to play.
-        if (ownTurn && state.step() == GameStep.POSTCOMBAT_MAIN) return false;
+        if (mode == StopMode.EVERY_PHASE && ownTurn && state.step() == GameStep.POSTCOMBAT_MAIN) return false;
         // Unspent mana would be lost when the step ends.
         if (state.players().get(player).manaPool().total() > 0) return false;
-        return !choices.canActUsefully(state, player);
+        return !stops(state, ownTurn, mode) || !choices.canActUsefully(state, player);
+    }
+
+    /** Whether a player who can do something is asked in this step. The settings and the log of MTG Arena show the same stops. */
+    private static boolean stops(GameState state, boolean ownTurn, StopMode mode) {
+        return switch (state.step()) {
+            case BEGIN_COMBAT -> !ownTurn;
+            case DECLARE_ATTACKERS, DECLARE_BLOCKERS -> state.combat() != null && state.combat().attackDeclared();
+            case COMBAT_DAMAGE, END_COMBAT -> false;
+            case PRECOMBAT_MAIN, POSTCOMBAT_MAIN -> ownTurn || mode == StopMode.EVERY_PHASE;
+            case END_STEP -> !ownTurn || mode == StopMode.EVERY_PHASE;
+            default -> mode == StopMode.EVERY_PHASE;
+        };
     }
 
     /** The same question for a player who has chosen to pass the rest of the turn. */

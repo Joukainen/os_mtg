@@ -6,6 +6,7 @@ import org.osswe.mtg.engine.LegalChoices.LegalAction;
 import org.osswe.mtg.game.GameStep;
 import org.osswe.mtg.game.ManaPool;
 import org.osswe.mtg.game.PlayerStopPreferences;
+import org.osswe.mtg.game.StopMode;
 import org.osswe.mtg.game.StackObjectKind;
 
 import java.util.List;
@@ -46,9 +47,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      */
     public record ClockView(long yourTime, long opponentsTime, Long freeTime, boolean opponentConnected, Long claimIn) {}
 
-    /** @param fullControl true to be asked every time you have priority */
-    public record Automation(PlayerStopPreferences stops, boolean fullControl) {
+    /**
+     * @param fullControl true to be asked every time you have priority
+     * @param stopMode    where you are asked otherwise; left out by older clients and in older saved games
+     */
+    public record Automation(PlayerStopPreferences stops, boolean fullControl, StopMode stopMode) {
         public Automation {
+            if (stopMode == null) stopMode = StopMode.EVERY_PHASE;
             if (stops == null) throw new IllegalArgumentException("stops is required");
         }
     }

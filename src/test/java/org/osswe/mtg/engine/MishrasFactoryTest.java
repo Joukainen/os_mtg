@@ -36,7 +36,7 @@ class MishrasFactoryTest extends CardRulesTest {
 
     private boolean isCreature(GameState state, UUID card) { return sequencer.project(state).characteristics(card).isCreature(); }
 
-    private boolean isAsked(GameState state, PlayerId player) { return !new AutoPass(new LegalChoices(sequencer)).passes(state, player, PlayerStopPreferences.none()); }
+    private boolean isAsked(GameState state, PlayerId player) { return !new AutoPass(new LegalChoices(sequencer)).passes(state, player, PlayerStopPreferences.none(), StopMode.EVERY_PHASE); }
 
     /** The second player has priority after the attack, and can still make blockers. */
     private GameState attacked(GameState main, UUID... attackers) {
