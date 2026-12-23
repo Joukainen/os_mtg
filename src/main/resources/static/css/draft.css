@@ -86,6 +86,20 @@
   & text { fill: #17110e; font-family: var(--plain-text); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   & .mana-W { fill: #f6eecb; } & .mana-U { fill: #a9d3ef; } & .mana-B { fill: #a99fb0; } & .mana-R { fill: #ef9d7e; } & .mana-G { fill: #9ccb95; }
 }
+/* What the lands of the deck make, beside what the costs need. */
+.mana-base {
+  width: 100%; margin-bottom: 4px; border-collapse: collapse; color: var(--bone); font: 13px var(--plain-text); font-variant-numeric: tabular-nums;
+  & :is(th, td) { padding: 2px 0 2px 5px; text-align: right; font-weight: 400; }
+  & :is(th, td):first-child { padding-left: 0; text-align: left; }
+  & tr:first-child th { color: #c9bda3; font-size: 11px; }
+  & td:nth-child(3) { padding-left: 12px; font-size: 15px; font-weight: 700; }
+  & :is(td:nth-child(n + 4), td:nth-child(2), .without) { color: #d9ceb6; }
+  & i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #cfc6b4; color: #17110e; font: 700 11px/1 var(--plain-text); }
+  & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
+  & .missing td:nth-child(3) { color: #ff9d83; }
+}
+.draft-picks .mana-base { display: none; }
+@media (min-width: 761px) { .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(152px, 1.3fr); } }
 .draft-rounds {
   grid-row: 3 / 5; display: flex; flex-wrap: wrap; align-items: start; align-content: start; justify-content: center; gap: 30px 70px; padding-top: 24px; overflow-y: auto;
   & table { border-collapse: collapse; font-size: 16px; }
@@ -165,6 +179,8 @@
   .curve-side { grid-area: 6 / 1 / auto / -1; flex-direction: row; flex-wrap: wrap; align-items: start; gap: 4px 10px; padding: 4px 0 0; border: 0; }
   .curve-side .land-label { flex: 1 1 60%; order: -1; }
   .curve-side .color-share { flex: 0 0 104px; }
+  .curve-side .mana-base { flex: 1 1 150px; width: auto; }
+  .sideboarding .curve-side .land-label { flex-basis: 100%; order: 0; }
   :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; & > * { height: auto; } }
 }
 @media (max-width: 1199px) { :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .mana-cost i:nth-last-child(n + 4) { display: none; } }

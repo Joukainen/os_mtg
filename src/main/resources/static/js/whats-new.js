@@ -1,11 +1,12 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 k",
+  version: "2026-12-23 l",
   items: [
     "Draft: open a table for two to eight players, or sit down at one, under Draft on the start page. You pick from three packs of 15, build a deck of at least 40 cards and play the others. Robots draft on the empty seats, but do not play.",
     "Choose between two kinds of packs when you open a draft table. Strong packs begin with four strong cards, such as the Moxen, Sol Ring, Mana Drain and Serra Angel, and have a strong land as long as there are any. Standard packs are like the packs in a shop: two rares lie first, then four uncommons, eight commons and a land. They are shuffled anew for each draft, and no card is there twice.",
     "The cards you draft lie as on a table: a column for each cost, creatures above the other spells. A pie shows how the colored mana symbols in the costs are divided between the colors.",
+    "While you build a drafted deck, a small table beside the pie shows how many lands make each color, next to how much of the costs that color is. A dual land counts for both colors, and Moxen and other cards that make mana have their own column.",
     "In the draft, double-click a card or drag it over to your own cards to take it. If the time runs out, you get the card you have clicked.",
     "Z takes back the last thing you did: a card you hold, a choice you have not finished, or else the last land you tapped for mana you have not used. On a phone there is an Undo button.",
     "When a game is over, the large button takes you back to the start page. If you log in again after that, you come to the start page too.",

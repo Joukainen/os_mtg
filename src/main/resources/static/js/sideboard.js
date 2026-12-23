@@ -116,20 +116,19 @@ window.match = (() => {
     drawTime();
   }
 
-  /** Adds basic lands up to 40 cards, divided like the colored symbols of the cards in the deck. */
+  /** Adds basic lands up to 40 cards, so that the lands make each color as often as it is in the costs of the deck. */
   function fillWithLands() {
-    const symbols = {}, given = {};
+    const symbols = symbolsIn(cards.main), made = {};
     for (const [name, copies] of Object.entries(cards.main)) {
-      if (basicLands[name]) given[name] = copies;
-      for (const symbol of (state.catalog.get(name)?.manaCost || "").match(/[WUBRG]/g) || []) symbols[symbol] = (symbols[symbol] || 0) + copies;
+      if (/\bLand\b/.test(state.catalog.get(name)?.typeLine || "")) for (const color of usefulMana(name, symbols)) made[color] = (made[color] || 0) + copies;
     }
     const lands = Object.keys(basicLands).filter(name => symbols[basicLands[name]]);
     if (!lands.length) lands.push(...Object.keys(basicLands));
     for (let missing = 40 - count(cards.main); missing > 0; missing--) {
-      const share = name => ((given[name] || 0) + .5) / (symbols[basicLands[name]] || 1);
+      const share = name => ((made[basicLands[name]] || 0) + .5) / (symbols[basicLands[name]] || 1);
       const next = lands.reduce((best, name) => share(name) < share(best) ? name : best);
-      given[next] = (given[next] || 0) + 1;
-      cards.main[next] = given[next];
+      made[basicLands[next]] = (made[basicLands[next]] || 0) + 1;
+      cards.main[next] = (cards.main[next] || 0) + 1;
     }
     edited();
   }
@@ -192,7 +191,7 @@ window.match = (() => {
     const names = inOrder(Object.keys(copies)), typeOf = name => state.catalog.get(name)?.typeLine || "";
     if (!root.classList.contains("curve")) {
       const side = element("aside", "curve-side");
-      side.append(element("div", "color-share"), element("h4", "land-label"), element("div", "stack lands"));
+      side.append(element("div", "color-share"), element("table", "mana-base"), element("h4", "land-label"), element("div", "stack lands"));
       const row = kind => [element("h4", `${kind}-label`), ...costNames.map((cost, index) => {
         const stack = element("div", `stack ${kind}`);
         stack.style.gridColumn = index + 1;
@@ -219,14 +218,69 @@ window.match = (() => {
     }
     placeTiles(root.querySelector(".stack.lands"), kinds.land[0].map(name => tileFor(former, name, copies[name], pile)));
     drawShare(root.querySelector(".color-share"), copies);
+    if (pile === "main") drawManaBase(root.querySelector(".mana-base"), copies);
   }
 
   const colors = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
 
-  /** A pie of the colored mana symbols in the costs, which is what the lands must pay for. */
-  function drawShare(root, copies) {
+  /** How many colored mana symbols of each color the costs have. */
+  function symbolsIn(copies) {
     const symbols = Object.fromEntries(Object.keys(colors).map(color => [color, 0]));
     for (const [name, number] of Object.entries(copies)) for (const color of (state.catalog.get(name)?.manaCost || "").match(/[WUBRG]/g) || []) symbols[color] += number;
+    return symbols;
+  }
+
+  /** The kinds of mana that a permanent makes when it is tapped, such as "WU" or "C". Empty if it makes none, or if that depends on the opponent. */
+  function manaFrom(name) {
+    const { typeLine = "", abilities = [] } = state.catalog.get(name) || {}, made = new Set();
+    for (const [land, color] of Object.entries(basicLands)) if (/\bLand\b/.test(typeLine) && typeLine.includes(land)) made.add(color);
+    for (const ability of abilities) {
+      const mana = ability.match(/^mana_tap[^:]*:([^:]+)/)?.[1] || ability.match(/^activated:[^:]*tap[^:]*:.*add_mana:([^:]+)/)?.[1];
+      for (const color of mana === "chosen" ? "WUBRG" : mana?.match(/[WUBRGC]/g) || []) made.add(color);
+    }
+    return [...made];
+  }
+
+  /** The colors that a card gives a deck with these symbols. City of Brass does not count as red in a deck without red cards. */
+  function usefulMana(name, symbols) {
+    const made = manaFrom(name), needed = made.filter(color => symbols[color]);
+    return needed.length ? needed : made.length > 1 ? made.filter(color => color !== "C") : made;
+  }
+
+  /** For each color: its share of the costs, the lands that make it with their share, and the other cards that make it. */
+  function drawManaBase(root, copies) {
+    const symbols = symbolsIn(copies), all = Object.values(symbols).reduce((sum, number) => sum + number, 0), signs = [...Object.keys(colors), "C"];
+    const lands = Object.fromEntries(signs.map(sign => [sign, []])), others = Object.fromEntries(signs.map(sign => [sign, []])), without = [];
+    for (const [name, number] of Object.entries(copies)) {
+      const land = /\bLand\b/.test(state.catalog.get(name)?.typeLine || ""), made = usefulMana(name, symbols);
+      for (const sign of made) (land ? lands : others)[sign].push([name, number]);
+      if (land && !made.length) without.push([name, number]);
+    }
+    const total = list => list.reduce((sum, [, number]) => sum + number, 0), names = list => list.map(([name, number]) => `${number} ${name}`).join(", ");
+    const made = Object.fromEntries(Object.keys(colors).map(color => [color, total(lands[color])])), allMade = Object.values(made).reduce((sum, number) => sum + number, 0);
+    const costShare = all ? percentages(symbols, all) : {}, landShare = allMade ? percentages(made, allMade) : {};
+    const rows = signs.filter(sign => symbols[sign] || lands[sign].length || sign !== "C" && others[sign].length), withOthers = rows.some(sign => others[sign].length);
+    root.hidden = !rows.length && !without.length;
+    const cell = (tag, text, title = "") => Object.assign(document.createElement(tag), { textContent: text, title });
+    const row = (...cells) => { const line = document.createElement("tr"); line.append(...cells); return line; };
+    const heading = row(cell("th", ""), cell("th", "Costs", "How the colored mana symbols in the costs are divided"),
+      Object.assign(cell("th", "Lands", "How many lands make each color. One that makes two colors counts for both"), { colSpan: 2 }));
+    if (withOthers) heading.append(cell("th", "Other", "Other cards that make mana when they are tapped"));
+    const lines = rows.map(sign => {
+      const head = document.createElement("th"), number = total(lands[sign]), color = sign !== "C";
+      head.append(Object.assign(document.createElement("i"), { textContent: sign, className: color ? `mana-${sign}` : "", title: colors[sign] || "Only colorless mana" }));
+      const line = row(head, cell("td", color ? `${costShare[sign] || 0}%` : ""), cell("td", number, names(lands[sign])), cell("td", color ? `${landShare[sign] || 0}%` : ""));
+      if (withOthers) line.append(cell("td", total(others[sign]) || "", names(others[sign])));
+      line.classList.toggle("missing", Boolean(symbols[sign]) && !number);
+      return line;
+    });
+    if (without.length) lines.push(row(Object.assign(cell("td", `${total(without)} without mana`, names(without)), { colSpan: withOthers ? 5 : 4, className: "without" })));
+    root.replaceChildren(heading, ...lines);
+  }
+
+  /** A pie of the colored mana symbols in the costs, which is what the lands must pay for. */
+  function drawShare(root, copies) {
+    const symbols = symbolsIn(copies);
     const all = Object.values(symbols).reduce((sum, number) => sum + number, 0), key = Object.values(symbols).join(" ");
     root.hidden = !all;
     if (!all || root.dataset.key === key) return;
