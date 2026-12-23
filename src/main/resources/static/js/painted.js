@@ -116,9 +116,9 @@ function paintSteps(view, playing, yours) {
 /** The server always stops at a step that is marked here, also when it would have passed for you. */
 function toggleStop(which, step) {
   if (!state.view) return;
-  const { stops, fullControl } = state.view.automation, marked = stops[which];
+  const { automation } = state.view, { stops } = automation, marked = stops[which];
   const changed = { ...stops, [which]: marked.includes(step) ? marked.filter(other => other !== step) : [...marked, step] };
-  send("SET_AUTOMATION", { gameId: state.gameId, payload: { stops: changed, fullControl } });
+  send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...automation, stops: changed } });
 }
 
 /** A spell on the stack is shown as the card itself, with who cast it and what it aims at. */

@@ -1,11 +1,11 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-22 d",
+  version: "2026-12-23",
   items: [
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
     "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
-    "The game stops in every step where you can do something, in your turn and in your opponent's, and always in your second main phase. Pass turn skips the rest of the turn.",
+    "Choose where the game stops when you can do something. Stops: Every phase asks you in every phase of both turns, also in your second main phase when you have nothing to play. Stops: Arena style asks you in fewer places, like MTG Arena. Your choice is remembered.",
     "The Auto-pass button turns automatic passing off and on. When it is off, the game stops every time you have priority. It was called Full control before, and it starts as on in each new game.",
     "Next goes one step at a time.",
     "One thing happens at a time, so that you can follow the game. Choose Calm, Quick or No animations at the top.",
