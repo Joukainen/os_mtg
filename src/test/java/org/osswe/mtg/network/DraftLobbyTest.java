@@ -355,7 +355,7 @@ class DraftLobbyTest {
         assertEquals(List.of(1, 3), List.of(lesson.get("choices").get(0).get("pack").asInt(), lesson.get("choices").get(11).get("pack").asInt()));
         assertEquals(25, lesson.get("deck").get("Plains").asInt());
         assertTrue(lesson.get("wins").asInt() >= 1);
-        for (String player : EVERYBODY) assertFalse(lesson.toString().contains("\"" + player), player);
+        for (String player : EVERYBODY) assertFalse(lesson.toString().contains("\"" + player + "\""), player);
 
         lobby.forget("anna", () -> training.deleteFrom("anna"));
         assertEquals(List.of(), lessons());

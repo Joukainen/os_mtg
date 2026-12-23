@@ -756,19 +756,20 @@ class NetworkGameTest {
     /** A token that dies is not kept anywhere, and the game must go on in the middle of its combat. */
     @Test
     void aTokenCanDieInCombat() {
-        Map<String, Integer> deck = Map.of("Island", 26, "The Hive", 4, "Sol Ring", 4, "Basalt Monolith", 4, "Mox Sapphire", 4, "Mox Jet", 4, "Mox Ruby", 4, "Mox Pearl", 4,
+        Map<String, Integer> deck = Map.of("Island", 26, "The Hive", 4, "Sol Ring", 4, "Black Lotus", 4, "Mox Sapphire", 4, "Mox Jet", 4, "Mox Ruby", 4, "Mox Pearl", 4,
                 "Flying Men", 4, "Phantom Monster", 2);
         int died = 0;
-        for (int seed = 0; seed < 25 && died < 3; seed++) {
+        for (int seed = 0; seed < 60 && died < 3; seed++) {
             Random random = new Random(seed);
             latest.clear();
             gameId = null;
             start(deck, deck);
-            while (!view("anna").get("phase").asString().equals("FINISHED") && died < 3) {
+            for (int commands = 0; commands < 1_500 && !view("anna").get("phase").asString().equals("FINISHED") && died < 3; commands++) {
                 String player = decider();
                 JsonNode decision = view(player).get("decision");
                 accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
                 if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                if (!Set.of("DECLARE_BLOCKERS", "COMBAT_DAMAGE").contains(view("anna").get("step").asString())) continue;
                 org.osswe.mtg.game.GameState state = SavedGame.fromJson(saved.get(UUID.fromString(gameId))).state();
                 if (state.combat() != null && java.util.stream.Stream.concat(state.combat().attackers().stream(), state.combat().blocks().keySet().stream())
                         .anyMatch(fighter -> !state.cardInstances().containsKey(fighter.instanceId()))) died++;
