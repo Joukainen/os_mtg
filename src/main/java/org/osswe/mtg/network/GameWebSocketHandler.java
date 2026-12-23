@@ -13,6 +13,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.time.InstantSource;
 
 @Component
 public class GameWebSocketHandler extends TextWebSocketHandler {
@@ -21,6 +22,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     private final JsonMapper jsonMapper;
     private final GameCommandDispatcher dispatcher;
     private final PlayerConnections connections;
+    private final MessageLimiter limiter = new MessageLimiter(InstantSource.system());
 
     public GameWebSocketHandler(JsonMapper jsonMapper, GameCommandDispatcher dispatcher, PlayerConnections connections) {
         this.jsonMapper = jsonMapper;
@@ -32,6 +34,10 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         if (session.getPrincipal() == null) {
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Authenticated session required"));
+            return;
+        }
+        if (connections.count(session.getPrincipal().getName()) >= PlayerConnections.MOST) {
+            session.close(CloseStatus.SERVICE_OVERLOAD.withReason("Too many windows are open"));
             return;
         }
         connections.open(session.getPrincipal().getName(), session);
@@ -57,6 +63,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     /** Finds connections that were lost without being closed, for example when a computer goes to sleep. It also keeps a proxy from closing quiet ones. */
     @Scheduled(fixedDelay = 20_000)
     void checkConnections() {
+        limiter.removeOld();
         for (WebSocketSession silent : connections.pingAll()) {
             connections.close(silent);
             connectionChanged(silent);
@@ -68,8 +75,8 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    /** Challenges run out by themselves. */
-    @Scheduled(fixedDelay = 5_000)
+    /** The time for picks in a draft, sideboards and challenges runs out by itself. */
+    @Scheduled(fixedDelay = 1_000)
     void tellNews() { dispatcher.tellNews(connections::sendToPlayer); }
 
     @Override
@@ -77,6 +84,17 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
         if (session.getPrincipal() == null) {
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Authenticated session required"));
             return;
+        }
+        switch (limiter.next(session.getPrincipal().getName())) {
+            case ACCEPT -> { }
+            case REFUSE -> {
+                connections.reply(session, ServerMessage.error(null, "TOO_MANY_MESSAGES", "Too many messages. Wait a moment"));
+                return;
+            }
+            case DISCONNECT -> {
+                session.close(CloseStatus.SERVICE_OVERLOAD.withReason("Too many messages"));
+                return;
+            }
         }
         try {
             ClientCommand command = jsonMapper.readValue(message.getPayload(), ClientCommand.class);

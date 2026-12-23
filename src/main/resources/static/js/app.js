@@ -238,7 +238,7 @@ function cardNotes(card) {
   if (card.damage) notes.push(`${card.damage} damage`);
   const host = card.attachedTo && findVisibleCard(card.attachedTo);
   if (host) notes.push(`on ${host.name}`);
-  if (card.summoningSick) notes.push("summoning sick");
+  if (card.summoningSick) notes.push(/\bCreature\b/.test(card.typeLine || "") ? "summoning sick" : "came this turn");
   return notes;
 }
 
@@ -293,10 +293,17 @@ function showPlayersPile(index, zone) {
   showPile(`${name} ${zone}`, view => view.players[index][zone] || []);
 }
 
-/** Lands, and artifacts that are tapped for mana, are only turned halfway. An artifact that is a creature is turned like other creatures. */
+/** Lands, and artifacts that are tapped for mana, are only turned halfway. A creature is turned all the way, also a land that has become one, so that an attack can be seen. */
 function isManaSource(card) {
   const type = card.typeLine || "";
-  return /\bLand\b/.test(type) || /\bArtifact\b/.test(type) && !/\bCreature\b/.test(type) && /\{T\}[^\n:]*: Add /.test(card.rulesText || cardData(card).oracleText || "");
+  if (/\bCreature\b/.test(type)) return false;
+  return /\bLand\b/.test(type) || /\bArtifact\b/.test(type) && /\{T\}[^\n:]*: Add /.test(card.rulesText || cardData(card).oracleText || "");
+}
+
+/** A land that has become a creature, such as Mishra's Factory, is moved out of the row of lands toward the opponent. */
+function isAnimatedLand(card) {
+  const type = card.typeLine || "";
+  return /\bLand\b/.test(type) && /\bCreature\b/.test(type);
 }
 
 function installHandDragAndDrop() {
@@ -410,6 +417,7 @@ function renderCards(root, cards, zone, previousElements) {
     if (!element) element = makeCard(card, zone);
     element.classList.toggle("tapped", Boolean(card.tapped));
     element.classList.toggle("half-turn", isManaSource(card));
+    element.classList.toggle("raised", isAnimatedLand(card));
     element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
     element.onclick = () => {
       if (state.pendingAction) { chooseCardForAction(card.id); return; }
@@ -417,6 +425,7 @@ function renderCards(root, cards, zone, previousElements) {
       inspectCard(card, zone);
       showActionsOf(card);
     };
+    element.ondblclick = () => attackWithCard(card);
     element.querySelector(".card-name").textContent = card.name;
     element.querySelector(".card-type").textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
     element.querySelector(".card-rules").textContent = card.rulesText || cardData(card).oracleText || "";
@@ -433,6 +442,8 @@ function renderCards(root, cards, zone, previousElements) {
     return element;
   });
   root.replaceChildren(...nodes);
+  // The row only grows while a card is moved out of it.
+  root.classList.toggle("has-raised", cards.some(isAnimatedLand));
 }
 
 
@@ -514,7 +525,8 @@ function renderGame(view, events = [], previous = null) {
   renderShown(view);
   if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
   renderDecision(view.decision, view);
-  renderFullControl(view.automation.fullControl);
+  renderAutoPass(!view.automation.fullControl);
+  renderStopMode(view);
   setClock(view.clock);
   $("new-game-button").hidden = view.phase !== "FINISHED";
   $("concede-button").hidden = view.phase === "FINISHED";
@@ -554,10 +566,27 @@ function renderClock() {
   $("claim-button").hidden = !theirs || claimIn !== 0;
 }
 
-function renderFullControl(enabled) {
-  const button = $("full-control-button");
+/** With auto-pass the server passes where you can do nothing. Without it you are asked every time you have priority. */
+function renderAutoPass(enabled) {
+  const button = $("auto-pass-button");
   button.setAttribute("aria-pressed", String(enabled));
-  button.textContent = enabled ? "Full control: ON" : "Full control: OFF";
+  button.textContent = enabled ? "Auto-pass: ON" : "Auto-pass: OFF";
+  button.title = enabled ? "The game passes for you where you can do nothing. Click to stop every time you have priority." : "The game stops in every step and for every spell. Click to skip the steps where you can do nothing.";
+}
+
+/** The mode is the player's own choice, and the server forgets it after each game. So it is sent once in every new game. */
+function renderStopMode(view) {
+  const { stopMode, fullControl } = view.automation, button = $("stop-mode-button");
+  button.textContent = stopMode === "ARENA_STYLE" ? "Stops: Arena style" : "Stops: Every phase";
+  button.title = stopMode === "ARENA_STYLE" ? "You are asked in your main phases, around attacks, and in your opponent's end step, when you can do something. Click to be asked in every phase."
+    : "You are asked in every phase where you can do something, also in your second main phase with nothing to play. Click for fewer stops, as in MTG Arena.";
+  button.disabled = fullControl || view.phase === "FINISHED";
+  if (state.stopModeSentFor === view.gameId || view.phase === "FINISHED") return;
+  state.stopModeSentFor = view.gameId;
+  try { state.stopMode ??= localStorage.getItem("stop-mode"); } catch { /* Then the mode the server starts with is used. */ }
+  if (["ARENA_STYLE", "EVERY_PHASE"].includes(state.stopMode) && state.stopMode !== stopMode) {
+    send("SET_AUTOMATION", { gameId: view.gameId, payload: { ...view.automation, stopMode: state.stopMode } });
+  }
 }
 
 function renderPlayer(player, prefix) {
@@ -638,7 +667,7 @@ const choiceTitles = {
   PAY_COST: "Pay?", COPY_ARTIFACT: "Copy a permanent?", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
   SACRIFICE_LANDS: "Balance: choose lands to sacrifice", SACRIFICE_CREATURES: "Balance: choose creatures to sacrifice",
   DISCARD_CARDS: "Choose cards to discard", RETURN_TO_HAND: "Choose cards to return to your hand",
-  ORB_HIT: "It hits! Choose what it lands on",
+  ORB_AIM: "Choose what to hit",
   MAY: "Do you want to do this?", CHOOSE_TARGET: "Choose a target", CHOOSE_COST: "Choose what to pay with",
   CHOOSE_PERMANENTS: "Choose permanents", CHOOSE_CARDS: "Choose cards", ORDER_CARDS: "Choose the order, top card first",
   LOOK_AT_CARDS: "Look at these cards", CHOOSE_OPTION: "Choose one", CHOOSE_SOURCE: "Choose a source of damage",
@@ -658,7 +687,9 @@ function renderDecision(decision, view) {
   root.replaceChildren();
   state.pendingAction = null;
   state.selected.clear();
+  if (view.activePlayer !== view.you || view.step === "POSTCOMBAT_MAIN") state.attackWith = null;
   if (!decision) {
+    namePassButtons(false);
     root.textContent = view.phase === "FINISHED" ? "The game is over." : `${whoStarts(view)}Waiting for the opponent…`;
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
@@ -668,6 +699,7 @@ function renderDecision(decision, view) {
   $("end-button").disabled = decision.kind !== "PRIORITY";
   $("pass-button").disabled = decision.kind !== "PRIORITY";
   $("pass-turn-button").disabled = decision.kind !== "PRIORITY";
+  namePassButtons(Boolean(decision.attackers?.length));
   const heading = document.createElement("h3");
   heading.textContent = choiceTitles[decision.kind] || decision.kind.replaceAll("_", " ");
   root.append(heading);
@@ -680,7 +712,16 @@ function renderDecision(decision, view) {
     // In a low window the hand is below the table, and it is what the choice is about.
     document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
-    addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
+    const coming = (decision.triggersNext || []).map(id => findVisibleCard(id)?.name).filter(Boolean);
+    if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
+    if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
+    else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
+    if (decision.allMana?.length > 1) {
+      addActionButton(root, "Tap all mana", () => decide({ action: "ADD_ALL_MANA" }), "secondary tap-all").title = "Then click what you want to untap again.";
+    }
+    if (decision.undoMana?.length) {
+      addActionButton(root, "Undo mana", () => decide({ action: "UNDO_MANA" }), "secondary").title = "Untaps everything whose mana you have not used. To untap one card, click it.";
+    }
     for (const action of decision.actions || []) renderLegalAction(root, action);
   } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
     renderBlackjackChoice(root, decision, view);
@@ -691,6 +732,65 @@ function renderDecision(decision, view) {
   } else {
     renderChoice(root, decision, view);
   }
+  continueAttack(decision, view);
+  payLifeForMana();
+}
+
+/** What comes after this step. The server goes past the steps in which nobody can do anything. */
+function nextStepName(view) {
+  const yours = view.activePlayer === view.you;
+  if (view.step === "DECLARE_ATTACKERS" && !view.attacks?.length) return "end of combat";
+  return ({ UPKEEP: "draw step", DRAW: "main phase", PRECOMBAT_MAIN: "combat", BEGIN_COMBAT: "attack", DECLARE_ATTACKERS: "blockers",
+    DECLARE_BLOCKERS: "damage", COMBAT_DAMAGE: "end of combat", END_COMBAT: "second main phase", POSTCOMBAT_MAIN: "end of turn" })[view.step]
+    || (yours ? "opponent's turn" : "your turn");
+}
+
+/** A double click on your creature attacks with it. A land that can become a creature, such as Mishra's Factory, becomes one first. */
+function attackWithCard(card) {
+  const view = state.view, decision = view?.decision;
+  if (!decision || view.activePlayer !== view.you || state.pendingAction?.payment) return;
+  if (decision.kind === "DECLARE_ATTACKERS") {
+    if (decision.options.includes(card.id) && !state.selected.has(card.id)) toggleSelected(card.id);
+    return;
+  }
+  if (decision.kind !== "PRIORITY") return;
+  if ((decision.attackers || []).includes(card.id)) {
+    state.attackWith = state.attackNow = card.id;
+    state.attackSent = view.revision;
+    decide({ action: "PASS" });
+    return;
+  }
+  const becomes = (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+  if (!becomes || card.summoningSick || card.tapped || view.stack.length || !["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) return;
+  state.attackWith = state.attackNow = card.id;
+  finishAction(becomes, `Activate ${card.name}`, []);
+}
+
+/** After that double click: goes on to the attack when the land is a creature, and declares it when nothing else can attack. */
+function continueAttack(decision, view) {
+  const id = state.attackNow;
+  if (!id || state.attackSent === view.revision) return;
+  if (view.activePlayer !== view.you || view.phase === "FINISHED") { state.attackNow = null; return; }
+  if (decision.kind === "PRIORITY") {
+    if ((decision.attackers || []).includes(id)) {
+      state.attackSent = view.revision;
+      decide({ action: "PASS" });
+    } else if (!view.stack.length) state.attackNow = null;
+  } else if (decision.kind === "DECLARE_ATTACKERS") {
+    state.attackNow = null;
+    if (decision.options.length === 1 && state.selected.has(id)) {
+      state.attackSent = view.revision;
+      decide({ action: "CHOOSE", cards: [id] });
+    }
+  }
+}
+
+/** Passing in the main phase leads to the attack, and passing the turn skips it. */
+function namePassButtons(canAttack) {
+  const view = state.view;
+  $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
+  $("pass-button").textContent = canAttack ? "Go to attack" : !view?.decision ? "Next" : `Next: ${nextStepName(view)}`;
+  $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
 /** Said while the opening hands are chosen, when nothing else on the table shows it. */
@@ -747,16 +847,19 @@ function renderChoice(root, decision, view) {
     const same = hidden.has(id) || decision.kind === "PAY_COST" ? label(id) : id;
     buttons.set(same, [...(buttons.get(same) || []), id]);
   }
+  // The server sends a library in the order it lies. A list is easier to read by name.
+  const byName = [...buttons.values()];
+  if (hidden.size) byName.sort((a, b) => label(a[0]).localeCompare(label(b[0])));
   if (buttons.size > 20) {
     const select = document.createElement("select"), field = document.createElement("label");
     field.className = "decision-field";
     field.textContent = "Type to search the list";
-    for (const ids of buttons.values()) select.add(new Option(label(ids[0]), ids[0]));
+    for (const ids of byName) select.add(new Option(label(ids[0]), ids[0]));
     field.append(select);
     root.append(field);
     addActionButton(root, "Choose", () => choose([select.value]));
   } else {
-    for (const ids of buttons.values()) addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
+    for (const ids of byName) addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
   }
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => choose([]));
 }
@@ -784,6 +887,30 @@ function renderBlackjackChoice(root, decision, view) {
   addActionButton(root, "Stand", no);
 }
 
+/** Asks on the page itself, because some windows do not show the boxes of the browser. The answer is true only for the named button. */
+function ask(question, yes) {
+  const dialog = document.createElement("dialog"), text = document.createElement("p"), buttons = document.createElement("div");
+  dialog.className = "question";
+  text.textContent = question;
+  dialog.append(text, buttons);
+  document.body.append(dialog);
+  return new Promise(answer => {
+    const finish = result => {
+      dialog.close();
+      dialog.remove();
+      answer(result);
+    };
+    addActionButton(buttons, "Cancel", () => finish(false), "secondary").autofocus = true;
+    addActionButton(buttons, yes, () => finish(true));
+    // The Escape key.
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      finish(false);
+    });
+    dialog.showModal();
+  });
+}
+
 function addActionButton(root, label, handler, style = "") {
   const button = document.createElement("button");
   button.type = "button";
@@ -796,12 +923,14 @@ function addActionButton(root, label, handler, style = "") {
 
 function renderLegalAction(root, action) {
   const card = findVisibleCard(action.cardId);
+  if (isLifeForMana(action)) { renderLifeForMana(root, action, card); return; }
   const label = action.kind === "PLAY_LAND" ? `Play ${card?.name || "land"}`
     : action.kind === "ADD_MANA" ? `Tap ${card?.name || "source"} for ${action.mana}`
     : action.kind === "USE_ABILITY" ? `Activate ${card?.name || "ability"}${abilityText(action, card)}`
     : `Cast ${card?.name || "spell"}${action.text ? `: ${action.text}` : ""}`;
   const taps = action.taps || [];
-  const button = addActionButton(root, label + (taps.length ? ` · taps ${taps.length}` : ""), () => {
+  const tooNew = action.ability?.includes("::become_creature:") && card?.summoningSick && state.view.activePlayer === state.view.you;
+  const button = addActionButton(root, label + (taps.length ? ` · taps ${taps.length}` : "") + (tooNew ? " · came this turn, cannot attack" : ""), () => {
     showTaps([]);
     if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);
@@ -809,6 +938,46 @@ function renderLegalAction(root, action) {
   if (taps.length) button.title = `Taps ${taps.map(describe).join(", ")}`;
   for (const event of ["mouseenter", "focus"]) button.addEventListener(event, () => showTaps(taps, action.cardId));
   for (const event of ["mouseleave", "blur"]) button.addEventListener(event, () => showTaps([]));
+}
+
+/** Channel: pay 1 life for {C}. Its ability is used again and again, so it gets a slider instead of one click for each mana. */
+function isLifeForMana(action) {
+  return action.kind === "USE_ABILITY" && /^activated:life1::add_mana:C:/.test(action.ability || "");
+}
+
+function renderLifeForMana(root, action, card) {
+  const life = state.view.players[0].life, box = document.createElement("div"), slider = document.createElement("input"), label = document.createElement("label");
+  box.className = "life-for-mana";
+  Object.assign(slider, { type: "range", min: "1", max: String(Math.max(1, life)), value: "1", step: "1" });
+  slider.setAttribute("aria-label", `Life to pay with ${card?.name || "Channel"}`);
+  const button = addActionButton(box, "", () => {
+    state.lifeForMana = { ability: action.ability, cardId: action.cardId, left: Number(slider.value) };
+    payLifeForMana();
+  });
+  const show = () => {
+    const amount = Number(slider.value);
+    label.textContent = `${card?.name || "Channel"}: ${amount} life`;
+    button.textContent = `Pay ${amount} life, add ${amount} colorless`;
+    button.title = amount >= life ? "This would take you to 0 life, and you would lose." : "";
+  };
+  slider.addEventListener("input", show);
+  box.prepend(label, slider);
+  show();
+  root.append(box);
+}
+
+/** Sends one activation at a time. The next one goes when the server has answered, because each needs the newest revision. */
+function payLifeForMana() {
+  const pay = state.lifeForMana, decision = state.view?.decision;
+  if (!pay) return;
+  const action = decision?.kind === "PRIORITY" && (decision.actions || []).find(item => item.cardId === pay.cardId && item.ability === pay.ability);
+  if (!pay.left || !action || state.lifeForManaSent === state.view.revision) {
+    if (!pay.left || !action) state.lifeForMana = null;
+    return;
+  }
+  pay.left--;
+  state.lifeForManaSent = state.view.revision;
+  decide({ action: "USE_ABILITY", cardId: pay.cardId, ability: pay.ability });
 }
 
 /** Marks what would be tapped for an action, and the card that does it, because there can be several with the same name. */
@@ -824,12 +993,20 @@ function showActionsOf(card) {
   const decision = state.view?.decision, root = $("decision-panel");
   if (decision?.kind !== "PRIORITY") return;
   const actions = (decision.actions || []).filter(action => action.cardId === card.id);
-  if (!actions.length) { renderDecision(decision, state.view); return; }
+  const attacks = (decision.attackers || []).includes(card.id), untaps = (decision.undoMana || []).includes(card.id);
+  if (!actions.length && !attacks && !untaps) { renderDecision(decision, state.view); return; }
   root.replaceChildren();
   showTaps([], card.id);
   const heading = document.createElement("h3");
   heading.textContent = card.name;
   root.append(heading);
+  if (attacks) {
+    addActionButton(root, `Attack with ${card.name}`, () => {
+      state.attackWith = card.id;
+      decide({ action: "PASS" });
+    }).title = "Next time, double-click the card to attack with it.";
+  }
+  if (untaps) addActionButton(root, `Untap ${card.name}`, () => decide({ action: "UNDO_MANA", cardId: card.id }));
   for (const action of actions) renderLegalAction(root, action);
   addActionButton(root, "Show everything", () => renderDecision(state.view.decision, state.view), "secondary");
 }
@@ -990,8 +1167,15 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
   state.pendingAction = { options, minimum, maximum, ordered, buttons };
   const bands = decision.kind === "DECLARE_ATTACKERS" ? addBandFields(root, options) : new Map();
   required.slice(0, maximum).forEach(id => state.selected.add(id));
-  showSelected();
-  addActionButton(root, "Confirm", () => {
+  // The creature that the player clicked to attack with. More can be added.
+  if (decision.kind === "DECLARE_ATTACKERS" && options.includes(state.attackWith) && state.selected.size < maximum) state.selected.add(state.attackWith);
+  if (decision.kind === "DECLARE_ATTACKERS" && options.length > 1 && maximum >= options.length) {
+    addActionButton(root, "Attack with all", () => {
+      options.forEach(id => state.selected.add(id));
+      showSelected();
+    }).title = "Then click the creatures that should stay at home, and confirm.";
+  }
+  const confirm = addActionButton(root, "Confirm", () => {
     if (state.selected.size < minimum || state.selected.size > maximum) {
       showError(minimum === maximum ? `Select ${minimum}.` : `Select between ${minimum} and ${maximum}.`);
       return;
@@ -1003,6 +1187,8 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     if (together.length) payload.bands = together;
     decide(payload);
   });
+  if (decision.kind === "DECLARE_ATTACKERS") state.pendingAction.confirm = confirm;
+  showSelected();
   if (minimum === 0 && refusals[decision.kind]) addActionButton(root, refusals[decision.kind], () => decide({ action: "CHOOSE", cards: [] }), "secondary");
 }
 
@@ -1032,7 +1218,8 @@ function toggleSelected(id) {
 
 function showSelected() {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", state.selected.has(element.dataset.cardId)));
-  const { buttons, ordered } = state.pendingAction, chosen = [...state.selected];
+  const { buttons, ordered, confirm } = state.pendingAction, chosen = [...state.selected];
+  if (confirm) confirm.textContent = chosen.length ? `Attack with ${chosen.length}` : "No attack";
   buttons.forEach((button, id) => {
     const mark = !chosen.includes(id) ? "" : ordered ? `${chosen.indexOf(id) + 1}. ` : "✓ ";
     button.textContent = mark + describe(id);
@@ -1142,16 +1329,25 @@ async function initialize() {
   $("pass-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
   $("new-game-button").addEventListener("click", resetForNewGame);
-  $("full-control-button").addEventListener("click", () => {
+  $("auto-pass-button").addEventListener("click", () => {
     if (!state.view) return;
-    const { stops, fullControl } = state.view.automation;
-    send("SET_AUTOMATION", { gameId: state.gameId, payload: { stops, fullControl: !fullControl } });
+    const { automation } = state.view;
+    send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...automation, fullControl: !automation.fullControl } });
   });
-  $("concede-button").addEventListener("click", () => {
-    if (state.gameId && confirm(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : "Concede this game?")) send("CONCEDE", { gameId: state.gameId });
+  $("stop-mode-button").addEventListener("click", () => {
+    if (!state.view) return;
+    const stopMode = state.view.automation.stopMode === "ARENA_STYLE" ? "EVERY_PHASE" : "ARENA_STYLE";
+    state.stopMode = stopMode;
+    try { localStorage.setItem("stop-mode", stopMode); } catch { /* It is remembered until the page is closed. */ }
+    send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...state.view.automation, stopMode } });
   });
-  $("claim-button").addEventListener("click", () => {
-    if (state.gameId && confirm("Your opponent has used too much time. Claim the win and end the whole game?")) send("CLAIM_WIN", { gameId: state.gameId });
+  $("concede-button").addEventListener("click", async () => {
+    const gameId = state.gameId;
+    if (gameId && await ask(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : "Concede this game?", "Concede")) send("CONCEDE", { gameId });
+  });
+  $("claim-button").addEventListener("click", async () => {
+    const gameId = state.gameId;
+    if (gameId && await ask("Your opponent has used too much time. Claim the win and end the whole game?", "Claim the win")) send("CLAIM_WIN", { gameId });
   });
   setInterval(renderClock, 1000);
   $("copy-code").addEventListener("click", async () => {

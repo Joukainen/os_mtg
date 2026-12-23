@@ -30,3 +30,16 @@ CREATE TABLE IF NOT EXISTS profile (
     affiliation VARCHAR(16),
     hidden      BOOLEAN     NOT NULL
 );
+
+-- Codes for a new password, made by the owner of the server with deploy/osswe.sh. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS password_reset (
+    name_key    VARCHAR(40) PRIMARY KEY,
+    code_hash   CHAR(64)    NOT NULL,
+    valid_until BIGINT      NOT NULL
+);
+
+-- The picture a player has chosen. A table of its own, since the profile table was there first.
+CREATE TABLE IF NOT EXISTS avatar (
+    owner_key VARCHAR(40) PRIMARY KEY,
+    avatar    VARCHAR(20) NOT NULL
+);

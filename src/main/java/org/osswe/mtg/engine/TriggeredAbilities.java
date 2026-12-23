@@ -184,6 +184,17 @@ final class TriggeredAbilities {
         }));
     }
 
+    /** What would trigger if the step of this state began now. */
+    static List<StackObject> atBeginningOfStep(GameState state, DerivedGameState derived) {
+        Map<UUID, LastSeen> now = new HashMap<>();
+        for (PlayerState player : state.players().values()) {
+            for (UUID each : player.battlefield()) now.put(each, new LastSeen(state.cardInstances().get(each), derived.characteristics(each)));
+        }
+        Observer observer = new Observer(state, derived, now, now);
+        observer.begins(state.step());
+        return observer.triggers;
+    }
+
     /** Whether an ability would trigger if this permanent was tapped for mana now. */
     static boolean triggersWhenTappedForMana(GameState state, DerivedGameState derived, UUID id) {
         Map<UUID, LastSeen> now = new HashMap<>();

@@ -1,4 +1,4 @@
-// The player's saved decks in the lobby. Uses $, state, showError, clearError and updateDeckField from app.js.
+// The player's saved decks in the lobby. Uses $, ask, state, showError, clearError and updateDeckField from app.js.
 
 const savedDecks = new Map();
 /** Decks that every player can use. Only the server can change them. */
@@ -44,14 +44,14 @@ function putInField(text) {
   updateDeckField();
 }
 
-function mayReplaceList() {
+async function mayReplaceList() {
   const now = $("deck-list").value;
-  return !now.trim() || now === knownList || confirm("Replace the list? Changes that are not saved will be lost.");
+  return !now.trim() || now === knownList || ask("Replace the list? Changes that are not saved will be lost.", "Replace");
 }
 
-function chooseDeck() {
+async function chooseDeck() {
   const deck = findDeck($("saved-decks").value);
-  if (deck && !mayReplaceList()) { $("saved-decks").value = ""; $("delete-deck").disabled = true; return; }
+  if (deck && !await mayReplaceList()) { $("saved-decks").value = ""; $("delete-deck").disabled = true; return; }
   $("delete-deck").disabled = !savedDecks.has(deck?.id);
   if (!deck) return;
   $("deck-name").value = deck.name;
@@ -63,7 +63,7 @@ async function saveDeck() {
   if (!name) { $("deck-name").focus(); throw new Error("Give the deck a name first."); }
   const { main, sideboard } = readDeck(text, state.catalog.keys());
   const same = [...savedDecks.values()].find(deck => deck.name.toLowerCase() === name.toLowerCase());
-  if (same && same.id !== $("saved-decks").value && !confirm(`Replace the saved deck "${same.name}"?`)) return;
+  if (same && same.id !== $("saved-decks").value && !await ask(`Replace the saved deck "${same.name}"?`, "Replace")) return;
   const saved = await deckRequest("POST", "", { name, main, sideboard });
   knownList = text;
   await refreshDecks(saved.id);
@@ -72,7 +72,7 @@ async function saveDeck() {
 
 async function deleteDeck() {
   const deck = savedDecks.get($("saved-decks").value);
-  if (!deck || !confirm(`Delete the saved deck "${deck.name}"? This cannot be undone.`)) return;
+  if (!deck || !await ask(`Delete the saved deck "${deck.name}"? This cannot be undone.`, "Delete")) return;
   await deckRequest("DELETE", `/${deck.id}`);
   await refreshDecks();
 }
@@ -82,7 +82,7 @@ async function importDeck() {
   $("deck-file").value = "";
   if (!file) return;
   if (file.size > 100_000) throw new Error("The file is too large for a deck list.");
-  if (!mayReplaceList()) return;
+  if (!await mayReplaceList()) return;
   const text = await file.text();
   putInField(text);
   // It is not saved yet.

@@ -38,10 +38,15 @@ jobs:
       - name: Check HTTPS, redirects and the login cookie
         run: |
           set -x
-          sleep 5
-          sudo cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ca.crt
-          sudo chmod a+r ca.crt
           resolve="--resolve osswe.localhost:443:127.0.0.1 --resolve www.osswe.localhost:443:127.0.0.1 --resolve osswe.localhost:80:127.0.0.1"
+          # Caddy needs a moment to make its certificates, and longer on a busy machine.
+          for name in osswe.localhost www.osswe.localhost; do
+            for second in $(seq 60); do
+              sudo install -m 0644 /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ca.crt || true
+              if curl -sSf --cacert ca.crt $resolve -o /dev/null "https://$name/login"; then break; fi
+              sleep 1
+            done
+          done
           curl -sSf --cacert ca.crt $resolve -D headers.txt -o login.html https://osswe.localhost/login
           grep -i '^strict-transport-security' headers.txt
           grep -i '^set-cookie: .*secure' headers.txt
@@ -64,6 +69,26 @@ jobs:
           sudo ls -l /var/backups/osswe
           test "$(sudo find /var/backups/osswe -name 'accounts-*.db' | wc -l)" = 1
           systemctl is-active osswe-backup.timer
+      - name: Choose a new password with a code from the owner, and report a problem
+        run: |
+          set -x
+          site=https://osswe.localhost
+          curl="curl -sS --cacert ca.crt --resolve osswe.localhost:443:127.0.0.1 -b jar -c jar"
+          post() { $curl -o answer -w '%{http_code}' -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' jar)" "$@"; }
+          json='Content-Type: application/json'
+          first=$(openssl rand -hex 12) second=$(openssl rand -hex 12)
+          $curl -o /dev/null $site/api/account
+          test "$(post -H "$json" -d "{\"name\":\"Tester\",\"password\":\"$first\"}" $site/api/account/register)" = 201
+          if sudo osswe new-password "Nobody' OR '1'='1"; then exit 1; fi
+          code=$(sudo osswe new-password Tester | awk '/^Code for/ { print $4 }')
+          test "$(post -H "$json" -d "{\"name\":\"Tester\",\"code\":\"$code\",\"password\":\"$second\"}" $site/api/account/reset)" = 204
+          test "$(post -d "username=Tester&password=$first" $site/login)" = 401
+          test "$(post -d "username=Tester&password=$second" $site/login)" = 204
+          $curl -o /dev/null $site/api/account
+          test "$(sudo osswe reports)" = "Nobody has reported a problem."
+          test "$(post -H "$json" -d '{"text":"The orb rolled away"}' $site/api/problem)" = 204
+          sudo osswe reports | grep 'Tester: The orb rolled away'
+          sudo osswe report "$(sudo osswe reports | awk '{ print $1 }')" | grep 'The orb rolled away'
       - name: Update, stop the server hard, and check that the data is still there
         run: |
           set -x

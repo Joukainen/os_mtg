@@ -37,7 +37,9 @@ public final class AutoTap {
         OTHER_USE,
         /** Something happens because a permanent is tapped, such as damage, or it does not untap. */
         CONSEQUENCE,
-        SACRIFICE
+        SACRIFICE,
+        /** Some mana is left over, and by the rules of this game it costs life if it is not spent. */
+        MANA_BURN
     }
 
     /**
@@ -89,7 +91,10 @@ public final class AutoTap {
             DerivedCharacteristics c = derived.characteristics(id);
             List<ActivatedAbility> others = ActivatedAbility.all(c.abilities());
             // The player has paid to make it a creature, and it could not attack or block if it were tapped.
-            int otherUse = c.isCreature() && others.stream().anyMatch(ActivatedAbility::makesCreature) ? ANIMATED : c.isCreature() || !others.isEmpty() ? 4 : 0;
+            boolean makesCreature = others.stream().anyMatch(ActivatedAbility::makesCreature);
+            // One that came this turn could not attack, so it is tapped before the others.
+            boolean isNew = makesCreature && player.equals(state.activePlayerId()) && !state.presentSinceControllersTurnBegan(state.cardInstances().get(id));
+            int otherUse = makesCreature && c.isCreature() ? ANIMATED : isNew ? 3 : c.isCreature() || !others.isEmpty() ? 4 : 0;
             boolean consequence = c.abilities().contains(ArtifactRulesEngine.STAYS_TAPPED) || TriggeredAbilities.triggersWhenTappedForMana(state, derived, id);
             Set<Character> colors = new HashSet<>();
             abilities.forEach(ability -> letters(spells.producedMana(state, derived, id, ability)).forEach((letter, count) -> colors.add(letter)));
@@ -103,6 +108,24 @@ public final class AutoTap {
 
     /** The most mana that could be added by tapping everything. */
     int most() { return sources.stream().mapToInt(options -> options.stream().mapToInt(option -> option.mana().total()).max().orElse(0)).sum(); }
+
+    /**
+     * Everything that can be tapped for mana without anything else happening, so that it can be undone. A permanent with several colors
+     * makes the one that the hand and the player's own permanents ask most for, after what the others make.
+     */
+    List<Tap> everything() {
+        Map<Character, Integer> missing = demand(null);
+        List<Tap> taps = new ArrayList<>();
+        sources.stream().map(options -> options.stream().filter(option -> !option.ability().sacrifice() && option.ability().damage() == 0).toList())
+                .filter(options -> !options.isEmpty() && !TriggeredAbilities.triggersWhenTappedForMana(state, derived, options.getFirst().permanent()))
+                .sorted(Comparator.comparing(options -> options.getFirst().colors().size())).forEach(options -> {
+                    Option chosen = options.stream().max(Comparator.comparingInt(option -> letters(option.mana()).entrySet().stream()
+                            .mapToInt(made -> Math.min(made.getValue(), missing.getOrDefault(made.getKey(), 0))).sum())).orElseThrow();
+                    letters(chosen.mana()).forEach((color, count) -> missing.merge(color, -count, Integer::sum));
+                    taps.add(new Tap(chosen.permanent(), chosen.ability().mana()));
+                });
+        return taps;
+    }
 
     /**
      * What to tap for a spell or an ability, or empty if the cost cannot be paid.
@@ -131,6 +154,8 @@ public final class AutoTap {
                     && used.stream().noneMatch(option -> option.permanent().equals(options.getFirst().permanent()))).count();
             if (left < wanted && isMoreThanNeeded(best.get(), ways, card, usable, option -> option.colors().contains(color))) doubts.add(Doubt.COLORS);
         });
+        if (ManaBurn.applies(state) && SpellEngine.available(state, player, card, derived).total() + used.stream().mapToInt(option -> option.mana().total()).sum()
+                > best.get().cost().manaValue()) doubts.add(Doubt.MANA_BURN);
         return Optional.of(new Plan(taps(best.get()), doubts, usable.stream().map(options -> new Source(options.getFirst().permanent(),
                 options.stream().map(option -> option.ability().mana()).distinct().toList())).toList(), text(best.get().cost())));
     }

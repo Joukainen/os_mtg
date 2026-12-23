@@ -1,0 +1,407 @@
+package org.osswe.mtg.network;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.draft.Cube;
+import org.osswe.mtg.draft.Draft;
+import org.osswe.mtg.draft.DraftTable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.StreamSupport;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** A draft from an open table to the last match. The players know nothing but the JSON messages. */
+class DraftLobbyTest {
+    private static final CardCatalog CATALOG = CardCatalog.load();
+    /** Fewer cards than usual, so that the tests are quick. */
+    private static final Draft.Settings SETTINGS = new Draft.Settings(3, 5, Duration.ofSeconds(10), Duration.ofSeconds(3));
+    private static final List<String> EVERYBODY = List.of("anna", "Bo", "cilla", "dag");
+
+    private final Map<UUID, byte[]> saved = new HashMap<>();
+    private final GameStore store = new GameStore() {
+        @Override public void save(UUID gameId, byte[] game) { saved.put(gameId, game); }
+        @Override public void delete(UUID gameId) { saved.remove(gameId); }
+        @Override public Map<UUID, byte[]> load() { return Map.copyOf(saved); }
+    };
+    private final JsonMapper json = JsonMapper.builder().build();
+    private Instant now = Instant.EPOCH;
+    private GameCommandDispatcher dispatcher;
+    private final Map<String, JsonNode> drafts = new HashMap<>(), lobbies = new HashMap<>(), games = new HashMap<>();
+    private final Map<String, StringBuilder> sent = new HashMap<>();
+
+    @BeforeEach
+    void startServer() {
+        GameClock.Limits limits = new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5),
+                Duration.ofSeconds(30), Duration.ofMinutes(10));
+        dispatcher = new GameCommandDispatcher(new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits, SETTINGS), json);
+        for (String player : EVERYBODY) connect(player, true);
+    }
+
+    private void connect(String player, boolean connected) { dispatcher.connectionChanged(player, () -> connected, this::push); }
+
+    private void push(String player, ServerMessage message) {
+        String text = json.writeValueAsString(message);
+        sent.computeIfAbsent(player, any -> new StringBuilder()).append(text).append('\n');
+        JsonNode payload = json.readTree(text).get("payload");
+        switch (message.type()) {
+            case "GAME_UPDATE" -> games.put(player, payload.get("view"));
+            case "DRAFT" -> drafts.put(player, payload);
+            case "LOBBY" -> lobbies.put(player, payload);
+            default -> { }
+        }
+    }
+
+    private JsonNode send(String player, String type, Object payload) {
+        JsonNode game = games.get(player);
+        UUID gameId = game == null ? null : UUID.fromString(game.get("gameId").asString());
+        return dispatcher.dispatch(player, new ClientCommand(type, UUID.randomUUID(), gameId, null, payload == null ? null : json.valueToTree(payload)), this::push)
+                .map(answer -> json.<JsonNode>valueToTree(answer)).orElse(null);
+    }
+
+    private void accepted(String player, String type, Object payload) {
+        JsonNode answer = send(player, type, payload);
+        assertNull(answer, () -> type + ": " + answer);
+    }
+
+    private void refused(String code, String player, String type, Object payload) {
+        JsonNode answer = send(player, type, payload);
+        assertNotNull(answer, type + " was accepted");
+        assertEquals(code, answer.get("code").asString());
+    }
+
+    private void waitFor(Duration duration) {
+        now = now.plus(duration);
+        dispatcher.tellNews(this::push);
+    }
+
+    private static List<String> texts(JsonNode list) { return StreamSupport.stream(list.spliterator(), false).map(JsonNode::asString).toList(); }
+
+    private String phase(String player) { return drafts.get(player).get("phase").asString(); }
+
+    private List<String> pack(String player) { return texts(drafts.get(player).get("picking").get("cards")); }
+
+    private void open(int seats, int bestOf, String... players) {
+        accepted(players[0], "OPEN_DRAFT", Map.of("seats", seats, "withPower", true, "bestOf", bestOf));
+        for (int i = 1; i < players.length; i++) accepted(players[i], "JOIN_DRAFT", Map.of("draft", lobbies.get(players[i]).get("drafts").get(0).get("id").asString()));
+    }
+
+    private void draftAll(String... players) {
+        for (int turn = 0; turn < 100 && phase(players[0]).equals("DRAFTING"); turn++) {
+            for (String player : players) if (phase(player).equals("DRAFTING") && !pack(player).isEmpty()) accepted(player, "PICK", Map.of("card", pack(player).getFirst()));
+        }
+        for (String player : players) assertEquals("BUILDING", phase(player));
+    }
+
+    /** Fifteen drafted cards and 25 lands of the kind that is the player's own, so that a message with the wrong deck is easy to find. */
+    private Map<String, Object> deck(String player, String land) {
+        Map<String, Integer> deck = new HashMap<>(Map.of(land, 25));
+        texts(drafts.get(player).get("building").get("drafted")).forEach(card -> deck.put(card, 1));
+        return Map.of("deck", deck, "ready", true);
+    }
+
+    private void buildAll(String... players) {
+        List<String> lands = List.of("Plains", "Island", "Swamp", "Mountain");
+        for (String player : players) accepted(player, "BUILD_DECK", deck(player, lands.get(EVERYBODY.indexOf(player))));
+        for (String player : players) assertNotEquals("BUILDING", phase(player));
+    }
+
+    private JsonNode playing(String player) { return drafts.get(player).get("playing"); }
+
+    private String opponent(String player) {
+        for (JsonNode match : playing(player).get("matches")) {
+            if (match.get("one").asString().equals(player)) return match.get("two").isNull() ? null : match.get("two").asString();
+            if (match.get("two").asString("").equals(player)) return match.get("one").asString();
+        }
+        throw new AssertionError(player + " is not in this round");
+    }
+
+    private void readyAll(String... players) { for (String player : players) accepted(player, "READY_FOR_MATCH", null); }
+
+    private boolean isInGame(String player) { return games.containsKey(player) && !games.get(player).get("phase").asString().equals("FINISHED"); }
+
+    @Test
+    void theTableIsInTheLobbyUntilTheDraftStarts() {
+        open(4, 3, "anna", "Bo");
+        JsonNode table = lobbies.get("cilla").get("drafts").get(0);
+        assertEquals(List.of(4, 3, true), List.of(table.get("seats").asInt(), table.get("bestOf").asInt(), table.get("withPower").asBoolean()));
+        assertEquals(List.of("anna", "Bo"), StreamSupport.stream(table.get("players").spliterator(), false).map(player -> player.get("name").asString()).toList());
+        assertTrue(lobbies.get("cilla").get("draft").isNull());
+        assertEquals(table.get("id"), lobbies.get("Bo").get("draft"));
+        assertEquals("DRAFTING", lobbies.get("cilla").get("players").get(0).get("status").asString());
+        assertEquals("anna", drafts.get("Bo").get("host").asString());
+        refused("ILLEGAL_ACTION", "Bo", "START_DRAFT", null);
+        refused("ILLEGAL_ACTION", "Bo", "JOIN_DRAFT", Map.of("draft", table.get("id").asString()));
+        refused("ILLEGAL_ACTION", "cilla", "CHALLENGE", Map.of("player", "Bo"));
+        refused("ILLEGAL_ACTION", "Bo", "CREATE_GAME", Map.of("deck", Map.of("Mountain", 60)));
+        refused("ILLEGAL_ACTION", "cilla", "PICK", Map.of("card", "Black Lotus"));
+        assertFalse(table.get("strong").asBoolean());
+        refused("INVALID_PAYLOAD", "cilla", "OPEN_DRAFT", Map.of("seats", 9, "withPower", true));
+        refused("INVALID_PAYLOAD", "cilla", "OPEN_DRAFT", Map.of("seats", 8, "withPower", true, "bestOf", 2));
+
+        accepted("anna", "LEAVE_DRAFT", null);
+        assertEquals("Bo", drafts.get("Bo").get("host").asString());
+        accepted("Bo", "START_DRAFT", null);
+        assertEquals(0, lobbies.get("cilla").get("drafts").size());
+        refused("ILLEGAL_ACTION", "cilla", "JOIN_DRAFT", Map.of("draft", table.get("id").asString()));
+        assertEquals(3, StreamSupport.stream(drafts.get("Bo").get("players").spliterator(), false).filter(seat -> seat.get("robot").asBoolean()).count());
+    }
+
+    @Test
+    void aWholeDraftWithThreeRounds() {
+        open(4, 1, "anna", "Bo", "cilla", "dag");
+        accepted("anna", "START_DRAFT", null);
+        assertEquals("Bo", drafts.get("Bo").get("players").get(0).get("name").asString());
+        assertEquals(5, pack("Bo").size());
+        draftAll("anna", "Bo", "cilla", "dag");
+        Set<String> all = new HashSet<>();
+        for (String player : EVERYBODY) all.addAll(texts(drafts.get(player).get("building").get("drafted")));
+        assertEquals(60, all.size());
+        buildAll("anna", "Bo", "cilla", "dag");
+        for (int round = 1; round <= 3; round++) {
+            assertEquals("PLAYING", phase("anna"));
+            assertEquals(round, playing("anna").get("round").asInt());
+            assertFalse(isInGame("anna"));
+            String opponent = opponent("anna");
+            accepted("anna", "READY_FOR_MATCH", null);
+            assertFalse(isInGame("anna"), "The opponent is not ready");
+            accepted(opponent, "READY_FOR_MATCH", null);
+            assertTrue(isInGame("anna") && isInGame(opponent));
+            assertEquals(33, games.get("anna").get("players").get(0).get("librarySize").asInt());
+            refused("ILLEGAL_ACTION", "anna", "LEAVE_DRAFT", null);
+            refused("ILLEGAL_ACTION", "anna", "READY_FOR_MATCH", null);
+            for (String other : EVERYBODY) if (!isInGame(other)) accepted(other, "READY_FOR_MATCH", null);
+            accepted(opponent, "CONCEDE", null);
+            for (String other : EVERYBODY) if (isInGame(other)) accepted(other, "CONCEDE", null);
+        }
+        assertEquals("OVER", phase("anna"));
+        JsonNode best = playing("Bo").get("standings").get(0);
+        assertEquals(List.of("anna", 9, 3), List.of(best.get("player").asString(), best.get("points").asInt(), best.get("wins").asInt()));
+        assertTrue(saved.isEmpty());
+        assertEquals("FREE", lobbies.get("Bo").get("players").get(0).get("status").asString());
+        games.clear();
+        assertEquals("NO_GAME", send("anna", "SYNC", null).get("type").asString());
+
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", false));
+        assertEquals("OPEN", phase("anna"));
+        accepted("Bo", "LEAVE_DRAFT", null);
+        assertTrue(lobbies.get("Bo").get("draft").isNull());
+    }
+
+    /** The other packs, picks and decks must never reach a player. */
+    @Test
+    void nobodyIsToldAboutTheCardsOfTheOthers() {
+        open(2, 1, "anna", "Bo");
+        accepted("anna", "START_DRAFT", null);
+        Set<String> seenByAnna = new HashSet<>(), seenByBo = new HashSet<>();
+        while (phase("anna").equals("DRAFTING")) {
+            for (String player : List.of("anna", "Bo")) {
+                Set<String> seen = player.equals("anna") ? seenByAnna : seenByBo;
+                if (!phase(player).equals("DRAFTING") || pack(player).isEmpty()) continue;
+                seen.addAll(pack(player));
+                for (String card : texts(json.valueToTree(CATALOG.all().stream().map(definition -> definition.name()).toList()))) {
+                    if (!seen.contains(card)) assertFalse(sent.get(player).indexOf("\"" + card + "\"") >= 0, () -> player + " was told about " + card);
+                }
+                refused("ILLEGAL_ACTION", player, "PICK", Map.of("card", player.equals("anna") ? "No such card" : "Mountain"));
+                accepted(player, "PICK", Map.of("card", pack(player).getLast()));
+            }
+        }
+        String own = texts(drafts.get("Bo").get("building").get("drafted")).getFirst();
+        assertFalse(texts(drafts.get("anna").get("building").get("drafted")).contains(own));
+        sent.clear();
+        buildAll("anna", "Bo");
+        assertEquals(25, playing("anna").get("deck").get("Plains").asInt());
+        assertEquals(25, playing("Bo").get("deck").get("Island").asInt());
+        readyAll("anna", "Bo");
+        send("anna", "SYNC", null);
+        accepted("Bo", "CONCEDE", null);
+        send("anna", "SYNC", null);
+        assertFalse(sent.get("anna").toString().contains("\"Island\""), "Bo plays with Islands");
+        assertFalse(sent.get("Bo").toString().contains("\"Plains\""), "Anna plays with Plains");
+        assertFalse(sent.get("anna").toString().contains("\"" + own + "\""));
+    }
+
+    @Test
+    void onlyDraftedCardsAndBasicLandsCanBePlayed() {
+        open(2, 1, "anna", "Bo");
+        accepted("anna", "START_DRAFT", null);
+        draftAll("anna", "Bo");
+        List<String> own = texts(drafts.get("anna").get("building").get("drafted")), others = texts(drafts.get("Bo").get("building").get("drafted"));
+        for (Map<String, Integer> wrong : List.of(Map.of("Plains", 39), Map.of("Plains", 39, others.getFirst(), 1), Map.of("Plains", 38, own.getFirst(), 2))) {
+            refused("INVALID_PAYLOAD", "anna", "BUILD_DECK", Map.of("deck", wrong, "ready", true));
+        }
+        refused("INVALID_PAYLOAD", "anna", "BUILD_DECK", Map.of("deck", Map.of(others.getFirst(), 1), "ready", false));
+        accepted("anna", "BUILD_DECK", Map.of("deck", Map.of(own.getFirst(), 1), "ready", false));
+        assertEquals(1, drafts.get("anna").get("building").get("deck").size());
+        assertFalse(drafts.get("Bo").get("players").get(1).get("ready").asBoolean());
+        accepted("anna", "BUILD_DECK", deck("anna", "Plains"));
+        assertTrue(drafts.get("Bo").get("players").get(1).get("ready").asBoolean());
+        accepted("anna", "BUILD_DECK", Map.of("deck", Map.of(), "ready", false));
+        assertEquals("BUILDING", phase("Bo"));
+    }
+
+    @Test
+    void theTimeRunsOutForEverybody() {
+        open(2, 3, "anna", "Bo");
+        accepted("anna", "START_DRAFT", null);
+        assertEquals(25_000, drafts.get("anna").get("picking").get("millisLeft").asLong());
+        waitFor(Duration.ofSeconds(24));
+        assertEquals(0, drafts.get("anna").get("picking").get("picks").size());
+        waitFor(Duration.ofSeconds(1));
+        assertEquals(1, drafts.get("anna").get("picking").get("picks").size());
+        assertFalse(drafts.get("anna").get("picking").get("hurried").asBoolean());
+        waitFor(Duration.ofSeconds(22));
+        assertTrue(drafts.get("anna").get("picking").get("hurried").asBoolean());
+        assertEquals(5_000, drafts.get("anna").get("picking").get("millisFull").asLong());
+        for (int i = 0; i < 40 && phase("anna").equals("DRAFTING"); i++) waitFor(Duration.ofSeconds(25));
+        assertEquals("BUILDING", phase("anna"));
+        assertEquals(600, drafts.get("anna").get("building").get("secondsLeft").asInt());
+        accepted("Bo", "BUILD_DECK", Map.of("deck", Map.of("Island", 3), "ready", false));
+        waitFor(DraftTable.BUILDING);
+        assertEquals("PLAYING", phase("anna"));
+        assertFalse(isInGame("anna"));
+        waitFor(DraftTable.BREAK);
+        assertTrue(isInGame("anna") && isInGame("Bo"));
+        for (String player : List.of("anna", "Bo")) assertEquals(33, games.get(player).get("players").get(0).get("librarySize").asInt());
+    }
+
+    @Test
+    void theOthersDoNotWaitForTheDeckOfSomebodyWhoIsGone() {
+        open(2, 1, "anna", "Bo");
+        accepted("anna", "START_DRAFT", null);
+        draftAll("anna", "Bo");
+        accepted("Bo", "BUILD_DECK", Map.of("deck", Map.of("Island", 3), "ready", false));
+        connect("Bo", false);
+        waitFor(Drafts.ABSENT.plusSeconds(1));
+        assertEquals("BUILDING", phase("anna"), "Nobody waits yet");
+        connect("Bo", true);
+        accepted("anna", "BUILD_DECK", deck("anna", "Plains"));
+        waitFor(Duration.ofSeconds(5));
+        assertEquals("BUILDING", phase("anna"), "Bo is back");
+        connect("Bo", false);
+        waitFor(Drafts.ABSENT.minusSeconds(1));
+        assertEquals("BUILDING", phase("anna"));
+        waitFor(Duration.ofSeconds(1));
+        assertEquals("PLAYING", phase("anna"));
+        connect("Bo", true);
+        send("Bo", "SYNC", null);
+        assertEquals(40, StreamSupport.stream(playing("Bo").get("deck").spliterator(), false).mapToInt(JsonNode::asInt).sum());
+        readyAll("anna", "Bo");
+        assertTrue(isInGame("anna") && isInGame("Bo"));
+    }
+
+    @Test
+    void theDraftGoesOnAfterARestart() {
+        open(3, 1, "anna", "Bo", "cilla");
+        accepted("anna", "START_DRAFT", null);
+        accepted("anna", "PICK", Map.of("card", pack("anna").getFirst()));
+        Map<String, List<String>> packs = new HashMap<>();
+        for (String player : List.of("anna", "Bo", "cilla")) packs.put(player, pack(player));
+        // The former version did not know strong packs.
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replace("\"draftFormat\":2", "\"draftFormat\":1").replace("\"strong\":false,", "")
+                .getBytes(StandardCharsets.UTF_8));
+        startServer();
+        for (String player : List.of("anna", "Bo", "cilla")) assertEquals(packs.get(player), pack(player));
+        assertEquals(1, drafts.get("anna").get("picking").get("picks").size());
+        draftAll("anna", "Bo", "cilla");
+        startServer();
+        buildAll("anna", "Bo", "cilla");
+        String without = List.of("anna", "Bo", "cilla").stream().filter(player -> opponent(player) == null).findFirst().orElseThrow();
+        List<String> two = List.of("anna", "Bo", "cilla").stream().filter(player -> !player.equals(without)).toList();
+        refused("ILLEGAL_ACTION", without, "READY_FOR_MATCH", null);
+        readyAll(two.toArray(String[]::new));
+        assertEquals(2, saved.size(), "The draft and the match");
+        startServer();
+        assertEquals("GAME_SNAPSHOT", send(two.getFirst(), "SYNC", null).get("type").asString());
+        accepted(two.getFirst(), "CONCEDE", null);
+        assertEquals(2, playing("anna").get("round").asInt());
+        // The winner, the one without an opponent, and the loser, who has none in the second round.
+        for (int place = 0; place < 3; place++) assertEquals(3, playing("anna").get("standings").get(place).get("points").asInt());
+
+        // The server stopped after a match was over, but before the draft knew.
+        startServer();
+        String one = opponent("anna") == null ? "Bo" : "anna", other = opponent(one);
+        readyAll(one, other);
+        saved.values().removeIf(blob -> !Drafts.isDraft(blob));
+        startServer();
+        for (JsonNode match : playing(one).get("matches")) assertFalse(match.get("started").asBoolean() && !match.get("over").asBoolean());
+        readyAll(one, other);
+        assertEquals(2, saved.size());
+    }
+
+    @Test
+    void aTableCanHaveStrongPacks() {
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", true, "strong", true));
+        assertTrue(lobbies.get("Bo").get("drafts").get(0).get("strong").asBoolean());
+        accepted("anna", "START_DRAFT", null);
+        assertTrue(drafts.get("anna").get("strong").asBoolean());
+        assertTrue(Cube.STRONG.contains(pack("anna").getFirst()));
+    }
+
+    @Test
+    void aPlayerCanLeaveAtAnyTimeExceptInAMatch() {
+        open(3, 1, "anna", "Bo", "cilla");
+        accepted("anna", "START_DRAFT", null);
+        accepted("cilla", "LEAVE_DRAFT", null);
+        assertTrue(lobbies.get("cilla").get("draft").isNull());
+        refused("ILLEGAL_ACTION", "cilla", "PICK", Map.of("card", "Black Lotus"));
+        draftAll("anna", "Bo");
+        buildAll("anna", "Bo");
+        accepted("Bo", "LEAVE_DRAFT", null);
+        assertEquals("OVER", phase("anna"));
+        assertEquals("anna", playing("anna").get("standings").get(0).get("player").asString());
+        assertEquals(3, playing("anna").get("standings").get(0).get("points").asInt());
+        accepted("anna", "LEAVE_DRAFT", null);
+        refused("ILLEGAL_ACTION", "anna", "LEAVE_DRAFT", null);
+        assertTrue(saved.isEmpty());
+    }
+
+    @Test
+    void aTableEverybodyHasLeftIsGone() {
+        open(4, 1, "anna", "Bo");
+        connect("Bo", false);
+        waitFor(Drafts.AWAY.minusSeconds(1));
+        assertEquals(2, lobbies.get("cilla").get("drafts").get(0).get("players").size());
+        waitFor(Duration.ofSeconds(1));
+        assertEquals(1, lobbies.get("cilla").get("drafts").get(0).get("players").size());
+        accepted("anna", "START_DRAFT", null);
+        assertEquals(1, saved.size());
+        accepted("anna", "LEAVE_DRAFT", null);
+        assertTrue(saved.isEmpty());
+    }
+
+    /** Between the games of a match, basic lands can be added, and everything else must have been drafted. */
+    @Test
+    void sideboardingWithDraftedCards() {
+        open(2, 3, "anna", "Bo");
+        accepted("anna", "START_DRAFT", null);
+        draftAll("anna", "Bo");
+        List<String> own = texts(drafts.get("anna").get("building").get("drafted")), others = texts(drafts.get("Bo").get("building").get("drafted"));
+        Map<String, Integer> main = new HashMap<>(Map.of("Plains", 39, own.getFirst(), 1));
+        accepted("anna", "BUILD_DECK", Map.of("deck", main, "ready", true));
+        Map<String, Object> green = deck("Bo", "Forest");
+        accepted("Bo", "BUILD_DECK", green);
+        readyAll("anna", "Bo");
+        accepted("anna", "CONCEDE", null);
+        send("anna", "SYNC", null);
+        JsonNode sideboarding = games.get("anna").get("match").get("sideboarding");
+        assertTrue(sideboarding.get("limited").asBoolean());
+        assertEquals(14, sideboarding.get("sideboard").size());
+        refused("INVALID_PAYLOAD", "anna", "SIDEBOARD", Map.of("deck", Map.of("Plains", 39)));
+        refused("INVALID_PAYLOAD", "anna", "SIDEBOARD", Map.of("deck", Map.of("Plains", 39, others.getFirst(), 1)));
+        accepted("anna", "SIDEBOARD", Map.of("deck", Map.of("Swamp", 40, own.get(1), 1)));
+        assertEquals("PLAYING", phase("anna"));
+        accepted("Bo", "SIDEBOARD", Map.of("deck", green.get("deck")));
+        assertTrue(isInGame("anna"));
+        assertEquals(34, games.get("anna").get("players").get(0).get("librarySize").asInt());
+        accepted("anna", "CONCEDE", null);
+        assertEquals("OVER", phase("anna"));
+        assertEquals("Bo", playing("anna").get("standings").get(0).get("player").asString());
+    }
+}
