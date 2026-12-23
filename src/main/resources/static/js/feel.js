@@ -59,7 +59,8 @@ window.feel = (() => {
   /** The target under the pointer: a card, something on the stack, or a player, whose whole bar counts. */
   function targetAt(event, ids) {
     const under = document.elementFromPoint(event.clientX, event.clientY), item = under?.closest?.("[data-card-id], [data-stack-id]"), id = item?.dataset.cardId || item?.dataset.stackId;
-    if (id) return ids.includes(id) ? id : null;
+    // What lies under a card belongs to it, so a spell that is dropped there can mean the card on top.
+    if (id) return [id, item.dataset.on].find(each => ids.includes(each)) || null;
     const player = under?.closest?.("#named-players button")?.dataset.playerId || (under?.closest?.(".opponent-zone .player-bar") ? state.view.players[1].id : under?.closest?.(".own-zone .player-bar") ? state.view.you : null);
     return ids.includes(player) ? player : null;
   }
@@ -198,8 +199,8 @@ window.feel = (() => {
 
   /** What a pulled creature would do here: block an attacker, or attack the opponent. */
   function pullTarget(event) {
-    const under = document.elementFromPoint(event.clientX, event.clientY), id = under?.closest?.("#opponent-board [data-card-id]")?.dataset.cardId;
-    if (pull.blocks) return id && pull.blocks.includes(id) ? id : null;
+    const under = document.elementFromPoint(event.clientX, event.clientY), over = under?.closest?.("#opponent-board [data-card-id]")?.dataset;
+    if (pull.blocks) return [over?.cardId, over?.on].find(each => pull.blocks.includes(each)) || null;
     return under?.closest?.("#opponent-board, .opponent-zone .player-bar") ? "attack" : null;
   }
 
@@ -247,6 +248,7 @@ window.feel = (() => {
     if (!source.isConnected || drag || pull?.moved) return;
     const element = drawnCard(card), z = zoom(), box = source.getBoundingClientRect(), wide = 236, tall = 350;
     element.id = "reader";
+    showCost(element, card);
     element.setAttribute("aria-hidden", "true");
     // Without a game, there is nothing drawn where the cards move.
     ($("game").hidden ? document.body : $("effects")).append(element);

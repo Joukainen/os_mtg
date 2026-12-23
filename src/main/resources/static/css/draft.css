@@ -206,6 +206,9 @@
   & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
 }
 :is(.draft-card, .sideboard-tile) .mana-cost { position: absolute; top: 15%; right: 7%; }
+/* On a card in the hand it stands in a column to the left, because the next card covers the right side. */
+.game-card > .mana-cost { position: absolute; left: 7%; top: 19%; z-index: 1; flex-flow: column; align-items: start; justify-content: start; max-width: none; }
+:root[data-table] .game-card > .mana-cost { left: 7cqi; top: 18cqi; gap: 1cqi; flex-wrap: wrap; max-height: 58cqi; & i { min-width: max(12px, 13cqi); height: max(12px, 13cqi); font-size: max(9px, 9.5cqi); } }
 /* White letters cannot be read on the frame of a white card. */
 :root[data-table] .game-card[style*="--frame-a: var(--frame-W)"] :is(.card-name, .card-type) { color: var(--ink); text-shadow: 0 0 2px #fffaf0; }
 @media (max-width: 760px) { :is(.draft-card, .sideboard-tile) .mana-cost { gap: 1px; & i { min-width: 13px; height: 13px; font-size: 10px; } } }

@@ -50,13 +50,14 @@ window.painted = {
   /** Called when the whole game has been drawn. */
   table(view) {
     // The cards of a row get smaller when there are many, so that a row never needs to be scrolled. Many lands do not make the creatures smaller.
-    const room = cards => cards.reduce((sum, card) => sum + (!card.tapped ? 1 : isManaSource(card) ? 1.5 : 1.25), 0);
-    for (const [id, player] of [["own-board", view.players[0]], ["opponent-board", view.players[1]]]) {
-      const back = (player.battlefield || []).filter(card => state.cards.get(card.id)?.dataset.lane === "back");
-      const front = (player.battlefield || []).filter(card => !back.includes(card));
-      for (const [lane, cards] of [["back", back], ["front", front]]) {
+    // Of a card that lies under another one, only a part needs room.
+    const has = (element, name) => element.classList.contains(name);
+    const room = cards => cards.reduce((sum, card) => sum + (has(card, "attached") ? Number(card.style.getPropertyValue("--peek")) : !has(card, "tapped") ? 1 : has(card, "half-turn") ? 1.5 : 1.25), 0);
+    for (const id of ["own-board", "opponent-board"]) {
+      for (const lane of ["back", "front"]) {
+        const cards = [...$(id).children].filter(element => element.dataset.lane === lane);
         $(id).style.setProperty(`--room-${lane}`, Math.max(1, room(cards)));
-        $(id).style.setProperty(`--count-${lane}`, Math.max(1, cards.length));
+        $(id).style.setProperty(`--count-${lane}`, Math.max(1, cards.filter(element => !has(element, "attached")).length));
       }
     }
     layFan(view);
@@ -69,7 +70,7 @@ window.painted = {
     if (document.documentElement.dataset.table) paintStack(view);
     // Creatures that fight stand in front of the others.
     const fighting = new Set((view.attacks || []).flatMap(attack => [attack.attackerId, ...attack.blockers]));
-    for (const [id, element] of state.cards) element.classList.toggle("fighting", fighting.has(id));
+    for (const [id, element] of state.cards) element.classList.toggle("fighting", fighting.has(element.dataset.on || id));
     $("game").dataset.choice = view.decision?.kind || "";
     const heading = $("decision-panel").querySelector("h3");
     // Kinds without a title of their own are shown as the server names them.
@@ -163,7 +164,9 @@ function paintStack(view) {
     row.replaceChildren(text);
     if (!isSpell) continue;
     const element = state.cards.get(item.card.id) || makeCard(item.card, "stack");
-    element.classList.remove("tapped", "raised", "fighting");
+    element.classList.remove("tapped", "raised", "fighting", "attached");
+    delete element.dataset.on;
+    showCost(element, item.card);
     element.ondblclick = null;
     // While a target is chosen, the click goes on to the row.
     element.onclick = () => { if (!state.pendingAction) { state.pile = null; inspectCard(item.card, "stack"); } };
@@ -286,7 +289,7 @@ window.painted.spread = (root, decision, choose) => {
   find.placeholder = "Find a card";
   find.setAttribute("aria-label", "Find a card");
   caption.setAttribute("aria-live", "polite");
-  strip.append(...cards.map(drawnCard));
+  strip.append(...cards.map(card => { const element = drawnCard(card); showCost(element, card); return element; }));
   let focus = (cards.length - 1) / 2, picked = null;
   const take = addActionButton(root, "", () => { if (picked !== null) { area.remove(); choose([cards[picked].id]); } });
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => { area.remove(); choose([]); }, "secondary");

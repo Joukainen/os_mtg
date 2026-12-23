@@ -342,14 +342,8 @@ window.match = (() => {
     return { ...card, id: `sideboard ${name}`, rulesText: card.oracleText };
   };
 
-  /** The mana cost as small signs, since a card on the table does not show it. */
-  function costOf(name) {
-    const cost = document.createElement("span"), symbols = [...(state.catalog.get(name)?.manaCost || "").matchAll(/\{([^}]+)\}/g)].map(match => match[1]);
-    cost.className = "mana-cost";
-    cost.setAttribute("aria-label", symbols.length ? `costs ${symbols.join(" ")}` : "no cost");
-    cost.append(...symbols.map(symbol => Object.assign(document.createElement("i"), { textContent: symbol, className: /[WUBRG]/.test(symbol) ? `mana-${symbol}` : "" })));
-    return cost;
-  }
+  /** The mana cost, since a card that is only looked at does not show it. */
+  const costOf = name => manaSigns(state.catalog.get(name)?.manaCost);
 
   function makeTile(name, pile) {
     // What is picked in a draft cannot be moved.

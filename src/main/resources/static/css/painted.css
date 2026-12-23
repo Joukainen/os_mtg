@@ -136,6 +136,16 @@
     & .game-card.tapped { margin: 0 calc(var(--lap) + var(--wide) * .12); transform: rotate(90deg) scale(.88); }
     & .game-card.half-turn.tapped { margin: 0 calc(var(--lap) + var(--wide) * .24); transform: rotate(45deg) scale(.84); }
     & .card-row .game-card.raised { z-index: 2; }
+    /* What enchants a card lies halfway under it. Its name and sign stand in the part that can be seen. */
+    & .card-row .game-card.attached {
+      margin: 0 calc(var(--wide) * (var(--peek) - 1) - var(--gap)) 0 var(--lap);
+      & .card-name { width: calc(var(--peek) * 100%); padding-inline: 4cqi 0; white-space: normal; text-overflow: clip; font-size: max(8px, 8.4cqi); }
+      & .card-art::after { inset: 14% calc(100% - var(--peek) * 100%) 14% 4%; }
+      &[data-by="them"] { border: 2px solid var(--verdigris); }
+      &[data-by="you"] { border: 2px solid var(--bone); }
+    }
+    & .card-row .attached + .game-card { margin-left: 0; }
+    & .card-row .attached + .game-card.tapped { margin-left: calc(var(--wide) * .12); }
 
     & .hand-dock { grid-area: hand; z-index: 2; min-height: 0; padding: 0; background: linear-gradient(#17110eb8, #17110e66); }
     /* The hand is held like a fan. With many cards they lie closer. The card you point at is turned upright and is large enough to read. */
@@ -217,6 +227,7 @@
 
   /* Who fights stands in front, on both sides. */
   & #own-board .game-card.fighting, & [data-choice="DECLARE_ATTACKERS"] #own-board .game-card.selected { translate: 0 -14%; z-index: 2; }
+  & [data-choice="DECLARE_ATTACKERS"] #own-board .attached:is(:has(+ .selected), :has(+ .attached + .selected)) { translate: 0 -14%; z-index: 2; }
   & #opponent-board .game-card.fighting { translate: 0 14%; z-index: 2; }
   /* Those that are laid together for Falling Star move towards the middle. */
   & [data-choice="ORB_AIM"] .game-card.target-available { outline: 2px dashed var(--ember); }

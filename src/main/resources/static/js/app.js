@@ -364,6 +364,49 @@ function isAnimatedLand(card) {
   return /\bLand\b/.test(type) && /\bCreature\b/.test(type);
 }
 
+/** The cards on one side of the table. What enchants a card lies under it, also when the other player controls it, so it comes just before it. */
+function cardsOnSide(player, view) {
+  const all = view.players.flatMap(item => item.battlefield || []), ids = new Set(all.map(card => card.id));
+  const withAttached = card => [...all.filter(other => other.attachedTo === card.id).flatMap(withAttached), card];
+  return (player.battlefield || []).filter(card => !ids.has(card.attachedTo)).flatMap(withAttached);
+}
+
+/** Marks the cards that lie under another card, and how much of each one can be seen. */
+function layAttached(cards) {
+  const ids = new Set(cards.map(card => card.id));
+  let host = null, under = [];
+  for (const card of [...cards].reverse()) {
+    const element = state.cards.get(card.id), attached = ids.has(card.attachedTo);
+    element.classList.toggle("attached", attached);
+    delete element.dataset.on;
+    delete element.dataset.by;
+    if (!attached) { host = card; under = []; continue; }
+    under.push(element);
+    element.dataset.on = host.id;
+    element.dataset.lane = state.cards.get(host.id).dataset.lane;
+    element.classList.toggle("raised", isAnimatedLand(host));
+    if (card.controllerId !== host.controllerId) element.dataset.by = card.controllerId === state.view.you ? "you" : "them";
+    // One or two are half visible. More of them share the width of one card.
+    for (const each of under) each.style.setProperty("--peek", Math.min(.5, 1 / under.length).toFixed(3));
+  }
+}
+
+/** A mana cost as small signs, one for each symbol. */
+function manaSigns(manaCost) {
+  const signs = document.createElement("span"), symbols = [...(manaCost || "").matchAll(/\{([^}]+)\}/g)].map(match => match[1]);
+  signs.className = "mana-cost";
+  signs.setAttribute("aria-label", symbols.length ? `costs ${symbols.join(" ")}` : "no cost");
+  signs.append(...symbols.map(symbol => Object.assign(document.createElement("i"), { textContent: symbol, className: /[WUBRG]/.test(symbol) ? `mana-${symbol}` : "" })));
+  return signs;
+}
+
+/** Shows what a card costs on the card itself. On the battlefield it has been paid, so there it is taken away. */
+function showCost(element, card, shown = true) {
+  element.querySelector(".mana-cost")?.remove();
+  const cost = card.manaCost ?? cardData(card).manaCost;
+  if (shown && cost) element.append(manaSigns(cost));
+}
+
 function renderCards(root, cards, zone, previousElements) {
   const nodes = cards.map(card => {
     let element = state.cards.get(card.id);
@@ -371,7 +414,7 @@ function renderCards(root, cards, zone, previousElements) {
     element.classList.toggle("tapped", Boolean(card.tapped));
     element.classList.toggle("half-turn", isManaSource(card));
     element.classList.toggle("raised", isAnimatedLand(card));
-    element.setAttribute("aria-label", card.name + (copiedBy(card) ? ", a copy" : "") + (card.tapped ? ", tapped" : ""));
+    element.setAttribute("aria-label", card.name + (copiedBy(card) ? ", a copy" : "") + (card.tapped ? ", tapped" : "") + (root.id !== "hand" && card.attachedTo ? cardNotes(card).filter(note => note.startsWith("on ")).map(note => `, ${note}`).join("") : ""));
     element.onclick = event => {
       if (state.pendingAction) { state.choseCardAt = event.timeStamp; chooseCardForAction(card.id); return; }
       state.pile = null;
@@ -394,8 +437,10 @@ function renderCards(root, cards, zone, previousElements) {
     } else if (stats) stats.remove();
     element.classList.toggle("a-copy", Boolean(copiedBy(card)));
     window.painted?.card(element, card);
+    showCost(element, card, root.id === "hand");
     return element;
   });
+  layAttached(cards);
   root.replaceChildren(...nodes);
   // The row only grows while a card is moved out of it.
   root.classList.toggle("has-raised", cards.some(isAnimatedLand));
@@ -442,8 +487,8 @@ function renderGame(view, events = [], previous = null) {
   showTableAvatar("own-name", you);
   renderPlayer(opponent, "opponent");
   renderPlayer(you, "own");
-  renderCards($("opponent-board"), opponent.battlefield || [], "opponent battlefield");
-  renderCards($("own-board"), you.battlefield || [], "your battlefield");
+  renderCards($("opponent-board"), cardsOnSide(opponent, view), "opponent battlefield");
+  renderCards($("own-board"), cardsOnSide(you, view), "your battlefield");
   renderCards($("hand"), view.hand || [], "your hand");
   renderStack(view.stack || []);
   window.cardMenu.close();
@@ -910,7 +955,8 @@ function renderLegalAction(root, action) {
     : `Cast ${card?.name || "spell"}${action.text ? `: ${action.text}` : ""}`;
   const taps = action.taps || [];
   const tooNew = action.ability?.includes("::become_creature:") && card?.summoningSick && state.view.activePlayer === state.view.you;
-  const button = addActionButton(root, label + (taps.length ? ` · taps ${taps.length}` : "") + (tooNew ? " · came this turn, cannot attack" : ""), () => {
+  const cost = action.changedCost ? ` · now costs ${action.changedCost}` : "";
+  const button = addActionButton(root, label + cost + (taps.length ? ` · taps ${taps.length}` : "") + (tooNew ? " · came this turn, cannot attack" : ""), () => {
     showTaps([]);
     if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);

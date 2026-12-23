@@ -142,6 +142,8 @@ body { min-height: 100%; }
 .game-card.half-turn.tapped:hover,.game-card.half-turn.tapped:focus-visible{transform:rotate(45deg) scale(.86)}
 
 /* What the server would tap for the action under the pointer, or for the payment that is being confirmed. */
+.card-row .game-card.attached{margin-right:-64px}
+@media(max-width:900px){.card-row .game-card.attached{margin-right:-56px}}
 .game-card.will-tap{outline:3px dashed #7fb3d5;outline-offset:2px}
 
 /* A long rules text must not squeeze the name away. */
