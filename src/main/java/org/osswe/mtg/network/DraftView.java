@@ -44,8 +44,9 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      * @param picks      what you have taken, in order
      * @param millisLeft for this pick, when the message was sent; null while you wait. A robot then picks for you
      * @param millisFull how long you had when you got the pack
+     * @param hurried    whether you have less time, because it ran out several times. You get all of it back when you take a card
      */
-    record Picking(int pack, int packs, int packSize, boolean toRight, List<String> cards, List<String> picks, Long millisLeft, Long millisFull) {}
+    record Picking(int pack, int packs, int packSize, boolean toRight, List<String> cards, List<String> picks, Long millisLeft, Long millisFull, boolean hurried) {}
 
     /**
      * @param drafted everything you have taken
@@ -58,8 +59,9 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      * @param round       from 1; 0 if there was nobody to play against
      * @param secondsLeft until the matches that have not started do so without waiting for the players
      * @param matches     of this round
+     * @param deck        what you play with, with basic lands
      */
-    record Playing(int round, int rounds, long secondsLeft, List<DraftTable.Match> matches, List<DraftTable.Standing> standings) {}
+    record Playing(int round, int rounds, long secondsLeft, List<DraftTable.Match> matches, List<DraftTable.Standing> standings, Map<String, Integer> deck) {}
 
     static DraftView of(DraftTable table, String player, Function<String, Player> shown, Predicate<String> online) {
         DraftTable.Phase phase = table.phase();
@@ -80,11 +82,11 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
             }
             if (phase == DraftTable.Phase.DRAFTING) {
                 picking = new Picking(view.round(), table.settings().packs(), table.settings().packSize(), view.toRight(), names(view.pack()), names(view.picks()),
-                        view.left() == null ? null : view.left().toMillis(), view.left() == null ? null : table.settings().timeFor(view.pack().size()).toMillis());
+                        view.left() == null ? null : view.left().toMillis(), view.full() == null ? null : view.full().toMillis(), view.hurried());
             } else if (phase == DraftTable.Phase.BUILDING) {
                 building = new Building(names(view.picks()), you.deck(), you.ready(), Deck.LIMITED_MINIMUM_SIZE, table.left().plusMillis(999).toSeconds());
             } else {
-                playing = new Playing(table.round(), table.roundsToPlay(), table.left().plusMillis(999).toSeconds(), table.currentRound(), table.standings());
+                playing = new Playing(table.round(), table.roundsToPlay(), table.left().plusMillis(999).toSeconds(), table.currentRound(), table.standings(), you.deck());
             }
         }
         return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing);

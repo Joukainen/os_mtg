@@ -134,7 +134,7 @@ empty seats, but play no matches. A player sits at one table at a time.
 {"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "strong": false, "bestOf": 3,
  "players": [{"name": "anna", "affiliation": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
-             "millisLeft": 41000, "millisFull": 46000},
+             "millisLeft": 41000, "millisFull": 46000, "hurried": false},
  "building": null, "playing": null}
 ```
 
@@ -144,14 +144,16 @@ empty seats, but play no matches. A player sits at one table at a time.
   packs wait for you or who holds which card; only how many packs and picks each has.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
-  "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}]}`. `two` is null for a
+  "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],
+  "deck": {"Mountain": 9, ...}}`. `deck` is your own, and nobody else is told what is in it. `two` is null for a
   player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
 - With `strong`, a pack of 15 has four strong cards first, then three uncommons, seven commons and a land, which is a strong one as long as
   there are any. The strong cards are in `cards/strong-cards.json`.
 - Otherwise, a pack of 15 has two rares first, then four uncommons, eight commons and a land that is not basic, all drawn at random from the cube,
   where there is one of each card. The rarities are those of the first set of each card, see `cards/rarities.json`. The order stays the same
   while the pack goes around.
-- When the time for a pick is up, the server picks. When the time for building is up, it completes the deck.
+- When the time for a pick is up, the server picks. After two such picks in a row, `hurried` is true and the player has only 5 seconds for each
+  pick, so that the others do not wait for somebody who is away. All of the time comes back when the player takes a card. When the time for building is up, it completes the deck.
 - The draft goes on after a restart of the server. A result is shown for 30 minutes.
 - Choices for this server, which can be changed: 10 seconds and 3 more for each card in the pack, 10 minutes to build, 1 minute before a
   round, three rounds (one for two players), and 3 points for a win and 1 for a draw.
