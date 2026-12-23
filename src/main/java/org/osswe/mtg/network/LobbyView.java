@@ -1,5 +1,7 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.card.Ruleset;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -23,7 +25,7 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
     record Player(String name, String affiliation, String avatar) {}
 
     /** @param bestOf 1 or 3 games */
-    record Challenge(String name, String affiliation, String avatar, int bestOf) {}
+    record Challenge(String name, String affiliation, String avatar, int bestOf, Ruleset ruleset) {}
 
     record OnlinePlayer(String name, String affiliation, String avatar, Status status) {}
 
@@ -38,5 +40,5 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
      * @param bestOf 1 or 3 games
      * @param ready  whether you have chosen a deck
      */
-    record Match(Player opponent, int bestOf, boolean opponentConnected, boolean ready, boolean opponentReady) {}
+    record Match(Player opponent, int bestOf, Ruleset ruleset, boolean opponentConnected, boolean ready, boolean opponentReady) {}
 }

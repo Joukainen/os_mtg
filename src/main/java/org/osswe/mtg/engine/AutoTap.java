@@ -37,7 +37,9 @@ public final class AutoTap {
         OTHER_USE,
         /** Something happens because a permanent is tapped, such as damage, or it does not untap. */
         CONSEQUENCE,
-        SACRIFICE
+        SACRIFICE,
+        /** Some mana is left over, and by the rules of this game it costs life if it is not spent. */
+        MANA_BURN
     }
 
     /**
@@ -152,6 +154,8 @@ public final class AutoTap {
                     && used.stream().noneMatch(option -> option.permanent().equals(options.getFirst().permanent()))).count();
             if (left < wanted && isMoreThanNeeded(best.get(), ways, card, usable, option -> option.colors().contains(color))) doubts.add(Doubt.COLORS);
         });
+        if (ManaBurn.applies(state) && SpellEngine.available(state, player, card, derived).total() + used.stream().mapToInt(option -> option.mana().total()).sum()
+                > best.get().cost().manaValue()) doubts.add(Doubt.MANA_BURN);
         return Optional.of(new Plan(taps(best.get()), doubts, usable.stream().map(options -> new Source(options.getFirst().permanent(),
                 options.stream().map(option -> option.ability().mana()).distinct().toList())).toList(), text(best.get().cost())));
     }

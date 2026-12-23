@@ -12,12 +12,12 @@ everything: it tells the client which choices exist, and the client answers with
 | `type` | Needs | Answer |
 |---|---|---|
 | `PING` | | `PONG` |
-| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "bestOf": 3}`; `sideboard` may be left out, and `bestOf` is 1 (the default) or 3 | `GAME_CREATED` with the `gameId` to give to the opponent |
-| `JOIN_GAME` | `gameId` and a deck payload without `bestOf`, which the other player has chosen | `GAME_UPDATE` to both players |
+| `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "bestOf": 3, "ruleset": "SWEDISH"}`; `sideboard` may be left out, `bestOf` is 1 (the default) or 3, and `ruleset` is `SWEDISH` if it is left out. See "Rulesets" | `GAME_CREATED` with the `gameId` to give to the opponent |
+| `JOIN_GAME` | `gameId` and a deck payload without `bestOf`, which the other player has chosen. `ruleset` must be the one of the game, so that nobody plays by other rules than they expect | `GAME_UPDATE` to both players |
 | `SYNC` | `gameId` of the game that is shown, if any | `LOBBY`, `DRAFT` if you are in one, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME`. A game that is over, with no match that goes on, is only sent when its `gameId` is given |
-| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf`. See "Players online" | `LOBBY` to everybody who sees a difference |
+| `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf` and `ruleset`. See "Players online" | `LOBBY` to everybody who sees a difference |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
-| `CHOOSE_DECK` | a deck payload without `bestOf` | the same, and `GAME_UPDATE` to both players when both have chosen |
+| `CHOOSE_DECK` | a deck payload without `bestOf` and `ruleset`. The deck must follow the rules that were agreed | the same, and `GAME_UPDATE` to both players when both have chosen |
 | `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
@@ -52,7 +52,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 ```json
 {"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist"}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE"}],
- "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3}], "outgoing": null, "match": null,
+ "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
  "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
 ```
 
@@ -63,7 +63,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
   withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
-- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "bestOf": 3, "opponentConnected": true, "ready": false,
+- The decks are chosen after `ACCEPT_CHALLENGE`: `match` is then `{"opponent": {...}, "bestOf": 3, "ruleset": "SWEDISH", "opponentConnected": true, "ready": false,
   "opponentReady": false}` for both. Each sends `CHOOSE_DECK`, and may change it until the other is ready too. The game then starts. The
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
@@ -83,6 +83,7 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 |---|---|
 | `GET /api/decks` | all decks of the player, ordered by name |
 | `GET /api/decks/shared` | the decks that every player can use, as `{"id": ..., "name": ..., "creator": "...", "main": {...}, "sideboard": {...}}`. `creator` can be null |
+| `GET /api/decks/rulesets` | see "Rulesets" |
 | `POST /api/decks` with `{"name": "Burn", "main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}}` | the saved deck; it replaces the player's deck with the same name |
 | `DELETE /api/decks/<id>` | 204, or 404 if the player has no such deck |
 
@@ -91,6 +92,19 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
   gets an own copy. The server does not start if one of them cannot be played.
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
 - `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` do not use the saved decks. They take the cards of the deck and the sideboard.
+
+## Rulesets
+
+The players agree on one of these before they play: `SWEDISH`, `ATLANTIC`, `ETERNAL_CENTRAL`, `PACIFIC` or `X_POINTS`. `GET /api/decks/rulesets` explains them, in the
+order they should be shown: `[{"id": "X_POINTS", "title": "X-points", "restricted": ["Ancestral Recall", ...], "points": {"Ancestral Recall": 6, ...},
+"maximumPoints": 10, "manaBurn": true, "source": "https://..."}, ...]`. `points` is empty and `maximumPoints` is 0 for rules without points.
+
+- Points are counted for every copy in the deck and the sideboard together.
+- Saved and shared decks have `rulesets`: those they can be played by. A deck that no ruleset allows is not saved.
+- `GameView.ruleset` says what the game is played by. Drafted decks have their own rules, and are always `SWEDISH` here.
+- With mana burn, a player loses 1 life for each mana that is unspent when a step or phase ends (`MANA_BURNED`). It is not damage.
+- Fallen Empires is legal in all of them but the Swedish, but its cards are not in the game yet. A name in `points` can therefore be missing from the catalog.
+- Every list was read at its `source`. A change there must also be made in `Ruleset.java`.
 
 ## Best of three
 
@@ -285,6 +299,7 @@ If there is only one sensible way, the action happens at once. If there is a dou
 | Reason | Meaning |
 |---|---|
 | `COLORS` | another way leaves more of a color that a card in your hand or an ability of yours needs |
+| `MANA_BURN` | some mana is left over, and it costs life by the rules of this game if it is not spent |
 | `OTHER_USE` | another way leaves a creature, or a permanent with another ability, untapped |
 | `CONSEQUENCE` | tapping it has a price, such as the damage from City of Brass, or it does not untap |
 | `SACRIFICE` | something is sacrificed |
@@ -364,6 +379,7 @@ A player can change this:
 |---|---|
 | `CARD_MOVED` | `playerId` (owner), `cardId`, `from`, `to` |
 | `DAMAGE_DEALT` | `cardId` (source), `targetId` (creature or player), `amount` |
+| `MANA_BURNED` | `playerId`, `amount`: the life the player lost for unspent mana. It is followed by `LIFE_CHANGED` |
 | `LIFE_CHANGED` | `playerId`, `amount` (negative for a loss) |
 | `TAPPED`, `UNTAPPED` | `cardId` |
 | `SPELL_CAST`, `ABILITY_ACTIVATED`, `BLOCKER_DECLARED` | `cardId`, `targetId` |

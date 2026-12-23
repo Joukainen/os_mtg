@@ -292,6 +292,52 @@ class MatchTest {
     }
 
     @Test
+    void theRulesetIsAgreedInTheChallengeAndLastsTheWholeMatch() {
+        Map<String, Integer> strips = Map.of("Mountain", 56, "Strip Mine", 4), stripSide = Map.of("Shatter", 4);
+        accepted("anna", "CHALLENGE", Map.of("player", "Bo", "bestOf", 3, "ruleset", "PACIFIC"));
+        assertEquals("PACIFIC", lobbies.get("Bo").get("incoming").get(0).get("ruleset").asString());
+        accepted("Bo", "CHALLENGE", Map.of("player", "anna", "bestOf", 3, "ruleset", "ATLANTIC"));
+        assertTrue(lobbies.get("Bo").get("match").isNull(), "Other rules are a counteroffer");
+        accepted("anna", "ACCEPT_CHALLENGE", Map.of("player", "Bo"));
+        assertEquals("ATLANTIC", lobbies.get("anna").get("match").get("ruleset").asString());
+        String refusal = send("anna", "CHOOSE_DECK", cards(strips, stripSide)).get("message").asString();
+        assertTrue(refusal.startsWith("This deck cannot be played by the Atlantic rules") && refusal.contains("4 copies of Strip Mine"), refusal);
+        accepted("Bo", "LEAVE_MATCH", null);
+
+        accepted("anna", "CHALLENGE", Map.of("player", "Bo", "bestOf", 3, "ruleset", "PACIFIC"));
+        accepted("Bo", "ACCEPT_CHALLENGE", Map.of("player", "anna"));
+        accepted("anna", "CHOOSE_DECK", cards(strips, stripSide));
+        accepted("Bo", "CHOOSE_DECK", cards(GREEN, GREEN_SIDE));
+        assertEquals("PACIFIC", views.get("Bo").get("ruleset").asString());
+        accepted("anna", "CONCEDE", null);
+        startServer();
+        send("anna", "SYNC", null);
+        Map<String, Integer> changed = Map.of("Mountain", 55, "Strip Mine", 4, "Shatter", 1);
+        refused("INVALID_PAYLOAD", "anna", "SIDEBOARD", cards(Map.of("Mountain", 55, "Strip Mine", 5), stripSide));
+        accepted("anna", "SIDEBOARD", cards(changed, Map.of("Mountain", 1, "Shatter", 3)));
+        accepted("Bo", "SIDEBOARD", cards(GREEN, GREEN_SIDE));
+        assertMatch("anna", 2, 0, 1);
+        assertEquals("PACIFIC", views.get("anna").get("ruleset").asString());
+    }
+
+    @Test
+    void nobodyJoinsAPrivateGameWithOtherRulesThanTheyExpect() {
+        Map<String, Object> host = cards(RED, RED_SIDE), guest = cards(GREEN, GREEN_SIDE);
+        host.put("ruleset", "VINTAGE");
+        refused("INVALID_PAYLOAD", "anna", "CREATE_GAME", host);
+        host.put("ruleset", "X_POINTS");
+        gameId = send("anna", "CREATE_GAME", host).get("gameId").asString();
+        assertEquals("This game is played by the X-points rules. Choose them to join it", send("Bo", "JOIN_GAME", guest).get("message").asString());
+        guest.put("ruleset", "X_POINTS");
+        guest.put("deck", Map.of("Forest", 56, "Black Lotus", 1, "Library of Alexandria", 1, "Mox Emerald", 1, "Mox Jet", 1, "Mishra's Factory", 1));
+        String refusal = send("Bo", "JOIN_GAME", guest).get("message").asString();
+        assertTrue(refusal.contains("cost 11 points; at most 10"), refusal);
+        guest.put("deck", GREEN);
+        accepted("Bo", "JOIN_GAME", guest);
+        assertEquals("X_POINTS", views.get("Bo").get("ruleset").asString());
+    }
+
+    @Test
     void anotherNumberOfGamesIsACounteroffer() {
         accepted("anna", "CHALLENGE", Map.of("player", "Bo", "bestOf", 3));
         accepted("Bo", "CHALLENGE", Map.of("player", "anna"));

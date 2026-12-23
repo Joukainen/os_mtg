@@ -751,7 +751,7 @@ public final class RulesSequencer {
     }
 
     private GameState endStep(GameState state, EventLog events) {
-        GameState ended = emptyManaPools(state);
+        GameState ended = emptyManaPools(ManaBurn.burn(state, events));
         // After a cleanup step in which players had priority, another cleanup step begins (CR 514.3a).
         if (state.step() == GameStep.CLEANUP) return beginStep(ended, GameStep.CLEANUP, events);
         if (state.step() == GameStep.END_COMBAT) ended = without(ended.withCombat(null), "combat", null);
@@ -802,7 +802,7 @@ public final class RulesSequencer {
         if (settlement.awaitingChoice() || settlement.state() != observed) {
             return openPriority(settlement, state.activePlayerId(), events);
         }
-        GameState ended = emptyManaPools(observed);
+        GameState ended = emptyManaPools(ManaBurn.burn(observed, events));
         Map<PlayerId, PlayerState> players = new HashMap<>();
         ended.players().forEach((id, player) -> players.put(id, player.withLandPlays(0)));
         return nextTurn(ended.next(players, ended.cardInstances(), ended.stack(), ended.step(), ended.priority()), events);

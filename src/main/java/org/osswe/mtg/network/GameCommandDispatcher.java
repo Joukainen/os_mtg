@@ -1,5 +1,6 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
@@ -26,10 +27,12 @@ public class GameCommandDispatcher {
      *
      * @param sideboard may be left out
      * @param bestOf    1 or 3 games; only for {@code CREATE_GAME}, and 1 if it is left out
+     * @param ruleset   only for {@code CREATE_GAME} and {@code JOIN_GAME}, and {@code SWEDISH} if it is left out
      */
-    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf) {
+    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset) {
         DeckPayload {
             requireCards(deck, sideboard);
+            if (ruleset == null) ruleset = Ruleset.SWEDISH;
             bestOf = checkedBestOf(bestOf);
         }
     }
@@ -54,10 +57,11 @@ public class GameCommandDispatcher {
         SideboardPayload { requireCards(deck, sideboard); }
     }
 
-    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 if it is left out. */
-    record ChallengePayload(String player, Integer bestOf) {
+    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 and {@code ruleset} is {@code SWEDISH} if they are left out. */
+    record ChallengePayload(String player, Integer bestOf, Ruleset ruleset) {
         ChallengePayload {
             if (player == null) throw new IllegalArgumentException("A player is required");
+            if (ruleset == null) ruleset = Ruleset.SWEDISH;
             bestOf = checkedBestOf(bestOf);
         }
     }
@@ -140,12 +144,12 @@ public class GameCommandDispatcher {
                 case "CREATE_GAME" -> {
                     DeckPayload cards = payload(command, DeckPayload.class);
                     yield Optional.of(ServerMessage.game("GAME_CREATED", command.commandId(),
-                            lobby.create(authenticatedPlayer, cards.deck(), cards.sideboard(), cards.bestOf()), null, null));
+                            lobby.create(authenticatedPlayer, cards.deck(), cards.sideboard(), new Terms(cards.bestOf(), cards.ruleset())), null, null));
                 }
                 case "JOIN_GAME" -> {
                     if (command.gameId() == null) throw new IllegalArgumentException("gameId is required");
                     DeckPayload cards = payload(command, DeckPayload.class);
-                    lobby.join(authenticatedPlayer, command.gameId(), cards.deck(), cards.sideboard())
+                    lobby.join(authenticatedPlayer, command.gameId(), cards.deck(), cards.sideboard(), cards.ruleset())
                             .begin(publisher(authenticatedPlayer, command, push));
                     yield Optional.empty();
                 }
@@ -155,7 +159,7 @@ public class GameCommandDispatcher {
                 }
                 case "CHALLENGE" -> {
                     ChallengePayload challenge = payload(command, ChallengePayload.class);
-                    lobby.challenge(authenticatedPlayer, challenge.player(), challenge.bestOf());
+                    lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset()));
                     yield Optional.empty();
                 }
                 case "WITHDRAW_CHALLENGE" -> {

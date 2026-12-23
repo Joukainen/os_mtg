@@ -1,5 +1,6 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.AutoTap;
 import org.osswe.mtg.engine.LegalChoices.DamageDivision;
 import org.osswe.mtg.engine.LegalChoices.LegalAction;
@@ -29,12 +30,13 @@ import java.util.UUID;
  * @param automation your own settings for automatic passing
  * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
  * @param clock      how much time is left; null when the game is finished
+ * @param ruleset    what the players agreed on; {@code SWEDISH} for drafted cards
  * @param match      the match this game belongs to; null for a single game
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, MatchView match) {
+                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, Ruleset ruleset, MatchView match) {
 
     /**
      * Also the payload of {@code MATCH}.

@@ -3,6 +3,7 @@ package org.osswe.mtg.network;
 import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.card.ManaCost;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.*;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.engine.GameOpening.DecisionKind;
@@ -56,6 +57,7 @@ final class GameRoom {
     private final GameStore store;
     /** Null for a single game. */
     private final BestOfThree match;
+    private final Ruleset ruleset;
     /** The finished game before this one in the match, which is kept until this one is saved; otherwise null. */
     private final UUID previousGame;
     /**
@@ -103,7 +105,8 @@ final class GameRoom {
         choices = new LegalChoices(sequencer);
         autoPass = new AutoPass(choices);
         opening = setup.deal(new GameSetup.Seat(first, one, deckOne), new GameSetup.Seat(second, two, deckTwo),
-                beginner == null ? setup.flipCoin(first, second) : seats.get(beginner));
+                beginner == null ? setup.flipCoin(first, second) : seats.get(beginner), deckOne.ruleset().manaBurn());
+        ruleset = deckOne.ruleset();
         firstDeal = opening.events();
         state = opening.table();
         this.clock = clock;
@@ -116,6 +119,7 @@ final class GameRoom {
     /** Goes on with a game that was being played when the server stopped. Nobody loses time while it is stopped. */
     GameRoom(SavedGame saved, BestOfThree match, RandomGenerator random, GameClock clock, GameStore store) {
         gameId = saved.gameId();
+        ruleset = saved.ruleset();
         saved.seats().forEach(seat -> seats.put(seat.name(), seat.id()));
         automation.putAll(saved.automation());
         passingTurn.putAll(saved.passingTurn());
@@ -291,7 +295,7 @@ final class GameRoom {
     private SavedGame saved() {
         return new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
                 opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
-                match == null ? null : match.saved());
+                ruleset, match == null ? null : match.saved());
     }
 
     /** Everything about the game, also what is hidden, for whoever has to find a fault in it. It must never be sent to a player. */
@@ -504,7 +508,7 @@ final class GameRoom {
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
                 viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
-                finished ? null : clockView(viewer), match == null ? null : match.view(nameOf(viewer)));
+                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)));
     }
 
     private ClockView clockView(PlayerId viewer) {

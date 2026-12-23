@@ -3,15 +3,14 @@ package org.osswe.mtg.card;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 /**
  * A main deck that follows the general deck rules: CR 100.2a for constructed decks, and CR 100.2b for those made of drafted cards.
  *
- * <p>Restricted cards may appear once, counting the sideboard too. Ante cards are refused, since no game is played for ante.
+ * <p>The {@link Ruleset} says which cards are restricted; it does not matter for drafted cards. Restricted cards may appear once, counting the sideboard too. Ante cards are refused, since no game is played for ante.
  */
-public record Deck(List<CardDefinition> cards, Kind kind) {
+public record Deck(List<CardDefinition> cards, Kind kind, Ruleset ruleset) {
     public enum Kind { CONSTRUCTED, LIMITED }
 
     public static final int MINIMUM_SIZE = 60;
@@ -21,16 +20,6 @@ public record Deck(List<CardDefinition> cards, Kind kind) {
     public static final int MAXIMUM_SIDEBOARD_SIZE = 15;
     /** Ability key of a card that says "Remove this card from your deck before playing if you're not playing for ante." */
     public static final String ONLY_FOR_ANTE = "only_for_ante";
-    /**
-     * The Swedish Old School restricted list, as given on the format's rules page,
-     * http://oldschool-mtg.blogspot.com/p/banrestriction.html (read 2026-12-21; the page has no date of its own and says
-     * the list is reviewed after each World Championship). The page also lists the ante cards Contract from Below,
-     * Darkpact and Tempest Efreet as restricted; they are refused anyway, as {@link #ONLY_FOR_ANTE}.
-     */
-    public static final Set<String> RESTRICTED = Set.of("Ancestral Recall", "Balance", "Black Lotus", "Braingeyser", "Channel",
-            "Chaos Orb", "Demonic Tutor", "Library of Alexandria", "Mana Drain", "Mind Twist", "Mishra's Workshop", "Mox Emerald",
-            "Mox Jet", "Mox Pearl", "Mox Ruby", "Mox Sapphire", "Regrowth", "Sol Ring", "Strip Mine", "Time Walk", "Timetwister",
-            "Wheel of Fortune");
 
     public Deck {
         cards = List.copyOf(cards);
@@ -48,18 +37,19 @@ public record Deck(List<CardDefinition> cards, Kind kind) {
             if (kind == Kind.CONSTRUCTED && !isBasicLand(card)) copies.merge(card.name(), 1, Integer::sum);
         }
         copies.forEach((name, count) -> {
-            if (count > MAXIMUM_COPIES) problems.add(count + " copies of " + name + "; at most " + MAXIMUM_COPIES + " are allowed");
-            else if (count > 1 && RESTRICTED.contains(name)) problems.add(count + " copies of " + name + "; it is restricted, so only one is allowed");
+            int allowed = ruleset.copiesAllowed(name);
+            if (count > Math.max(allowed, MAXIMUM_COPIES)) problems.add(count + " copies of " + name + "; at most " + MAXIMUM_COPIES + " are allowed");
+            else if (count > allowed) problems.add(count + " copies of " + name + "; it is restricted, so only one is allowed");
         });
         reject(problems);
     }
 
-    public Deck(List<CardDefinition> cards) { this(cards, Kind.CONSTRUCTED); }
+    public Deck(List<CardDefinition> cards) { this(cards, Kind.CONSTRUCTED, Ruleset.SWEDISH); }
 
     /** Builds a deck from card names and counts. All unknown cards are reported at once. */
-    public static Deck of(CardCatalog catalog, Map<String, Integer> counts) { return of(catalog, counts, Kind.CONSTRUCTED); }
+    public static Deck of(CardCatalog catalog, Map<String, Integer> counts) { return of(catalog, Ruleset.SWEDISH, counts, Kind.CONSTRUCTED); }
 
-    static Deck of(CardCatalog catalog, Map<String, Integer> counts, Kind kind) { return new Deck(cards(catalog, counts), kind); }
+    static Deck of(CardCatalog catalog, Ruleset ruleset, Map<String, Integer> counts, Kind kind) { return new Deck(cards(catalog, counts), kind, ruleset); }
 
     /** Builds a deck from drafted cards and any number of basic lands. The drafted cards that are left out are the sideboard. */
     public static Deck limited(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> counts) {
@@ -67,7 +57,7 @@ public record Deck(List<CardDefinition> cards, Kind kind) {
         List<String> problems = cards.stream().filter(card -> !isBasicLand(card) && !left.remove(card)).map(CardDefinition::name).distinct()
                 .map(name -> "You have not drafted that many " + name).toList();
         reject(problems);
-        return new Deck(cards, Kind.LIMITED);
+        return new Deck(cards, Kind.LIMITED, Ruleset.SWEDISH);
     }
 
     private static List<CardDefinition> cards(CardCatalog catalog, Map<String, Integer> counts) {
@@ -86,13 +76,32 @@ public record Deck(List<CardDefinition> cards, Kind kind) {
         return cards;
     }
 
+    /**
+     * What is wrong with a deck and its sideboard; empty if they can be played by these rules.
+     *
+     * @param main      only cards in the catalog, with numbers that are possible
+     * @param sideboard the same
+     */
+    public static List<String> problems(CardCatalog catalog, Ruleset ruleset, Map<String, Integer> main, Map<String, Integer> sideboard) {
+        List<String> problems = new ArrayList<>();
+        try {
+            of(catalog, ruleset, main, Kind.CONSTRUCTED);
+        } catch (IllegalArgumentException invalid) {
+            problems.add(invalid.getMessage());
+        }
+        problems.addAll(sideboardProblems(catalog, ruleset, main, sideboard));
+        int points = ruleset.pointsOf(main) + ruleset.pointsOf(sideboard);
+        if (points > ruleset.maximumPoints()) problems.add("The deck and sideboard cost " + points + " points; at most " + ruleset.maximumPoints() + " are allowed");
+        return problems;
+    }
+
     /** What is wrong with a sideboard: it has at most 15 cards, and the limit of four copies counts both together (CR 100.4a). */
-    public static List<String> sideboardProblems(CardCatalog catalog, Map<String, Integer> main, Map<String, Integer> sideboard) {
+    static List<String> sideboardProblems(CardCatalog catalog, Ruleset ruleset, Map<String, Integer> main, Map<String, Integer> sideboard) {
         List<String> problems = new ArrayList<>();
         int size = sideboard.values().stream().mapToInt(Integer::intValue).sum();
         if (size > MAXIMUM_SIDEBOARD_SIZE) problems.add("The sideboard has " + size + " cards; at most " + MAXIMUM_SIDEBOARD_SIZE + " are allowed");
         new TreeMap<>(sideboard).forEach((name, count) -> {
-            int inDeck = main.getOrDefault(name, 0), total = count + inDeck, allowed = RESTRICTED.contains(name) ? 1 : MAXIMUM_COPIES;
+            int inDeck = main.getOrDefault(name, 0), total = count + inDeck, allowed = ruleset.copiesAllowed(name);
             if (catalog.find(name).filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).isPresent()) problems.add(name + " can only be played for ante");
             // Too many in the deck alone is reported with the deck.
             if (total > allowed && inDeck <= allowed && catalog.find(name).filter(Deck::isBasicLand).isEmpty()) {
