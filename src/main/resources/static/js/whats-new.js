@@ -1,11 +1,11 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 e",
+  version: "2026-12-23 f",
   items: [
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
     "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
-    "Choose where the game stops when you can do something. Stops: Every phase asks you in every phase of both turns, also in your second main phase when you have nothing to play. Stops: Arena style asks you in fewer places, like MTG Arena. Your choice is remembered.",
+    "Choose where the game stops when you can do something. Stops: Arena style, which you start with, asks you in the same places as MTG Arena. Stops: Every phase asks you in every phase of both turns, also in your second main phase when you have nothing to play. Your choice is remembered.",
     "If one of your opponent's cards, such as Howling Mine, will trigger in the next draw step or end step, the game tells you so and gives you a chance to act first.",
     "The game always stops when you come to your own first main phase. Once you have done all you can there, it goes on to the attack by itself.",
     "\"Attack with all\" chooses all your creatures. Click the ones that should stay at home, and confirm.",
