@@ -14,28 +14,39 @@ import java.util.random.RandomGenerator;
  * <p>Alone, the flipping player hits with 16 to 21. In "gentleman blackjack", which needs a yes from both players, they
  * must beat the opponent; a tie misses. More than 21 always loses. One deck of 52 cards is used for each flip.
  *
+ * <p>Falling Star can be aimed at up to {@value #MOST_AIMS} creatures that are laid together, as the Swedish rules allow. Each creature after
+ * the first makes it harder: 17 to 21 for two, up to exactly 21 for six. From two creatures, that number is needed against an opponent too.
+ *
  * @param card      the name of the card that is flipped
- * @param aim       the permanent that is hit if the flip succeeds, which is chosen before any cards are drawn
+ * @param aims      the permanents that are hit if the flip succeeds, which are chosen before any cards are drawn
  * @param gentleman whether the opponent plays too
  * @param hands     the cards of each player who has started, such as {@code 10♥}
  */
-public record Blackjack(String card, PlayerId flipper, UUID aim, boolean gentleman, Map<PlayerId, List<String>> hands, Result result) {
+public record Blackjack(String card, PlayerId flipper, List<UUID> aims, boolean gentleman, Map<PlayerId, List<String>> hands, Result result) {
     public enum Result { PLAYING, HIT, MISS }
 
-    public static final int LOWEST_HIT_ALONE = 16;
+    public static final int MOST_AIMS = 6;
+    private static final int LOWEST_HIT_ALONE = 16;
 
     public Blackjack {
+        aims = List.copyOf(aims);
         Map<PlayerId, List<String>> copy = new HashMap<>();
         hands.forEach((player, cards) -> copy.put(player, List.copyOf(cards)));
         hands = Map.copyOf(copy);
     }
 
-    public static Blackjack start(String card, PlayerId flipper, UUID aim) {
-        return new Blackjack(card, flipper, aim, false, Map.of(), Result.PLAYING);
+    public static Blackjack start(String card, PlayerId flipper, List<UUID> aims) {
+        return new Blackjack(card, flipper, aims, false, Map.of(), Result.PLAYING);
     }
 
     /** Says whether the opponent plays too, before the first card is drawn. */
-    public Blackjack withGentleman(boolean both) { return new Blackjack(card, flipper, aim, both, hands, result); }
+    public Blackjack withGentleman(boolean both) { return new Blackjack(card, flipper, aims, both, hands, result); }
+
+    /** What the flipper needs to hit alone. */
+    public int lowestHit() { return LOWEST_HIT_ALONE + Math.max(0, aims.size() - 1); }
+
+    /** Whether the flipper has enough, before the opponent has drawn any cards. */
+    public boolean canHit() { return total(flipper) <= 21 && (gentleman && aims.size() < 2 || total(flipper) >= lowestHit()); }
 
     /** Gives the player a card that has not been used in this round. */
     public Blackjack draw(PlayerId player, RandomGenerator random) {
@@ -48,7 +59,7 @@ public record Blackjack(String card, PlayerId flipper, UUID aim, boolean gentlem
         cards.add(deck.get(random.nextInt(deck.size())));
         Map<PlayerId, List<String>> next = new HashMap<>(hands);
         next.put(player, cards);
-        return new Blackjack(card, flipper, aim, gentleman, next, result);
+        return new Blackjack(card, flipper, aims, gentleman, next, result);
     }
 
     /** An ace counts as 11 if that does not make more than 21, otherwise as 1. */
@@ -67,7 +78,7 @@ public record Blackjack(String card, PlayerId flipper, UUID aim, boolean gentlem
     public Blackjack finish() {
         int own = total(flipper);
         int other = hands.keySet().stream().filter(id -> !id.equals(flipper)).mapToInt(this::total).findFirst().orElse(0);
-        boolean hit = own <= 21 && (gentleman ? other > 21 || own > other : own >= LOWEST_HIT_ALONE);
-        return new Blackjack(card, flipper, aim, gentleman, hands, hit ? Result.HIT : Result.MISS);
+        boolean hit = canHit() && (!gentleman || other > 21 || own > other);
+        return new Blackjack(card, flipper, aims, gentleman, hands, hit ? Result.HIT : Result.MISS);
     }
 }

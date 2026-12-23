@@ -655,18 +655,18 @@ class SpecialCardsRulesTest extends CardRulesTest {
 
     // Falling Star
 
-    /** Casts it, aims at a creature, plays the blackjack alone and stands from 16. The seed decides the cards. */
-    private GameState flipStar(RulesSequencer game, GameState start, UUID star, UUID aim) {
+    /** Casts it, aims, plays the blackjack alone and stands when it is enough. The seed decides the cards. */
+    private GameState flipStar(RulesSequencer game, GameState start, UUID star, UUID... aims) {
         GameState state = game.castSpell(pools(start, ManaPool.of("RCC"), t.one), t.one, new CastRequest(star, null, 0, ManaPool.of("RCC"))).state();
         state = game.pass(game.pass(state, t.one).state(), t.two).state();
         assertEquals(ChoiceKind.ORB_AIM, game.pendingChoice(state).orElseThrow().kind());
-        state = game.choose(state, t.one, List.of(aim)).state();
+        state = game.choose(state, t.one, List.of(aims)).state();
         PendingChoice asked = game.pendingChoice(state).orElseThrow();
         assertEquals(ChoiceKind.ORB_GENTLEMAN, asked.kind());
         assertEquals(List.of(star), asked.options());
         state = game.choose(state, t.one, List.of()).state();
         while (game.pendingChoice(state).filter(choice -> choice.kind() == ChoiceKind.ORB_DRAW).isPresent()) {
-            state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 16 ? List.of(star) : List.of()).state();
+            state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 15 + aims.length ? List.of(star) : List.of()).state();
         }
         assertEquals("Falling Star", state.scheduled().blackjack().card());
         return state;
@@ -712,6 +712,57 @@ class SpecialCardsRulesTest extends CardRulesTest {
             return;
         }
         fail("No flip hit");
+    }
+
+    /** Creatures that lie together are all hit or all missed, and each of them makes the blackjack harder. */
+    @Test
+    void fallingStarCanHitSeveralCreatures() {
+        UUID star = hand(t.one, "Falling Star"), giant = theirs("Hill Giant"), elemental = theirs("Air Elemental"), knight = theirs("Repentant Blacksmith"), lions = mine("Savannah Lions");
+        GameState start = main();
+        Set<Blackjack.Result> seen = new HashSet<>();
+        for (int seed = 0; seed < 40; seed++) {
+            RulesSequencer game = new RulesSequencer(new Random(seed));
+            GameState state = flipStar(game, start, star, elemental, giant, knight);
+            Blackjack round = state.scheduled().blackjack();
+            boolean hit = round.result() == Blackjack.Result.HIT;
+            seen.add(round.result());
+            assertEquals(18, round.lowestHit());
+            assertEquals(round.total(t.one) >= 18 && round.total(t.one) <= 21, hit);
+            assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, zone(state, giant));
+            assertEquals(hit ? 3 : 0, state.cardInstances().get(elemental).markedDamage());
+            assertEquals(hit, state.cardInstances().get(elemental).tapped());
+            assertFalse(state.cardInstances().get(knight).tapped(), "Protection from red: no damage, so it is not tapped");
+            assertEquals(Zone.BATTLEFIELD, zone(state, lions));
+            assertTrue(state.stack().isEmpty());
+        }
+        assertEquals(2, seen.size());
+    }
+
+    @Test
+    void fallingStarCanBeAimedAtSixCreaturesAtMost() {
+        UUID star = hand(t.one, "Falling Star");
+        List<UUID> giants = new ArrayList<>();
+        for (int i = 0; i < 7; i++) giants.add(theirs("Hill Giant"));
+        GameState state = resolveTop(cast(main(), t.one, star, null));
+        PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(List.of(1, 6), List.of(choice.minimum(), choice.maximum()));
+        assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.one, giants));
+        assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.one, List.of()));
+        assertEquals(21, sequencer.choose(state, t.one, giants.subList(0, 6)).state().scheduled().blackjack().lowestHit());
+    }
+
+    /** Against an opponent, beating them is enough for one creature. For more of them, the total must be high enough too. */
+    @Test
+    void severalCreaturesNeedTheSameTotalAgainstAnOpponent() {
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        assertEquals(Blackjack.Result.HIT, against(List.of(a), "5♠", "7♥"));
+        assertEquals(Blackjack.Result.MISS, against(List.of(a, b), "9♠", "7♥"));
+        assertEquals(Blackjack.Result.HIT, against(List.of(a, b), "10♠", "7♥"));
+    }
+
+    /** The opponent has 11. */
+    private Blackjack.Result against(List<UUID> aims, String... own) {
+        return new Blackjack("Falling Star", t.one, aims, true, Map.of(t.one, List.of(own), t.two, List.of("5♦", "6♦")), Blackjack.Result.PLAYING).finish().result();
     }
 
     /** A copy made by Fork is flipped by the player who controls it, and then the original by its own caster. */

@@ -15,6 +15,7 @@ import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
@@ -35,7 +36,7 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
                  Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
                  BestOfThree.Saved match) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 4;
+    static final int FORMAT = 5;
 
     record Seat(String name, PlayerId id) {}
 
@@ -77,6 +78,16 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
         if (saved instanceof ObjectNode old && old.path("format").asInt() == 3) {
             // There were no drafts.
             for (JsonNode seat : old.path("match").path("seats")) ((ObjectNode) seat.get("cards")).put("kind", "CONSTRUCTED");
+            old.put("format", 4);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 4) {
+            // Falling Star could only hit one creature. In a subgame, the games around it are saved inside it.
+            for (JsonNode state = old.path("state"); state.isObject(); state = state.path("scheduled").path("outer")) {
+                if (!(state.path("scheduled").path("blackjack") instanceof ObjectNode round)) continue;
+                JsonNode aim = round.remove("aim");
+                ArrayNode aims = round.putArray("aims");
+                if (aim != null && !aim.isNull()) aims.add(aim);
+            }
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);

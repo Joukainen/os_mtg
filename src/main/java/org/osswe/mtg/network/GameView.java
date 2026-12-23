@@ -110,10 +110,11 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param totals    what each hand is worth; missing for a hand that is hidden
      * @param result    {@code PLAYING}, {@code HIT} or {@code MISS}
      * @param card      the name of the card that is flipped
-     * @param aimId     the permanent that is hit if the flip succeeds
+     * @param aimIds    the permanents that are hit if the flip succeeds
+     * @param lowestHit what the flipper needs to hit alone, and against an opponent too with several in {@code aimIds}
      */
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
-                                String result, String card, UUID aimId) {}
+                                String result, String card, List<UUID> aimIds, int lowestHit) {}
 
     /** @param band the other attackers in the same band */
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}

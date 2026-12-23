@@ -295,10 +295,10 @@ Illusionary Mask, are never paid for or used automatically.
 ## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimId` (what is hit if the flip succeeds), `gentleman`, `hands` and `totals` by player, and
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` (what is hit if the flip succeeds), `lowestHit` (the total that is needed alone), `gentleman`, `hands` and `totals` by player, and
 `result` (`PLAYING`, `HIT` or `MISS`).
 
-1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and any creature for Falling Star. It is chosen
+1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and one to six creatures for Falling Star, `maximum` in the decision. It is chosen
    when the card resolves and is not a target, so nobody can respond to it. Without anything to hit there is no blackjack.
 2. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
    recommend; none means "play alone". If they choose the option, the opponent gets the same question and must also agree.
@@ -306,7 +306,9 @@ it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimId` (
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.
 4. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
-5. After a hit, Chaos Orb destroys the permanent, and is itself destroyed anyway. Falling Star deals 3 damage to the creature and taps it if it was dealt damage.
+   Each creature after the first makes Falling Star harder: 17 to 21 for two, 18 for three, 19 for four, 20 for five and exactly 21 for six.
+   From two creatures, the flipper needs that total in gentleman blackjack too, and must also beat the opponent.
+5. After a hit, Chaos Orb destroys the permanent, and is itself destroyed anyway. Falling Star deals 3 damage to each of the creatures, and taps those that were dealt damage.
 
 ## Shahrazad
 

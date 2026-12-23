@@ -1107,11 +1107,42 @@ class NetworkGameTest {
         start(DECK, DECK);
         String seats = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
         String id = view("anna").get("you").asString();
-        String former = seats.replace("\"format\":4", "\"format\":1").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
+        String former = seats.replace("\"format\":5", "\"format\":1").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
         assertTrue(former.contains("\"format\":1") && former.contains("usedMillis") && !former.contains("stopMode"));
         saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         dispatcher = startServer();
         assertTime(30, 300, 300);
+    }
+
+    /** Falling Star could only be aimed at one creature. */
+    @Test
+    void aFlipSavedByTheFormerVersionGoesOn() {
+        Map<String, Integer> deck = Map.of("Mountain", 28, "Falling Star", 4, "Hill Giant", 4, "Mons's Goblin Raiders", 4, "Ironclaw Orcs", 4,
+                "Sol Ring", 4, "Mox Ruby", 4, "Gray Ogre", 4, "Hurloon Minotaur", 4);
+        for (int seed = 0; seed < 40; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            start(deck, deck);
+            while (!view("anna").get("phase").asString().equals("FINISHED")) {
+                String player = decider();
+                JsonNode decision = view(player).get("decision"), round = view(player).get("blackjack");
+                if (!decision.get("kind").asString().equals("ORB_DRAW") || round.get("aimIds").size() != 1) {
+                    accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                    continue;
+                }
+                String now = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
+                String aim = round.get("aimIds").get(0).asString();
+                String former = now.replace("\"format\":5", "\"format\":4").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
+                assertTrue(former.contains("\"format\":4") && former.contains("\"aim\":") && !former.contains("\"aims\""));
+                saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                dispatcher = startServer();
+                assertEquals(unordered(round), unordered(send(player, "SYNC", null, null).get("payload").get("view").get("blackjack")));
+                accept(player, Map.of("action", "CHOOSE", "cards", List.of()));
+                return;
+            }
+        }
+        fail("Nobody flipped Falling Star");
     }
 
     @Test

@@ -227,7 +227,8 @@ final class PausedEffects {
             }
             case ORB_GENTLEMAN -> new PendingChoice(ChoiceKind.ORB_GENTLEMAN, player, List.of(orb(state)), 0, 1);
             case ORB_DRAW -> new PendingChoice(ChoiceKind.ORB_DRAW, player, List.of(orb(state)), 0, 1);
-            case ORB_AIM -> new PendingChoice(ChoiceKind.ORB_AIM, player, canBeHit(state), 1, 1);
+            case ORB_AIM -> new PendingChoice(ChoiceKind.ORB_AIM, player, canBeHit(state), 1,
+                    isSpell(Effects.top(state)) ? Math.min(Blackjack.MOST_AIMS, canBeHit(state).size()) : 1);
             case RECALL_DISCARD -> new PendingChoice(ChoiceKind.DISCARD_CARDS, player, chooser.hand(), paused.number(), paused.number());
             case RECALL_RETURN -> new PendingChoice(ChoiceKind.RETURN_TO_HAND, player, chooser.graveyard(),
                     Math.min(paused.number(), chooser.graveyard().size()), Math.min(paused.number(), chooser.graveyard().size()));
@@ -253,7 +254,7 @@ final class PausedEffects {
             }
             case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET, SUBGAME -> throw new IllegalStateException("Nothing is resolving");
             case BALANCE -> advance(pause(lose(state, player, paused.number(), chosen, events), PauseReason.BALANCE, player, paused.number() + 1), events);
-            case ORB_AIM -> state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), player, chosen.getFirst()))
+            case ORB_AIM -> state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), player, chosen))
                     .pause(PauseReason.ORB_GENTLEMAN, player, 0));
             case ORB_GENTLEMAN -> {
                 PlayerId flipper = top.controllerId();
@@ -349,15 +350,16 @@ final class PausedEffects {
     private GameState stand(GameState state, List<EngineEvent> events) {
         Blackjack round = state.scheduled().blackjack();
         PlayerId flipper = round.flipper();
-        if (round.gentleman() && state.scheduled().paused().playerId().equals(flipper) && round.total(flipper) <= 21) {
+        if (round.gentleman() && state.scheduled().paused().playerId().equals(flipper) && round.canHit()) {
             return advance(state.withScheduled(state.scheduled().pause(PauseReason.ORB_DRAW, Effects.opponentOf(state, flipper), 0)), events);
         }
         Blackjack finished = round.finish();
         GameState next = state.withScheduled(state.scheduled().withBlackjack(finished));
-        if (finished.result() == Blackjack.Result.MISS || !canBeHit(next).contains(finished.aim())) return finishFlip(next, events);
-        // The other steps of Falling Star say what happens to the creature it hits.
-        return isSpell(Effects.top(next)) ? afterSteps(effects.run(Effects.remember(resume(next), memory -> memory.withChosen(List.of(finished.aim()))), 1, events), events)
-                : finishFlip(Destruction.destroy(next, project.apply(next), finished.aim()), events);
+        List<UUID> hit = finished.aims().stream().filter(canBeHit(next)::contains).toList();
+        if (finished.result() == Blackjack.Result.MISS || hit.isEmpty()) return finishFlip(next, events);
+        // The other steps of Falling Star say what happens to the creatures it hits.
+        return isSpell(Effects.top(next)) ? afterSteps(effects.run(Effects.remember(resume(next), memory -> memory.withChosen(hit)), 1, events), events)
+                : finishFlip(Destruction.destroy(next, project.apply(next), hit.getFirst()), events);
     }
 
     private GameState finishFlip(GameState paused, List<EngineEvent> events) {
