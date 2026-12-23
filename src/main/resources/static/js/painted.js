@@ -230,7 +230,7 @@ window.painted.blocks = pairs => {
 
 /** Mana is usually tapped by the server or by clicking the land, so its many buttons are folded together. */
 window.painted.actions = root => {
-  const buttons = [...root.querySelectorAll(".decision-button")].filter(button => button.textContent.startsWith("Tap "));
+  const buttons = [...root.querySelectorAll(".decision-button")].filter(button => button.textContent.startsWith("Tap ") && !button.classList.contains("tap-all"));
   if (!document.documentElement.dataset.table || buttons.length < 2) return;
   const fold = document.createElement("details"), title = document.createElement("summary");
   title.textContent = `Tap for mana yourself (${buttons.length})`;
