@@ -313,7 +313,7 @@ public class GameLobby {
         return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
-                        table.options().seats(), table.options().withPower(), table.options().bestOf())).toList(),
+                        table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf())).toList(),
                 drafts.tableOf(player).map(DraftTable::id).orElse(null));
     }
 

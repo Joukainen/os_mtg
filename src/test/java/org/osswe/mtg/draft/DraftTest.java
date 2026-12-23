@@ -23,7 +23,7 @@ class DraftTest {
     private Instant now = Instant.EPOCH;
 
     private Draft draft(Settings settings, String... players) {
-        return new Draft(Arrays.stream(players).map(name -> new Player(name, name.startsWith("robot"))).toList(), CUBE, settings, new Random(1), () -> now);
+        return new Draft(Arrays.stream(players).map(name -> new Player(name, name.startsWith("robot"))).toList(), CUBE, false, settings, new Random(1), () -> now);
     }
 
     private static List<String> names(List<CardDefinition> cards) { return cards.stream().map(CardDefinition::name).toList(); }
@@ -132,7 +132,7 @@ class DraftTest {
         assertThrows(IllegalArgumentException.class, () -> draft(SMALL, "anna", "anna"));
         assertThrows(IllegalArgumentException.class, () -> draft(SMALL, IntStream.range(0, 9).mapToObj(i -> "player " + i).toArray(String[]::new)));
         assertThrows(IllegalArgumentException.class, () -> new Draft(List.of(new Player("anna", false), new Player("bo", false)),
-                Cube.of(CATALOG, List.of("Black Lotus", "Shivan Dragon")), SMALL, new Random(1), () -> now));
+                Cube.of(CATALOG, List.of("Black Lotus", "Shivan Dragon")), false, SMALL, new Random(1), () -> now));
         for (List<String> names : List.of(List.of("Black Lotus", "Black Lotus"), List.of("Mountain"), List.of("Contract from Below"), List.of("No such card"))) {
             assertThrows(IllegalArgumentException.class, () -> Cube.of(CATALOG, names), names.toString());
         }
@@ -140,7 +140,7 @@ class DraftTest {
 
     @Test
     void aPackIsLikeOneFromAShop() {
-        List<List<CardDefinition>> packs = CUBE.packs(24, 15, new Random(1));
+        List<List<CardDefinition>> packs = CUBE.packs(24, 15, false, new Random(1));
         Set<String> opened = new HashSet<>();
         for (List<CardDefinition> pack : packs) {
             assertEquals(15, pack.size());
@@ -152,10 +152,26 @@ class DraftTest {
             }
         }
         assertEquals(360, opened.size(), "No card is there twice");
-        assertNotEquals(packs, CUBE.packs(24, 15, new Random(2)));
+        assertNotEquals(packs, CUBE.packs(24, 15, false, new Random(2)));
         // Without enough rares and lands, the places are filled with other cards.
         List<CardDefinition> commons = CUBE.cards().stream().filter(card -> !card.isLand() && Rarity.of(card) == Rarity.COMMON).limit(30).toList();
-        assertEquals(Set.copyOf(commons), Set.copyOf(new Cube(commons).packs(2, 15, new Random(1)).stream().flatMap(List::stream).toList()));
+        assertEquals(Set.copyOf(commons), Set.copyOf(new Cube(commons).packs(2, 15, false, new Random(1)).stream().flatMap(List::stream).toList()));
+    }
+
+    @Test
+    void strongPacksBeginWithStrongCards() {
+        assertTrue(names(CUBE.cards()).containsAll(Cube.STRONG));
+        List<List<CardDefinition>> packs = CUBE.packs(24, 15, true, new Random(1));
+        assertEquals(360, packs.stream().flatMap(List::stream).distinct().count(), "No card is there twice");
+        for (List<CardDefinition> pack : packs) {
+            for (int place = 0; place < 14; place++) {
+                assertEquals(place < 4, Cube.STRONG.contains(pack.get(place).name()), pack.get(place).name());
+                assertFalse(pack.get(place).isLand());
+            }
+            assertTrue(pack.get(14).isLand());
+        }
+        // Without power there are a few strong cards too few for a full table.
+        assertEquals(360, Cube.ofAll(CATALOG, false).packs(24, 15, true, new Random(1)).stream().flatMap(List::stream).distinct().count());
     }
 
     @Test
