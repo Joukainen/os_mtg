@@ -17,7 +17,7 @@ What works:
 
 The painted table, with pictures, motion and sounds, is on the branch `feat/claude-painted-table`, and so are the pages for the draft. That is the version to try.
 
-Not done yet: watching the games of others, chat, and recovering a lost password. A game against a robot is not possible.
+Not done yet: watching the games of others, and chat. A game against a robot is not possible.
 
 ## Can I trust it?
 

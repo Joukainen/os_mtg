@@ -18,13 +18,14 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
                  List<OpenDraft> drafts, UUID draft) {
     enum Status { FREE, PLAYING, DRAFTING }
 
-    /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it. */
-    record Player(String name, String affiliation) {}
+    /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.
+     *  @param avatar one of {@link Profiles#AVATARS}, or null */
+    record Player(String name, String affiliation, String avatar) {}
 
     /** @param bestOf 1 or 3 games */
-    record Challenge(String name, String affiliation, int bestOf) {}
+    record Challenge(String name, String affiliation, String avatar, int bestOf) {}
 
-    record OnlinePlayer(String name, String affiliation, Status status) {}
+    record OnlinePlayer(String name, String affiliation, String avatar, Status status) {}
 
     /**
      * @param players the first one opened the table and starts the draft

@@ -34,7 +34,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      * @param picked    how many cards this player has taken
      * @param ready     whether the deck is finished, or the player is ready for the next match
      */
-    record Seat(String name, String affiliation, boolean robot, boolean connected, int packs, int picked, boolean ready) {}
+    record Seat(String name, String affiliation, String avatar, boolean robot, boolean connected, int packs, int picked, boolean ready) {}
 
     /**
      * @param pack       from 1
@@ -77,7 +77,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
             Entrant you = table.entrant(player);
             seats.add(seat(you, view.waiting(), view.picks().size(), shown, online));
             for (Draft.Other other : view.others()) {
-                seats.add(other.robot() ? new Seat(other.name(), null, true, true, other.waiting(), other.picked(), false)
+                seats.add(other.robot() ? new Seat(other.name(), null, null, true, true, other.waiting(), other.picked(), false)
                         : seat(table.entrant(other.name()), other.waiting(), other.picked(), shown, online));
             }
             if (phase == DraftTable.Phase.DRAFTING) {
@@ -94,7 +94,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
 
     private static Seat seat(Entrant entrant, int packs, int picked, Function<String, Player> shown, Predicate<String> online) {
         Player player = shown.apply(entrant.player());
-        return new Seat(player.name(), player.affiliation(), entrant.left(), entrant.left() || online.test(entrant.player()), packs, picked, entrant.ready());
+        return new Seat(player.name(), player.affiliation(), player.avatar(), entrant.left(), entrant.left() || online.test(entrant.player()), packs, picked, entrant.ready());
     }
 
     private static List<String> names(List<CardDefinition> cards) { return cards.stream().map(CardDefinition::name).toList(); }

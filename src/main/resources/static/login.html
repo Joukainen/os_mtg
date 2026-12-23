@@ -16,12 +16,30 @@
       <h1 id="title">Log in</h1>
       <label for="name">Player name</label>
       <input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
-      <label for="password">Password</label>
+      <div id="code-field" hidden>
+        <label for="code">Code from the owner of the server</label>
+        <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+      </div>
+      <label for="password" id="password-label">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <p class="hint" id="hint" hidden>At least 10 characters. There is no way to recover a lost password yet.</p>
+      <p class="hint" id="hint" hidden>At least 10 characters. If you lose it, the owner of the server can give you a code for a new one.</p>
+      <fieldset id="avatars" hidden>
+        <legend>Choose your fighter</legend>
+        <div>
+          <label title="Dawnfist"><input type="radio" name="avatar" value="dawnfist"><img src="/avatars/dawnfist.svg" alt="Dawnfist" width="64" height="64"></label>
+          <label title="Undertow"><input type="radio" name="avatar" value="undertow"><img src="/avatars/undertow.svg" alt="Undertow" width="64" height="64"></label>
+          <label title="Gravehook"><input type="radio" name="avatar" value="gravehook"><img src="/avatars/gravehook.svg" alt="Gravehook" width="64" height="64"></label>
+          <label title="Cinderheel"><input type="radio" name="avatar" value="cinderheel"><img src="/avatars/cinderheel.svg" alt="Cinderheel" width="64" height="64"></label>
+          <label title="Bramblehorn"><input type="radio" name="avatar" value="bramblehorn"><img src="/avatars/bramblehorn.svg" alt="Bramblehorn" width="64" height="64"></label>
+          <label title="Brassjaw"><input type="radio" name="avatar" value="brassjaw"><img src="/avatars/brassjaw.svg" alt="Brassjaw" width="64" height="64"></label>
+          <label title="Thunderpalm"><input type="radio" name="avatar" value="thunderpalm"><img src="/avatars/thunderpalm.svg" alt="Thunderpalm" width="64" height="64"></label>
+          <label title="Duskveil"><input type="radio" name="avatar" value="duskveil"><img src="/avatars/duskveil.svg" alt="Duskveil" width="64" height="64"></label>
+        </div>
+      </fieldset>
       <p class="message" id="message" role="alert"></p>
       <button type="submit" id="submit">Log in</button>
       <button type="button" class="link" id="switch">Create a new account</button>
+      <button type="button" class="link" id="use-code">I have a code for a new password</button>
     </form>
 
     <section id="logged-in" hidden>
