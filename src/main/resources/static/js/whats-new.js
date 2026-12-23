@@ -1,8 +1,10 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 u",
+  version: "2026-12-23 v",
   items: [
+    "Choose the rules before you challenge somebody or create a game: Swedish, Atlantic, Eternal Central, Pacific or X-points. \"Compare the rulesets\" explains them and shows what each card costs in X-points. Your opponent sees the rules in the challenge.",
+    "All rulesets but the Swedish have mana burn: unused mana costs life when a step ends. The Next button says how much. You can save a deck that at least one of the rulesets allows.",
     "Falling Star can hit up to six creatures. Click those you lay together: you see what you need and the chance before you flip. Alone it takes 16 to 21 for one creature, 17 to 21 for two, and so on up to exactly 21 for six. Against your opponent you need the same from two creatures, and must beat them too.",
     "When you choose attackers, only the cards you have chosen are lifted. Mishra's Factory used to be lifted when it did not attack, and went down when you chose it.",
     "Right-click one of your cards to see what it can do now, and choose. A double click on Mishra's Factory taps it for mana. To make it a creature, or to give another Assembly-Worker +1/+1, right-click it. On a phone, tap the card once.",
@@ -47,7 +49,7 @@ const whatsNew = {
     "When you search your library, for example with Demonic Tutor, you leaf through it as it lies. Click a card to pick it, and once more to take it. Then it is shuffled.",
     "Double-click a land, Sol Ring or another source of mana to tap it. If it makes several colors, you choose one. A creature that can attack attacks instead.",
     "Channel has a slider for how much life you pay.",
-    "The restricted list is checked, and a deck that breaks a rule cannot be saved or played.",
+    "The restricted list is checked, and a deck that breaks a rule cannot be played.",
     "Deck lists can be written without accents, such as Juzam Djinn.",
     "Double-click a creature to attack with it."
   ]

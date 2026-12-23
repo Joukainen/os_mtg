@@ -33,10 +33,12 @@ function handleLobby(message) {
   renderChallenges(lobby);
   renderPlayers(lobby);
   renderMatch(lobby.match);
+  const agreed = state.lobby?.match?.ruleset;
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
   state.lobby = lobby;
+  if (lobby.match?.ruleset !== agreed) window.rulesets.agreed();
   window.draft.lobby(lobby);
 }
 
@@ -45,9 +47,10 @@ function renderChallenges({ incoming }) {
   $("challenges").replaceChildren(...incoming.map(player => {
     const row = document.createElement("div"), text = document.createElement("strong");
     row.className = "challenge";
-    text.textContent = `${shownName(player)} challenges you to ${lengthText(player.bestOf)}`;
+    text.textContent = `${shownName(player)} challenges you to ${lengthText(player.bestOf)}${window.rulesets.byRules(player.ruleset)}`;
     row.append(...avatarOf(player), text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
-      lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true));
+      lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true),
+      ...player.ruleset === "SWEDISH" ? [] : [lobbyButton("See the rules", () => window.rulesets.explain(player.ruleset), true)]);
     return row;
   }));
   state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : "";
@@ -59,11 +62,11 @@ function renderPlayers({ players, outgoing }) {
     const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
     name.textContent = shownName(player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || "Free";
+    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || "Free";
     status.dataset.status = player.status;
     row.append(...avatarOf(player), name, status);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
-    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf() })));
+    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() })));
     return row;
   }));
   $("nobody-online").hidden = players.length > 0;
@@ -71,10 +74,10 @@ function renderPlayers({ players, outgoing }) {
 
 function renderMatch(match) {
   $("match-panel").hidden = !match;
-  $("players-online").hidden = $("open-drafts").hidden = $("lobby-actions").hidden = $("length-choice").hidden = Boolean(match);
+  $("players-online").hidden = $("open-drafts").hidden = $("lobby-actions").hidden = $("length-choice").hidden = $("ruleset-choice").hidden = Boolean(match);
   if (!match) return;
   const name = shownName(match.opponent);
-  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}. Choose your deck above.`;
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${window.rulesets.byRules(match.ruleset)}. Choose your deck above.`;
   $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
     : match.ready ? `Your deck is ready. Waiting for ${name}…`
     : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";

@@ -53,8 +53,11 @@ window.gameLog = (() => {
       else if (type === "SUBGAME_BEGAN") add("A subgame began", playerId);
       else if (type === "SUBGAME_ENDED") add("The subgame ended", playerId);
       else if (type === "PLAYER_LOST") add(`${who(playerId)} lost the game`, playerId);
-      else if (type === "LIFE_CHANGED") {
-        // Damage has its own line.
+      else if (type === "MANA_BURNED") {
+        damage.set(playerId, (damage.get(playerId) || 0) + event.amount);
+        add(`${who(playerId)} lost ${event.amount} life to mana burn`, playerId);
+      } else if (type === "LIFE_CHANGED") {
+        // Damage and mana burn have their own lines.
         const change = event.amount + (damage.get(playerId) || 0);
         if (change) add(`${who(playerId)} ${change > 0 ? "gained" : "lost"} ${Math.abs(change)} life`, playerId);
       } else if (done.has(type)) continue;
@@ -65,7 +68,7 @@ window.gameLog = (() => {
         together(all(type), other => other.targetId, (hits, target) => {
           const sum = hits.reduce((total, hit) => total + hit.amount, 0), sources = [...new Set(hits.map(hit => hit.cardId))].map(nameOf);
           if (!sum) return;
-          if (isPlayer(target)) damage.set(target, sum);
+          if (isPlayer(target)) damage.set(target, (damage.get(target) || 0) + sum);
           add(`${isPlayer(target) ? who(target) : nameAtStart(target)} took ${sum} damage from ${listOf(sources)}`, target);
         });
       } else if (type === "CARD_DRAWN") {

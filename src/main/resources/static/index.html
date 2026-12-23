@@ -12,9 +12,11 @@
   <link rel="stylesheet" href="/css/draft.css">
   <link rel="stylesheet" href="/css/blackjack.css">
   <link rel="stylesheet" href="/css/avatars.css">
+  <link rel="stylesheet" href="/css/rulesets.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/avatars.js" defer></script>
   <script src="/js/lobby.js" defer></script>
+  <script src="/js/rulesets.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/painted.js" defer></script>
   <script src="/js/feel.js" defer></script>
@@ -33,7 +35,7 @@
     <header class="topbar">
       <div class="brand"><span class="brand-mark">OS</span><div><strong>OLD SCHOOL ARENA</strong><small>ALPHA — THE DARK</small></div></div>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
-      <div class="top-actions"><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button></div>
+      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button></div>
     </header>
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>
@@ -54,6 +56,11 @@
       <fieldset class="length-choice" id="length-choice">
         <label><input type="radio" name="best-of" value="1" checked> One game</label>
         <label><input type="radio" name="best-of" value="3"> Best of three, with sideboards</label>
+      </fieldset>
+      <fieldset class="ruleset-choice" id="ruleset-choice">
+        <legend>Rules</legend>
+        <div class="length-choice" id="ruleset-options"><label><input type="radio" name="ruleset" value="SWEDISH" checked> Swedish</label></div>
+        <small id="ruleset-text"></small> <button type="button" class="login-link text-button" id="ruleset-help">Compare the rulesets</button>
       </fieldset>
       <section class="players-online" id="players-online" aria-label="Players online">
         <div class="panel-heading">PLAYERS ONLINE</div>

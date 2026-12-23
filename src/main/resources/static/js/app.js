@@ -175,8 +175,10 @@ function updateDeckField() {
     const count = cards => Object.values(cards).reduce((sum, count) => sum + count, 0);
     const { main, sideboard } = readDeck(field.value, state.catalog.keys());
     const total = count(main), side = count(sideboard);
-    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards. Ready to play.`;
-    if (side) status += ` ${side} cards in the sideboard.`;
+    const rules = window.rulesets.aboutDeck(main, sideboard);
+    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok ? " Ready to play." : ""}`;
+    if (side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard.`;
+    if (rules.text) status += ` ${rules.text}`;
   } catch (error) { status = error.message; }
   $("deck-status").textContent = status;
 }
@@ -203,12 +205,13 @@ function resetForNewGame() {
   $("game-code-panel").hidden = true;
   $("lobby").hidden = false;
   $("game").hidden = true;
+  $("table-ruleset").hidden = true;
   clearError();
   window.blackjack.close();
   window.draft?.refresh();
 }
 function createGame() {
-  try { resetForNewGame(); send("CREATE_GAME", { payload: { ...deckPayload(), bestOf: chosenBestOf() } }); }
+  try { resetForNewGame(); send("CREATE_GAME", { payload: { ...deckPayload(), bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() } }); }
   catch (error) { showError(error.message); }
 }
 
@@ -217,7 +220,7 @@ function joinGame() {
     resetForNewGame();
     const gameId = $("join-code").value.trim();
     if (!gameId) throw new Error("Enter the game code first.");
-    send("JOIN_GAME", { gameId, payload: deckPayload() });
+    send("JOIN_GAME", { gameId, payload: { ...deckPayload(), ruleset: window.rulesets.chosen() } });
     $("lobby-status").textContent = "Joining game…";
   } catch (error) { showError(error.message); }
 }
@@ -417,6 +420,7 @@ function renderGame(view, events = [], previous = null) {
   $("lobby").hidden = true;
   $("game").hidden = false;
   window.draft?.refresh();
+  window.rulesets.showAtTable(view);
   $("match-meta").textContent = `GAME ${view.gameId.slice(0, 8)} · REV ${view.revision}${view.subgame ? ` · SHAHRAZAD SUBGAME ${view.subgame}` : ""}`;
   $("turn-value").textContent = `${view.turn} · ${view.activePlayer === view.you ? "YOURS" : "OPPONENT"}`;
   $("step-value").textContent = view.step || "—";
@@ -637,6 +641,8 @@ function renderDecision(decision, view) {
   } else if (decision.kind === "PRIORITY") {
     const coming = (decision.triggersNext || []).map(id => findVisibleCard(id)?.name).filter(Boolean);
     if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
+    const burn = window.rulesets.burning(view);
+    if (burn) addHint(root, `You have ${burn} unused mana. You lose ${burn} life if the step ends now.`);
     if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }), "same-as-main");
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary same-as-main");
     if (decision.allMana?.length > 1) {
@@ -741,7 +747,8 @@ function namePassButtons(canAttack) {
   $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
   // While something is on the stack, passing lets it happen. The step does not end.
   const top = view?.stack?.at(-1), resolves = top && (top.kind === "SPELL" && top.card ? `Let ${top.card.name} resolve` : "Let it resolve");
-  $("pass-button").textContent = !view?.decision ? "Next" : resolves || (canAttack ? "Go to attack" : `Next: ${nextStepName(view)}`);
+  const burn = view?.decision ? window.rulesets.burning(view) : 0;
+  $("pass-button").textContent = !view?.decision ? "Next" : resolves || (canAttack ? "Go to attack" : `Next: ${nextStepName(view)}`) + (burn ? ` (burn ${burn})` : "");
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
@@ -975,7 +982,8 @@ function showActionsOf(card) {
 
 const paymentReasons = {
   COLORS: "You may need the colors for something else.", OTHER_USE: "It taps something you may want to use in another way.",
-  CONSEQUENCE: "Tapping this has a price: read the cards.", SACRIFICE: "Something is sacrificed."
+  CONSEQUENCE: "Tapping this has a price: read the cards.", SACRIFICE: "Something is sacrificed.",
+  MANA_BURN: "It makes more mana than you need, and unused mana costs life."
 };
 
 /** The server suggests what to tap, and the player can change it by clicking the buttons or the cards on the table. */
@@ -1315,6 +1323,7 @@ async function initialize() {
   $("create-game").addEventListener("click", createGame);
   $("join-game").addEventListener("click", joinGame);
   initializeLobby();
+  window.rulesets.initialize().catch(error => showError(error.message));
   window.match.initialize();
   window.draft.initialize();
   $("inspector-toggle").addEventListener("click", () => {

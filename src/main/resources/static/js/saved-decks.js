@@ -21,6 +21,13 @@ function deckText({ main, sideboard }) {
   return [...lines(main), ...(Object.keys(sideboard).length ? ["", "Sideboard", ...lines(sideboard)] : [])].join("\n");
 }
 
+const deckLabel = deck => deck.name + (deck.creator ? ` by ${deck.creator}` : "") + (deck.problem ? " (not ready)" : window.rulesets.deckNote(deck));
+
+/** Which decks cannot be played depends on the rules that are chosen. */
+window.savedDeckNotes = () => {
+  for (const option of $("saved-decks").options) if (findDeck(option.value)) option.textContent = deckLabel(findDeck(option.value));
+};
+
 async function refreshDecks(selected = "") {
   const [own, shared] = await Promise.all([deckRequest("GET"), deckRequest("GET", "/shared")]);
   for (const [decks, loaded] of [[savedDecks, own], [sharedDecks, shared]]) {
@@ -30,7 +37,7 @@ async function refreshDecks(selected = "") {
   const group = (label, decks) => {
     const options = document.createElement("optgroup");
     options.label = label;
-    options.append(...[...decks.values()].map(deck => new Option(deck.name + (deck.creator ? ` by ${deck.creator}` : "") + (deck.problem ? " (not ready)" : ""), deck.id)));
+    options.append(...[...decks.values()].map(deck => new Option(deckLabel(deck), deck.id)));
     return options;
   };
   $("saved-decks").replaceChildren(new Option(savedDecks.size + sharedDecks.size ? "Choose a deck" : "No saved decks", ""),

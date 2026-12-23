@@ -358,7 +358,7 @@ const atOnce = () => motionOff() || document.hidden;
 
 /** How long a player needs to see what happened, before the next thing. What the opponent does needs longer than what you did yourself. */
 const timeToSee = { SPELL_CAST: [1300, 1000], ABILITY_ACTIVATED: [700, 300], ABILITY_TRIGGERED: [600, 600], SPELL_RESOLVED: [500, 500], ABILITY_RESOLVED: [400, 400], SPELL_DID_NOT_RESOLVE: [700, 700], SPELL_COUNTERED: [1100, 1100],
-  LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], LIBRARY_SHUFFLED: [900, 900], HAND_AND_GRAVEYARD_SHUFFLED: [900, 900], TAPPED: [200, 100] };
+  LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], MANA_BURNED: [1000, 1000], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], LIBRARY_SHUFFLED: [900, 900], HAND_AND_GRAVEYARD_SHUFFLED: [900, 900], TAPPED: [200, 100] };
 
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
@@ -549,7 +549,7 @@ window.painted.play = (events, view, previous) => {
     }
     if (event.type === "LIFE_CHANGED") {
       const life = $(event.playerId === view.you ? "own-life" : "opponent-life"), place = middleOf(life), delay = hit || (events.some(other => other.type === "DAMAGE_DEALT") ? pace(220) : 0);
-      showNumber({ x: place.x, y: place.y + (event.playerId === view.you ? -34 : 52) }, event.amount > 0 ? `+${event.amount}` : `−${-event.amount}`, event.amount > 0 ? "gain" : "loss", delay);
+      showNumber({ x: place.x, y: place.y + (event.playerId === view.you ? -34 : 52) }, event.amount > 0 ? `+${event.amount}` : `−${-event.amount}${events.some(other => other.type === "MANA_BURNED" && other.playerId === event.playerId) ? " mana burn" : ""}`, event.amount > 0 ? "gain" : "loss", delay);
       life.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)", offset: .3 }, { transform: "scale(1)" }], { duration: pace(420), delay });
     }
     if (countered.has(event.cardId) && event.type === "SPELL_COUNTERED") {
