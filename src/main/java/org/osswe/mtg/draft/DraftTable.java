@@ -264,9 +264,15 @@ public final class DraftTable {
         goOn();
     }
 
-    /** Goes on when the time is up. Call it often. */
-    public void timePasses() {
+    /**
+     * Goes on when the time is up. Call it often.
+     *
+     * @param absent whether a player has been without a connection for so long that those who have a deck need not wait for theirs
+     */
+    public void timePasses(java.util.function.Predicate<String> absent) {
         if (phase == Phase.DRAFTING && draft.timePasses()) revision++;
+        if (phase == Phase.BUILDING && entrants.stream().anyMatch(Entrant::ready)
+                && entrants.stream().allMatch(entrant -> entrant.ready() || entrant.left() || absent.test(entrant.player()))) beginRounds();
         goOn();
     }
 
@@ -275,11 +281,15 @@ public final class DraftTable {
             begin(Phase.BUILDING);
         }
         if (phase == Phase.BUILDING && (left().isZero() || entrants.stream().allMatch(entrant -> entrant.ready() || entrant.left()))) {
-            entrants.replaceAll(entrant -> new Entrant(entrant.player(), entrant.ready() ? entrant.deck() : completed(entrant), false, entrant.left()));
-            begin(Phase.PLAYING);
-            nextRound();
+            beginRounds();
         }
         while (phase == Phase.PLAYING && currentRound().stream().allMatch(Match::over)) nextRound();
+    }
+
+    private void beginRounds() {
+        entrants.replaceAll(entrant -> new Entrant(entrant.player(), entrant.ready() ? entrant.deck() : completed(entrant), false, entrant.left()));
+        begin(Phase.PLAYING);
+        nextRound();
     }
 
     private Map<String, Integer> completed(Entrant entrant) { return Map.copyOf(DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck())); }

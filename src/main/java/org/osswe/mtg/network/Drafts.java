@@ -32,6 +32,8 @@ final class Drafts {
     private static final Logger LOG = LoggerFactory.getLogger(Drafts.class);
     /** How long a player without a connection keeps the seat at a table that is not full yet. */
     static final Duration AWAY = Duration.ofMinutes(1);
+    /** How long the others wait for the deck of a player without a connection, when they have finished their own. */
+    static final Duration ABSENT = Duration.ofMinutes(2);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
     private static final int FORMAT = 2;
@@ -46,7 +48,7 @@ final class Drafts {
     /** The change that was saved last. */
     private final Map<UUID, Long> saved = new HashMap<>();
     private final Map<UUID, Instant> over = new HashMap<>();
-    /** Only those who sit at an open table. */
+    /** Since when the players at the tables have been without a connection. */
     private final Map<String, Instant> away = new HashMap<>();
 
     Drafts(CardCatalog catalog, Draft.Settings settings, GameStore store, InstantSource time) {
@@ -69,6 +71,7 @@ final class Drafts {
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
         DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), time);
         tables.put(table.id(), table);
+        table.players().forEach(player -> connectionChanged(player, false));
     }
 
     void open(String player, DraftTable.Options options) {
@@ -106,13 +109,17 @@ final class Drafts {
         else away.putIfAbsent(player, time.instant());
     }
 
+    /** Whether the player has been away for so long that nobody needs to wait for their deck. */
+    boolean isAbsent(String player) { return away.containsKey(player) && !time.instant().isBefore(away.get(player).plus(ABSENT)); }
+
     /** Removes players and tables that nobody waits for. */
     void removeOld() {
         Instant now = time.instant();
         away.keySet().removeIf(player -> {
-            Optional<DraftTable> open = tableOf(player).filter(table -> table.phase() == Phase.OPEN);
-            if (open.isPresent() && now.isBefore(away.get(player).plus(AWAY))) return false;
-            open.ifPresent(table -> table.leave(player));
+            Optional<DraftTable> table = tableOf(player);
+            if (table.isEmpty()) return true;
+            if (table.get().phase() != Phase.OPEN || now.isBefore(away.get(player).plus(AWAY))) return false;
+            table.get().leave(player);
             return true;
         });
         for (DraftTable table : all()) {

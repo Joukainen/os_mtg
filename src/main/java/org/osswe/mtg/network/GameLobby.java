@@ -200,7 +200,7 @@ public class GameLobby {
     synchronized List<GameRoom> startNextGames() {
         List<GameRoom> started = new java.util.ArrayList<>(nextGamesOfMatches());
         for (DraftTable table : drafts.all()) {
-            table.timePasses();
+            table.timePasses(drafts::isAbsent);
             for (DraftTable.Match match : table.currentRound()) {
                 if (!match.started() || match.over()) continue;
                 GameRoom room = rooms.get(match.one());
