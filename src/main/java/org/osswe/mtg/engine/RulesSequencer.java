@@ -650,11 +650,11 @@ public final class RulesSequencer {
         return state.cardInstances().values().stream().filter(card -> card.zone() == Zone.BATTLEFIELD);
     }
 
-    /** Seven, unless a permanent of the player has {@code no_maximum_hand_size}, or one of the opponent {@code opponents_hand_size=<number>}. */
+    /** Seven, unless a permanent of the player has {@code no_maximum_hand_size}, or {@code opponents_hand_size=<number>} on one that was chosen for them. That stays so when it is stolen. */
     private int maximumHandSize(GameState state, PlayerId player) {
         DerivedGameState derived = project(state);
         if (Damage.has(derived, state.players().get(player), "no_maximum_hand_size")) return Integer.MAX_VALUE;
-        return state.players().get(opponentOf(state, player)).battlefield().stream().flatMap(id -> derived.characteristics(id).abilities().stream())
+        return onBattlefield(state).filter(card -> !card.ownerId().equals(player)).map(CardInstance::instanceId).flatMap(id -> derived.characteristics(id).abilities().stream())
                 .filter(key -> key.startsWith("opponents_hand_size=")).mapToInt(key -> Integer.parseInt(key.substring("opponents_hand_size=".length())))
                 .min().orElse(MAXIMUM_HAND_SIZE);
     }
