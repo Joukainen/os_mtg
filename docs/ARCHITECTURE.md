@@ -31,6 +31,7 @@ The rules engine must remain independent of Spring, WebSocket, HTTP and persiste
 - `engine`: command validation and pure state transitions.
 - `rules`: turn-based actions, priority checkpoints, trigger collection/APNAP, stack resolution, SBAs, continuous effects and combat (to be added in separate modules).
 - `network` also has the best-of-three lifecycle with deck registration and sideboarding (`BestOfThree`).
+- `draft`: the cube, the packs, the robots that pick, the pairings and the course of a draft (`DraftTable`), without network or Spring. `network.Drafts` keeps the tables and saves them.
 - `network`: authenticated WebSocket transport and player-specific views.
 - `catalog`: local, version-pinned Alpha–The Dark catalogue and preload manifest (future).
 

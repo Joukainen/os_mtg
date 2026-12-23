@@ -182,6 +182,7 @@ class DraftLobbyTest {
         assertEquals(List.of("anna", 9, 3), List.of(best.get("player").asString(), best.get("points").asInt(), best.get("wins").asInt()));
         assertTrue(saved.isEmpty());
         assertEquals("FREE", lobbies.get("Bo").get("players").get(0).get("status").asString());
+        games.clear();
         assertEquals("NO_GAME", send("anna", "SYNC", null).get("type").asString());
 
         accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", false));

@@ -285,11 +285,12 @@ public class GameCommandDispatcher {
     }
 
     private ServerMessage sync(String player, ClientCommand command) {
-        // The game that has been agreed matters more than the last one, and so does a draft.
-        if (lobby.isChoosingDeck(player) || lobby.isAtDraft(player)) return ServerMessage.game("NO_GAME", command.commandId(), null, null, null);
+        // The game that has been agreed matters more than the last one.
+        if (lobby.isChoosingDeck(player)) return ServerMessage.game("NO_GAME", command.commandId(), null, null, null);
         Optional<UUID> invitation = lobby.invitationOf(player);
         if (invitation.isPresent()) return ServerMessage.game("GAME_CREATED", command.commandId(), invitation.get(), null, null);
-        return lobby.roomOf(player).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
+        // A game that is over is only shown again to somebody who was looking at it when the connection was lost.
+        return lobby.roomOf(player).filter(room -> !room.isOver() || room.gameId().equals(command.gameId())).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
     }
 
     private ServerMessage snapshot(ClientCommand command, GameView view) {
