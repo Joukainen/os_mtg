@@ -23,6 +23,9 @@ import java.util.random.RandomGenerator;
  * A draft from beginning to end: the players sit down, draft, build decks, and play some rounds. It says which matches can
  * start, and must be told how they end. Not safe for several threads.
  *
+ * <p>There are always {@value Draft#MOST_SEATS} packs around the table, so that a pack is as small when it comes back in a draft for two as
+ * in a full one. Ghosts draft where nobody plays: they only take cards, and are gone when the draft is over.
+ *
  * <p>The times, the number of rounds and the points are choices for this server.
  */
 public final class DraftTable {
@@ -33,9 +36,12 @@ public final class DraftTable {
     /** How long a match waits for both players to say that they are ready. */
     public static final Duration BREAK = Duration.ofMinutes(1);
     private static final int WIN = 3, DRAW = 1;
+    /** No account can have a name with a space. */
+    private static final String GHOST = "Ghost ";
 
     /**
-     * @param seats     how many sit at the table. Robots take the seats that are empty when the draft starts
+     * @param seats     how many draft and then play. Robots take the seats that are empty when the draft starts, and ghosts the places
+     *                  that are left at the table
      * @param withPower whether the nine power cards are in the cube
      * @param strong    whether the packs have more of the strongest cards
      * @param bestOf    how many games each match can have: 1 or 3
@@ -163,6 +169,8 @@ public final class DraftTable {
     /** The people who have not left. */
     public List<String> players() { return entrants.stream().filter(entrant -> !entrant.left() && !entrant.robot()).map(Entrant::player).toList(); }
     public List<String> robots() { return entrants.stream().filter(Entrant::robot).map(Entrant::player).toList(); }
+    /** Whether this name in the draft only takes cards, and does not play. */
+    public boolean isGhost(String name) { return entrants.stream().noneMatch(entrant -> entrant.player().equals(name)); }
     public String host() { return entrants.stream().filter(entrant -> !entrant.robot()).findFirst().orElseThrow().player(); }
     public List<Match> currentRound() { return rounds.isEmpty() ? List.of() : List.copyOf(rounds.getLast()); }
     public int round() { return rounds.size(); }
@@ -206,17 +214,21 @@ public final class DraftTable {
         // Friends must not be able to choose who sits next to them.
         Collections.shuffle(entrants, java.util.Random.from(random));
         List<Draft.Player> seats = new ArrayList<>(entrants.stream().map(entrant -> new Draft.Player(entrant.player(), false)).toList());
-        int robots = options.seats() - seats.size();
-        // The robots are spread between the players.
+        int robots = options.seats() - seats.size(), ghosts = Draft.MOST_SEATS - options.seats();
+        // The robots are spread between the players, and the ghosts between all of them.
         for (int robot = 1; robot <= robots; robot++) {
-            int place = (robot * options.seats() - 1) / robots;
+            int place = spread(robot, robots, options.seats());
             seats.add(place, new Draft.Player(robotNames.get(robot - 1), true));
             entrants.add(place, new Entrant(robotNames.get(robot - 1), Map.of(), false, false, true));
         }
+        for (int ghost = 1; ghost <= ghosts; ghost++) seats.add(spread(ghost, ghosts, Draft.MOST_SEATS), new Draft.Player(GHOST + ghost, true));
         draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), options.strong(), settings, random, time);
         phase = Phase.DRAFTING;
         revision++;
     }
+
+    /** Where number {@code one} of {@code many} sits, counted from 1, when they are put between the others at a table of this size. */
+    private static int spread(int one, int many, int size) { return (one * size - 1) / many; }
 
     public void pick(String player, String card) {
         require(Phase.DRAFTING, "The draft is over");

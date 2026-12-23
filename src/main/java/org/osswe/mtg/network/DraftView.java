@@ -19,8 +19,9 @@ import java.util.function.Predicate;
  * the other packs, or about what the others have taken or play with. Cards are given by name.
  *
  * @param host     who starts the draft
- * @param seats    how many sit there when it starts
- * @param players  in the order of the table, to the left of each other. You are the first one, except in an {@code OPEN} table
+ * @param seats    how many play when it starts
+ * @param players  in the order of the table, to the left of each other. You are the first one, except in an {@code OPEN} table.
+ *                 The ghosts are only there while you draft
  * @param picking  only while you draft
  * @param building only while the decks are built
  * @param playing  during the rounds and afterwards
@@ -29,13 +30,14 @@ import java.util.function.Predicate;
 record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolean withPower, boolean strong, int bestOf, List<Seat> players,
                  Picking picking, Building building, Playing playing, boolean learning) {
     /**
-     * @param robot     true for a robot, and for a player who has left
+     * @param robot     true for a robot, a ghost, and a player who has left
+     * @param ghost     whether it only drafts, and does not play
      * @param connected always true for a robot
      * @param packs     how many packs wait in front of this player
      * @param picked    how many cards this player has taken
      * @param ready     whether the deck is finished, or the player is ready for the next match. Always true for a robot that plays
      */
-    record Seat(String name, String affiliation, String avatar, boolean robot, boolean connected, int packs, int picked, boolean ready) {}
+    record Seat(String name, String affiliation, String avatar, boolean robot, boolean ghost, boolean connected, int packs, int picked, boolean ready) {}
 
     /**
      * @param pack       from 1
@@ -78,7 +80,9 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
             Entrant you = table.entrant(player);
             seats.add(seat(you, view.waiting(), view.picks().size(), shown, online));
             for (Draft.Other other : view.others()) {
-                seats.add(other.robot() ? new Seat(other.name(), null, null, true, true, other.waiting(), other.picked(), phase != DraftTable.Phase.DRAFTING && table.robots().contains(other.name()))
+                boolean ghost = table.isGhost(other.name());
+                if (ghost && phase != DraftTable.Phase.DRAFTING) continue;
+                seats.add(other.robot() ? new Seat(other.name(), null, null, true, ghost, true, other.waiting(), other.picked(), phase != DraftTable.Phase.DRAFTING && table.robots().contains(other.name()))
                         : seat(table.entrant(other.name()), other.waiting(), other.picked(), shown, online));
             }
             if (phase == DraftTable.Phase.DRAFTING) {
@@ -95,7 +99,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
 
     private static Seat seat(Entrant entrant, int packs, int picked, Function<String, Player> shown, Predicate<String> online) {
         Player player = shown.apply(entrant.player());
-        return new Seat(player.name(), player.affiliation(), player.avatar(), entrant.left(), entrant.left() || online.test(entrant.player()), packs, picked, entrant.ready());
+        return new Seat(player.name(), player.affiliation(), player.avatar(), entrant.left(), false, entrant.left() || online.test(entrant.player()), packs, picked, entrant.ready());
     }
 
     private static List<String> names(List<CardDefinition> cards) { return cards.stream().map(CardDefinition::name).toList(); }
