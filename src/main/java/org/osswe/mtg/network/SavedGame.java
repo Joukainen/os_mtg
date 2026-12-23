@@ -70,6 +70,8 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
         if (saved instanceof ObjectNode old && old.path("format").asInt() == 2) {
             // There were only single games.
             old.putNull("match");
+            // The stop mode came without a new number, so some games of this format have it.
+            for (JsonNode settings : old.path("automation")) if (!settings.has("stopMode")) ((ObjectNode) settings).putNull("stopMode");
             old.put("format", 3);
         }
         if (saved instanceof ObjectNode old && old.path("format").asInt() == 3) {
