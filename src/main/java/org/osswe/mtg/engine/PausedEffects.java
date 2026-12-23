@@ -62,7 +62,7 @@ final class PausedEffects {
             case SEARCH_LIBRARY -> next.players().get(top.controllerId()).library().isEmpty() ? null : PauseReason.SEARCH_LIBRARY;
             case BALANCE -> PauseReason.BALANCE;
             case RECALL -> PauseReason.RECALL_DISCARD;
-            case FLIP_ORB -> spell || state.cardInstances().get(top.sourceCardInstanceId()).matches(top.source().object()) ? PauseReason.ORB_GENTLEMAN : null;
+            case FLIP_ORB -> spell || state.cardInstances().get(top.sourceCardInstanceId()).matches(top.source().object()) ? PauseReason.ORB_AIM : null;
             default -> null;
         };
         // For Balance the number is the first round, so it starts at zero; for Recall it is X.
@@ -227,7 +227,7 @@ final class PausedEffects {
             }
             case ORB_GENTLEMAN -> new PendingChoice(ChoiceKind.ORB_GENTLEMAN, player, List.of(orb(state)), 0, 1);
             case ORB_DRAW -> new PendingChoice(ChoiceKind.ORB_DRAW, player, List.of(orb(state)), 0, 1);
-            case ORB_HIT -> new PendingChoice(ChoiceKind.ORB_HIT, player, canBeHit(state), 1, 1);
+            case ORB_AIM -> new PendingChoice(ChoiceKind.ORB_AIM, player, canBeHit(state), 1, 1);
             case RECALL_DISCARD -> new PendingChoice(ChoiceKind.DISCARD_CARDS, player, chooser.hand(), paused.number(), paused.number());
             case RECALL_RETURN -> new PendingChoice(ChoiceKind.RETURN_TO_HAND, player, chooser.graveyard(),
                     Math.min(paused.number(), chooser.graveyard().size()), Math.min(paused.number(), chooser.graveyard().size()));
@@ -253,19 +253,18 @@ final class PausedEffects {
             }
             case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET, SUBGAME -> throw new IllegalStateException("Nothing is resolving");
             case BALANCE -> advance(pause(lose(state, player, paused.number(), chosen, events), PauseReason.BALANCE, player, paused.number() + 1), events);
+            case ORB_AIM -> state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), player, chosen.getFirst()))
+                    .pause(PauseReason.ORB_GENTLEMAN, player, 0));
             case ORB_GENTLEMAN -> {
                 PlayerId flipper = top.controllerId();
                 if (!chosen.isEmpty() && player.equals(flipper)) {
                     yield state.withScheduled(state.scheduled().pause(PauseReason.ORB_GENTLEMAN, Effects.opponentOf(state, flipper), 0));
                 }
-                yield advance(state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), flipper, !chosen.isEmpty()))
+                yield advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().withGentleman(!chosen.isEmpty()))
                         .pause(PauseReason.ORB_DRAW, flipper, 0)), events);
             }
             case ORB_DRAW -> chosen.isEmpty() ? stand(state, events)
                     : advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().draw(player, random))), events);
-            // The other steps of Falling Star say what happens to the creature it hits.
-            case ORB_HIT -> isSpell(top) ? afterSteps(effects.run(Effects.remember(resume(state), memory -> memory.withChosen(chosen)), 1, events), events)
-                    : finishFlip(Destruction.destroy(state, project.apply(state), chosen.getFirst()), events);
             case RECALL_DISCARD -> advance(pause(effects.discard(state, player, chosen, events), PauseReason.RECALL_RETURN, player, chosen.size()), events);
             case RECALL_RETURN -> {
                 GameState next = state;
@@ -325,7 +324,8 @@ final class PausedEffects {
                 boolean done = round.total(player) >= (player.equals(round.flipper()) ? 21 : round.total(round.flipper()));
                 yield done ? stand(next, events) : next;
             }
-            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, ORB_HIT, COST, TRIGGER_TARGET, UNTAP, SUBGAME -> state;
+            case ORB_AIM -> canBeHit(state).isEmpty() ? finishFlip(state, events) : state;
+            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, COST, TRIGGER_TARGET, UNTAP, SUBGAME -> state;
         };
     }
 
@@ -353,8 +353,11 @@ final class PausedEffects {
             return advance(state.withScheduled(state.scheduled().pause(PauseReason.ORB_DRAW, Effects.opponentOf(state, flipper), 0)), events);
         }
         Blackjack finished = round.finish();
-        GameState next = state.withScheduled(state.scheduled().withBlackjack(finished).pause(PauseReason.ORB_HIT, flipper, 0));
-        return finished.result() == Blackjack.Result.HIT && !canBeHit(next).isEmpty() ? next : finishFlip(next, events);
+        GameState next = state.withScheduled(state.scheduled().withBlackjack(finished));
+        if (finished.result() == Blackjack.Result.MISS || !canBeHit(next).contains(finished.aim())) return finishFlip(next, events);
+        // The other steps of Falling Star say what happens to the creature it hits.
+        return isSpell(Effects.top(next)) ? afterSteps(effects.run(Effects.remember(resume(next), memory -> memory.withChosen(List.of(finished.aim()))), 1, events), events)
+                : finishFlip(Destruction.destroy(next, project.apply(next), finished.aim()), events);
     }
 
     private GameState finishFlip(GameState paused, List<EngineEvent> events) {

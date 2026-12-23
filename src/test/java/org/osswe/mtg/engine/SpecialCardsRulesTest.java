@@ -655,10 +655,12 @@ class SpecialCardsRulesTest extends CardRulesTest {
 
     // Falling Star
 
-    /** Casts it, plays the blackjack alone and stands from 16. The seed decides the cards. */
-    private GameState flipStar(RulesSequencer game, GameState start, UUID star) {
+    /** Casts it, aims at a creature, plays the blackjack alone and stands from 16. The seed decides the cards. */
+    private GameState flipStar(RulesSequencer game, GameState start, UUID star, UUID aim) {
         GameState state = game.castSpell(pools(start, ManaPool.of("RCC"), t.one), t.one, new CastRequest(star, null, 0, ManaPool.of("RCC"))).state();
         state = game.pass(game.pass(state, t.one).state(), t.two).state();
+        assertEquals(ChoiceKind.ORB_AIM, game.pendingChoice(state).orElseThrow().kind());
+        state = game.choose(state, t.one, List.of(aim)).state();
         PendingChoice asked = game.pendingChoice(state).orElseThrow();
         assertEquals(ChoiceKind.ORB_GENTLEMAN, asked.kind());
         assertEquals(List.of(star), asked.options());
@@ -678,23 +680,17 @@ class SpecialCardsRulesTest extends CardRulesTest {
         Set<Blackjack.Result> seen = new HashSet<>();
         for (int seed = 0; seed < 40; seed++) {
             RulesSequencer game = new RulesSequencer(new Random(seed));
-            GameState state = flipStar(game, start, star);
+            GameState state = flipStar(game, start, star, elemental);
             boolean hit = state.scheduled().blackjack().result() == Blackjack.Result.HIT;
             seen.add(state.scheduled().blackjack().result());
-            assertEquals(hit, game.pendingChoice(state).isPresent());
-            if (hit) {
-                PendingChoice choice = game.pendingChoice(state).orElseThrow();
-                assertEquals(ChoiceKind.ORB_HIT, choice.kind());
-                assertEquals(Set.of(giant, elemental, lions), Set.copyOf(choice.options()));
-                GameState dead = game.choose(state, t.one, List.of(giant)).state();
-                assertEquals(Zone.GRAVEYARD, zone(dead, giant));
-                assertEquals(Zone.GRAVEYARD, zone(dead, star));
-                state = game.choose(state, t.one, List.of(elemental)).state();
-            }
+            assertTrue(game.pendingChoice(state).isEmpty());
+            GameState other = flipStar(new RulesSequencer(new Random(seed)), start, star, giant);
+            assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, zone(other, giant), "3 damage kills it");
+            assertFalse(other.cardInstances().get(elemental).tapped());
             assertEquals(hit, state.cardInstances().get(elemental).tapped());
             assertEquals(hit ? 3 : 0, state.cardInstances().get(elemental).markedDamage());
             assertFalse(state.cardInstances().get(ring).tapped());
-            assertEquals(Zone.BATTLEFIELD, zone(state, giant));
+            assertEquals(List.of(Zone.BATTLEFIELD, Zone.BATTLEFIELD), List.of(zone(state, giant), zone(state, lions)));
             assertEquals(Zone.GRAVEYARD, zone(state, star));
             assertTrue(state.stack().isEmpty());
             assertEquals(t.one, state.priority().playerWithPriority().orElseThrow());
@@ -709,9 +705,8 @@ class SpecialCardsRulesTest extends CardRulesTest {
         GameState start = main();
         for (int seed = 0; seed < 40; seed++) {
             RulesSequencer game = new RulesSequencer(new Random(seed));
-            GameState state = flipStar(game, start, star);
-            if (game.pendingChoice(state).isEmpty()) continue;
-            state = game.choose(state, t.one, List.of(knight)).state();
+            GameState state = flipStar(game, start, star, knight);
+            if (state.scheduled().blackjack().result() == Blackjack.Result.MISS) continue;
             assertEquals(Zone.BATTLEFIELD, zone(state, knight));
             assertFalse(state.cardInstances().get(knight).tapped());
             return;
@@ -734,7 +729,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
             }
             PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
             if (choice.kind() == ChoiceKind.ORB_GENTLEMAN) flippers.add(choice.playerId());
-            boolean chooses = choice.kind() == ChoiceKind.ORB_HIT;
+            boolean chooses = choice.kind() == ChoiceKind.ORB_AIM;
             state = sequencer.choose(state, choice.playerId(), choice.minimum() == 0 ? List.of() : List.of(chooses ? elemental : choice.options().getFirst())).state();
         }
         assertEquals(List.of(t.two, t.one), flippers);
@@ -744,13 +739,11 @@ class SpecialCardsRulesTest extends CardRulesTest {
     @Test
     void fallingStarCanHitNothingWithoutCreatures() {
         UUID star = hand(t.one, "Falling Star");
-        GameState start = main();
-        for (int seed = 0; seed < 10; seed++) {
-            RulesSequencer game = new RulesSequencer(new Random(seed));
-            GameState state = flipStar(game, start, star);
-            assertTrue(game.pendingChoice(state).isEmpty());
-            assertEquals(Zone.GRAVEYARD, zone(state, star));
-        }
+        theirs("Sol Ring");
+        GameState state = resolveTop(sequencer.castSpell(pools(main(), ManaPool.of("RCC"), t.one), t.one, new CastRequest(star, null, 0, ManaPool.of("RCC"))).state());
+        assertTrue(sequencer.pendingChoice(state).isEmpty());
+        assertNull(state.scheduled().blackjack(), "There is nothing to play for");
+        assertEquals(Zone.GRAVEYARD, zone(state, star));
     }
 
     // Helpers

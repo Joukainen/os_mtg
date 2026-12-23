@@ -616,6 +616,11 @@ class DeckCardsTest {
             state = game.activateAbility(state, table.one, orb, null).state();
             state = game.pass(game.pass(state, table.one).state(), table.two).state();
             boolean asks = seed % 3 != 0, accepts = seed % 3 == 1;
+            assertEquals(ChoiceKind.ORB_AIM, game.pendingChoice(state).orElseThrow().kind());
+            assertEquals(table.one, game.pendingChoice(state).orElseThrow().playerId());
+            assertEquals(List.of(giant), game.pendingChoice(state).orElseThrow().options());
+            state = game.choose(state, table.one, List.of(giant)).state();
+            assertEquals(giant, state.scheduled().blackjack().aim(), "Both players know what is at stake before they choose how to play");
             assertEquals(ChoiceKind.ORB_GENTLEMAN, game.pendingChoice(state).orElseThrow().kind());
             state = game.choose(state, table.one, asks ? List.of(orb) : List.of()).state();
             if (asks) state = game.choose(state, table.two, accepts ? List.of(orb) : List.of()).state();
@@ -630,12 +635,7 @@ class DeckCardsTest {
             int own = round.total(table.one), other = round.total(table.two);
             boolean hit = own <= 21 && (accepts ? other > 21 || own > other : own >= 16);
             assertEquals(hit ? Blackjack.Result.HIT : Blackjack.Result.MISS, round.result());
-            assertEquals(hit, choice.isPresent());
-            if (hit) {
-                assertEquals(ChoiceKind.ORB_HIT, choice.get().kind());
-                assertEquals(List.of(giant), choice.get().options());
-                state = game.choose(state, table.one, List.of(giant)).state();
-            }
+            assertTrue(choice.isEmpty(), "Nothing is chosen after the cards");
             assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, state.cardInstances().get(giant).zone());
             assertEquals(Zone.GRAVEYARD, state.cardInstances().get(orb).zone());
             assertTrue(state.stack().isEmpty());
@@ -643,6 +643,17 @@ class DeckCardsTest {
             seen.add(accepts + " " + round.result());
         }
         assertEquals(4, seen.size(), seen.toString());
+    }
+
+    @Test
+    void chaosOrbIsOnlyDestroyedWhenThereIsNothingToHit() {
+        UUID orb = card(t.one, Zone.BATTLEFIELD, "Chaos Orb");
+        t.mana(t.one, ManaPool.of("C"));
+        GameState state = passBoth(sequencer.activateAbility(main(), t.one, orb, null).state());
+        assertTrue(sequencer.pendingChoice(state).isEmpty());
+        assertNull(state.scheduled().blackjack());
+        assertEquals(Zone.GRAVEYARD, state.cardInstances().get(orb).zone());
+        assertTrue(state.stack().isEmpty());
     }
 
     @Test
@@ -661,9 +672,9 @@ class DeckCardsTest {
         PlayerId player = t.one;
         for (var hand : Map.of(List.of("A♠", "K♥"), 21, List.of("A♠", "A♥", "9♣"), 21, List.of("A♠", "K♥", "5♦"), 16,
                 List.of("10♠", "J♥", "2♦"), 22).entrySet()) {
-            assertEquals(hand.getValue(), new Blackjack("Chaos Orb", player, false, Map.of(player, hand.getKey()), Blackjack.Result.PLAYING).total(player));
+            assertEquals(hand.getValue(), new Blackjack("Chaos Orb", player, null, false, Map.of(player, hand.getKey()), Blackjack.Result.PLAYING).total(player));
         }
-        Blackjack round = Blackjack.start("Chaos Orb", player, true);
+        Blackjack round = Blackjack.start("Chaos Orb", player, null).withGentleman(true);
         for (int i = 0; i < 52; i++) round = round.draw(i % 2 == 0 ? player : t.two, new Random(i));
         Set<String> all = new HashSet<>(round.hands().get(player));
         all.addAll(round.hands().get(t.two));
@@ -674,7 +685,7 @@ class DeckCardsTest {
     }
 
     private Blackjack.Result alone(String... cards) {
-        return new Blackjack("Chaos Orb", t.one, false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();
+        return new Blackjack("Chaos Orb", t.one, null, false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();
     }
 
     /** The server asks this question after every step, so it must stay quick with many ways to make mana. */
