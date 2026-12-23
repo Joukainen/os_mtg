@@ -12,6 +12,7 @@ window.draft = (() => {
   const nameOf = seat => shownName(seat);
   const you = () => view.players[0];
   const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const kindOf = table => `${table.strong ? "Strong" : "Standard"} packs ${table.withPower ? "with" : "without"} power`;
   const inGame = () => !$("game").hidden;
 
   /* ---- The open tables ---- */
@@ -21,7 +22,7 @@ window.draft = (() => {
     $("draft-list").replaceChildren(...drafts.map(table => {
       const row = document.createElement("li"), names = document.createElement("strong"), about = document.createElement("small");
       names.textContent = table.players.map(nameOf).join(", ");
-      about.textContent = `${table.players.length} of ${table.seats} seats. ${table.withPower ? "With power" : "No power"}, ${table.bestOf === 3 ? "best of three" : "one game"} in each round.`;
+      about.textContent = `${table.players.length} of ${table.seats} seats. ${kindOf(table)}, ${table.bestOf === 3 ? "best of three" : "one game"} in each round.`;
       row.append(names, about);
       if (table.players.length < table.seats) row.append(lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })));
       return row;
@@ -61,7 +62,7 @@ window.draft = (() => {
     if (phase === "OPEN") {
       title = "Draft table";
       const host = view.host === state.lobby?.you.name;
-      text = `${view.withPower ? "With power" : "No power"}, ${view.bestOf === 3 ? "best of three" : "one game"} in each round. The seats are drawn when the draft starts.`;
+      text = `${kindOf(view)}, ${view.bestOf === 3 ? "best of three" : "one game"} in each round. The seats are drawn when the draft starts.`;
       note = host ? (empty ? `${plural(empty, "robot")} ${empty === 1 ? "takes" : "take"} the empty ${empty === 1 ? "seat" : "seats"} if you start now.` : "The table is full.")
         : `${view.host} starts the draft.`;
       if (host) main = "Start the draft";
@@ -278,11 +279,11 @@ window.draft = (() => {
 
   function initialize() {
     const panel = $("draft"), pack = $("draft-pack");
-    try { $("draft-power").checked = localStorage.getItem("draft-power") !== "no"; $("draft-size").value = localStorage.getItem("draft-size") || "8"; } catch { }
+    try { $("draft-power").checked = localStorage.getItem("draft-power") !== "no"; $("draft-size").value = localStorage.getItem("draft-size") || "8"; $("draft-packs").value = localStorage.getItem("draft-packs") || "standard"; } catch { }
     $("open-draft").addEventListener("click", () => {
-      const seats = Number($("draft-size").value), withPower = $("draft-power").checked;
-      try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", seats); } catch { }
-      lobbyCommand("OPEN_DRAFT", { seats, withPower, bestOf: chosenBestOf() });
+      const seats = Number($("draft-size").value), withPower = $("draft-power").checked, strong = $("draft-packs").value === "strong";
+      try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", seats); localStorage.setItem("draft-packs", $("draft-packs").value); } catch { }
+      lobbyCommand("OPEN_DRAFT", { seats, withPower, strong, bestOf: chosenBestOf() });
     });
     pack.addEventListener("pointerdown", event => {
       const tile = event.target.closest(".draft-card");
