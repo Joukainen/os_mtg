@@ -634,7 +634,11 @@ final class GameRoom {
                 combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker) && isStillThere(other)).map(CardObjectReference::instanceId).sorted().toList())).toList();
     }
 
-    private boolean isStillThere(CardObjectReference creature) { return state.cardInstances().get(creature.instanceId()).matches(creature); }
+    private boolean isStillThere(CardObjectReference creature) {
+        CardInstance card = state.cardInstances().get(creature.instanceId());
+        // A token that has left is gone.
+        return card != null && card.matches(creature);
+    }
 
     private StackView onStack(StackObject object, DerivedGameState derived, PlayerId viewer) {
         UUID card = object.cardInstanceId() != null ? object.cardInstanceId() : object.sourceCardInstanceId();
