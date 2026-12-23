@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 z",
+  version: "2026-12-23 za",
   items: [
+    "You can play a whole draft alone. The robots build decks from what they have drafted, and you meet them in the rounds.",
     "A game no longer stops when a token, such as a Wasp from The Hive, dies in combat.",
     "At a draft table you can let the robots learn from your draft. It is off until you choose it, and keeps your picks, your deck and your result without your name.",
     "Nobody to play against? Challenge a robot in the list of players. It accepts at once, plays one of the decks for everyone, and follows the rules you choose, also in a best of three. It sees only what a player in its seat would see.",
