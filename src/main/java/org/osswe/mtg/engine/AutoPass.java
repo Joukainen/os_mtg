@@ -22,8 +22,8 @@ public final class AutoPass {
         }
         boolean ownTurn = player.equals(state.activePlayerId());
         if (stops.wantsStop(ownTurn, state.step())) return false;
-        // The owner wants the second main phase to be a fixed stop, also for a player with nothing to play.
-        if (mode == StopMode.EVERY_PHASE && ownTurn && state.step() == GameStep.POSTCOMBAT_MAIN) return false;
+        // Your own first main phase is a fixed stop, also with nothing to play, as in Arena. The owner wants the same for the second one.
+        if (ownTurn && (state.step() == GameStep.PRECOMBAT_MAIN || mode == StopMode.EVERY_PHASE && state.step() == GameStep.POSTCOMBAT_MAIN)) return false;
         // Unspent mana would be lost when the step ends.
         if (state.players().get(player).manaPool().total() > 0) return false;
         // Arena also stops in the step before something of the opponent's triggers, as a hint that this is the last chance before it.
