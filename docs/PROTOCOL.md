@@ -129,6 +129,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
 - For `PRIORITY` in your own turn before the attack, `attackers` has the creatures that can attack if you `PASS` now. The next question is then `DECLARE_ATTACKERS`, unless the opponent does something first or you have a stop at the beginning of combat. After `PASS_TURN` you do not attack.
+- For `PRIORITY`, `triggersNext` has the opponent's cards that will trigger at the beginning of the next step, if that is a draw step or an end step and nothing changes before it. Show their names as a small hint.
 - `prompt` is the rules text of the card that asks, or null. Show it: the kind alone does not say what the choice is for.
 - An option is a card, a player, an object on the stack, or something with a text in `labels`. `cards` shows the options that are not visible anywhere else.
 - `required` has the creatures that must attack or must block if they can. A declaration without them is refused.
@@ -232,6 +233,8 @@ The server passes for you when you have nothing to do:
   |---|---|---|
   | `EVERY_PHASE` (used from the start) | upkeep, draw, both main phases, after attackers, after blockers, end step | the same, and the beginning of combat |
   | `ARENA_STYLE` | both main phases, after attackers, after blockers | beginning of combat, after attackers, after blockers, end step |
+
+  `ARENA_STYLE` also asks you in the step before a draw step or an end step in which one of the opponent's cards will trigger, such as Howling Mine.
 
 - Only making mana does not count as playing something. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
 - With `EVERY_PHASE` you are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.

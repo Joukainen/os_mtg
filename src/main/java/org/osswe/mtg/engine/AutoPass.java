@@ -26,7 +26,8 @@ public final class AutoPass {
         if (mode == StopMode.EVERY_PHASE && ownTurn && state.step() == GameStep.POSTCOMBAT_MAIN) return false;
         // Unspent mana would be lost when the step ends.
         if (state.players().get(player).manaPool().total() > 0) return false;
-        return !stops(state, ownTurn, mode) || !choices.canActUsefully(state, player);
+        // Arena also stops in the step before something of the opponent's triggers, as a hint that this is the last chance before it.
+        return !stops(state, ownTurn, mode) && choices.triggersNext(state, player).isEmpty() || !choices.canActUsefully(state, player);
     }
 
     /** Whether a player who can do something is asked in this step. The settings and the log of MTG Arena show the same stops. */

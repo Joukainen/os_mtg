@@ -196,6 +196,13 @@ public final class LegalChoices {
         return beforeAttack && actor.equals(state.activePlayerId()) && state.stack().isEmpty() ? combat.possibleAttackers(state, sequencer.project(state)) : List.of();
     }
 
+    /** The opponent's cards that trigger at the beginning of the next step, when that is a draw step or an end step. This is the last chance to do something before them. */
+    public List<UUID> triggersNext(GameState state, PlayerId actor) {
+        if (!state.stack().isEmpty()) return List.of();
+        return sequencer.triggersNext(state).stream().filter(trigger -> !trigger.controllerId().equals(actor))
+                .map(StackObject::sourceCardInstanceId).filter(Objects::nonNull).distinct().toList();
+    }
+
     /** Attackers that must be declared, while attackers are being declared. */
     public List<UUID> mustAttack(GameState state) { return combat.mustAttack(state, sequencer.project(state)); }
 
