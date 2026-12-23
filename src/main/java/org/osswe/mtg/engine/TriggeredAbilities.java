@@ -548,6 +548,20 @@ final class TriggeredAbilities {
         };
     }
 
+    /** The name of the card and what the triggered ability says, for a player who chooses between triggers. */
+    static String text(GameState state, StackObject trigger) {
+        UUID source = Amounts.source(trigger);
+        if (source == null || !state.cardInstances().containsKey(source)) return "A triggered ability";
+        CardDefinition card = definition(state, state.cardInstances().get(source));
+        List<String> lines = card.oracleText().lines().filter(line -> line.startsWith("At ") || line.startsWith("When")).toList();
+        // The key does not say which line it is, but it uses the same words. If that decides nothing, all of them are shown.
+        Set<String> words = Arrays.stream(trigger.abilityKey().toLowerCase(Locale.ROOT).split("[^a-z]+")).filter(word -> word.length() > 3).collect(java.util.stream.Collectors.toSet());
+        java.util.function.ToLongFunction<String> shared = line -> Arrays.stream(line.toLowerCase(Locale.ROOT).split("[^a-z]+")).distinct().filter(words::contains).count();
+        long most = lines.stream().mapToLong(shared).max().orElse(0);
+        List<String> best = lines.stream().filter(line -> shared.applyAsLong(line) == most).toList();
+        return lines.isEmpty() ? card.name() : card.name() + ": " + String.join(" ", best);
+    }
+
     static StackObject trigger(CardInstance source, String key, List<TargetReference> targets) {
         return StackObject.ability(StackObjectKind.TRIGGERED_ABILITY, source.controllerId(), source, key, targets);
     }

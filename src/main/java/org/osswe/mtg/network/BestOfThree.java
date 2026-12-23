@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -75,6 +76,8 @@ final class BestOfThree {
     Set<String> players() { return seats.keySet(); }
 
     synchronized Deck deckOf(String player) { return seats.get(player).cards().deck(catalog); }
+
+    synchronized List<CardDefinition> sideboardOf(String player) { return seats.get(player).cards().sideboardCards(catalog); }
 
     synchronized String beginner() { return chooserBegins ? chooser : opponentOf(chooser); }
 

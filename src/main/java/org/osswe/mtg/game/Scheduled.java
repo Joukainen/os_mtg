@@ -131,7 +131,9 @@ public record Scheduled(List<PlayerId> extraTurns, List<DelayedMana> delayedMana
         /** The untap step: the active player chooses what stays tapped. The number is which rule asks. */
         UNTAP,
         /** Shahrazad is resolving, and goes on when the subgame is over. */
-        SUBGAME
+        SUBGAME,
+        /** The player chooses the order of their waiting triggered abilities. The number is as for {@code TRIGGER_TARGET}. */
+        ORDER_TRIGGERS
     }
 
     /** @param number what it means depends on the reason */

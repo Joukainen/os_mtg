@@ -1,7 +1,9 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.ManaCost;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.*;
@@ -77,14 +79,16 @@ final class GameRoom {
     private volatile GameState state;
     /** True while the server is about to act for the player it would otherwise wait for. */
     private boolean movingOn;
+    /** The orders of triggers that a player wants every time, by the abilities they are about. They are asked again after a restart. */
+    private final Map<PlayerId, Map<Set<String>, List<String>>> triggerOrders = new HashMap<>();
 
-    GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, RandomGenerator random, GameClock clock, GameStore store) {
-        this(gameId, one, deckOne, two, deckTwo, null, null, null, random, clock, store);
+    GameRoom(UUID gameId, String one, DeckList deckOne, String two, DeckList deckTwo, CardCatalog catalog, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, one, deckOne.deck(catalog), deckOne.sideboardCards(catalog), two, deckTwo.deck(catalog), deckTwo.sideboardCards(catalog), null, null, null, random, clock, store);
     }
 
     /** The first game of a match, or the next one. */
     GameRoom(UUID gameId, BestOfThree match, UUID previousGame, RandomGenerator random, GameClock clock, GameStore store) {
-        this(gameId, first(match), match.deckOf(first(match)), second(match), match.deckOf(second(match)), match.beginner(), match, previousGame, random, clock, store);
+        this(gameId, first(match), match.deckOf(first(match)), match.sideboardOf(first(match)), second(match), match.deckOf(second(match)), match.sideboardOf(second(match)), match.beginner(), match, previousGame, random, clock, store);
     }
 
     private static String first(BestOfThree match) { return List.copyOf(match.players()).getFirst(); }
@@ -92,7 +96,7 @@ final class GameRoom {
     private static String second(BestOfThree match) { return List.copyOf(match.players()).getLast(); }
 
     /** @param beginner null to flip a coin */
-    private GameRoom(UUID gameId, String one, Deck deckOne, String two, Deck deckTwo, String beginner, BestOfThree match, UUID previousGame,
+    private GameRoom(UUID gameId, String one, Deck deckOne, List<CardDefinition> sideboardOne, String two, Deck deckTwo, List<CardDefinition> sideboardTwo, String beginner, BestOfThree match, UUID previousGame,
                      RandomGenerator random, GameClock clock, GameStore store) {
         if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
         this.gameId = gameId;
@@ -104,7 +108,7 @@ final class GameRoom {
         sequencer = new RulesSequencer(random);
         choices = new LegalChoices(sequencer);
         autoPass = new AutoPass(choices);
-        opening = setup.deal(new GameSetup.Seat(first, one, deckOne), new GameSetup.Seat(second, two, deckTwo),
+        opening = setup.deal(new GameSetup.Seat(first, one, deckOne, sideboardOne), new GameSetup.Seat(second, two, deckTwo, sideboardTwo),
                 beginner == null ? setup.flipCoin(first, second) : seats.get(beginner), deckOne.ruleset().manaBurn());
         ruleset = deckOne.ruleset();
         firstDeal = opening.events();
@@ -215,7 +219,12 @@ final class GameRoom {
     private void carryOut(PlayerId actor, PlayerDecision decision) {
         GameState before = state;
         if (opening == null) {
+            RulesSequencer.PendingChoice asked = sequencer.pendingChoice(state).orElse(null);
             EngineResult result = decideGame(actor, decision);
+            if (asked != null && asked.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS && Boolean.TRUE.equals(decision.always())) {
+                List<String> order = decision.cards().stream().map(asked.labels()::get).distinct().toList();
+                triggerOrders.computeIfAbsent(actor, player -> new HashMap<>()).put(Set.copyOf(order), order);
+            }
             switch (decision.action()) {
                 case PASS_TURN -> passingTurn.put(actor, new PassingTurn(before.turnNumber(), true));
                 case PASS_TURN_NO_RESPONSES -> passingTurn.put(actor, new PassingTurn(before.turnNumber(), false));
@@ -326,7 +335,15 @@ final class GameRoom {
 
     private EngineResult moveOn() {
         PlayerId player = deciding();
-        return state.priority().isOpen() ? sequencer.pass(state, player) : sequencer.choose(state, player, List.of());
+        if (state.priority().isOpen()) return sequencer.pass(state, player);
+        RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        return sequencer.choose(state, player, choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS ? knownOrder(choice) : List.of());
+    }
+
+    /** The order the player has asked for every time; empty if they have not. */
+    private List<UUID> knownOrder(RulesSequencer.PendingChoice choice) {
+        List<String> order = triggerOrders.getOrDefault(choice.playerId(), Map.of()).get(Set.copyOf(choice.labels().values()));
+        return order == null ? List.of() : choice.options().stream().sorted(Comparator.comparing(id -> order.indexOf(choice.labels().get(id)))).toList();
     }
 
     private record ActedIn(PlayerId player, int turn, GameStep step) { }
@@ -362,14 +379,16 @@ final class GameRoom {
 
     private static boolean undone(PlayerDecision decision, AutoTap.Tap tap) { return decision.cardId() == null || decision.cardId().equals(tap.cardId()); }
 
-    /** Whether the server acts for the player the game waits for. Choices are never made for them, except not to attack. */
+    /** Whether the server acts for the player the game waits for. Choices are never made for them, except not to attack, and an order they have asked for. */
     private boolean shouldMoveOn() {
         PlayerId player = deciding();
         if (player == null) return false;
         PassingTurn passing = passingTurn.get(player);
         boolean passesTurn = passing != null && passing.turn() == state.turnNumber();
         if (!state.priority().isOpen()) {
-            return passesTurn && sequencer.pendingChoice(state).orElseThrow().kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS
+            RulesSequencer.PendingChoice choice = opening != null ? null : sequencer.pendingChoice(state).orElseThrow();
+            if (choice != null && choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS) return !knownOrder(choice).isEmpty();
+            return passesTurn && choice != null && choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS
                     && choices.mustAttack(state).isEmpty();
         }
         if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);

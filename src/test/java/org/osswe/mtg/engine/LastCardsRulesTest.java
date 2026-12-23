@@ -407,7 +407,7 @@ class LastCardsRulesTest extends CardRulesTest {
         GameState state = resolve(given);
         while (sequencer.pendingChoice(state).isPresent()) {
             PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
-            state = resolve(choice.kind() == ChoiceKind.CHOOSE_OPTION ? choose(state, choice.options().get(counters)) : answer(state, tokens));
+            state = resolve(choice.kind() == ChoiceKind.ORDER_TRIGGERS ? answer(state, 2) : choice.kind() == ChoiceKind.CHOOSE_OPTION ? choose(state, choice.options().get(counters)) : answer(state, tokens));
         }
         return state;
     }
@@ -603,11 +603,125 @@ class LastCardsRulesTest extends CardRulesTest {
     }
 
     @Test
-    void ringOfMarufReplacesADrawWithNothing() {
+    void ringOfMarufReplacesADrawWithNothingWithoutASideboard() {
         UUID ring = mine("Ring of Ma'rûf"), recall = hand(t.one, "Ancestral Recall");
         GameState state = resolve(use(main(), t.one, ring, null));
         assertEquals(Zone.EXILE, zone(state, ring));
         assertEquals(2, resolve(cast(state, t.one, recall, t.one.value())).players().get(t.one).hand().size());
+    }
+
+    /** Cards outside the game, as {@link GameSetup} puts them there. The table knows them from the bottom of the library. */
+    private void sideboard(PlayerId player, String... names) {
+        t.library(player, 6);
+        for (String name : names) add(player, Zone.LIBRARY, name);
+    }
+
+    private GameState outside(GameState state, PlayerId player, String... names) {
+        return state.withScheduled(state.scheduled().with(edit -> {
+            for (String name : names) edit.facts.add(new Scheduled.Fact(GameSetup.OUTSIDE, player, null, CATALOG.find(name).orElseThrow().oracleId(), 1));
+        }));
+    }
+
+    @Test
+    void ringOfMarufFetchesACardFromTheOwnersSideboard() {
+        UUID ring = mine("Ring of Ma'rûf"), recall = hand(t.one, "Ancestral Recall");
+        String[] cards = {"Circle of Protection: Red", "Tranquility", "Tranquility"};
+        sideboard(t.one, cards);
+        sideboard(t.two, "Chaos Orb");
+        GameState state = outside(outside(main(), t.one, cards), t.two, "Chaos Orb");
+        state = resolve(cast(resolve(use(state, t.one, ring, null)), t.one, recall, t.one.value()));
+        PendingChoice asked = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(t.one, asked.playerId());
+        assertEquals(Set.of("Circle of Protection: Red", "Tranquility"), Set.copyOf(asked.labels().values()));
+        state = resolve(choose(state, option(state, "Tranquility")));
+        // One card from outside, and the other two from the library.
+        List<UUID> hand = state.players().get(t.one).hand();
+        assertEquals(3, hand.size());
+        GameState now = state;
+        UUID fetched = hand.stream().filter(id -> Effects.definition(now, id).name().equals("Tranquility")).findFirst().orElseThrow();
+        assertEquals(t.one, state.cardInstances().get(fetched).ownerId());
+        assertEquals(2, state.scheduled().facts(GameSetup.OUTSIDE).stream().filter(fact -> fact.player().equals(t.one)).count());
+        assertEquals(2, nextTurn(state).scheduled().facts(GameSetup.OUTSIDE).stream().filter(fact -> fact.player().equals(t.one)).count());
+        assertEquals(Zone.GRAVEYARD, zone(resolve(cast(state, t.one, fetched, null)), fetched));
+    }
+
+    // The order of triggers
+
+    @Test
+    void aPlayerChoosesTheOrderOfTheirOwnTriggers() {
+        UUID djinn = mine("Juzám Djinn"), tablet = mine("Copper Tablet"), rack = theirs("The Rack");
+        t.library(t.one, 5);
+        GameState asked = sequencer.start(t.state(3, GameStep.UNTAP)).state();
+        PendingChoice choice = sequencer.pendingChoice(asked).orElseThrow();
+        assertEquals(ChoiceKind.ORDER_TRIGGERS, choice.kind());
+        assertEquals(t.one, choice.playerId());
+        assertEquals(2, choice.options().size());
+        for (String first : List.of("Juzám Djinn", "Copper Tablet")) {
+            UUID top = choice.options().stream().filter(id -> choice.labels().get(id).startsWith(first + ": At the beginning")).findFirst().orElseThrow();
+            UUID other = choice.options().stream().filter(id -> !id.equals(top)).findFirst().orElseThrow();
+            GameState state = answerWith(asked, List.of(top, other));
+            assertTrue(state.priority().isOpen());
+            // The opponent's trigger still goes on the stack last. The first of the others resolves before the second one.
+            assertEquals(List.of(rack, first.startsWith("J") ? djinn : tablet, first.startsWith("J") ? tablet : djinn),
+                    state.stack().reversed().stream().map(StackObject::sourceCardInstanceId).toList());
+        }
+        assertThrows(GameRuleViolation.class, () -> answer(asked, 1));
+    }
+
+    @Test
+    void theSameTriggersAreNotOrdered() {
+        mine("Juzám Djinn"); mine("Juzám Djinn"); theirs("The Rack"); theirs("The Rack");
+        t.library(t.one, 5);
+        GameState state = sequencer.start(t.state(3, GameStep.UNTAP)).state();
+        assertTrue(state.priority().isOpen());
+        assertEquals(4, state.stack().size());
+    }
+
+    @Test
+    void twoTriggersOfOneCardCanBeToldApart() {
+        UUID tetravus = hand(t.one, "Tetravus");
+        GameState state = nextTurn(nextTurn(resolve(cast(main(), t.one, tetravus, null))));
+        PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(ChoiceKind.ORDER_TRIGGERS, choice.kind());
+        assertEquals(1, choice.labels().values().stream().filter(label -> label.contains("you may remove any number") && !label.contains("you may exile")).count());
+        assertEquals(1, choice.labels().values().stream().filter(label -> label.contains("you may exile any number") && !label.contains("you may remove")).count());
+    }
+
+    // Damage
+
+    @Test
+    void forcefieldOnlyStopsCombatDamage() {
+        UUID wurm = mine("Craw Wurm"), field = theirs("Forcefield");
+        GameState state = attack(wurm);
+        assertEquals(GameStep.DECLARE_BLOCKERS, state.step());
+        state = resolve(use(pass(state), t.two, field, null));
+        if (sequencer.pendingChoice(state).isPresent()) state = choose(state, wurm);
+        assertEquals(1, state.scheduled().shields().size());
+        // Other damage goes through, and leaves the shield.
+        GameState burned = Damage.deal(state, sequencer.project(state), wurm, t.one, t.two.value(), 2, false, new ArrayList<>());
+        assertEquals(18, life(burned, t.two));
+        assertEquals(1, burned.scheduled().shields().size());
+        assertEquals(17, life(passUntil(burned, GameStep.POSTCOMBAT_MAIN), t.two));
+    }
+
+    @Test
+    void pyrotechnicsIsDividedAsThePlayerChooses() {
+        UUID pyrotechnics = hand(t.one, "Pyrotechnics"), giant = theirs("Hill Giant"), bears = theirs("Grizzly Bears");
+        GameState main = rich(main());
+        LegalChoices.LegalAction offered = new LegalChoices(sequencer).actions(main, t.one).stream().filter(action -> action.cardId().equals(pyrotechnics)).findFirst().orElseThrow();
+        assertEquals(4, offered.divided());
+        ManaPool payment = sequencer.suggestPayment(main, t.one, pyrotechnics, null, 4, 0).orElseThrow();
+        GameState state = resolve(sequencer.castSpell(main, t.one, new CastRequest(pyrotechnics, giant, 0, payment, List.of(giant, giant, bears))).state());
+        assertEquals(Zone.GRAVEYARD, zone(state, giant));
+        assertEquals(1, state.cardInstances().get(bears).markedDamage());
+        assertThrows(GameRuleViolation.class, () -> sequencer.castSpell(main, t.one, new CastRequest(pyrotechnics, giant, 0, payment, List.of(giant, giant, giant, bears))));
+    }
+
+    /** CR 107.1c: when damage is divided, "any number" is at least one if possible. */
+    @Test
+    void fireballNeedsATarget() {
+        UUID fireball = hand(t.one, "Fireball");
+        assertThrows(GameRuleViolation.class, () -> castX(main(), t.one, fireball, null, 2));
     }
 
     // Auras that move or bring something back

@@ -122,6 +122,7 @@ final class UniqueEffects {
             case "command_hand" -> Command.showHand(state, object);
             case "command_targets" -> Command.offerTargets(state, derived, object);
             case "command_aim" -> Command.aim(state, derived, object);
+            case "command_lands" -> Command.offerLands(state, derived, object);
             case "command_play" -> Command.play(state, object, project, events);
 
             // Illusionary Mask
@@ -166,6 +167,7 @@ final class UniqueEffects {
                 for (UUID id : rest) next = Zones.toLibrary(next, id, false);
                 yield next;
             }
+            case "from_outside" -> Effects.fromOutside(state, object);
             case "next_draw" -> fact(state, new Fact("next_draw", you, Effects.reference(state, source), null, object.chosenX()));
 
             // Copies
