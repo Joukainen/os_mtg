@@ -49,6 +49,8 @@ public class GameLobby {
     /** Each player's latest game. A finished game stays visible until the player starts another. */
     private final Map<String, GameRoom> rooms = new HashMap<>();
     private final Set<String> online = new HashSet<>();
+    /** They are online too, but they are not counted as players. */
+    private final Set<String> robots = new HashSet<>();
     private final GameStore store;
     private final Profiles profiles;
     /** The profiles that have been used since the server started. */
@@ -134,7 +136,7 @@ public class GameLobby {
     synchronized Optional<GameRoom> connectionChanged(String player, BooleanSupplier connected) {
         if (connected.getAsBoolean()) {
             online.add(player);
-            seen.add(player);
+            if (!robots.contains(player)) seen.add(player);
         } else {
             online.remove(player);
             told.remove(player);
@@ -241,14 +243,34 @@ public class GameLobby {
 
     /** How much the server is used now, and what is new since the last time it was asked. */
     synchronized Usage.Activity activity() {
-        Usage.Activity now = new Usage.Activity(Set.copyOf(seen), online.size(),
-                (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(online::contains)).count(),
+        Usage.Activity now = new Usage.Activity(Set.copyOf(seen), (int) online.stream().filter(this::isPerson).count(),
+                (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(player -> online.contains(player) && isPerson(player))).count(),
                 (int) drafts.all().stream().filter(table -> table.phase() != DraftTable.Phase.OPEN && table.phase() != DraftTable.Phase.OVER
                         && table.players().stream().anyMatch(online::contains)).count(), gamesStarted);
         seen.clear();
-        seen.addAll(online);
+        online.stream().filter(this::isPerson).forEach(seen::add);
         gamesStarted = 0;
         return now;
+    }
+
+    private boolean isPerson(String player) { return !robots.contains(player); }
+
+    /** Call it before the robot is online. */
+    synchronized void addRobot(String name) {
+        robots.add(name);
+        known.put(name, new Profile(null, "brassjaw", false));
+        roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
+    }
+
+    /** The one who has waited longest for an answer to a challenge. */
+    synchronized Optional<String> challengerOf(String player) {
+        challenges.removeOld();
+        return challenges.incoming(player).stream().findFirst();
+    }
+
+    /** What the player has agreed to play without having chosen a deck yet. */
+    synchronized Optional<Terms> deckWanted(String player) {
+        return challenges.matchOf(player).filter(match -> !match.decks().containsKey(player)).map(Challenges.Match::terms);
     }
 
     synchronized Optional<GameRoom> roomOf(String player) { return Optional.ofNullable(rooms.get(player)); }
@@ -350,8 +372,8 @@ public class GameLobby {
 
     private LobbyView viewOf(String player) {
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !profile(other).hidden())
-                .sorted(Comparator.comparing((String name) -> name, String.CASE_INSENSITIVE_ORDER))
-                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE)).toList();
+                .sorted(Comparator.comparing((String name) -> robots.contains(name)).thenComparing(name -> name, String.CASE_INSENSITIVE_ORDER))
+                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));

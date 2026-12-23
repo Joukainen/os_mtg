@@ -27,7 +27,8 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
     /** @param bestOf 1 or 3 games */
     record Challenge(String name, String affiliation, String avatar, int bestOf, Ruleset ruleset) {}
 
-    record OnlinePlayer(String name, String affiliation, String avatar, Status status) {}
+    /** @param robot whether the server plays, and not a person */
+    record OnlinePlayer(String name, String affiliation, String avatar, Status status, boolean robot) {}
 
     /**
      * @param players the first one opened the table and starts the draft

@@ -27,6 +27,8 @@ os-swe:
   training:
     players: ${OS_SWE_TRAINING_PLAYERS:}
     folder: ${OS_SWE_DATA_DIR:./data/local}/training
+  # How many robots anyone can play against, "Robot 1" and so on. Each plays one game at a time.
+  robots: ${OS_SWE_ROBOTS:3}
   # House rules: when a player has no time left, the opponent may claim the win.
   clock:
     # Without a connection.

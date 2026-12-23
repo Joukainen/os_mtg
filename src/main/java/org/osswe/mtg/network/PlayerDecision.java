@@ -59,6 +59,11 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
         if (action == Action.ADD_MANA && mana == null) throw new IllegalArgumentException("mana is required for " + action);
     }
 
+    /** The same decision, with what the server is told to tap for it. */
+    PlayerDecision paidWith(List<AutoTap.Tap> chosen) {
+        return new PlayerDecision(action, cardId, targetId, x, mana, cards, blocks, damage, ability, moreTargets, bands, moreBlocks, chosen, always);
+    }
+
     private static boolean hasNull(Map<?, ?> map) {
         return map.entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getValue() == null);
     }

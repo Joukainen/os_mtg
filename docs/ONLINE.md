@@ -83,6 +83,9 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 ## Files
 
+Anyone can play against a robot when nobody else is online. There are three, each with one game at a time; `OS_SWE_ROBOTS` sets another number, and 0 turns them off.
+They see only what a player in the same seat sees, and are not counted as players.
+
 `OS_SWE_DATA_DIR` has two files and two folders. Git ignores them.
 
 - `accounts.db`: accounts, profiles, saved decks, and games in progress.
