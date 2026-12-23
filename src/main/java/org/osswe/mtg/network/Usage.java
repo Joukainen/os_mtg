@@ -26,7 +26,7 @@ class Usage {
      * @param seen    those who have been online since the last time
      * @param online  how many are online now
      * @param games   games that are being played by somebody who is online
-     * @param drafts  drafts that are going on
+     * @param drafts  drafts that are going on with somebody who is online
      * @param started games that have started since the last time, each game of a match by itself
      */
     record Activity(Set<String> seen, int online, int games, int drafts, int started) {}

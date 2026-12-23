@@ -72,6 +72,17 @@ class UsageTest {
     }
 
     @Test
+    void onlyDraftsWithSomebodyThereAreCounted() {
+        online("Anna", true);
+        lobby.openDraft("Anna", new org.osswe.mtg.draft.DraftTable.Options(2, false, false, 1));
+        assertEquals(0, lobby.activity().drafts(), "Nobody has begun");
+        lobby.startDraft("Anna");
+        assertEquals(1, lobby.activity().drafts());
+        online("Anna", false);
+        assertEquals(0, lobby.activity().drafts());
+    }
+
+    @Test
     void onlyGamesWithSomebodyThereArePlayed() {
         online("Anna", true);
         online("Bo", true);

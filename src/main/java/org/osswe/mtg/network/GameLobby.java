@@ -243,7 +243,8 @@ public class GameLobby {
     synchronized Usage.Activity activity() {
         Usage.Activity now = new Usage.Activity(Set.copyOf(seen), online.size(),
                 (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(online::contains)).count(),
-                (int) drafts.all().stream().filter(table -> table.phase() != DraftTable.Phase.OPEN && table.phase() != DraftTable.Phase.OVER).count(), gamesStarted);
+                (int) drafts.all().stream().filter(table -> table.phase() != DraftTable.Phase.OPEN && table.phase() != DraftTable.Phase.OVER
+                        && table.players().stream().anyMatch(online::contains)).count(), gamesStarted);
         seen.clear();
         seen.addAll(online);
         gamesStarted = 0;
