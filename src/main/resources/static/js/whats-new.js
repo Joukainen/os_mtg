@@ -4,6 +4,7 @@ const whatsNew = {
   version: "2026-12-23 u",
   items: [
     "Falling Star can hit up to six creatures. Click those you lay together: you see what you need and the chance before you flip. Alone it takes 16 to 21 for one creature, 17 to 21 for two, and so on up to exactly 21 for six. Against your opponent you need the same from two creatures, and must beat them too.",
+    "When you choose attackers, only the cards you have chosen are lifted. Mishra's Factory used to be lifted when it did not attack, and went down when you chose it.",
     "A permanent that is a copy, such as Copy Artifact or Clone, is marked \"copy\" on the table. The list of what has happened tells what it copied, or that it did not copy anything.",
     "Choose your fighter: eight avatars, on the start page or when you create an account. Your opponent sees the one you choose.",
     "Chaos Orb and Falling Star: you choose what to hit before the blackjack, by clicking it on the table. The blackjack is played in the middle of the screen, where both of you can follow it.",

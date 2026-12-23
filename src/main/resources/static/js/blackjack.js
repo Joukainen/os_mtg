@@ -11,7 +11,10 @@ window.blackjack = (() => {
   const range = lowest => lowest < 21 ? `${lowest} to 21` : "exactly 21";
   /** What it takes to hit this many permanents at once. */
   const odds = count => `${range(15 + count)} (${chances[count - 1]}%)`;
-  const aimText = ids => ids.length > 3 ? `${ids.length} creatures` : ids.map(describe).join(ids.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
+  const aimText = ids => {
+    const names = ids.map(id => describe(id).replace(", tapped", ""));
+    return ids.length > 3 ? `${ids.length} creatures` : ids.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  };
 
   const make = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
   const isPainted = () => Boolean(document.documentElement.dataset.table);
