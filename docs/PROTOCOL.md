@@ -14,7 +14,7 @@ everything: it tells the client which choices exist, and the client answers with
 | `PING` | | `PONG` |
 | `CREATE_GAME` | `payload: {"deck": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "bestOf": 3}`; `sideboard` may be left out, and `bestOf` is 1 (the default) or 3 | `GAME_CREATED` with the `gameId` to give to the opponent |
 | `JOIN_GAME` | `gameId` and a deck payload without `bestOf`, which the other player has chosen | `GAME_UPDATE` to both players |
-| `SYNC` | | `LOBBY`, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME` |
+| `SYNC` | `gameId` of the game that is shown, if any | `LOBBY`, `DRAFT` if you are in one, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME`. A game that is over, with no match that goes on, is only sent when its `gameId` is given |
 | `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf`. See "Players online" | `LOBBY` to everybody who sees a difference |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
 | `CHOOSE_DECK` | a deck payload without `bestOf` | the same, and `GAME_UPDATE` to both players when both have chosen |
@@ -23,6 +23,7 @@ everything: it tells the client which choices exist, and the client answers with
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
 | `SIDEBOARD` | `gameId` and new cards, see "Best of three" | `MATCH` to both players, and `GAME_UPDATE` with the next game when both are ready |
+| `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -36,6 +37,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `CLOCK` | the same as `view.clock`; the opponent has lost the connection or come back. Nothing else has changed, and `revision` is null |
 | `MATCH` | the same as `view.match`, when something in it has changed between two games. `revision` is null |
 | `LOBBY` | who is online, challenges and your profile, see "Players online" |
+| `DRAFT` | the draft you are in, see "Draft" |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
 
@@ -50,12 +52,14 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 ```json
 {"you": {"name": "anna", "affiliation": "WAK"}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "status": "FREE"}],
- "incoming": [{"name": "Bo", "affiliation": null, "bestOf": 3}], "outgoing": null, "match": null}
+ "incoming": [{"name": "Bo", "affiliation": null, "bestOf": 3}], "outgoing": null, "match": null,
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null}], "seats": 8, "withPower": true, "bestOf": 3}], "draft": null}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
   that is lower than the last, but start again after connecting.
-- `players` are the others who are online and not hidden, `FREE` or `PLAYING`.
+- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`.
+- `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
   withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
@@ -92,14 +96,15 @@ Two games must be won to win the match. `view.match` is null in a single game, a
 ```json
 {"bestOf": 3, "game": 1, "yourWins": 0, "opponentsWins": 1, "winner": null,
  "sideboarding": {"main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}, "ready": false, "opponentReady": false,
-                  "youChoose": true, "youBegin": true, "secondsLeft": 180}}
+                  "youChoose": true, "youBegin": true, "secondsLeft": 180, "limited": false}}
 ```
 
 - `game` counts from 1. A drawn game does not count as a win for anyone, so there can be more than three. `winner` is the name of the player who has won the match.
 - `sideboarding` is there when a game is finished and the match is not. `main` and `sideboard` are your own cards. You are never told anything
   about the opponent's, except `opponentReady`.
 - Answer with `SIDEBOARD` and `{"deck": {...}, "sideboard": {...}, "begin": true}`. It must be the same cards as before, together. The deck needs at
-  least 60, and the sideboard can have at most 15. It can be sent again until the opponent is ready too.
+  least 60, and the sideboard can have at most 15. When `limited` is true, the cards come from a draft: the deck needs at least 40, the
+  sideboard has no limit, and any number of basic lands can be added without being in `sideboard`. It can be sent again until the opponent is ready too.
 - The loser of the last game chooses who begins the next one: `youChoose` is then true, and `begin` may be sent. It is `true` if it is left out. Only that player may send it.
   After a draw, the same player chooses again. A coin is flipped for the first game.
 - The next game starts when both are ready, or after 3 minutes with the cards each player has sent, or had in the last game. It is a `GAME_UPDATE` with another
@@ -107,6 +112,44 @@ Two games must be won to win the match. `view.match` is null in a single game, a
 - `CONCEDE` gives up only the game. `LEAVE_MATCH` between two games gives up the match; during a game it does nothing. `CLAIM_WIN` wins the whole match.
 - Both players are `PLAYING` until the match is over. The match goes on after a restart of the server.
 - The numbers of cards are rules (CR 100.2a, 100.4a), and so is who chooses (CR 103.1). The 3 minutes, and that too much time loses the match, are choices for this server.
+
+## Draft
+
+Two to eight players pick cards from packs, build decks of at least 40 cards and play Swiss rounds against each other. Robots pick for the
+empty seats, but play no matches. A player sits at one table at a time.
+
+| `type` | `payload` | When |
+|---|---|---|
+| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "bestOf": 3}` | not in a game, a match or another draft |
+| `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
+| `START_DRAFT` | | only `host`, while the table is `OPEN` |
+| `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
+| `BUILD_DECK` | `{"deck": {"Mountain": 9, ...}, "ready": true}` | only drafted cards and basic lands. With `ready: false` it is kept, however small it is |
+| `READY_FOR_MATCH` | | before a round |
+| `LEAVE_DRAFT` | | always. During the picks a robot takes the seat |
+
+`DRAFT` is sent to each player when something in it is different, and after `SYNC`. Its `revision` works like the one of `LOBBY`.
+
+```json
+{"id": "...", "phase": "DRAFTING", "host": "anna", "seats": 8, "withPower": true, "bestOf": 3,
+ "players": [{"name": "anna", "affiliation": null, "robot": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
+ "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
+             "millisLeft": 41000, "millisFull": 46000},
+ "building": null, "playing": null}
+```
+
+- `phase` is `OPEN`, `DRAFTING`, `BUILDING`, `PLAYING` or `OVER`. While the table is open, `players` stand in the order they sat down. After
+  that you are the first, the next one sits to your left, and so on around the table.
+- `cards` is the pack in front of you, and empty while you wait. `picks` are your own. You are never told what the others have picked, which
+  packs wait for you or who holds which card; only how many packs and picks each has.
+- `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
+- `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
+  "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}]}`. `two` is null for a
+  player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
+- When the time for a pick is up, the server picks. When the time for building is up, it completes the deck.
+- The draft goes on after a restart of the server. A result is shown for 30 minutes.
+- Choices for this server, which can be changed: 10 seconds and 3 more for each card in the pack, 10 minutes to build, 1 minute before a
+  round, three rounds (one for two players), and 3 points for a win and 1 for a draw.
 
 ## The view
 

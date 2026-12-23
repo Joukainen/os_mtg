@@ -196,9 +196,6 @@ public class GameLobby {
 
     synchronized void readyForDraftMatch(String player) { drafts.table(player).ready(player); }
 
-    /** Whether the draft matters more to the player than the last game, because that is over. */
-    synchronized boolean isAtDraft(String player) { return drafts.tableOf(player).isPresent() && !isPlaying(player); }
-
     /** Goes on with the drafts and the matches, and returns the games that start now. */
     synchronized List<GameRoom> startNextGames() {
         List<GameRoom> started = new java.util.ArrayList<>(nextGamesOfMatches());
