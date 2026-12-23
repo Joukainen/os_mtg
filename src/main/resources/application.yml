@@ -34,6 +34,12 @@ os-swe:
     # What a player saves by finishing a turn without having used saved time since their previous turn.
     reward: 30s
     most: 10m
+  # A draft: every player opens this many packs. The time for a pick is "pick" and "per-card" for each card in the pack.
+  draft:
+    packs: 3
+    pack-size: 15
+    pick: 10s
+    per-card: 3s
   websocket:
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
 

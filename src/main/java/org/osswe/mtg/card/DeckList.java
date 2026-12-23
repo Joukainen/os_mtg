@@ -5,8 +5,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** What a player brings to a match: the main deck and the sideboard, as the number of copies by card name. */
-public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard) {
+/**
+ * What a player brings to a match: the main deck and the sideboard, as the number of copies by card name.
+ *
+ * <p>With drafted cards, the sideboard is everything that was drafted and is not in the deck. Basic lands are never in it,
+ * since the player can use as many as they want.
+ */
+public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard, Deck.Kind kind) {
     public DeckList {
         main = java.util.Collections.unmodifiableMap(new TreeMap<>(main));
         sideboard = java.util.Collections.unmodifiableMap(new TreeMap<>(sideboard));
@@ -31,13 +36,37 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
         });
         problems.addAll(Deck.sideboardProblems(catalog, main, side));
         if (!problems.isEmpty()) throw new IllegalArgumentException(String.join(". ", problems));
-        return new DeckList(main, side);
+        return new DeckList(main, side, Deck.Kind.CONSTRUCTED);
     }
 
-    public Deck deck(CardCatalog catalog) { return Deck.of(catalog, main); }
+    /** A deck of drafted cards and basic lands. */
+    public static DeckList limited(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> main) {
+        Deck.limited(catalog, drafted, main);
+        Map<String, Integer> left = new TreeMap<>();
+        for (CardDefinition card : drafted) left.merge(card.name(), 1, Integer::sum);
+        main.forEach((name, count) -> left.computeIfPresent(name, (same, copies) -> copies > count ? copies - count : null));
+        return new DeckList(main, left, Deck.Kind.LIMITED);
+    }
 
-    /** Whether the other list is made of the same cards, divided in any way between the deck and the sideboard. */
-    public boolean hasSameCardsAs(DeckList other) { return all().equals(other.all()); }
+    /**
+     * The player's next deck in the same match, checked by the same rules as this one.
+     *
+     * @param sideboard null if there is none. With drafted cards it is not needed, since it is what is left
+     */
+    public DeckList changed(CardCatalog catalog, Map<String, Integer> main, Map<String, Integer> sideboard) {
+        if (kind == Deck.Kind.CONSTRUCTED) return of(catalog, main, sideboard);
+        List<CardDefinition> drafted = new ArrayList<>();
+        all().forEach((name, count) -> {
+            CardDefinition card = catalog.find(name).orElseThrow();
+            for (int i = 0; i < count && !Deck.isBasicLand(card); i++) drafted.add(card);
+        });
+        return limited(catalog, drafted, main);
+    }
+
+    public Deck deck(CardCatalog catalog) { return Deck.of(catalog, main, kind); }
+
+    /** Whether the other list is made of the same cards, divided in any way between the deck and the sideboard. {@link #changed} has checked drafted cards. */
+    public boolean hasSameCardsAs(DeckList other) { return kind == other.kind && (kind == Deck.Kind.LIMITED || all().equals(other.all())); }
 
     private Map<String, Integer> all() {
         Map<String, Integer> all = new TreeMap<>(main);

@@ -49,12 +49,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     /**
      * What you may change between two games. Your opponent's cards are never here.
      *
+     * @param limited       whether the cards are drafted. The deck then needs 40 cards, and any number of basic lands can be added
      * @param ready         whether you have sent {@code SIDEBOARD}
      * @param youChoose     whether you choose who begins the next game, because you lost the last one
      * @param youBegin      what you have chosen, or true if you have not; null if it is not your choice
      * @param secondsLeft   how long until the game starts with the cards as they are, when the message was sent
      */
-    public record SideboardingView(Map<String, Integer> main, Map<String, Integer> sideboard, boolean ready, boolean opponentReady,
+    public record SideboardingView(Map<String, Integer> main, Map<String, Integer> sideboard, boolean limited, boolean ready, boolean opponentReady,
                                    boolean youChoose, Boolean youBegin, long secondsLeft) {}
 
     /**

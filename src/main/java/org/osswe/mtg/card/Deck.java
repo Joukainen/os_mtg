@@ -57,7 +57,9 @@ public record Deck(List<CardDefinition> cards, Kind kind) {
     public Deck(List<CardDefinition> cards) { this(cards, Kind.CONSTRUCTED); }
 
     /** Builds a deck from card names and counts. All unknown cards are reported at once. */
-    public static Deck of(CardCatalog catalog, Map<String, Integer> counts) { return new Deck(cards(catalog, counts)); }
+    public static Deck of(CardCatalog catalog, Map<String, Integer> counts) { return of(catalog, counts, Kind.CONSTRUCTED); }
+
+    static Deck of(CardCatalog catalog, Map<String, Integer> counts, Kind kind) { return new Deck(cards(catalog, counts), kind); }
 
     /** Builds a deck from drafted cards and any number of basic lands. The drafted cards that are left out are the sideboard. */
     public static Deck limited(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> counts) {
@@ -100,7 +102,7 @@ public record Deck(List<CardDefinition> cards, Kind kind) {
         return problems;
     }
 
-    private static boolean isBasicLand(CardDefinition card) { return card.typeLine().startsWith("Basic Land"); }
+    static boolean isBasicLand(CardDefinition card) { return card.typeLine().startsWith("Basic Land"); }
 
     private static void reject(List<String> problems) {
         if (!problems.isEmpty()) throw new IllegalArgumentException(String.join(". ", problems));

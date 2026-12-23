@@ -68,8 +68,8 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    /** Challenges run out by themselves. */
-    @Scheduled(fixedDelay = 5_000)
+    /** The time for picks in a draft, sideboards and challenges runs out by itself. */
+    @Scheduled(fixedDelay = 1_000)
     void tellNews() { dispatcher.tellNews(connections::sendToPlayer); }
 
     @Override

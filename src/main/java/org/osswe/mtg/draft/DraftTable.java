@@ -1,0 +1,338 @@
+package org.osswe.mtg.draft;
+
+import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.engine.GameRuleViolation;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+
+/**
+ * A draft from beginning to end: the players sit down, draft, build decks, and play some rounds. It says which matches can
+ * start, and must be told how they end. Not safe for several threads.
+ *
+ * <p>The times, the number of rounds and the points are choices for this server.
+ */
+public final class DraftTable {
+    public enum Phase { OPEN, DRAFTING, BUILDING, PLAYING, OVER }
+
+    /** How long the players may build their decks. An unfinished deck is then completed for them. */
+    public static final Duration BUILDING = Duration.ofMinutes(10);
+    /** How long a match waits for both players to say that they are ready. */
+    public static final Duration BREAK = Duration.ofMinutes(1);
+    private static final int WIN = 3, DRAW = 1;
+
+    /**
+     * @param seats     how many sit at the table. Robots take the seats that are empty when the draft starts; they do not play afterwards
+     * @param withPower whether the nine power cards are in the cube
+     * @param bestOf    how many games each match can have: 1 or 3
+     */
+    public record Options(int seats, boolean withPower, int bestOf) {
+        public Options {
+            if (seats < 2 || seats > Draft.MOST_SEATS) throw new IllegalArgumentException("A draft has 2 to " + Draft.MOST_SEATS + " seats");
+        }
+    }
+
+    /**
+     * @param two     null if the first one has no opponent and wins the round
+     * @param started whether the match has begun
+     * @param winner  null for a draw, and until it is over
+     */
+    public record Match(String one, String two, boolean started, boolean over, String winner) {
+        boolean has(String player) { return player.equals(one) || player.equals(two); }
+
+        /** Null if there is none. */
+        public String opponentOf(String player) { return player.equals(one) ? two : one; }
+    }
+
+    /**
+     * What is known about a player who drafts. It has their deck, so only parts of it may be sent to the others.
+     *
+     * @param deck  what they have in their deck so far, by name
+     * @param ready whether the deck is finished, and during the rounds whether they are ready for the next match
+     * @param left  whether they have left the table
+     */
+    public record Entrant(String player, Map<String, Integer> deck, boolean ready, boolean left) {}
+
+    /** @param place from 1; players with the same points share it */
+    public record Standing(int place, String player, int points, int wins, int draws, int losses) {}
+
+    /** Everything that is needed to go on after a restart. It must never be sent to a player. */
+    public record Saved(UUID id, Options options, Phase phase, Draft.Saved draft, List<Entrant> entrants, List<List<Match>> rounds) {}
+
+    private final UUID id;
+    private final Options options;
+    private final Draft.Settings settings;
+    private final CardCatalog catalog;
+    private final RandomGenerator random;
+    private final InstantSource time;
+    private Phase phase = Phase.OPEN;
+    /** Those who sit at the table, in its order. The first one opened it. */
+    private final List<Entrant> entrants = new ArrayList<>();
+    /** Null until the draft starts. It is kept afterwards, because it knows what everybody has drafted. */
+    private Draft draft;
+    private final List<List<Match>> rounds = new ArrayList<>();
+    /** When the time for the decks, or for the break before the matches of this round, began. */
+    private Instant since;
+    private long revision;
+
+    public DraftTable(CardCatalog catalog, Options options, Draft.Settings settings, String host, RandomGenerator random, InstantSource time) {
+        this(UUID.randomUUID(), options, settings, catalog, random, time);
+        sit(host);
+    }
+
+    private DraftTable(UUID id, Options options, Draft.Settings settings, CardCatalog catalog, RandomGenerator random, InstantSource time) {
+        this.id = id;
+        this.options = options;
+        this.settings = settings;
+        this.catalog = catalog;
+        this.random = random;
+        this.time = time;
+        since = time.instant();
+    }
+
+    /**
+     * Goes on after a restart. Everybody gets the full time again.
+     *
+     * @param isPlayed whether these two have a match that is not over. A match that is gone is played again
+     */
+    public DraftTable(CardCatalog catalog, Saved saved, java.util.function.Predicate<Match> isPlayed, RandomGenerator random, InstantSource time) {
+        this(saved.id(), saved.options(), saved.draft().settings(), catalog, random, time);
+        phase = saved.phase();
+        draft = new Draft(saved.draft(), catalog, time);
+        entrants.addAll(saved.entrants());
+        for (List<Match> round : saved.rounds()) {
+            rounds.add(new ArrayList<>(round.stream().map(match -> match.over() ? match
+                    : new Match(match.one(), match.two(), isPlayed.test(match), false, null)).toList()));
+        }
+    }
+
+    /** Only after the draft has started. */
+    public Saved saved() { return new Saved(id, options, phase, draft.saved(), List.copyOf(entrants), rounds.stream().map(List::copyOf).toList()); }
+
+    public UUID id() { return id; }
+    public Options options() { return options; }
+    public Draft.Settings settings() { return settings; }
+    public Phase phase() { return phase; }
+    /** Increases with every change. */
+    public long revision() { return revision; }
+    public List<Entrant> entrants() { return List.copyOf(entrants); }
+    /** Those who have not left. */
+    public List<String> players() { return entrants.stream().filter(entrant -> !entrant.left()).map(Entrant::player).toList(); }
+    public String host() { return entrants.getFirst().player(); }
+    public List<Match> currentRound() { return rounds.isEmpty() ? List.of() : List.copyOf(rounds.getLast()); }
+    public int round() { return rounds.size(); }
+    /** Two players meet once. Otherwise there are three rounds, which is enough to find one winner among 8. */
+    public int roundsToPlay() { return entrants.size() == 2 ? 1 : 3; }
+
+    /** What this player may see of the draft itself. */
+    public Draft.View draftView(String player) { return draft.view(player); }
+
+    public Entrant entrant(String player) {
+        return entrants.stream().filter(entrant -> entrant.player().equals(player)).findFirst().orElseThrow(() -> new GameRuleViolation("You are not at this table"));
+    }
+
+    /** The time for the decks or before the matches; zero when it is up. */
+    public Duration left() {
+        Duration left = (phase == Phase.BUILDING ? BUILDING : BREAK).minus(Duration.between(since, time.instant()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    public void sit(String player) {
+        require(Phase.OPEN, "This draft has already started");
+        if (entrants.size() == options.seats()) throw new GameRuleViolation("This table is full");
+        entrants.add(new Entrant(player, Map.of(), false, false));
+        revision++;
+    }
+
+    public void start(String player) {
+        require(Phase.OPEN, "This draft has already started");
+        if (!player.equals(host())) throw new GameRuleViolation(host() + " starts this draft");
+        // Friends must not be able to choose who sits next to them.
+        Collections.shuffle(entrants, java.util.Random.from(random));
+        List<Draft.Player> seats = new ArrayList<>(entrants.stream().map(entrant -> new Draft.Player(entrant.player(), false)).toList());
+        int robots = options.seats() - seats.size();
+        // A name with a space cannot be the name of a player. The robots are spread between the players.
+        for (int robot = 1; robot <= robots; robot++) seats.add((robot * options.seats() - 1) / robots, new Draft.Player("Robot " + robot, true));
+        draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), settings, random, time);
+        phase = Phase.DRAFTING;
+        revision++;
+    }
+
+    public void pick(String player, String card) {
+        require(Phase.DRAFTING, "The draft is over");
+        requireSeat(player);
+        try {
+            draft.pick(player, card);
+        } catch (IllegalArgumentException late) {
+            throw new GameRuleViolation(late.getMessage());
+        }
+        revision++;
+        goOn();
+    }
+
+    /**
+     * Keeps the player's deck. It can be changed until everybody is ready.
+     *
+     * @param ready false for a deck that is not finished, which can break the rules for its size
+     */
+    public void build(String player, Map<String, Integer> deck, boolean ready) {
+        require(Phase.BUILDING, "You cannot change your deck now");
+        requireSeat(player);
+        if (ready) DeckList.limited(catalog, drafted(player), deck);
+        else requireDrafted(player, deck);
+        replace(new Entrant(player, Map.copyOf(deck), ready, false));
+        goOn();
+    }
+
+    private void requireDrafted(String player, Map<String, Integer> deck) {
+        Map<String, Integer> left = new HashMap<>();
+        for (CardDefinition card : drafted(player)) left.merge(card.name(), 1, Integer::sum);
+        deck.forEach((name, copies) -> {
+            boolean land = Cube.BASIC_LANDS.contains(name);
+            if (copies < 1 || copies > (land ? 100 : left.getOrDefault(name, 0))) throw new IllegalArgumentException("You have not drafted that many " + name);
+        });
+    }
+
+    /** The player does not need more of the break before their match. */
+    public void ready(String player) {
+        require(Phase.PLAYING, "There is no match now");
+        requireSeat(player);
+        if (!isWaitingToPlay(player)) throw new GameRuleViolation("There is no match to be ready for");
+        replace(new Entrant(player, entrant(player).deck(), true, false));
+    }
+
+    private boolean isWaitingToPlay(String player) { return currentRound().stream().anyMatch(match -> match.has(player) && !match.started() && !match.over()); }
+
+    /** Whether the player has a match that has started and is not over. */
+    public boolean isPlaying(String player) { return currentRound().stream().anyMatch(match -> match.has(player) && match.started() && !match.over()); }
+
+    /** A robot goes on drafting for a player who leaves, and the opponent wins a match that has not started. */
+    public void leave(String player) {
+        requireSeat(player);
+        if (isPlaying(player)) throw new GameRuleViolation("Finish your match, or concede it, before you leave the draft");
+        if (phase == Phase.OPEN) {
+            entrants.remove(entrant(player));
+            revision++;
+            return;
+        }
+        replace(new Entrant(player, entrant(player).deck(), false, true));
+        if (phase == Phase.DRAFTING) draft.leave(player);
+        if (phase == Phase.PLAYING) {
+            List<Match> round = rounds.getLast();
+            round.replaceAll(match -> match.has(player) && !match.over() ? new Match(match.one(), match.two(), false, true, match.opponentOf(player)) : match);
+        }
+        goOn();
+    }
+
+    /** What the player plays with, once the decks are finished. */
+    public DeckList deck(String player) { return DeckList.limited(catalog, drafted(player), entrant(player).deck()); }
+
+    private List<CardDefinition> drafted(String player) { return draft.view(player).picks(); }
+
+    /** The matches that shall start now. Tell with {@link #started} when they have. */
+    public List<Match> matchesToStart() {
+        if (phase != Phase.PLAYING) return List.of();
+        return currentRound().stream().filter(match -> !match.started() && !match.over()
+                && (left().isZero() || entrant(match.one()).ready() && entrant(match.two()).ready())).toList();
+    }
+
+    public void started(Match started) {
+        rounds.getLast().replaceAll(match -> match.equals(started) ? new Match(match.one(), match.two(), true, false, null) : match);
+        // If the match must be played again after a restart, both are asked again.
+        entrants.replaceAll(entrant -> started.has(entrant.player()) ? new Entrant(entrant.player(), entrant.deck(), false, entrant.left()) : entrant);
+        revision++;
+    }
+
+    /** @param winner null for a draw */
+    public void ended(Match ended, String winner) {
+        rounds.getLast().replaceAll(match -> match.equals(ended) ? new Match(match.one(), match.two(), true, true, winner) : match);
+        revision++;
+        goOn();
+    }
+
+    /** Goes on when the time is up. Call it often. */
+    public void timePasses() {
+        if (phase == Phase.DRAFTING && draft.timePasses()) revision++;
+        goOn();
+    }
+
+    private void goOn() {
+        if (phase == Phase.DRAFTING && draft.isOver()) {
+            begin(Phase.BUILDING);
+        }
+        if (phase == Phase.BUILDING && (left().isZero() || entrants.stream().allMatch(entrant -> entrant.ready() || entrant.left()))) {
+            entrants.replaceAll(entrant -> new Entrant(entrant.player(), entrant.ready() ? entrant.deck() : completed(entrant), false, entrant.left()));
+            begin(Phase.PLAYING);
+            nextRound();
+        }
+        while (phase == Phase.PLAYING && currentRound().stream().allMatch(Match::over)) nextRound();
+    }
+
+    private Map<String, Integer> completed(Entrant entrant) { return Map.copyOf(DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck())); }
+
+    private void nextRound() {
+        List<String> players = players();
+        if (players.size() < 2 || rounds.size() == roundsToPlay()) {
+            begin(Phase.OVER);
+            return;
+        }
+        Map<String, Integer> points = new HashMap<>();
+        standings().forEach(standing -> points.put(standing.player(), standing.points()));
+        Map<String, Set<String>> met = new HashMap<>();
+        for (String player : players) {
+            met.put(player, new HashSet<>());
+            rounds.forEach(round -> round.stream().filter(match -> match.has(player)).forEach(match -> met.get(player).add(match.opponentOf(player))));
+        }
+        rounds.add(new ArrayList<>(Pairings.next(players, points, met).stream()
+                .map(pair -> new Match(pair.one(), pair.two(), false, pair.two() == null, pair.two() == null ? pair.one() : null)).toList()));
+        entrants.replaceAll(entrant -> new Entrant(entrant.player(), entrant.deck(), false, entrant.left()));
+        begin(Phase.PLAYING);
+    }
+
+    private void begin(Phase next) {
+        phase = next;
+        since = time.instant();
+        revision++;
+    }
+
+    /** The best first. A match that is not over does not count yet. */
+    public List<Standing> standings() {
+        List<Standing> all = new ArrayList<>();
+        for (Entrant entrant : entrants) {
+            String player = entrant.player();
+            List<Match> played = rounds.stream().flatMap(List::stream).filter(match -> match.has(player) && match.over()).toList();
+            int wins = (int) played.stream().filter(match -> player.equals(match.winner())).count();
+            int draws = (int) played.stream().filter(match -> match.winner() == null).count();
+            all.add(new Standing(0, player, wins * WIN + draws * DRAW, wins, draws, played.size() - wins - draws));
+        }
+        all.sort(Comparator.comparingInt(Standing::points).reversed().thenComparing(Standing::player, String.CASE_INSENSITIVE_ORDER));
+        return all.stream().map(one -> new Standing(1 + (int) all.stream().filter(other -> other.points() > one.points()).count(),
+                one.player(), one.points(), one.wins(), one.draws(), one.losses())).toList();
+    }
+
+    private void replace(Entrant changed) {
+        entrants.replaceAll(entrant -> entrant.player().equals(changed.player()) ? changed : entrant);
+        revision++;
+    }
+
+    private void require(Phase needed, String problem) {
+        if (phase != needed) throw new GameRuleViolation(problem);
+    }
+
+    private void requireSeat(String player) {
+        if (entrant(player).left()) throw new GameRuleViolation("You have left this draft");
+    }
+}

@@ -1,5 +1,6 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,6 +66,36 @@ public class GameCommandDispatcher {
     record PlayerPayload(String player) {
         PlayerPayload {
             if (player == null) throw new IllegalArgumentException("A player is required");
+        }
+    }
+
+    /** The payload of {@code OPEN_DRAFT}. {@code bestOf} is 1 if it is left out. */
+    record OpenDraftPayload(Integer seats, Boolean withPower, Integer bestOf) {
+        OpenDraftPayload {
+            if (seats == null || withPower == null) throw new IllegalArgumentException("seats and withPower are required");
+            bestOf = checkedBestOf(bestOf);
+        }
+    }
+
+    /** The payload of {@code JOIN_DRAFT}. */
+    record JoinDraftPayload(UUID draft) {
+        JoinDraftPayload {
+            if (draft == null) throw new IllegalArgumentException("A draft is required");
+        }
+    }
+
+    /** The payload of {@code PICK}. */
+    record PickPayload(String card) {
+        PickPayload {
+            if (card == null) throw new IllegalArgumentException("A card is required");
+        }
+    }
+
+    /** The payload of {@code BUILD_DECK}. */
+    record BuildPayload(Map<String, Integer> deck, Boolean ready) {
+        BuildPayload {
+            requireCards(deck, null);
+            if (ready == null) throw new IllegalArgumentException("ready is required");
         }
     }
 
@@ -153,7 +184,37 @@ public class GameCommandDispatcher {
                     SideboardPayload cards = payload(command, SideboardPayload.class);
                     GameRoom room = room(authenticatedPlayer, command);
                     // The next game starts when the news are told, right after this.
-                    room.sideboard(authenticatedPlayer, lobby.deckList(cards.deck(), cards.sideboard()), cards.begin(), matchPublisher(room, push));
+                    room.sideboard(authenticatedPlayer, cards.deck(), cards.sideboard(), cards.begin(), matchPublisher(room, push));
+                    yield Optional.empty();
+                }
+                case "OPEN_DRAFT" -> {
+                    OpenDraftPayload draft = payload(command, OpenDraftPayload.class);
+                    lobby.openDraft(authenticatedPlayer, new DraftTable.Options(draft.seats(), draft.withPower(), draft.bestOf()));
+                    yield Optional.empty();
+                }
+                case "JOIN_DRAFT" -> {
+                    lobby.joinDraft(authenticatedPlayer, payload(command, JoinDraftPayload.class).draft());
+                    yield Optional.empty();
+                }
+                case "LEAVE_DRAFT" -> {
+                    lobby.leaveDraft(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "START_DRAFT" -> {
+                    lobby.startDraft(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "PICK" -> {
+                    lobby.pick(authenticatedPlayer, payload(command, PickPayload.class).card());
+                    yield Optional.empty();
+                }
+                case "BUILD_DECK" -> {
+                    BuildPayload cards = payload(command, BuildPayload.class);
+                    lobby.buildDeck(authenticatedPlayer, cards.deck(), cards.ready());
+                    yield Optional.empty();
+                }
+                case "READY_FOR_MATCH" -> {
+                    lobby.readyForDraftMatch(authenticatedPlayer);
                     yield Optional.empty();
                 }
                 case "SET_PROFILE" -> {
@@ -206,8 +267,8 @@ public class GameCommandDispatcher {
     }
 
     /**
-     * Tells the players what has changed outside the games, and starts the next games of the matches that are ready.
-     * Call it now and then, since challenges and the time for sideboards run out by themselves.
+     * Tells the players what has changed outside the games, goes on with the drafts, and starts the games that are ready.
+     * Call it often, since the time for picks, sideboards and challenges runs out by itself.
      */
     void tellNews(BiConsumer<String, ServerMessage> push) {
         lobby.startNextGames().forEach(room -> room.begin(publisher(null, null, push)));
@@ -220,11 +281,12 @@ public class GameCommandDispatcher {
 
     private void send(GameLobby.News news, BiConsumer<String, ServerMessage> push) {
         news.views().forEach((player, view) -> push.accept(player, ServerMessage.game("LOBBY", null, null, news.number(), jsonMapper.valueToTree(view))));
+        news.drafts().forEach((player, view) -> push.accept(player, ServerMessage.game("DRAFT", null, null, news.number(), jsonMapper.valueToTree(view))));
     }
 
     private ServerMessage sync(String player, ClientCommand command) {
-        // The game that has been agreed matters more than the last one.
-        if (lobby.isChoosingDeck(player)) return ServerMessage.game("NO_GAME", command.commandId(), null, null, null);
+        // The game that has been agreed matters more than the last one, and so does a draft.
+        if (lobby.isChoosingDeck(player) || lobby.isAtDraft(player)) return ServerMessage.game("NO_GAME", command.commandId(), null, null, null);
         Optional<UUID> invitation = lobby.invitationOf(player);
         if (invitation.isPresent()) return ServerMessage.game("GAME_CREATED", command.commandId(), invitation.get(), null, null);
         return lobby.roomOf(player).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));

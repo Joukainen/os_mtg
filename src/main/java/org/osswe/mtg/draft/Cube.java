@@ -15,6 +15,9 @@ public record Cube(List<CardDefinition> cards) {
     public static final Set<String> POWER = Set.of("Black Lotus", "Mox Pearl", "Mox Sapphire", "Mox Jet", "Mox Ruby", "Mox Emerald",
             "Ancestral Recall", "Time Walk", "Timetwister");
 
+    /** In the order of the colors: white, blue, black, red and green. */
+    public static final List<String> BASIC_LANDS = List.of("Plains", "Island", "Swamp", "Mountain", "Forest");
+
     public Cube {
         cards = List.copyOf(cards);
         Set<String> names = new HashSet<>();
@@ -36,5 +39,5 @@ public record Cube(List<CardDefinition> cards) {
                 .filter(card -> withPower || !POWER.contains(card.name())).toList());
     }
 
-    private static boolean isBasicLand(CardDefinition card) { return card.typeLine().startsWith("Basic Land"); }
+    static boolean isBasicLand(CardDefinition card) { return card.typeLine().startsWith("Basic Land"); }
 }
