@@ -449,15 +449,15 @@ function renderCards(root, cards, zone, previousElements) {
 
 function renderBattlefieldCards(root, cards, side) {
   const groups = [
-    { key: "creatures", label: "Creatures", match: card => /\bCreature\b/i.test(card.typeLine || "") },
-    { key: "noncreatures", label: "Artifacts & enchantments", match: card => /\bArtifact\b|\bEnchantment\b/i.test(card.typeLine || "") },
-    { key: "lands", label: "Lands", match: card => /\bLand\b/i.test(card.typeLine || "") },
-    { key: "other", label: "Other permanents", match: () => true }
+    { key: "creatures", label: "Creatures", accepts: card => /\bCreature\b/i.test(card.typeLine || "") },
+    { key: "noncreatures", label: "Artifacts & enchantments", accepts: card => /\bArtifact\b|\bEnchantment\b/i.test(card.typeLine || "") },
+    { key: "lands", label: "Lands", accepts: card => /\bLand\b/i.test(card.typeLine || "") },
+    { key: "other", label: "Other permanents", accepts: () => true }
   ];
   const assigned = new Set();
   const lanes = groups.map(group => {
     const laneCards = cards.filter(card => {
-      if (assigned.has(card.id) || !group.match(card)) return false;
+      if (assigned.has(card.id) || !group.accepts(card)) return false;
       assigned.add(card.id);
       return true;
     });
