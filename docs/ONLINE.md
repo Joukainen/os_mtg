@@ -17,7 +17,34 @@ browser  --- HTTPS and WSS (TLS) --->  proxy  --- 127.0.0.1:8080 --->  game serv
 
 Whoever controls the server can see everything, since the server must be able to deal the cards.
 
-## Setting it up
+## Setting up a new server with Ubuntu 24.04 or 26.04
+
+1. Create A records for the domain and for `www` that point to the IP address of the server.
+2. Build the jar with `mvn package`. Copy it and the folder `deploy` to the server.
+3. Run this on the server as root:
+
+   ```
+   bash deploy/install.sh arena.example.org server.jar
+   ```
+
+`install.sh` installs Java 21 and Caddy, opens only the ports for SSH, HTTP and HTTPS, turns on automatic security updates, and starts the
+game server as the user `osswe`, which can only write to its own data folder. Caddy gets the certificate when the domain points to the server.
+
+Run the same command with a new jar to update. It first copies the accounts, and keeps the old version as `/opt/osswe/osswe.jar.previous`.
+
+| What | Where |
+|---|---|
+| Accounts, decks, games and the key | `/var/lib/osswe` |
+| Copies from every night, kept for 14 days | `/var/backups/osswe` |
+| Log | `journalctl -u osswe` and `journalctl -u caddy` |
+
+The copies are on the same disk as the original, so also fetch them to another computer now and then. They do not contain `games.key`.
+
+The script does not change how you log in to the server with SSH. Use a key, and turn off login with a password when the key works.
+
+`.github/workflows/server-setup.yml` runs the script on a clean Ubuntu 24.04 and 26.04 when something in `deploy` is changed.
+
+## Setting it up by hand
 
 1. Point a domain name to the server, and open ports 80 and 443 only.
 2. Start the game server with the profile `online`:
@@ -54,4 +81,4 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 - Anyone who can reach the server can create an account, and a lost password cannot be recovered.
 - There is no limit on how many messages a logged-in player may send.
-- `deploy/Caddyfile` has not been tried on a real server with a real certificate.
+- Putting back a copy of the accounts has not been tried.

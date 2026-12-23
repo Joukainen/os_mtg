@@ -1,0 +1,35 @@
+[Unit]
+Description=OS SWE MTG game server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=osswe
+Group=osswe
+WorkingDirectory=/var/lib/osswe
+Environment=OS_SWE_DATA_DIR=/var/lib/osswe
+EnvironmentFile=/etc/osswe.env
+ExecStart=/opt/osswe/java/bin/java -XX:MaxRAMPercentage=50 -jar /opt/osswe/osswe.jar --spring.profiles.active=online
+# Java answers 143 when it is told to stop.
+SuccessExitStatus=143
+Restart=always
+RestartSec=5
+TimeoutStopSec=60
+
+# The server may only write to its own data folder.
+StateDirectory=osswe
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

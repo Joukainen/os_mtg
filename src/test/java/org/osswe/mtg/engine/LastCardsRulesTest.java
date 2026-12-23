@@ -457,6 +457,31 @@ class LastCardsRulesTest extends CardRulesTest {
         assertEquals(Zone.HAND, zone(state, mutation));
     }
 
+    /** Scryfall ruling 2007-09-16: a Coffin that leaves before its ability resolves exiles the creature forever. */
+    @Test
+    void tawnossCoffinDestroyedInResponseExilesForever() {
+        UUID triskelion = theirs("Triskelion"), coffin = mine("Tawnos's Coffin"), disenchant = hand(t.one, "Disenchant");
+        GameState state = Zones.withCard(main(), main().cardInstances().get(triskelion).withCounters("+1/+1", 3));
+        state = resolve(cast(use(state, t.one, coffin, triskelion), t.one, disenchant, coffin));
+        assertEquals(Zone.GRAVEYARD, zone(state, coffin));
+        assertEquals(Zone.EXILE, zone(state, triskelion));
+        state = nextTurn(nextTurn(nextTurn(state)));
+        assertEquals(Zone.EXILE, zone(state, triskelion));
+    }
+
+    /** The noted counters come in addition to the three that Triskelion always enters with. */
+    @Test
+    void tawnossCoffinDestroyedLaterGivesTheCreatureBack() {
+        UUID triskelion = theirs("Triskelion"), coffin = mine("Tawnos's Coffin"), disenchant = hand(t.one, "Disenchant");
+        GameState state = Zones.withCard(main(), main().cardInstances().get(triskelion).withCounters("+1/+1", 2));
+        state = resolve(use(state, t.one, coffin, triskelion));
+        assertEquals(Zone.EXILE, zone(state, triskelion));
+        state = resolve(cast(state, t.one, disenchant, coffin));
+        assertTrue(state.players().get(t.two).battlefield().contains(triskelion));
+        assertTrue(state.cardInstances().get(triskelion).tapped());
+        assertEquals(5, state.cardInstances().get(triskelion).counters("+1/+1"));
+    }
+
     @Test
     void oublietteLetsTheCreatureBackTapped() {
         UUID giant = theirs("Hill Giant"), strength = hand(t.one, "Holy Strength"), oubliette = hand(t.one, "Oubliette"), disenchant = hand(t.one, "Disenchant");
