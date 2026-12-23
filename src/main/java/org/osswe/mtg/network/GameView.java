@@ -29,11 +29,33 @@ import java.util.UUID;
  * @param automation your own settings for automatic passing
  * @param subgame    how many games wait for this one because of Shahrazad; the table is another one whenever it changes
  * @param clock      how much time is left; null when the game is finished
+ * @param match      the match this game belongs to; null for a single game
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock) {
+                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, MatchView match) {
+
+    /**
+     * Also the payload of {@code MATCH}.
+     *
+     * @param bestOf       always 3
+     * @param game         the number of this game, from 1; a draw counts too
+     * @param winner       the name of the player who won the match; null until it is over
+     * @param sideboarding null while a game is played and when the match is over
+     */
+    public record MatchView(int bestOf, int game, int yourWins, int opponentsWins, String winner, SideboardingView sideboarding) {}
+
+    /**
+     * What you may change between two games. Your opponent's cards are never here.
+     *
+     * @param ready         whether you have sent {@code SIDEBOARD}
+     * @param youChoose     whether you choose who begins the next game, because you lost the last one
+     * @param youBegin      what you have chosen, or true if you have not; null if it is not your choice
+     * @param secondsLeft   how long until the game starts with the cards as they are, when the message was sent
+     */
+    public record SideboardingView(Map<String, Integer> main, Map<String, Integer> sideboard, boolean ready, boolean opponentReady,
+                                   boolean youChoose, Boolean youBegin, long secondsLeft) {}
 
     /**
      * Also the payload of {@code CLOCK}. All numbers are seconds when the message was sent.

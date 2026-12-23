@@ -30,7 +30,7 @@ The rules engine must remain independent of Spring, WebSocket, HTTP and persiste
 - `game`: aggregate state, players, card instances, zones, stack objects, priority and game steps.
 - `engine`: command validation and pure state transitions.
 - `rules`: turn-based actions, priority checkpoints, trigger collection/APNAP, stack resolution, SBAs, continuous effects and combat (to be added in separate modules).
-- `match`: best-of-three lifecycle, deck registration and sideboarding (future).
+- `network` also has the best-of-three lifecycle with deck registration and sideboarding (`BestOfThree`).
 - `network`: authenticated WebSocket transport and player-specific views.
 - `catalog`: local, version-pinned Alpha–The Dark catalogue and preload manifest (future).
 

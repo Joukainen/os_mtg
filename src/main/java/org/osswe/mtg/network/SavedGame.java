@@ -29,11 +29,13 @@ import java.util.function.Function;
  *
  * @param opening     null once both players have kept their hands
  * @param savedMillis the thinking time each player has saved; missing for one who has what everybody starts with
+ * @param match       null for a single game. Between two games, it is saved with the one that is finished
  */
 record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening, GameState state, Set<UUID> losers,
-                 Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis) {
+                 Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
+                 BestOfThree.Saved match) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 2;
+    static final int FORMAT = 3;
 
     record Seat(String name, PlayerId id) {}
 
@@ -63,6 +65,11 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
             // It had the time that was used instead. The players get the time everybody starts with.
             old.remove("usedMillis");
             old.putObject("savedMillis");
+            old.put("format", 2);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 2) {
+            // There were only single games.
+            old.putNull("match");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);
