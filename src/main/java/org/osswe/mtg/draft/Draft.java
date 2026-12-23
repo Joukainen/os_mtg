@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -91,14 +90,10 @@ public final class Draft {
     public Draft(List<Player> players, Cube cube, Settings settings, RandomGenerator random, InstantSource time) {
         if (players.size() < 2 || players.size() > MOST_SEATS) throw new IllegalArgumentException("A draft is for 2 to " + MOST_SEATS + " players");
         if (new HashSet<>(players.stream().map(Player::name).toList()).size() < players.size()) throw new IllegalArgumentException("A player can only have one seat");
-        int needed = players.size() * settings.packs() * settings.packSize();
-        if (cube.cards().size() < needed) throw new IllegalArgumentException("The cube has " + cube.cards().size() + " cards; this draft needs " + needed);
         this.settings = settings;
         this.time = time;
         seats = players.stream().map(Seat::new).toList();
-        List<CardDefinition> shuffled = new ArrayList<>(cube.cards());
-        Collections.shuffle(shuffled, java.util.Random.from(random));
-        for (int first = 0; first < needed; first += settings.packSize()) unopened.add(List.copyOf(shuffled.subList(first, first + settings.packSize())));
+        unopened.addAll(cube.packs(players.size() * settings.packs(), settings.packSize(), random));
         openPacks();
         goOn();
     }

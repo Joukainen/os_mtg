@@ -146,6 +146,9 @@ empty seats, but play no matches. A player sits at one table at a time.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
   "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}]}`. `two` is null for a
   player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
+- A pack of 15 has two rares first, then four uncommons, eight commons and a land that is not basic, all drawn at random from the cube,
+  where there is one of each card. The rarities are those of the first set of each card, see `cards/rarities.json`. The order stays the same
+  while the pack goes around.
 - When the time for a pick is up, the server picks. When the time for building is up, it completes the deck.
 - The draft goes on after a restart of the server. A result is shown for 30 minutes.
 - Choices for this server, which can be changed: 10 seconds and 3 more for each card in the pack, 10 minutes to build, 1 minute before a
