@@ -272,6 +272,31 @@ class DraftLobbyTest {
     }
 
     @Test
+    void theOthersDoNotWaitForTheDeckOfSomebodyWhoIsGone() {
+        open(2, 1, "anna", "Bo");
+        accepted("anna", "START_DRAFT", null);
+        draftAll("anna", "Bo");
+        accepted("Bo", "BUILD_DECK", Map.of("deck", Map.of("Island", 3), "ready", false));
+        connect("Bo", false);
+        waitFor(Drafts.ABSENT.plusSeconds(1));
+        assertEquals("BUILDING", phase("anna"), "Nobody waits yet");
+        connect("Bo", true);
+        accepted("anna", "BUILD_DECK", deck("anna", "Plains"));
+        waitFor(Duration.ofSeconds(5));
+        assertEquals("BUILDING", phase("anna"), "Bo is back");
+        connect("Bo", false);
+        waitFor(Drafts.ABSENT.minusSeconds(1));
+        assertEquals("BUILDING", phase("anna"));
+        waitFor(Duration.ofSeconds(1));
+        assertEquals("PLAYING", phase("anna"));
+        connect("Bo", true);
+        send("Bo", "SYNC", null);
+        assertEquals(40, StreamSupport.stream(playing("Bo").get("deck").spliterator(), false).mapToInt(JsonNode::asInt).sum());
+        readyAll("anna", "Bo");
+        assertTrue(isInGame("anna") && isInGame("Bo"));
+    }
+
+    @Test
     void theDraftGoesOnAfterARestart() {
         open(3, 1, "anna", "Bo", "cilla");
         accepted("anna", "START_DRAFT", null);

@@ -154,6 +154,7 @@ empty seats, but play no matches. A player sits at one table at a time.
   while the pack goes around.
 - When the time for a pick is up, the server picks. After two such picks in a row, `hurried` is true and the player has only 5 seconds for each
   pick, so that the others do not wait for somebody who is away. All of the time comes back when the player takes a card. When the time for building is up, it completes the deck.
+  It does so earlier for a player who has had no connection for 2 minutes, if everybody else is ready.
 - The draft goes on after a restart of the server. A result is shown for 30 minutes.
 - Choices for this server, which can be changed: 10 seconds and 3 more for each card in the pack, 10 minutes to build, 1 minute before a
   round, three rounds (one for two players), and 3 points for a win and 1 for a draw.
