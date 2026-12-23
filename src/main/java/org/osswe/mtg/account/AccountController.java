@@ -24,6 +24,10 @@ public class AccountController {
     @GetMapping("/login")
     String loginPage() { return "forward:/login.html"; }
 
+    /** What the server keeps, and how to report a security hole. */
+    @GetMapping("/security")
+    String securityPage() { return "forward:/security.html"; }
+
     /** The logged-in player; the name is null for a visitor. */
     @GetMapping("/api/account")
     @ResponseBody
