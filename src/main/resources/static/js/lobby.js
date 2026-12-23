@@ -49,7 +49,8 @@ function renderChallenges({ incoming }) {
       lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true));
     return row;
   }));
-  document.title = incoming.length ? `${shownName(incoming[0])} challenges you` : "OS SWE Arena";
+  state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : "";
+  window.draft.showTitle();
 }
 
 function renderPlayers({ players, outgoing }) {

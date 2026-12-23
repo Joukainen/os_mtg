@@ -151,5 +151,8 @@ window.sounds = (() => {
   const cardOnStack = (id, view) => (view.stack || []).find(item => item.card?.id === id)?.card;
   const isLegendary = card => /\bLegendary\b/.test(card?.typeLine || "");
 
-  return { hear, make, isLegendary, cardOnStack };
+  /** Something else than a game needs the player. */
+  const call = () => play("yourTurn");
+
+  return { hear, call, make, isLegendary, cardOnStack };
 })();

@@ -31,11 +31,35 @@ window.draft = (() => {
 
   function received(message) {
     if (message.revision < number) return;
+    const before = view;
     number = message.revision;
     view = message.payload;
     at = performance.now();
     sent = null;
     refresh();
+    if (before?.id === view.id && isCalled(before)) window.sounds?.call();
+    showTitle();
+  }
+
+  const waitsForMatch = () => Boolean(view.playing?.matches.some(match => !match.started && !match.over && [match.one, match.two].includes(you().name)));
+
+  /** Whether something new needs the player. A new pack is only heard by those who look at another page. */
+  function isCalled(before) {
+    if (before.phase !== view.phase && ["DRAFTING", "BUILDING"].includes(view.phase)) return true;
+    if (view.phase === "PLAYING" && waitsForMatch() && before.playing?.round !== view.playing.round) return true;
+    return document.hidden && Boolean(view.picking?.cards.length) && before.picking?.cards.join() !== view.picking.cards.join();
+  }
+
+  /** The name of the tab tells players who look at another page what the draft waits for. */
+  function showTitle() {
+    let title = state.lobbyTitle || "OS SWE Arena";
+    const passed = performance.now() - at, seconds = left => Math.max(0, Math.ceil((left - passed) / 1000));
+    if (view && !inGame()) {
+      if (view.picking?.millisLeft != null) title = `${seconds(view.picking.millisLeft)} s to pick a card`;
+      else if (view.building && !view.building.ready) title = "Build your deck";
+      else if (view.phase === "PLAYING" && waitsForMatch()) title = `Match in ${seconds(view.playing.secondsLeft * 1000)} s`;
+    }
+    if (document.title !== title) document.title = title;
   }
 
   /** Shows what the draft needs now. A game that is on the table comes first. */
@@ -70,12 +94,13 @@ window.draft = (() => {
       const waits = !picking.cards.length, from = picking.toRight ? view.players[1] : view.players.at(-1);
       title = waits ? "Waiting for a pack" : `Pack ${picking.pack}, card ${picking.packSize - picking.cards.length + 1} of ${picking.packSize}`;
       text = waits ? `${nameOf(from)} has it.` : `Then it goes to ${nameOf(picking.toRight ? view.players.at(-1) : view.players[1])}.`;
+      if (picking.hurried && !waits) note = "Your time ran out several times, so you have 5 seconds for each card. Take one to get all of your time back.";
       main = chosen ? `Take ${chosen}` : "Choose a card";
       ready = Boolean(chosen) && !sent;
     } else {
       const own = playing.matches.find(match => [match.one, match.two].includes(you().name)), other = own && (own.one === you().name ? own.two : own.one);
       title = phase === "OVER" ? "The draft is over" : `Round ${playing.round} of ${playing.rounds}`;
-      if (phase === "OVER") text = playing.round ? "" : "There was nobody to play against.";
+      if (phase === "OVER") text = playing.round ? winners(playing.standings) : "There was nobody to play against.";
       else if (!other) text = "You have no opponent in this round, which counts as a win.";
       else if (own.over) text = "Your match is over. The next round starts when the others are done.";
       else {
@@ -95,6 +120,12 @@ window.draft = (() => {
     $("draft-main").disabled = !ready;
     $("draft-leave").textContent = phase === "OVER" ? "Back to start" : phase === "OPEN" ? "Leave the table" : "Leave the draft";
     $("draft-leave").classList.toggle("alone", phase === "OVER");
+  }
+
+  function winners(standings) {
+    const best = standings.filter(standing => standing.place === 1).map(standing => standing.player);
+    if (best.length === 1) return best[0] === you().name ? "You won it. Well played!" : `${best[0]} won it.`;
+    return `${best.slice(0, -1).join(", ")} and ${best.at(-1)} share the first place.`;
   }
 
   /** You sit in the middle, with your left neighbour to the left, like at a real table. */
@@ -124,7 +155,10 @@ window.draft = (() => {
 
   function drawPicking() {
     const { picking } = view, pack = $("draft-pack");
-    $("draft-pack").hidden = $("draft-picks").hidden = !picking;
+    $("draft-pack").hidden = !picking;
+    $("draft-picks").hidden = !picking && !view.playing;
+    // Between the matches there is time to look at the deck.
+    if (view.playing) window.match.layCurve($("draft-picks"), view.playing.deck, "picks");
     if (!picking) { chosen = null; drawnPack = ""; return; }
     drawPicks(picking.picks);
     if (packName() === drawnPack) return;
@@ -258,7 +292,7 @@ window.draft = (() => {
   function drawTime() {
     if (!view || $("draft").hidden) return;
     const passed = performance.now() - at, { picking, playing, phase } = view, time = $("draft-time");
-    const waits = playing?.matches.some(match => !match.started && !match.over && [match.one, match.two].includes(you().name));
+    const waits = waitsForMatch();
     const left = picking?.millisLeft != null ? picking.millisLeft - passed : phase === "PLAYING" && waits ? playing.secondsLeft * 1000 - passed : null;
     time.hidden = left === null || Boolean(sent);
     if (left === null) return;
@@ -267,7 +301,8 @@ window.draft = (() => {
     time.style.setProperty("--left", picking ? Math.max(0, left / picking.millisFull) : 0);
     time.classList.toggle("soon", picking ? seconds <= 8 : false);
     // The chosen card is better than what a robot would have taken.
-    if (picking && left <= 350 && chosen && !sent) take(chosen);
+    // A page that nobody looks at is only woken once a second.
+    if (picking && left <= (document.hidden ? 1500 : 350) && chosen && !sent) take(chosen);
   }
 
   /* ---- The pointer and the keyboard ---- */
@@ -357,8 +392,8 @@ window.draft = (() => {
     });
     addEventListener("keyup", event => { if (event.key === " " && !panel.hidden && document.activeElement?.closest("#draft")) event.preventDefault(); });
     new ResizeObserver(() => { if (view?.picking) fit(); }).observe(pack);
-    setInterval(drawTime, 100);
+    setInterval(() => { drawTime(); showTitle(); }, 100);
   }
 
-  return { lobby, received, refresh, refused, initialize, connected: () => { number = -1; }, isActive: () => Boolean(view) };
+  return { lobby, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view) };
 })();
