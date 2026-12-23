@@ -237,7 +237,7 @@ The server passes for you when you have nothing to do:
   `ARENA_STYLE` also asks you in the step before a draw step or an end step in which one of the opponent's cards will trigger, such as Howling Mine.
 
 - Only making mana does not count as playing something. Making Mishra's Factory a creature counts only when it could attack or block and something else can pay for it.
-- With `EVERY_PHASE` you are always asked in your own second main phase, also when you have nothing to play, unless you have passed the turn.
+- You are always asked in your own first main phase, also when you have nothing to play, unless you have passed the turn. With `EVERY_PHASE` the same goes for your second main phase.
 - You are asked when the opponent's spell or ability is on the stack and you could respond. Your own spells resolve without asking you.
 - You are always asked while you have unspent mana and the stack is empty.
 - Attackers, blockers, discards and other choices are never made for you, unless there is only one possible answer.

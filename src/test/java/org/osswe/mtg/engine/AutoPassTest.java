@@ -121,6 +121,15 @@ class AutoPassTest extends CardRulesTest {
     }
 
     @Test
+    void yourOwnFirstMainPhaseIsAFixedStopAlsoWithNothingToPlay() {
+        GameState state = nothingToPlay(GameStep.PRECOMBAT_MAIN);
+        for (StopMode mode : StopMode.values()) {
+            assertTrue(isAsked(state, t.one, mode));
+            assertFalse(isAsked(state, t.two, mode));
+        }
+    }
+
+    @Test
     void theSecondMainPhaseIsAFixedStopAlsoWithNothingToPlay() {
         GameState state = nothingToPlay(GameStep.POSTCOMBAT_MAIN);
         assertEquals(t.one, state.activePlayerId());
@@ -138,7 +147,6 @@ class AutoPassTest extends CardRulesTest {
 
     @Test
     void otherStepsAreStillPassedWithNothingToPlay() {
-        assertFalse(isAsked(pools(main(), ManaPool.empty(), null), t.one));
         assertFalse(isAsked(nothingToPlay(GameStep.END_STEP), t.one));
     }
 }

@@ -107,7 +107,7 @@ class MishrasFactoryTest extends CardRulesTest {
         UUID forest = mine("Forest"), factory = hand(t.one, "Mishra's Factory");
         GameState state = dry(sequencer.playLand(main(), t.one, factory).state());
         assertFalse(new AutoTap(new SpellEngine(), sequencer::project, state, sequencer.project(state), t.one).taps(List.of(org.osswe.mtg.card.ManaCost.parse("{2}")), null, null, List.of()).isEmpty());
-        assertFalse(isAsked(state, t.one), "It could not attack");
+        assertFalse(new LegalChoices(sequencer).canActUsefully(state, t.one), "It could not attack");
         GameState animated = animate(state, t.one, factory);
         assertTrue(isCreature(animated, factory));
         assertTrue(animated.cardInstances().get(forest).tapped());

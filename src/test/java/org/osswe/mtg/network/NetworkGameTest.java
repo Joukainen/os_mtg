@@ -343,9 +343,9 @@ class NetworkGameTest {
     }
 
     @Test
-    void withoutAnythingElseToPlayYouAreOnlyAskedAboutLandsAndInYourSecondMainPhase() {
+    void withoutAnythingElseToPlayYouAreOnlyAskedInYourOwnMainPhases() {
         startAutomatic(Map.of("Mountain", 60), Map.of("Mountain", 60));
-        int questions = 0, secondMainPhases = 0;
+        int lands = 0, firstMainPhases = 0, secondMainPhases = 0;
         while (view("anna").get("turn").asInt() < 20) {
             String player = decider();
             JsonNode decision = view(player).get("decision");
@@ -353,15 +353,17 @@ class NetworkGameTest {
                 secondMainPhases++;
                 accept(player, Map.of("action", "PASS"));
             } else if (decision.get("kind").asString().equals("PRIORITY")) {
-                questions++;
                 assertTrue(asked(player, "PRECOMBAT_MAIN", true));
-                accept(player, Map.of("action", "PLAY_LAND", "cardId", action(decision, "PLAY_LAND").orElseThrow().get("cardId").asString()));
+                Optional<JsonNode> land = action(decision, "PLAY_LAND");
+                if (land.isPresent()) lands++; else firstMainPhases++;
+                accept(player, land.isPresent() ? Map.of("action", "PLAY_LAND", "cardId", land.get().get("cardId").asString()) : Map.of("action", "PASS"));
             } else {
                 accept(player, decision.get("kind").asString().equals("KEEP_OR_MULLIGAN") ? Map.of("action", "KEEP")
                         : simpleAnswer(decision, new Random(1)));
             }
         }
-        assertEquals(19, questions);
+        assertEquals(19, lands);
+        assertEquals(19, firstMainPhases);
         assertEquals(19, secondMainPhases);
     }
 
