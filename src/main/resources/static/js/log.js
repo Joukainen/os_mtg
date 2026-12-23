@@ -39,7 +39,7 @@ window.gameLog = (() => {
     for (const event of events) {
       const { type, playerId, cardId } = event;
       if (type === "LAND_PLAYED") add(`${who(playerId)} played ${nameOf(cardId)}`, playerId);
-      else if (type === "SPELL_CAST") add(`${who(playerId)} cast ${nameOf(cardId)}${aimedAt(event)}`, playerId);
+      else if (type === "SPELL_CAST") add(`${who(playerId)} cast ${copiedBy(cards.get(cardId) || {}) || nameOf(cardId)}${aimedAt(event)}`, playerId);
       else if (type === "SPELL_COUNTERED") add(`${nameAtStart(cardId)} was countered`, playerId);
       else if (type === "SPELL_DID_NOT_RESOLVE") add(`${nameAtStart(cardId)} did not resolve`, playerId);
       else if (type === "ABILITY_ACTIVATED") add(`${who(playerId)} used ${nameOf(cardId)}${aimedAt(event)}`, playerId);
@@ -86,6 +86,13 @@ window.gameLog = (() => {
         say(from("GRAVEYARD", "HAND"), names => `${listOf(names)} went from the graveyard to the hand`);
       }
       done.add(type);
+    }
+    // A permanent that has become a copy has a new name, and nothing else tells where it came from.
+    const inPlay = table => (table?.players || []).flatMap(player => player.battlefield || []), before = new Map(inPlay(previous).map(card => [card.id, card]));
+    if (previous) for (const card of inPlay(view)) {
+      const old = before.get(card.id);
+      if (copiedBy(card) && old?.name !== card.name) add(`${copiedBy(card)} became a copy of ${card.name}`, card.controllerId);
+      else if (!old && copiesNothing(card)) add(`${card.name} did not copy anything`, card.controllerId);
     }
     return told;
   }

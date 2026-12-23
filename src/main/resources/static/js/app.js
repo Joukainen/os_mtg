@@ -265,9 +265,21 @@ function makeCard(card, zone) {
   return button;
 }
 
+/** The name of the card itself while it is a copy of another one, such as Copy Artifact; otherwise undefined. The server says it last in the rules text. */
+function copiedBy(card) {
+  return card.rulesText?.match(/\n\(This card is (.+), a copy of .+\.\)$/)?.[1];
+}
+
+/** Whether this permanent could have become a copy, but did not. */
+function copiesNothing(card) {
+  return !copiedBy(card) && (card.abilities || []).some(key => key.startsWith("enters_as_copy_of_"));
+}
+
 /** What has happened to a permanent and is not printed on it. */
 function cardNotes(card) {
-  const notes = Object.entries(card.counters || {}).map(([kind, count]) => `${count} × ${kind.replaceAll("_", " ")}`);
+  const notes = copiedBy(card) ? [`${copiedBy(card)} as a copy`] : [];
+  if (copiesNothing(card) && state.view?.players.some(player => player.battlefield.some(other => other.id === card.id))) notes.push("copies nothing");
+  notes.push(...Object.entries(card.counters || {}).map(([kind, count]) => `${count} × ${kind.replaceAll("_", " ")}`));
   if (card.damage) notes.push(`${card.damage} damage`);
   const host = card.attachedTo && findVisibleCard(card.attachedTo);
   if (host) notes.push(`on ${host.name}`);
@@ -346,7 +358,7 @@ function renderCards(root, cards, zone, previousElements) {
     element.classList.toggle("tapped", Boolean(card.tapped));
     element.classList.toggle("half-turn", isManaSource(card));
     element.classList.toggle("raised", isAnimatedLand(card));
-    element.setAttribute("aria-label", card.name + (card.tapped ? ", tapped" : ""));
+    element.setAttribute("aria-label", card.name + (copiedBy(card) ? ", a copy" : "") + (card.tapped ? ", tapped" : ""));
     element.onclick = event => {
       if (state.pendingAction) { state.choseCardAt = event.timeStamp; chooseCardForAction(card.id); return; }
       state.pile = null;
@@ -367,6 +379,7 @@ function renderCards(root, cards, zone, previousElements) {
         element.append(badge);
       }
     } else if (stats) stats.remove();
+    element.classList.toggle("a-copy", Boolean(copiedBy(card)));
     window.painted?.card(element, card);
     return element;
   });
@@ -569,7 +582,7 @@ const choiceTitles = {
   DECLARE_ATTACKERS: "Choose attackers", DECLARE_BLOCKERS: "Choose blockers", ASSIGN_COMBAT_DAMAGE: "Divide the damage",
   DISCARD_TO_HAND_SIZE: "Discard down to your hand size", LEGEND_RULE: "Legend rule", UNTAP_ONE_LAND: "Choose the land to untap",
   PUT_ON_BOTTOM: "Choose cards to put on the bottom", SEARCH_LIBRARY: "Search the library",
-  PAY_COST: "Pay?", COPY_ARTIFACT: "Copy a permanent?", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
+  PAY_COST: "Pay?", COPY_ARTIFACT: "Choose what to copy", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
   SACRIFICE_LANDS: "Balance: choose lands to sacrifice", SACRIFICE_CREATURES: "Balance: choose creatures to sacrifice",
   DISCARD_CARDS: "Choose cards to discard", RETURN_TO_HAND: "Choose cards to return to your hand",
   ORB_AIM: "Choose what to hit",
@@ -800,7 +813,7 @@ function renderChoice(root, decision, view) {
   } else {
     for (const ids of byName) addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
   }
-  if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => choose([]));
+  if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => choose([]), decision.kind === "COPY_ARTIFACT" ? "secondary refuse" : "");
 }
 
 function renderBlackjackChoice(root, decision, view) {

@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 r",
+  version: "2026-12-23 s",
   items: [
+    "A permanent that is a copy, such as Copy Artifact or Clone, is marked \"copy\" on the table. The list of what has happened tells what it copied, or that it did not copy anything.",
     "Choose your fighter: eight avatars, on the start page or when you create an account. Your opponent sees the one you choose.",
     "Chaos Orb and Falling Star: you choose what to hit before the blackjack, by clicking it on the table. The blackjack is played in the middle of the screen, where both of you can follow it.",
     "When a spell can aim at a player, the names are shown in the middle of the table. Click one, or drop the spell on it.",
