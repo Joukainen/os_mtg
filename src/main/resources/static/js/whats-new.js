@@ -3,6 +3,7 @@
 const whatsNew = {
   version: "2026-12-23 z",
   items: [
+    "A game no longer stops when a token, such as a Wasp from The Hive, dies in combat.",
     "At a draft table you can let the robots learn from your draft. It is off until you choose it, and keeps your picks, your deck and your result without your name.",
     "Nobody to play against? Challenge a robot in the list of players. It accepts at once, plays one of the decks for everyone, and follows the rules you choose, also in a best of three. It sees only what a player in its seat would see.",
     "When several of your own abilities happen at the same time, you choose which happens first. \"Always in this order\" stops the question for the rest of the game.",
