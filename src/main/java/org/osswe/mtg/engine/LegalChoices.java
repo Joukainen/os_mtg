@@ -28,13 +28,14 @@ public final class LegalChoices {
      *                 effects of a "choose one" spell
      * @param text     the rules text of that ability or effect
      * @param minimumTargets how many targets must be chosen at least
+     * @param divided        damage that the player divides as they choose among the targets, by naming a target once for each; 0 for anything else
      * @param taps     what would be tapped automatically for the lowest cost; empty if the mana pool is enough
      */
     public record LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
-                              int maximumTargets, String ability, String text, int minimumTargets, List<UUID> taps) {
+                              int maximumTargets, String ability, String text, int minimumTargets, List<UUID> taps, int divided) {
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice,
                     int maximumTargets, String ability, String text) {
-            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets), List.of());
+            this(kind, cardId, targets, maximumX, mana, sacrifice, maximumTargets, ability, text, Math.min(1, maximumTargets), List.of(), 0);
         }
 
         LegalAction(ActionKind kind, UUID cardId, List<UUID> targets, Integer maximumX, String mana, boolean sacrifice) {
@@ -255,7 +256,8 @@ public final class LegalChoices {
                 }, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
                 .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
-                                x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null)));
+                                x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null),
+                        step != null && step.amount().equals("divide_four") ? found.maximum() : 0));
     }
 
     private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability, AutoTap given) {
@@ -274,7 +276,7 @@ public final class LegalChoices {
                 .map(found -> new LegalAction(ActionKind.USE_ABILITY, permanent, found.targets(), found.maximumX(), null, ability.sacrifice(),
                         found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText(), derived.characteristics(permanent).abilities()), found.minimum(),
                         taps(tapper, found, ability.fixedX() ? Integer.valueOf(card.counters("pin")) : SpellEngine.impliedX(state, derived, ability.effect(), first(found)),
-                                x -> SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, x), null, never)));
+                                x -> SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, x), null, never), 0));
     }
 
     /** The game after enough has been tapped for the cost; the same game if only the mana pool counts. */

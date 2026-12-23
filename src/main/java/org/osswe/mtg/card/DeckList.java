@@ -63,6 +63,13 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
 
     public Deck deck(CardCatalog catalog) { return Deck.of(catalog, ruleset, main, kind); }
 
+    /** Every card of the sideboard, one for each copy. */
+    public List<CardDefinition> sideboardCards(CardCatalog catalog) {
+        List<CardDefinition> cards = new ArrayList<>();
+        sideboard.forEach((name, count) -> cards.addAll(java.util.Collections.nCopies(count, catalog.find(name).orElseThrow())));
+        return cards;
+    }
+
     /** Whether the other list is made of the same cards, divided in any way between the deck and the sideboard. {@link #changed} has checked drafted cards. */
     public boolean hasSameCardsAs(DeckList other) { return kind == other.kind && (kind == Deck.Kind.LIMITED || all().equals(other.all())); }
 

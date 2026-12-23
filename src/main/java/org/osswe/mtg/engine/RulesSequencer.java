@@ -45,6 +45,11 @@ public final class RulesSequencer {
         MAY,
         /** The target of a triggered ability of yours. */
         CHOOSE_TARGET,
+        /**
+         * Your triggered abilities that go on the stack at the same time, in the order they are to happen: the first one resolves first.
+         * An option is the ability and not its card. Only asked if they are different.
+         */
+        ORDER_TRIGGERS,
         /** What to sacrifice, discard or exile as a cost. */
         CHOOSE_COST,
         /** Permanents, or cards from the zone they are listed in, for the object on top of the stack. */
@@ -360,6 +365,7 @@ public final class RulesSequencer {
         if (state.scheduled().paused() != null) {
             return Optional.of(switch (state.scheduled().paused().reason()) {
                 case UNTAP -> untapChoice(state);
+                case ORDER_TRIGGERS -> triggerOrder(state);
                 case TRIGGER_TARGET, CHOOSE_UPKEEP_TARGET -> pausedEffects.pending(state);
                 default -> commanded(state, pausedEffects.pending(state));
             });
@@ -473,6 +479,10 @@ public final class RulesSequencer {
             case CHOOSE_TARGET -> {
                 PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
                 yield givePriority(aim(PausedEffects.resume(state), chosen.getFirst(), events), receiver, List.of(), events);
+            }
+            case ORDER_TRIGGERS -> {
+                PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
+                yield givePriority(ordered(PausedEffects.resume(state), chosen), receiver, List.of(), events);
             }
             case KEEP_OR_MULLIGAN, PUT_ON_BOTTOM -> {
                 GameState dealt = Subgame.answer(state, actor, choice.kind(), chosen, openings, events);
@@ -880,10 +890,9 @@ public final class RulesSequencer {
     }
 
     /**
-     * Puts waiting triggers on the stack. The active player's triggers go first (CR 603.3b). A player with several different
-     * triggers at once cannot choose their order yet; the order is always the same.
+     * Puts waiting triggers on the stack. The active player's triggers go first, and each player chooses the order of their own (CR 603.3b).
      *
-     * @return the same state if there is nothing to do; paused if a trigger needs a target to be chosen
+     * @return the same state if there is nothing to do; paused if a player must choose the order, or a target
      */
     private GameState placeTriggers(GameState state, List<EngineEvent> events) {
         if (state.scheduled().paused() != null) return state;
@@ -899,6 +908,7 @@ public final class RulesSequencer {
         }));
         while (!next.scheduled().waiting().isEmpty()) {
             StackObject trigger = next.scheduled().waiting().getFirst();
+            if (needsOrder(next, derived)) return next.withScheduled(next.scheduled().pause(Scheduled.PauseReason.ORDER_TRIGGERS, trigger.controllerId(), 0));
             List<SpellAbility> steps = Effects.steps(next, trigger);
             if (steps.isEmpty() || !trigger.targets().isEmpty() || !SpellAbility.target(steps).targeted()) {
                 next = place(next, trigger, events);
@@ -910,6 +920,52 @@ public final class RulesSequencer {
             next = targets.isEmpty() ? next.withScheduled(next.scheduled().with(edit -> edit.waiting.removeFirst())) : aim(next, targets.getFirst(), events);
         }
         return next;
+    }
+
+    /** On a trigger whose place among the others has been chosen. */
+    private static final String ORDERED = "ordered";
+
+    /** The waiting triggers of the player whose turn it is to put theirs on the stack, without those that have no legal target (CR 603.3d). */
+    private List<StackObject> together(GameState state, DerivedGameState derived) {
+        PlayerId player = state.scheduled().waiting().getFirst().controllerId();
+        return state.scheduled().waiting().stream().filter(trigger -> trigger.controllerId().equals(player)).filter(trigger -> {
+            List<SpellAbility> steps = Effects.steps(state, trigger);
+            return steps.isEmpty() || !trigger.targets().isEmpty() || !SpellAbility.target(steps).targeted() || !spells.triggerTargets(state, derived, trigger).isEmpty();
+        }).toList();
+    }
+
+    /** The same ability of two cards with the same name does the same in any order. */
+    private boolean needsOrder(GameState state, DerivedGameState derived) {
+        List<StackObject> triggers = together(state, derived);
+        return triggers.stream().anyMatch(trigger -> !trigger.memory().numbers().containsKey(ORDERED))
+                && triggers.stream().map(trigger -> List.of(sourceName(state, trigger), trigger.abilityKey())).distinct().count() > 1;
+    }
+
+    private static String sourceName(GameState state, StackObject trigger) {
+        UUID source = Amounts.source(trigger);
+        return source == null || !state.cardInstances().containsKey(source) ? "" : Effects.definition(state, source).name();
+    }
+
+    private PendingChoice triggerOrder(GameState state) {
+        // What is placed last resolves first.
+        List<StackObject> triggers = together(state, project(state)).reversed();
+        Map<UUID, String> labels = new HashMap<>();
+        for (StackObject trigger : triggers) labels.put(trigger.objectId(), TriggeredAbilities.text(state, trigger));
+        return new PendingChoice(ChoiceKind.ORDER_TRIGGERS, state.scheduled().paused().playerId(), triggers.stream().map(StackObject::objectId).toList(),
+                triggers.size(), triggers.size(), labels);
+    }
+
+    /** @param chosen the triggers in the order they are to resolve */
+    private static GameState ordered(GameState state, List<UUID> chosen) {
+        return state.withScheduled(state.scheduled().with(edit -> {
+            List<StackObject> placed = new ArrayList<>();
+            for (UUID id : chosen.reversed()) {
+                StackObject trigger = edit.waiting.stream().filter(one -> one.objectId().equals(id)).findFirst().orElseThrow();
+                edit.waiting.remove(trigger);
+                placed.add(trigger.withMemory(trigger.memory().with(ORDERED, 1)));
+            }
+            edit.waiting.addAll(0, placed);
+        }));
     }
 
     /** Gives the first waiting trigger its target. */

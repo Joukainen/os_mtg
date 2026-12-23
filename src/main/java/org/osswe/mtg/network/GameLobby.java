@@ -167,7 +167,7 @@ public class GameLobby {
         GameClock clock = new GameClock(limits, time);
         drafts.leaveOld(one);
         drafts.leaveOld(two);
-        GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne.deck(catalog), two, deckTwo.deck(catalog), random, clock, store)
+        GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, random, clock, store)
                 : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
         enter(room);
         return room;

@@ -331,6 +331,8 @@ class AllCardsRulesTest {
         theirs("Karma"); theirs("The Rack"); mine("Juzám Djinn"); mine("Copper Tablet"); mine("Swamp"); mine("Swamp"); theirs("Swamp");
         t.library(t.one, 5);
         GameState state = sequencer.start(t.state(3, GameStep.UNTAP)).state();
+        // Both players have two triggers to put in order, the active player first.
+        for (PlayerId player : List.of(t.one, t.two)) state = sequencer.choose(state, player, sequencer.pendingChoice(state).orElseThrow().options()).state();
         assertEquals(4, state.stack().size());
         while (!state.stack().isEmpty()) state = resolveTop(state);
         assertEquals(20 - 2 - 3 - 1 - 1, life(state, t.one));

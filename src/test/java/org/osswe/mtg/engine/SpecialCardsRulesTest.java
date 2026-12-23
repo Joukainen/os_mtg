@@ -272,6 +272,17 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertFalse(sequencer.pendingChoice(mask(main, mask, "UUUUUU")).orElseThrow().options().contains(bolt));
     }
 
+    /** With more mana in the pool than X, the mana that fits the hand is spent. */
+    @Test
+    void theMaskIsPaidWithTheManaThatFitsTheCreatures() {
+        UUID mask = mine("Illusionary Mask"), knight = hand(t.one, "White Knight");
+        GameState paid = pools(main(), ManaPool.of("WWGGGG"), t.one);
+        String key = sequencer.project(paid).characteristics(mask).abilities().iterator().next();
+        GameState used = sequencer.activateAbility(paid, t.one, mask, key, List.of(), 2).state();
+        assertEquals(ManaPool.of("GGGG"), used.players().get(t.one).manaPool());
+        assertEquals(List.of(knight), sequencer.pendingChoice(resolveTop(used)).orElseThrow().options());
+    }
+
     @Test
     void aMaskedCreatureIsAnOrdinaryTwoTwoThatCanBeAnswered() {
         UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), counterspell = hand(t.two, "Counterspell");
@@ -505,6 +516,37 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals(Zone.GRAVEYARD, zone(state, wordOfCommand));
         assertEquals(List.of(sacrifice), state.stack().stream().map(StackObject::cardInstanceId).toList());
         assertEquals(4, resolve(state).players().get(t.two).manaPool().black());
+    }
+
+    /** Which lands are tapped can matter more than the spell. */
+    @Test
+    void theCasterChoosesWhichLandsAreTapped() {
+        UUID bears = hand(t.two, "Grizzly Bears"), sea = theirs("Tropical Island"), island = theirs("Island");
+        GameState start = command(opponents(3, "Forest"));
+        GameState asked = choose(start);
+        PendingChoice lands = sequencer.pendingChoice(asked).orElseThrow();
+        assertEquals(t.one, lands.playerId());
+        assertEquals(5, lands.options().size());
+        assertEquals("Tap Tropical Island", lands.labels().get(sea));
+        GameState state = choose(asked, sea, island);
+        assertEquals(2, tapped(state));
+        assertTrue(state.cardInstances().get(sea).tapped() && state.cardInstances().get(island).tapped());
+        assertEquals(List.of(bears), state.stack().stream().map(StackObject::cardInstanceId).toList());
+        // One more than needed is left alone, and what is missing is found.
+        assertEquals(2, tapped(answerWith(asked, lands.options())));
+        assertTrue(choose(asked, island).cardInstances().get(island).tapped());
+        assertEquals(2, tapped(choose(asked, island)));
+        assertEquals(2, tapped(choose(asked)));
+    }
+
+    @Test
+    void theTargetsAreKeptWhileTheLandsAreChosen() {
+        UUID bolt = hand(t.two, "Lightning Bolt"), city = theirs("Volcanic Island");
+        GameState asked = choose(choose(command(opponents(2, "Mountain"))), t.two.value());
+        assertEquals(Zone.HAND, zone(asked, bolt));
+        GameState state = choose(asked, city);
+        assertTrue(state.cardInstances().get(city).tapped());
+        assertEquals(17, life(resolve(state), t.two));
     }
 
     @Test

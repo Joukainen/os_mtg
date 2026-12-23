@@ -220,6 +220,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `MAY` | "You may": the one option means yes, none means no | `{"action": "CHOOSE", "cards": [...]}` |
 | `CHOOSE_OPTION` | choose one of `options`; `labels` says what each means, such as a color, a number or a card name. There can be hundreds of card names | `{"action": "CHOOSE", "cards": [...]}` |
 | `ORDER_CARDS` | all of `options`, with the card that ends up on top first | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORDER_TRIGGERS` | your abilities that triggered at the same time: all of `options`, with the one that is to happen first in front. `labels` has the card and what the ability says. Only asked if they are different. With `"always": true` the server uses the same order without asking when the same abilities trigger together again in this game; it forgets that if it is restarted | `{"action": "CHOOSE", "cards": [...], "always": false}` |
 | `LOOK_AT_CARDS` | show `options`; there is nothing to choose | `{"action": "CHOOSE"}` |
 | `NEW_TARGETS` | new targets for a copy of a spell, in the order of the old ones, or none to keep them | `{"action": "CHOOSE", "cards": [...]}` |
 | `KEEP_TAPPED`, `UNTAP_ONLY_ONE` | in the untap step: what stays tapped, or the only one that untaps | `{"action": "CHOOSE", "cards": [...]}` |
@@ -258,6 +259,7 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 - For `CAST`, `mana`, for example `"RRC"`, says exactly what to spend from the pool. Nothing is then tapped automatically.
 - A permanent can have several abilities, one action for each. Send back `ability` as it is; `text` is the rules text to show.
 - Choose from `minimumTargets` to `maximumTargets` of the targets. Send the first as `targetId` and the others as `moreTargets`. For Fireball, each target after the first makes the highest `x` one lower.
+- When `divided` is not 0, the player divides that much damage as they choose (Pyrotechnics). Name a target once for each damage it gets, `divided` names in all. With fewer names, the server spreads the damage evenly.
 - `CAST` also has `ability` and `text` for a "choose one" spell, with one action for each choice.
 - In a division, `power` must be dealt in full. `attackerId` is the creature that deals the damage, which can also be a blocker. `lethal` is the damage each blocker needs before anything may be assigned to the player in `tramplesOver`. That field is null without trample.
 

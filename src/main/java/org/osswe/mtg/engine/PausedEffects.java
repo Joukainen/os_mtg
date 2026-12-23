@@ -216,7 +216,7 @@ final class PausedEffects {
                 List<UUID> targets = spells.triggerTargets(state, project.apply(state), state.scheduled().waiting().getFirst());
                 yield new PendingChoice(ChoiceKind.CHOOSE_TARGET, player, targets, 1, 1);
             }
-            case UNTAP, SUBGAME -> throw new IllegalStateException("Answered by RulesSequencer");
+            case UNTAP, SUBGAME, ORDER_TRIGGERS -> throw new IllegalStateException("Answered by RulesSequencer");
             case COPY_ARTIFACT -> new PendingChoice(ChoiceKind.COPY_ARTIFACT, player, copies(state, Effects.top(state).cardInstanceId()).orElse(List.of()), 0, 1);
             case CHOOSE_UPKEEP_TARGET -> new PendingChoice(ChoiceKind.CHOOSE_UPKEEP_TARGET, player,
                     TriggeredAbilities.upkeepTargets(state, project.apply(state)), 1, 1);
@@ -252,7 +252,7 @@ final class PausedEffects {
                 GameState entered = finishSpell(state, Zone.BATTLEFIELD, events);
                 yield asEnters(chosen.isEmpty() ? entered : copy(entered, top.cardInstanceId(), chosen.getFirst(), true), top, events);
             }
-            case COST, TRIGGER_TARGET, UNTAP, CHOOSE_UPKEEP_TARGET, SUBGAME -> throw new IllegalStateException("Nothing is resolving");
+            case COST, TRIGGER_TARGET, ORDER_TRIGGERS, UNTAP, CHOOSE_UPKEEP_TARGET, SUBGAME -> throw new IllegalStateException("Nothing is resolving");
             case BALANCE -> advance(pause(lose(state, player, paused.number(), chosen, events), PauseReason.BALANCE, player, paused.number() + 1), events);
             case ORB_AIM -> state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), player, chosen))
                     .pause(PauseReason.ORB_GENTLEMAN, player, 0));
@@ -326,7 +326,7 @@ final class PausedEffects {
                 yield done ? stand(next, events) : next;
             }
             case ORB_AIM -> canBeHit(state).isEmpty() ? finishFlip(state, events) : state;
-            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, COST, TRIGGER_TARGET, UNTAP, SUBGAME -> state;
+            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, COST, TRIGGER_TARGET, ORDER_TRIGGERS, UNTAP, SUBGAME -> state;
         };
     }
 

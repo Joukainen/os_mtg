@@ -795,6 +795,43 @@ class NetworkGameTest {
         assertTrue(shown >= 5 && searchedForAnother > 0, shown + " and " + searchedForAnother);
     }
 
+    /** A player who wants the same order every time is not asked again, and the server uses that order. */
+    @Test
+    void aChosenOrderOfTriggersCanBeKept() {
+        Map<String, Integer> deck = Map.of("Mountain", 52, "Copper Tablet", 4, "The Rack", 4);
+        List<String> wanted = List.of("Copper Tablet", "The Rack");
+        Set<Integer> turns = new HashSet<>();
+        for (int seed = 0; seed < 40 && turns.size() < 4; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            turns.clear();
+            start(deck, Map.of("Mountain", 60));
+            Set<Set<String>> known = new HashSet<>();
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && turns.size() < 4; commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode view = view(player), decision = view.get("decision");
+                if (decision.get("kind").asString().equals("ORDER_TRIGGERS")) {
+                    Map<String, String> labels = new HashMap<>();
+                    decision.get("labels").properties().forEach(entry -> labels.put(entry.getKey(), entry.getValue().asString()));
+                    assertTrue(known.add(Set.copyOf(labels.values())), "Asked again");
+                    List<String> order = texts(decision.get("options")).stream().sorted(Comparator.comparing(id -> wanted.indexOf(labels.get(id).split(":")[0]))).toList();
+                    accept(player, Map.of("action", "CHOOSE", "cards", order, "always", true));
+                    continue;
+                }
+                List<String> stack = new ArrayList<>();
+                for (JsonNode object : view.get("stack")) stack.addFirst(object.get("card").get("name").asString());
+                if (new HashSet<>(stack).equals(Set.copyOf(wanted)) && view.get("step").asString().equals("UPKEEP")) {
+                    assertEquals(stack.stream().sorted(Comparator.comparing(wanted::indexOf)).toList(), stack);
+                    turns.add(view.get("turn").asInt());
+                }
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+            }
+        }
+        assertTrue(turns.size() >= 4);
+    }
+
     /** Whole games with a game inside the game. Conceding the inner game does not end the outer one. */
     @Test
     void aSubgameCanBePlayedAndConcededOverTheNetwork() {

@@ -21,11 +21,12 @@ import java.util.UUID;
  * @param moreTargets the targets after the first
  * @param bands    for {@code CHOOSE} of attackers, groups of them that attack as bands
  * @param taps     for {@code CAST} and {@code USE_ABILITY}, what to tap for mana first; null to let the server find it
+ * @param always   for {@code CHOOSE} of the order of triggers: use this order without asking whenever the same abilities trigger together in this game
  * @param moreBlocks for {@code BLOCK}, all attackers by blocker for creatures that block several
  */
 public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
-                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps) {
+                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps, Boolean always) {
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,

@@ -23,8 +23,19 @@ import java.util.random.RandomGenerator;
 public final class GameSetup {
     public static final int STARTING_HAND_SIZE = 7;
 
-    /** One player with the deck for this game. */
-    public record Seat(PlayerId playerId, String displayName, Deck deck) {}
+    /**
+     * One player with the deck for this game.
+     *
+     * @param sideboard the cards the player owns outside the game
+     */
+    public record Seat(PlayerId playerId, String displayName, Deck deck, List<CardDefinition> sideboard) {
+        public Seat { sideboard = List.copyOf(sideboard); }
+
+        public Seat(PlayerId playerId, String displayName, Deck deck) { this(playerId, displayName, deck, List.of()); }
+    }
+
+    /** One card outside the game: its owner, and what it is as the target. It lasts for the whole game. */
+    static final String OUTSIDE = "kept:outside";
 
     private final RandomGenerator random;
 
@@ -43,8 +54,14 @@ public final class GameSetup {
         Map<PlayerId, PlayerState> players = new HashMap<>();
         Map<UUID, CardDefinition> definitions = new HashMap<>();
         Map<UUID, CardInstance> cards = new HashMap<>();
+        List<Scheduled.Fact> facts = new ArrayList<>();
+        if (manaBurn) facts.add(new Scheduled.Fact(ManaBurn.KEY, startingPlayer, null, null, 1));
         for (Seat seat : List.of(one, two)) {
             PlayerId id = seat.playerId();
+            for (CardDefinition definition : seat.sideboard()) {
+                definitions.put(definition.oracleId(), definition);
+                facts.add(new Scheduled.Fact(OUTSIDE, id, null, definition.oracleId(), 1));
+            }
             List<UUID> library = new ArrayList<>();
             for (CardDefinition definition : seat.deck().cards()) {
                 UUID card = UUID.randomUUID();
@@ -56,7 +73,7 @@ public final class GameSetup {
         }
         GameState table = new GameState(UUID.randomUUID(), 0, 1, startingPlayer, GameStep.UNTAP, GameStatus.ACTIVE,
                 players, definitions, cards, List.of(), PriorityState.closed());
-        return open(manaBurn ? table.withScheduled(table.scheduled().with(edit -> edit.facts.add(new Scheduled.Fact(ManaBurn.KEY, startingPlayer, null, null, 1)))) : table);
+        return open(facts.isEmpty() ? table : table.withScheduled(table.scheduled().with(edit -> edit.facts.addAll(facts))));
     }
 
     /** Shuffles the libraries of a table where nothing has happened yet, and deals the first hands. */
