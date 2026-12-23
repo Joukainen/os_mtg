@@ -37,7 +37,7 @@ public final class RulesSequencer {
         ORB_GENTLEMAN,
         /** Chaos Orb and Falling Star: choose the card itself to draw another card, or none to stand. */
         ORB_DRAW,
-        /** Before the blackjack: the permanent that Chaos Orb is to hit, or the creature that Falling Star is to hit. */
+        /** Before the blackjack: the permanent that Chaos Orb is to hit, or the creatures that Falling Star is to hit. */
         ORB_AIM,
         /** The creature that a triggered ability will destroy. */
         CHOOSE_UPKEEP_TARGET,

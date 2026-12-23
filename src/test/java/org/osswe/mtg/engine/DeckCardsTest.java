@@ -620,7 +620,7 @@ class DeckCardsTest {
             assertEquals(table.one, game.pendingChoice(state).orElseThrow().playerId());
             assertEquals(List.of(giant), game.pendingChoice(state).orElseThrow().options());
             state = game.choose(state, table.one, List.of(giant)).state();
-            assertEquals(giant, state.scheduled().blackjack().aim(), "Both players know what is at stake before they choose how to play");
+            assertEquals(List.of(giant), state.scheduled().blackjack().aims(), "Both players know what is at stake before they choose how to play");
             assertEquals(ChoiceKind.ORB_GENTLEMAN, game.pendingChoice(state).orElseThrow().kind());
             state = game.choose(state, table.one, asks ? List.of(orb) : List.of()).state();
             if (asks) state = game.choose(state, table.two, accepts ? List.of(orb) : List.of()).state();
@@ -672,9 +672,9 @@ class DeckCardsTest {
         PlayerId player = t.one;
         for (var hand : Map.of(List.of("A♠", "K♥"), 21, List.of("A♠", "A♥", "9♣"), 21, List.of("A♠", "K♥", "5♦"), 16,
                 List.of("10♠", "J♥", "2♦"), 22).entrySet()) {
-            assertEquals(hand.getValue(), new Blackjack("Chaos Orb", player, null, false, Map.of(player, hand.getKey()), Blackjack.Result.PLAYING).total(player));
+            assertEquals(hand.getValue(), new Blackjack("Chaos Orb", player, List.of(), false, Map.of(player, hand.getKey()), Blackjack.Result.PLAYING).total(player));
         }
-        Blackjack round = Blackjack.start("Chaos Orb", player, null).withGentleman(true);
+        Blackjack round = Blackjack.start("Chaos Orb", player, List.of()).withGentleman(true);
         for (int i = 0; i < 52; i++) round = round.draw(i % 2 == 0 ? player : t.two, new Random(i));
         Set<String> all = new HashSet<>(round.hands().get(player));
         all.addAll(round.hands().get(t.two));
@@ -685,7 +685,7 @@ class DeckCardsTest {
     }
 
     private Blackjack.Result alone(String... cards) {
-        return new Blackjack("Chaos Orb", t.one, null, false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();
+        return new Blackjack("Chaos Orb", t.one, List.of(), false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();
     }
 
     /** The server asks this question after every step, so it must stay quick with many ways to make mana. */

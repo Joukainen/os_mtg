@@ -591,7 +591,7 @@ final class GameRoom {
             hands.put(player.value(), cards);
             totals.put(player.value(), round.total(player));
         });
-        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aim());
+        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit());
     }
 
     private List<AttackView> attacks() {

@@ -557,6 +557,8 @@ final class Effects {
                         ? List.of(card.instanceId()) : List.of();
             }
             case "@chosen" -> object.memory().chosen().stream().filter(id -> state.cardInstances().containsKey(id) || state.players().containsKey(new PlayerId(id))).toList();
+            // Those of them that the latest damage was dealt to, and not prevented.
+            case "@chosen_damaged" -> object.memory().chosen().stream().filter(id -> object.memory().numbers().containsKey("dealt " + id)).toList();
             case "@enchanted" -> enchanted(state, object);
             case "@event" -> object.memory().event() == null || !unchanged(state, object.memory().event()) ? List.of() : List.of(object.memory().event().targetId());
             // What an ability that a spell gave to a player is about; see unique:guardian.
@@ -641,8 +643,12 @@ final class Effects {
                     int amount = Amounts.value(step.amount(), state, derived, object, firstTarget(object), player);
                     next = Damage.deal(next, derived, source, you, id, amount, false, events);
                 }
-                int dealt = events.subList(before, events.size()).stream().filter(event -> event.type() == EventType.DAMAGE_DEALT).mapToInt(EngineEvent::amount).sum();
+                List<EngineEvent> hits = events.subList(before, events.size()).stream().filter(event -> event.type() == EventType.DAMAGE_DEALT).toList();
+                int dealt = hits.stream().mapToInt(EngineEvent::amount).sum();
                 next = remember(next, memory -> memory.with("dealt", dealt));
+                if (step.targetFilter().equals("@chosen")) {
+                    for (EngineEvent hit : hits) if (hit.amount() > 0) next = remember(next, memory -> memory.with("dealt " + hit.targetId(), hit.amount()));
+                }
             }
             case DIVIDED_DAMAGE -> {
                 int each = amount(step.amount(), state, derived, object, you) / Math.max(1, about.size());
