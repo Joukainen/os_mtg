@@ -61,6 +61,9 @@ public class GameLobby {
     /** What each player who is online was told last. */
     private final Map<String, LobbyView> told = new HashMap<>();
     private long newsNumber;
+    /** For {@link #activity}. */
+    private final Set<String> seen = new HashSet<>();
+    private int gamesStarted;
     private final InstantSource time;
     private final GameClock.Limits limits;
 
@@ -131,6 +134,7 @@ public class GameLobby {
     synchronized Optional<GameRoom> connectionChanged(String player, BooleanSupplier connected) {
         if (connected.getAsBoolean()) {
             online.add(player);
+            seen.add(player);
         } else {
             online.remove(player);
             told.remove(player);
@@ -169,6 +173,7 @@ public class GameLobby {
         drafts.leaveOld(two);
         GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, random, clock, store)
                 : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
+        gamesStarted++;
         enter(room);
         return room;
     }
@@ -228,9 +233,21 @@ public class GameLobby {
             BestOfThree match = room.readyForNextGame().orElseThrow();
             match.startNextGame();
             GameRoom next = new GameRoom(UUID.randomUUID(), match, room.gameId(), new SecureRandom(), new GameClock(limits, time), store);
+            gamesStarted++;
             enter(next);
             return next;
         }).toList();
+    }
+
+    /** How much the server is used now, and what is new since the last time it was asked. */
+    synchronized Usage.Activity activity() {
+        Usage.Activity now = new Usage.Activity(Set.copyOf(seen), online.size(),
+                (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(online::contains)).count(),
+                (int) drafts.all().stream().filter(table -> table.phase() != DraftTable.Phase.OPEN && table.phase() != DraftTable.Phase.OVER).count(), gamesStarted);
+        seen.clear();
+        seen.addAll(online);
+        gamesStarted = 0;
+        return now;
     }
 
     synchronized Optional<GameRoom> roomOf(String player) { return Optional.ofNullable(rooms.get(player)); }

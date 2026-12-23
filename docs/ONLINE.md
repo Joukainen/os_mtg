@@ -45,6 +45,7 @@ The copies are on the same disk as the original, so also fetch them to another c
 | Command on the server | What it does |
 |---|---|
 | `sudo osswe new-password "Player Name"` | Makes a code that works once in the next 48 hours. The player uses it with "I have a code for a new password" on the login page, and is logged out everywhere else |
+| `sudo osswe status` | Tells how many are online and playing now, and how many players and games there have been each day for the last 30 days. Only numbers are stored, no names |
 | `sudo osswe reports` | Lists the problems players have reported |
 | `sudo osswe report <name>` | Shows a report with what the player wrote, everything that happened in the game, and the whole table |
 | `sudo osswe training-games > games.tar` | Packs the games that are kept for a training robot |

@@ -43,3 +43,19 @@ CREATE TABLE IF NOT EXISTS avatar (
     owner_key VARCHAR(40) PRIMARY KEY,
     avatar    VARCHAR(20) NOT NULL
 );
+
+-- How much the server is used, for its owner. Only numbers, and never who played. usage_now has one row, and its time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS usage_now (
+    id         INTEGER PRIMARY KEY,
+    counted_at BIGINT  NOT NULL,
+    online     INTEGER NOT NULL,
+    games      INTEGER NOT NULL,
+    drafts     INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS usage_day (
+    day         CHAR(10) PRIMARY KEY,
+    players     INTEGER  NOT NULL,
+    most_online INTEGER  NOT NULL,
+    games       INTEGER  NOT NULL
+);

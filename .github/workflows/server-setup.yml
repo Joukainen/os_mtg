@@ -86,6 +86,10 @@ jobs:
           test "$(post -d "username=Tester&password=$second" $site/login)" = 204
           $curl -o /dev/null $site/api/account
           test "$(sudo osswe reports)" = "Nobody has reported a problem."
+          for second in $(seq 40); do if sudo osswe status | grep 'Online now: 0   Games being played: 0'; then break; fi; sleep 1; done
+          sudo osswe status | tee status.txt
+          grep 'Online now: 0   Games being played: 0   Drafts: 0' status.txt
+          grep 'Accounts: 1   New in the last 7 days: 1' status.txt
           test "$(post -H "$json" -d '{"text":"The orb rolled away"}' $site/api/problem)" = 204
           sudo osswe reports | grep 'Tester: The orb rolled away'
           sudo osswe report "$(sudo osswe reports | awk '{ print $1 }')" | grep 'The orb rolled away'
