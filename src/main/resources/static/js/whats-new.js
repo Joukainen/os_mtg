@@ -1,8 +1,14 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 f",
+  version: "2026-12-23 g",
   items: [
+    "Best of three, with sideboards: choose it before you challenge somebody or create a game. Between the games you have three minutes to move cards between your deck and your sideboard, and the loser chooses who plays first.",
+    "A card you drop on the table stays where you let go of it until it is played. Drop a spell straight on its target, or pull a creature to your opponent to attack and to an attacker to block.",
+    "The large button always moves the game on, whatever you are asked. The space bar does the same, and Escape takes back what you have not finished.",
+    "Point at a card on the table for a moment to read it in full size.",
+    "The pile of spells tells who cast the top one, what it aims at, and that it resolves first.",
+    "A light follows the steps of the turn.",
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
     "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
     "Choose where the game stops when you can do something. Stops: Arena style, which you start with, asks you in the same places as MTG Arena. Stops: Every phase asks you in every phase of both turns, also in your second main phase when you have nothing to play. Your choice is remembered.",
@@ -11,17 +17,15 @@ const whatsNew = {
     "\"Attack with all\" chooses all your creatures. Click the ones that should stay at home, and confirm.",
     "\"Tap all mana\" taps everything that makes mana, except what costs you something. Double-click a card to untap it again, or choose Undo mana, as long as the mana is not used.",
     "The Auto-pass button turns automatic passing off and on. When it is off, the game stops every time you have priority. It was called Full control before, and it starts as on in each new game.",
-    "Next goes one step at a time.",
     "One thing happens at a time, so that you can follow the game. Choose Calm, Quick or No animations at the top.",
     "Spells lie as a pile over the table until they resolve, one at a time from the top. Each has a sound, and legendary spells sound heavier. Sound at the top changes the volume or turns it off.",
     "Your hand is a fan. Point at a card to read it.",
     "When you search your library, for example with Demonic Tutor, you leaf through it as it lies. Click a card to pick it, and once more to take it. Then it is shuffled.",
     "Double-click a land, Sol Ring or another source of mana to tap it. If it makes several colors, you choose one. A creature that can attack attacks instead.",
-    "To block, click your creature and then the attacker.",
     "Channel has a slider for how much life you pay.",
     "The restricted list is checked, and a deck that breaks a rule cannot be saved or played.",
     "Deck lists can be written without accents, such as Juzam Djinn.",
-    "Drag a card from your hand to the table to play it. Double-click a creature to attack with it."
+    "Double-click a creature to attack with it."
   ]
 };
 
