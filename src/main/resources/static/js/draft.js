@@ -36,6 +36,7 @@ window.draft = (() => {
     view = message.payload;
     at = performance.now();
     sent = null;
+    if (!isYourPack()) chosen = null;
     refresh();
     if (before?.id === view.id && isCalled(before)) window.sounds?.call();
     showTitle();
@@ -78,6 +79,8 @@ window.draft = (() => {
   }
 
   const packName = () => `${view.id} ${view.picking.pack} ${view.picking.cards.join("|")}`;
+  /** For a moment after a pick, the cards on the screen are still those that were passed on. They cannot be taken any more. */
+  const isYourPack = () => Boolean(view.picking) && packName() === drawnPack;
 
   function drawHead() {
     const { phase, picking, playing } = view;
@@ -211,7 +214,7 @@ window.draft = (() => {
   }
 
   function choose(name) {
-    if (sent) return;
+    if (sent || !isYourPack()) return;
     chosen = name;
     for (const tile of $("draft-pack").children) tile.setAttribute("aria-pressed", String(tile.dataset.name === name));
     drawHead();
@@ -220,7 +223,7 @@ window.draft = (() => {
   /** Takes the card at once on the screen. If the server refuses it, everything is drawn again. */
   function take(name, start) {
     const tile = [...$("draft-pack").children].find(card => card.dataset.name === name);
-    if (!tile || sent || !send("PICK", { payload: { card: name } })) return;
+    if (!tile || sent || !isYourPack() || !send("PICK", { payload: { card: name } })) return;
     clearError();
     const picking = view.picking, box = start || tile.getBoundingClientRect();
     sent = chosen = name;
@@ -323,7 +326,7 @@ window.draft = (() => {
     });
     pack.addEventListener("pointerdown", event => {
       const tile = event.target.closest(".draft-card");
-      if (!tile || event.button || !event.isPrimary || sent) return;
+      if (!tile || event.button || !event.isPrimary || sent || !isYourPack()) return;
       drag = { tile, x: event.clientX, y: event.clientY, ghost: null };
     });
     addEventListener("pointermove", event => {
