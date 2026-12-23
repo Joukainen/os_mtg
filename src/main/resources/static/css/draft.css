@@ -31,6 +31,7 @@
   & li > span:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & li.you { color: var(--bone); font-weight: 700; }
   & li:is(.robot, .empty) { opacity: .6; }
+  & li.ghost { opacity: .4; }
   & li.offline { text-decoration: line-through; }
   & .packs { order: -1; display: flex; height: 26px; align-items: end; }
   & i { width: 17px; height: 24px; margin-left: -9px; border: 1px solid #17110e; border-radius: 2px; background: linear-gradient(135deg, var(--brass), #6d4f1f); box-shadow: 0 1px 2px #0009; }

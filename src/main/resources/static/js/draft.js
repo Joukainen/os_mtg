@@ -95,6 +95,8 @@ window.draft = (() => {
       text = `${kindOf(view)}, ${view.bestOf === 3 ? "best of three" : "one game"} in each round. The seats are drawn when the draft starts.`;
       note = host ? (empty ? `${plural(empty, "robot")} ${empty === 1 ? "takes" : "take"} the empty ${empty === 1 ? "seat" : "seats"} if you start now.` : "The table is full.")
         : `${view.host} starts the draft.`;
+      const ghosts = 8 - view.seats;
+      if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
       if (host) main = "Start the draft";
     } else if (phase === "DRAFTING") {
       const waits = !picking.cards.length, from = picking.toRight ? view.players[1] : view.players.at(-1);
@@ -146,6 +148,7 @@ window.draft = (() => {
       if (!seat) { item.className = "empty"; name.textContent = "Empty"; item.append(name); return item; }
       item.classList.toggle("you", seat.name === (phase === "OPEN" ? state.lobby?.you.name : players[0].name));
       item.classList.toggle("robot", seat.robot);
+      item.classList.toggle("ghost", Boolean(seat.ghost));
       item.classList.toggle("offline", !seat.connected);
       name.replaceChildren(...avatarOf(seat), nameOf(seat));
       if (!seat.connected) item.title = "Offline right now";
