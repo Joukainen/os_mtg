@@ -1,0 +1,117 @@
+package org.osswe.mtg.network;
+
+import org.osswe.mtg.account.AccountService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * Keeps the games of the players that the owner of the server has named, usually only the owner, so that a training robot can be
+ * given better choices. A file has what one player saw before each decision, and what they decided. It never has the hidden cards or the name of
+ * the opponent. Nobody is named unless the owner does it, and the page "Safety and your data" tells about it.
+ *
+ * <p>There is one compressed file for each game and player, with one JSON object on each line. The last one has the finished game.
+ */
+@Component
+class TrainingGames {
+    static final int MOST = 1_000;
+    private static final Logger LOG = LoggerFactory.getLogger(TrainingGames.class);
+    /** For servers and tests that keep nothing. */
+    static final TrainingGames NONE = new TrainingGames(List.of(), Path.of(""));
+
+    private final Set<String> players;
+    private final Path folder;
+
+    @Autowired
+    TrainingGames(@Value("${os-swe.training.players}") List<String> players, @Value("${os-swe.training.folder}") String folder) { this(players, Path.of(folder)); }
+
+    TrainingGames(List<String> players, Path folder) {
+        this.players = players.stream().filter(player -> !player.isBlank()).map(AccountService::key).collect(Collectors.toUnmodifiableSet());
+        this.folder = folder;
+    }
+
+    boolean keeps(String player) { return !players.isEmpty() && players.contains(AccountService.key(player)); }
+
+    /** @param view what the player saw when they decided, as it is sent to them */
+    synchronized void decided(String player, UUID gameId, JsonNode view, JsonNode decision) {
+        ObjectNode line = line(view);
+        line.set("decision", decision);
+        write(player, gameId, line, true);
+    }
+
+    /** Adds how the game ended, if the player has decided anything in it. */
+    synchronized void finished(String player, UUID gameId, JsonNode view) { write(player, gameId, line(view), false); }
+
+    /** Deletes the games of a player whose account is deleted. */
+    synchronized void deleteFrom(String player) {
+        for (Path file : files()) {
+            if (!file.getFileName().toString().startsWith(ProblemReports.mark(player) + "-")) continue;
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException failure) {
+                LOG.error("The game {} could not be deleted", file.getFileName(), failure);
+            }
+        }
+    }
+
+    /** The view without what tells who the players are. The player who decides comes first. */
+    private static ObjectNode line(JsonNode view) {
+        ObjectNode copy = (ObjectNode) view.deepCopy();
+        List<String> called = List.of("You", "Opponent");
+        String own = copy.path("players").path(0).path("name").asString("");
+        for (int i = 0; i < copy.path("players").size(); i++) {
+            ObjectNode seat = (ObjectNode) copy.get("players").get(i);
+            seat.put("name", called.get(i)).putNull("affiliation").putNull("avatar");
+        }
+        if (copy.path("match") instanceof ObjectNode match && match.path("winner").isString()) match.put("winner", called.get(match.get("winner").asString().equals(own) ? 0 : 1));
+        ObjectNode line = SavedGame.JSON.createObjectNode();
+        line.set("view", copy);
+        return line;
+    }
+
+    /** Each line is compressed by itself, so that nothing is lost when the server stops. The game goes on if it fails. */
+    private void write(String player, UUID gameId, ObjectNode line, boolean begin) {
+        Path file = folder.resolve(ProblemReports.mark(player) + "-" + gameId + ".jsonl.gz");
+        try {
+            if (!Files.exists(file)) {
+                if (!begin) return;
+                if (files().size() >= MOST) {
+                    LOG.warn("There are {} games for the training robot already, so no more are kept", MOST);
+                    return;
+                }
+                Files.createDirectories(folder);
+            }
+            try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
+                out.write((SavedGame.JSON.writeValueAsString(line) + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (IOException | RuntimeException failure) {
+            LOG.error("Game {} could not be kept for the training robot", gameId, failure);
+        }
+    }
+
+    private List<Path> files() {
+        if (!Files.isDirectory(folder)) return List.of();
+        try (Stream<Path> all = Files.list(folder)) {
+            return all.filter(file -> file.getFileName().toString().endsWith(".jsonl.gz")).toList();
+        } catch (IOException failure) {
+            throw new java.io.UncheckedIOException(failure);
+        }
+    }
+}

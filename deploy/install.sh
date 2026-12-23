@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Sets up the game server on Ubuntu 24.04 or 26.04, or updates it to a new version. See docs/ONLINE.md.
-# Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file>
+# Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file> [players]
+# The games of these players are kept for a training robot. Several names have commas between them.
 set -euo pipefail
 
 fail() { echo "install.sh: $*" >&2; exit 1; }
 
-[[ $# -eq 2 ]] || fail "usage: bash install.sh <domain> <jar file>"
+[[ $# -eq 2 || $# -eq 3 ]] || fail "usage: bash install.sh <domain> <jar file> [players]"
 domain=$1
 jar=$2
+training=${3:-}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 [[ $EUID -eq 0 ]] || fail "run this as root"
 [[ $domain =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "'$domain' is not a domain name, such as arena.example.org"
+[[ -z $training || $training =~ ^[A-Za-z0-9_,-]+$ ]] || fail "'$training' is not a list of player names"
 [[ -s $jar ]] || fail "cannot find the jar file '$jar'"
 for file in Caddyfile backup.sh osswe.sh osswe.service osswe-backup.service osswe-backup.timer; do
     [[ -f $here/$file ]] || fail "cannot find $here/$file"
@@ -56,7 +59,7 @@ install -m 0755 "$here/backup.sh" /opt/osswe/backup.sh
 install -m 0755 "$here/osswe.sh" /opt/osswe/osswe.sh
 ln -sfn /opt/osswe/osswe.sh /usr/local/bin/osswe
 install -m 0644 "$here/osswe.service" "$here/osswe-backup.service" "$here/osswe-backup.timer" /etc/systemd/system/
-echo "OS_SWE_ALLOWED_ORIGINS=https://$domain" > /etc/osswe.env
+printf '%s\n' "OS_SWE_ALLOWED_ORIGINS=https://$domain" "OS_SWE_TRAINING_PLAYERS=$training" > /etc/osswe.env
 
 # A copy from before the update, in case the new version changes the database.
 if [[ -f /var/lib/osswe/accounts.db ]]; then

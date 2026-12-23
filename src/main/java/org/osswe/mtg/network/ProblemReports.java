@@ -108,7 +108,7 @@ class ProblemReports {
     }
 
     /** Says who a file is from, for all names on all file systems. */
-    private static String mark(String player) {
+    static String mark(String player) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(AccountService.key(player).getBytes(StandardCharsets.UTF_8)), 0, 8);
         } catch (NoSuchAlgorithmException impossible) {

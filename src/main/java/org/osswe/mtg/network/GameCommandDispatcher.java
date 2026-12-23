@@ -5,6 +5,7 @@ import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -113,11 +114,16 @@ public class GameCommandDispatcher {
 
     private final GameLobby lobby;
     private final JsonMapper jsonMapper;
+    private final TrainingGames training;
 
-    public GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper) {
+    @Autowired
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training) {
         this.lobby = lobby;
         this.jsonMapper = jsonMapper;
+        this.training = training;
     }
+
+    public GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper) { this(lobby, jsonMapper, TrainingGames.NONE); }
 
     /**
      * @param push delivers a message to all connections of a player
@@ -229,8 +235,15 @@ public class GameCommandDispatcher {
                 }
                 case "DECIDE" -> {
                     if (command.expectedRevision() == null) throw new IllegalArgumentException("expectedRevision is required");
-                    room(authenticatedPlayer, command).decide(authenticatedPlayer, command.expectedRevision(),
-                            payload(command, PlayerDecision.class), publisher(authenticatedPlayer, command, push));
+                    GameRoom room = room(authenticatedPlayer, command);
+                    PlayerDecision decision = payload(command, PlayerDecision.class);
+                    GameView seen = training.keeps(authenticatedPlayer) ? room.view(authenticatedPlayer) : null;
+                    room.decide(authenticatedPlayer, command.expectedRevision(), decision, publisher(authenticatedPlayer, command, push));
+                    // An accepted decision is about the revision that the player expected.
+                    if (seen != null && seen.revision() == command.expectedRevision()) {
+                        training.decided(authenticatedPlayer, room.gameId(), jsonMapper.valueToTree(seen), command.payload());
+                    }
+                    keepResult(room);
                     yield Optional.empty();
                 }
                 case "SET_AUTOMATION" -> {
@@ -239,11 +252,15 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "CONCEDE" -> {
-                    room(authenticatedPlayer, command).concede(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    GameRoom room = room(authenticatedPlayer, command);
+                    room.concede(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    keepResult(room);
                     yield Optional.empty();
                 }
                 case "CLAIM_WIN" -> {
-                    room(authenticatedPlayer, command).claimWin(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    GameRoom room = room(authenticatedPlayer, command);
+                    room.claimWin(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    keepResult(room);
                     yield Optional.empty();
                 }
                 default -> error(command, "UNKNOWN_COMMAND", "Unknown command type");
@@ -262,6 +279,11 @@ public class GameCommandDispatcher {
             LOG.error("Command {} failed", command.type(), unexpected);
             return error(command, "INTERNAL_ERROR", "The server could not carry out the command");
         }
+    }
+
+    private void keepResult(GameRoom room) {
+        if (!room.isFinished()) return;
+        for (String player : room.players()) if (training.keeps(player)) training.finished(player, room.gameId(), jsonMapper.valueToTree(room.view(player)));
     }
 
     /** Tells the opponent when a player loses their last connection or comes back. */
