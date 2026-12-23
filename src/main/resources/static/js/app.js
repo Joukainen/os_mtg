@@ -580,6 +580,8 @@ function renderDecision(decision, view) {
     // In a low window the hand is below the table, and it is what the choice is about.
     document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
+    const coming = (decision.triggersNext || []).map(id => findVisibleCard(id)?.name).filter(Boolean);
+    if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
     if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }));
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary");
     for (const action of decision.actions || []) renderLegalAction(root, action);
