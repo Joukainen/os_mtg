@@ -286,14 +286,17 @@ final class GameRoom {
 
     private String nameOf(PlayerId id) { return seats.entrySet().stream().filter(seat -> seat.getValue().equals(id)).findFirst().orElseThrow().getKey(); }
 
-    /** Players only see what has been saved, so a restart never takes back something they have seen. A refused command changes nothing. */
+    /**
+     * Players only see what has been saved, so a restart never takes back something they have seen. A refused command changes nothing.
+     * Nobody sees a game between robots, so it begins again after a restart.
+     */
     private void saveAndPublish(BiConsumer<String, Update> publish, Runnable command) {
         try {
             command.run();
         } finally {
             List<Map.Entry<String, Update>> updates = List.copyOf(outbox);
             outbox.clear();
-            if (!updates.isEmpty()) save();
+            if (!updates.isEmpty() && (isFinished() || !seats.keySet().stream().allMatch(GameLobby::isRobot))) save();
             updates.forEach(update -> publish.accept(update.getKey(), update.getValue()));
         }
     }

@@ -294,6 +294,12 @@ class RobotsTest {
         assertEquals(Optional.empty(), send("READY_FOR_MATCH", null, null, null));
         assertEquals(2, lobby.robotsAtDrafts().size() - 1, "One plays Anna, and two play each other");
         assertEquals(3, saved.size());
+        GameRoom between = lobby.robotsAtDrafts().stream().map(robot -> lobby.roomOf(robot).orElseThrow()).filter(room -> !room.players().contains("anna")).findFirst().orElseThrow();
+        byte[] beginning = saved.get(between.gameId());
+        Map<UUID, byte[]> before = new HashMap<>(saved);
+        robots.act();
+        assertTrue(between.isFinished() ? !saved.containsKey(between.gameId()) : saved.get(between.gameId()) == beginning, "Only the beginning and the end are saved");
+        saved.putAll(before);
         startServer(2);
         dispatcher.tellNews(this::push);
         assertEquals(3, lobby.robotsAtDrafts().size());
