@@ -41,6 +41,9 @@ window.rulesets = (() => {
   /** What to add to the name of a deck that cannot be played by the rules that are chosen. */
   const deckNote = deck => !deck.rulesets || deck.rulesets.includes(current()) ? "" : ` (not ${titleOf(current())})`;
 
+  /** Said when a deck is saved that the chosen rules do not allow. */
+  const playableBy = deck => !deckNote(deck) ? "" : ` It can be played by the ${deck.rulesets.map(titleOf).join(" and ").replace(/ and (?=.* and )/g, ", ")} rules, but not by the ${titleOf(current())}.`;
+
   function showChoice() {
     $("ruleset-text").textContent = explained[chosen()];
     window.savedDeckNotes?.();
@@ -212,5 +215,5 @@ window.rulesets = (() => {
     if (state.lobby) { renderChallenges(state.lobby); renderPlayers(state.lobby); renderMatch(state.lobby.match); }
   }
 
-  return { initialize, chosen, titleOf, byRules, aboutDeck, deckNote, explain, burning, showAtTable, agreed: showChoice };
+  return { initialize, chosen, titleOf, byRules, aboutDeck, deckNote, playableBy, explain, burning, showAtTable, agreed: showChoice };
 })();

@@ -74,7 +74,7 @@ async function saveDeck() {
   const saved = await deckRequest("POST", "", { name, main, sideboard });
   knownList = text;
   await refreshDecks(saved.id);
-  $("deck-status").textContent = saved.problem ? `Saved, but it cannot be played yet. ${saved.problem}.` : "Saved.";
+  $("deck-status").textContent = saved.problem ? `Saved, but it cannot be played yet. ${saved.problem}.` : `Saved.${window.rulesets.playableBy(saved)}`;
 }
 
 async function deleteDeck() {
