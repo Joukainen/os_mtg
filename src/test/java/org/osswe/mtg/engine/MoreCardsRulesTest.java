@@ -59,6 +59,37 @@ class MoreCardsRulesTest extends CardRulesTest {
     }
 
     @Test
+    void powerArtifactMakesAbilitiesCheaperButNeverFree() {
+        UUID monolith = mine("Basalt Monolith"), other = mine("Basalt Monolith"), rod = mine("Rod of Ruin"), power = hand(t.one, "Power Artifact"), second = hand(t.one, "Power Artifact");
+        GameState before = main();
+        assertNull(changedCost(before, monolith));
+        GameState state = resolve(cast(before, t.one, power, monolith));
+        assertEquals("{1}", changedCost(state, monolith));
+        assertNull(changedCost(state, other));
+        // With exactly the three mana it makes, it untaps and leaves two.
+        state = sequencer.activateManaAbility(empty(state, t.one), t.one, monolith, sequencer.manaAbilities(state, monolith).getFirst()).state();
+        state = resolve(sequencer.activateAbility(state, t.one, monolith, null).state());
+        assertFalse(state.cardInstances().get(monolith).tapped());
+        assertEquals(2, state.players().get(t.one).manaPool().total());
+        // "This effect can't reduce the mana in that cost to less than one mana."
+        assertEquals("{1}", changedCost(resolve(cast(state, t.one, second, monolith)), monolith));
+        assertEquals("{1}", changedCost(resolve(cast(state, t.one, second, rod)), rod));
+    }
+
+    private String changedCost(GameState state, UUID permanent) {
+        return new LegalChoices(sequencer).actions(rich(state), t.one).stream()
+                .filter(action -> action.kind() == LegalChoices.ActionKind.USE_ABILITY && action.cardId().equals(permanent)).findFirst().orElseThrow().changedCost();
+    }
+
+    @Test
+    void gloomShowsWhatAWhiteSpellCostsNow() {
+        UUID swords = hand(t.one, "Swords to Plowshares");
+        theirs("Gloom"); theirs("Hill Giant");
+        assertEquals("{3}{W}", new LegalChoices(sequencer).actions(main(), t.one).stream()
+                .filter(action -> action.cardId().equals(swords)).findFirst().orElseThrow().changedCost());
+    }
+
+    @Test
     void landTaxFetchesBasicLandsWhenTheOpponentHasMore() {
         mine("Land Tax"); theirs("Island"); theirs("Island");
         t.library(t.one, 12);

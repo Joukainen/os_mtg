@@ -297,7 +297,7 @@ public final class AutoTap {
         return letters;
     }
 
-    private static String text(ManaCost cost) {
+    static String text(ManaCost cost) {
         StringBuilder text = new StringBuilder(cost.generic() > 0 ? "{" + cost.generic() + "}" : "");
         letters(new ManaPool(cost.white(), cost.blue(), cost.black(), cost.red(), cost.green(), cost.colorless()))
                 .entrySet().stream().sorted(Comparator.comparing(entry -> "CWUBRG".indexOf(entry.getKey())))
