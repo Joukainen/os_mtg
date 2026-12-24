@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- outer flame tongues -->
+  <g fill="none" stroke="#E85A12" stroke-width="26">
+    <path d="M500 78 C555 20 600 28 582 110 C640 52 685 72 642 158"/>
+    <path d="M780 190 C865 150 894 190 826 252 C915 232 936 284 850 328"/>
+    <path d="M900 500 C960 555 930 602 852 580 C918 648 878 690 812 642"/>
+    <path d="M780 810 C820 900 772 930 722 850 C732 940 680 958 644 870"/>
+    <path d="M500 922 C445 978 400 960 418 890 C360 946 315 920 358 842"/>
+    <path d="M220 810 C135 850 106 810 174 748 C85 770 64 718 150 672"/>
+    <path d="M100 500 C40 445 70 398 148 420 C82 352 122 310 188 358"/>
+    <path d="M220 190 C180 105 228 76 278 150 C268 60 320 42 356 130"/>
+  </g>
+  <circle cx="500" cy="500" r="365" fill="none" stroke="#E85A12" stroke-width="28"/>
+  <circle cx="500" cy="500" r="365" fill="none" stroke="#FFC52E" stroke-width="13"/>
+  <circle cx="500" cy="500" r="342" fill="none" stroke="#F28A16" stroke-width="7"/>
+  <!-- simplified inner fire highlights -->
+  <g fill="none" stroke="#FFC52E" stroke-width="15">
+    <path d="M500 92 C530 58 548 56 548 95"/>
+    <path d="M908 500 C940 530 938 550 902 548"/>
+    <path d="M500 908 C470 940 450 938 452 902"/>
+    <path d="M92 500 C60 470 62 450 98 452"/>
+  </g>
+  <!-- OS monogram -->
+  <text x="500" y="625" text-anchor="middle"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="390" font-style="italic" font-weight="bold"
+        letter-spacing="-34" fill="#F5B923" stroke="#8C3D08"
+        stroke-width="13" paint-order="stroke fill">OS</text>
+  <text x="500" y="625" text-anchor="middle"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="390" font-style="italic" font-weight="bold"
+        letter-spacing="-34" fill="none" stroke="#FFE58A"
+        stroke-width="4">OS</text>
+</g>
+</svg>
