@@ -387,9 +387,16 @@ class NetworkGameTest {
         accept("anna", Map.of("action", "UNDO_MANA"));
         assertEquals(before, view("anna").get("players").get(0));
         assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
-        accept("anna", tapMountain("anna"));
+        accept("anna", Map.of("action", "ADD_ALL_MANA"));
         accept("anna", castBolt("anna"));
-        if (!view("anna").get("decision").isNull()) assertEquals(0, view("anna").get("decision").get("undoMana").size());
+        // What the Bolt did not use can still be taken back, but not after the opponent has done something.
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true));
+        assertEquals(lands, view("anna").get("decision").get("undoMana").size());
+        for (int left = lands - 1; left > 0; left--) {
+            accept("anna", Map.of("action", "UNDO_MANA", "cardId", view("anna").get("decision").get("undoMana").get(0).asString()));
+        }
+        assertEquals(1, view("anna").get("players").get(0).get("battlefield").valueStream().filter(card -> card.get("tapped").asBoolean()).count());
+        assertEquals(0, view("anna").get("decision").get("undoMana").size());
         JsonNode refused = send("anna", "DECIDE", Map.of("action", "UNDO_MANA"), view("anna").get("revision").asLong());
         assertEquals("ERROR", refused.get("type").asString());
     }

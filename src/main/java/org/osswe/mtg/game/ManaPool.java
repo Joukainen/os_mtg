@@ -46,6 +46,12 @@ public record ManaPool(int white, int blue, int black, int red, int green, int c
                 red - other.red, green - other.green, colorless - other.colorless);
     }
 
+    /** Of each type, the smaller of the two amounts. */
+    public ManaPool atMost(ManaPool other) {
+        return new ManaPool(Math.min(white, other.white), Math.min(blue, other.blue), Math.min(black, other.black),
+                Math.min(red, other.red), Math.min(green, other.green), Math.min(colorless, other.colorless));
+    }
+
     private static ManaPool typedPart(ManaCost cost) {
         return new ManaPool(cost.white(), cost.blue(), cost.black(), cost.red(), cost.green(), cost.colorless());
     }

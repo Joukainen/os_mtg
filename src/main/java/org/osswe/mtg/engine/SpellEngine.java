@@ -138,6 +138,16 @@ public final class SpellEngine {
         return pool;
     }
 
+    /** The mana that can be spent on anything. */
+    static ManaPool unrestricted(GameState state, PlayerId actor) {
+        ManaPool pool = state.players().get(actor).manaPool();
+        for (Fact fact : restricted(state, actor)) {
+            ManaPool mana = ManaPool.of(fact.key().split(":", 3)[1]);
+            if (pool.contains(mana)) pool = pool.minus(mana);
+        }
+        return pool;
+    }
+
     private static List<Fact> restricted(GameState state, PlayerId actor) {
         return state.scheduled().facts().stream().filter(fact -> fact.key().startsWith("restricted:") && fact.player().equals(actor)).toList();
     }

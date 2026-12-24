@@ -261,7 +261,7 @@ public final class RulesSequencer {
         return new EngineResult(state, events);
     }
 
-    /** Whether nothing has happened except that untapped permanents were tapped for mana. Only then can it be undone. */
+    /** Whether nothing has happened except that untapped permanents were tapped for mana. Only then can it be undone after something else has been done. */
     public static boolean onlyMadeMana(GameState before, EngineResult result) {
         return result.events().stream().allMatch(event -> event.type() == EngineEvent.EventType.MANA_ADDED) && result.state().stack().equals(before.stack())
                 && result.state().scheduled().waiting().equals(before.scheduled().waiting()) && before.players().values().stream()
@@ -277,6 +277,17 @@ public final class RulesSequencer {
     public EngineResult undoMana(GameState state, PlayerId actor, GameState start, List<AutoTap.Tap> kept) {
         return new EngineResult(tapForMana(start, actor, kept).state().withRevision(state.revision() + 1), List.of());
     }
+
+    /** What the player can take back after tapping these for mana. */
+    public UndoableMana tapped(UndoableMana known, PlayerId actor, GameState before, List<AutoTap.Tap> taps, GameState after) {
+        return known.tapped(actor, before, taps, after);
+    }
+
+    /** What can still be taken back after the game has gone on. */
+    public UndoableMana goOn(UndoableMana known, GameState next) { return known.goOn(this, next); }
+
+    /** Takes back the unused mana of one permanent, or of all of them if {@code cardId} is null. */
+    public UndoableMana.Undone undoMana(UndoableMana known, GameState state, PlayerId actor, UUID cardId) { return known.undo(this, state, actor, cardId); }
 
     public EngineResult castSpell(GameState given, PlayerId actor, SpellEngine.CastRequest request) {
         GameState state = looked(given);

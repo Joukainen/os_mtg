@@ -261,7 +261,7 @@ For `PRIORITY`, each entry in `actions` can be sent back as it is described:
 | `USE_ABILITY` | `{"action": "USE_ABILITY", "cardId": ..., "ability": ..., "targetId": ..., "x": ..., "moreTargets": [...]}` |
 
 - `{"action": "ADD_ALL_MANA"}` taps everything in `allMana` for mana. That is all you can tap without anything else happening: nothing that is sacrificed, deals damage or triggers. A permanent with several colors makes the one your hand asks most for.
-- `{"action": "UNDO_MANA"}` untaps everything in `undoMana` and takes its mana back. With a `cardId` it untaps only that permanent. This is possible until you do anything else than making mana, and not after the server has restarted.
+- `{"action": "UNDO_MANA"}` untaps everything in `undoMana` and takes its mana back. With a `cardId` it untaps only that permanent. Until you do anything else than making mana, that is everything you have tapped, also Black Lotus and City of Brass. After that, it is what still has all of its mana unused, in the same step, unless tapping it did more than make mana. Nothing can be taken back when the opponent has done anything else than pass, or after the server has restarted.
 
 - Send a `targetId` from `targets` if that list is not empty. A target can be a player, a permanent, an object on the stack or a card in a graveyard. Send `x` from 0 to `maximumX` if it is not null.
 - `CAST` and `USE_ABILITY` are offered when the mana pool and what can be tapped are enough. `taps` has the permanents that would be tapped for the lowest cost, and is empty if the pool is enough. Another X or more targets can need more.

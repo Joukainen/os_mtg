@@ -1,8 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-23 zd",
+  version: "2026-12-24",
   items: [
+    "Z and Undo mana now work until the mana is used. Tap everything, cast a spell, and take back the lands you did not need, in the same step and until your opponent does something. Until you do anything else, you can also take back Black Lotus and City of Brass.",
     "The Rack, Black Vise and Cursed Rack stay on the player who was chosen when they came into play, also when somebody steals them.",
     "What enchants a card now lies halfway under it, so you can see what is enchanted. An edge in another color tells that the other player controls it.",
     "Cards in your hand show their mana cost. When a card such as Power Artifact or Gloom changes a cost, the button says what it costs now.",

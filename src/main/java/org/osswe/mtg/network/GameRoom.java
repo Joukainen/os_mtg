@@ -49,8 +49,10 @@ final class GameRoom {
     private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
     /** The step in which the player who has priority last chose to do something. Not saved: after a restart they are asked once more. */
     private ActedIn actedIn;
-    /** Mana that can be taken back, or null. Not saved. */
-    private MadeMana madeMana;
+    /** Mana that can be taken back. Not saved. */
+    private UndoableMana undoableMana = UndoableMana.NONE;
+    /** The game as it was when a player last took mana back, or null. Whoever does that is not done, so the server does not go on for them. Not saved. */
+    private GameState tookBack;
     /** What the players have chosen to show about themselves. */
     private final Map<PlayerId, Profiles.Profile> profiles = new java.util.concurrent.ConcurrentHashMap<>();
     private final List<EngineEvent> firstDeal;
@@ -233,7 +235,7 @@ final class GameRoom {
                 default -> passingTurn.remove(actor);
             }
             if (!NOT_ACTING.contains(decision.action())) actedIn = new ActedIn(actor, before.turnNumber(), before.step());
-            madeMana = madeMana(actor, decision, result);
+            undoableMana = undoable(actor, decision, result);
             finish(before, List.of(), result);
             return;
         }
@@ -363,32 +365,15 @@ final class GameRoom {
     private static final Set<PlayerDecision.Action> NOT_ACTING = EnumSet.of(PlayerDecision.Action.PASS, PlayerDecision.Action.PASS_TURN,
             PlayerDecision.Action.PASS_TURN_NO_RESPONSES, PlayerDecision.Action.ADD_MANA, PlayerDecision.Action.ADD_ALL_MANA, PlayerDecision.Action.UNDO_MANA);
 
-    /**
-     * What a player has tapped for mana since they last did anything else.
-     *
-     * @param start the game before the first of it
-     * @param now   the game after the last of it. When the game has gone on, nothing can be taken back
-     */
-    private record MadeMana(PlayerId player, GameState start, List<AutoTap.Tap> taps, GameState now) { }
-
-    private List<AutoTap.Tap> undoable(PlayerId player) {
-        return madeMana != null && madeMana.now() == state && madeMana.player().equals(player) ? madeMana.taps() : List.of();
+    /** Called before the result becomes the state of the game. What the opponent does can depend on what was tapped, so then it stays tapped. */
+    private UndoableMana undoable(PlayerId actor, PlayerDecision decision, EngineResult result) {
+        return switch (decision.action()) {
+            case ADD_MANA -> sequencer.tapped(undoableMana, actor, state, List.of(new AutoTap.Tap(decision.cardId(), decision.mana())), result.state());
+            case ADD_ALL_MANA -> sequencer.tapped(undoableMana, actor, state, sequencer.allMana(state, actor), result.state());
+            case UNDO_MANA, PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> undoableMana;
+            default -> actor.equals(undoableMana.player()) ? undoableMana : UndoableMana.NONE;
+        };
     }
-
-    /** Called before the result becomes the state of the game. */
-    private MadeMana madeMana(PlayerId actor, PlayerDecision decision, EngineResult result) {
-        List<AutoTap.Tap> known = undoable(actor), taps = new ArrayList<>(known);
-        switch (decision.action()) {
-            case ADD_MANA -> taps.add(new AutoTap.Tap(decision.cardId(), decision.mana()));
-            case ADD_ALL_MANA -> taps.addAll(sequencer.allMana(state, actor));
-            case UNDO_MANA -> taps.removeIf(tap -> undone(decision, tap));
-            default -> { return null; }
-        }
-        if (taps.isEmpty() || decision.action() != PlayerDecision.Action.UNDO_MANA && !RulesSequencer.onlyMadeMana(state, result)) return null;
-        return new MadeMana(actor, known.isEmpty() ? state : madeMana.start(), List.copyOf(taps), result.state());
-    }
-
-    private static boolean undone(PlayerDecision decision, AutoTap.Tap tap) { return decision.cardId() == null || decision.cardId().equals(tap.cardId()); }
 
     /** Whether the server acts for the player the game waits for. Choices are never made for them, except not to attack, and an order they have asked for. */
     private boolean shouldMoveOn() {
@@ -402,6 +387,7 @@ final class GameRoom {
             return passesTurn && choice != null && choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS
                     && choices.mustAttack(state).isEmpty();
         }
+        if (state == tookBack) return false;
         if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);
         Automation settings = automation.get(player);
         return !settings.fullControl() && autoPass.passes(state, player, settings.stops(), settings.stopMode(),
@@ -421,6 +407,7 @@ final class GameRoom {
         if (isFinished() && match != null) {
             match.gameEnded(losers.size() != 1 ? null : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).findFirst().orElseThrow().getKey());
         }
+        undoableMana = sequencer.goOn(undoableMana, state);
         movingOn = shouldMoveOn();
         clock.waitFor(movingOn ? null : deciding());
         if (subgamesBefore == RulesSequencer.subgames(state) && before.turnNumber() < state.turnNumber()) clock.turnEnded(before.activePlayerId());
@@ -461,9 +448,10 @@ final class GameRoom {
                 yield sequencer.tapForMana(state, actor, all);
             }
             case UNDO_MANA -> {
-                List<AutoTap.Tap> made = undoable(actor), kept = made.stream().filter(tap -> !undone(decision, tap)).toList();
-                if (kept.size() == made.size()) throw new GameRuleViolation("This mana cannot be taken back");
-                yield sequencer.undoMana(state, actor, madeMana.start(), kept);
+                UndoableMana.Undone undone = sequencer.undoMana(undoableMana, state, actor, decision.cardId());
+                undoableMana = undone.left();
+                tookBack = undone.result().state();
+                yield undone.result();
             }
             case USE_ABILITY -> {
                 List<UUID> targets = targets(decision);
@@ -565,7 +553,7 @@ final class GameRoom {
         if (state.priority().isOpen()) {
             return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(),
                     choices.attackersNext(state, viewer), choices.triggersNext(state, viewer),
-                    sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoable(viewer).stream().map(AutoTap.Tap::cardId).toList());
+                    sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoableMana.permanents(state, viewer));
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),
