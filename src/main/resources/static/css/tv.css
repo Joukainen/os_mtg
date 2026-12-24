@@ -64,8 +64,9 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 #spotlight .type { font-size: 2.3vh; line-height: 2.8vh; white-space: nowrap; overflow: hidden; }
 #spotlight .rules { flex: none; height: 21.6vh; overflow: hidden; padding: .8vh; background: #efe4cb; color: #17110e; font-size: 2.3vh; line-height: 2.5vh; white-space: pre-line; }
 @keyframes appear { from { opacity: 0; transform: scale(.85); } }
-#lines { margin-top: auto; }
-#lines li { padding: .35vh 0; color: #c9bda3; }
+/* The newest line is last. When there is little room, the oldest are cut off. */
+#lines { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+#lines li { flex: none; padding: .35vh 0; color: #c9bda3; }
 #lines li.fresh { color: #fffaf0; font-weight: 700; }
 .brand { position: relative; flex: none; padding: 1vh 0 0 2vh; color: #c9bda3; font: 2.3vh "Palatino Linotype", Palatino, Georgia, serif; }
 

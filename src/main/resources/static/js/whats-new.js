@@ -8,6 +8,7 @@ const whatsNew = {
     "The Rack, Black Vise and Cursed Rack stay on the player who was chosen when they came into play, also when somebody steals them.",
     "What enchants a card now lies halfway under it, so you can see what is enchanted. An edge in another color tells that the other player controls it.",
     "Cards in your hand show their mana cost. When a card such as Power Artifact or Gloom changes a cost, the button says what it costs now.",
+    "Two of the decks for everyone have changed. The Priest Brought a Rocketlauncher, by Baronen, is new, and Grixis Tempo Flying, by Joukainen, replaces Autumn is coming Grixis Flying-Tempobolt.",
     "The players who build Old School Table have its burning ring behind their names. The server decides who gets it, so nobody can put it there themselves.",
     "A draft for two now feels like a full table. Eight packs always go around, and ghosts draft between you. They only take cards, and play no matches.",
     "The robots in a draft know the strong cards now. They take them early, and play better decks with lands of both colors.",
