@@ -14,7 +14,7 @@
 #sound-menu summary { cursor: pointer; white-space: nowrap; }
 #sound-menu div { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; display: grid; gap: 8px; width: 190px; padding: 12px; border: 1px solid #efe4cb44; border-radius: 4px; background: #17110ef5; }
 #sound-menu input { width: 100%; accent-color: #c99b45; }
-:root:not([data-table]) :is(#turn-steps, #motion-picker, #effects, #opponent-fan) { display: none; }
+:root:not([data-table]) :is(#motion-picker, #effects, #opponent-fan) { display: none; }
 .turn-line { display: none; }
 
 :root[data-table="bayou"] { --painting: url("/img/battlefields/bayou.jpg"); }
@@ -212,22 +212,7 @@
   :root[data-table]:has(#game:not([hidden])) .inspector { zoom: var(--zoom); right: 326px; top: 52px; max-height: calc(100dvh / var(--zoom) - 64px); }
 }
 
-/* The line across the table: the steps of the turn, lit from the side of the player whose turn it is. */
-#turn-steps { margin: 0; padding: 0; list-style: none; }
 :root[data-table] {
-  --lit: var(--brass);
-  & #turn-steps { grid-area: steps; position: relative; z-index: 1; display: flex; padding: 0 14px; background: linear-gradient(90deg, #17110e00, #17110ed9 12% 88%, #17110e00); }
-  & #turn-steps[data-whose="opponent"] { --lit: var(--verdigris); }
-  & #turn-steps li { flex: 1 1 0; display: grid; justify-items: center; color: var(--muted); font-size: 13px; line-height: 18px; }
-  & #turn-steps span { padding: 0 10px; border-radius: 3px; white-space: nowrap; }
-  & #turn-steps [aria-current] span { background: var(--lit); color: var(--ink); font-weight: 700; }
-  /* Marks for stops. The place to click is larger than what is seen. */
-  & #turn-steps button { width: 100%; height: 13px; padding: 0; border: 0; background: none; cursor: pointer; }
-  & #turn-steps button::before { content: ""; display: block; width: 22px; height: 4px; margin: auto; border-radius: 2px; background: #efe4cb33; }
-  & #turn-steps button:hover::before { background: #efe4cb99; }
-  & #turn-steps [data-stops="opponentTurnStops"][aria-pressed="true"]::before { background: var(--verdigris); width: 34px; height: 6px; }
-  & #turn-steps [data-stops="ownTurnStops"][aria-pressed="true"]::before { background: var(--brass); width: 34px; height: 6px; }
-
   /* Who fights stands in front, on both sides. */
   & #own-board .game-card.fighting, & [data-choice="DECLARE_ATTACKERS"] #own-board .game-card.selected { translate: 0 -14%; z-index: 2; }
   & [data-choice="DECLARE_ATTACKERS"] #own-board .attached:is(:has(+ .selected), :has(+ .attached + .selected)) { translate: 0 -14%; z-index: 2; }
@@ -284,8 +269,6 @@
     & .topbar :is(select, .icon-button) { padding: 3px 8px; }
     & .player-bar { padding-block: 0; }
     & .player-stats .life b { font-size: 24px; }
-    & #turn-steps li { line-height: 14px; }
-    & #turn-steps button { height: 8px; }
     & .card-row { --gap: 4px; padding-block: 3px; }
     & .card-row .game-card { --wide: clamp(24px, min(48cqh * 5 / 7 - 5px, (100cqi - 6px) / var(--room) - 5px), 100px); }
     & .game-view { grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto 72px; }
@@ -347,11 +330,4 @@
     & .clock { font-size: 11px; }
   }
   :root[data-table]:has(#game:not([hidden])) .inspector { right: 8px; left: 8px; top: 50px; bottom: auto; max-height: 60dvh; }
-}
-@media (max-width: 900px) {
-  /* Only the name of the current step has room. */
-  :root[data-table] #turn-steps { padding: 0; background: #17110ed9; }
-  :root[data-table] #turn-steps li:not([aria-current]) { flex: 1 1 26px; }
-  :root[data-table] #turn-steps li[aria-current] { flex: 0 0 auto; }
-  :root[data-table] #turn-steps li:not([aria-current]) span { visibility: hidden; width: 0; padding: 0; overflow: hidden; }
 }

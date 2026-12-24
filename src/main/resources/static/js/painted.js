@@ -64,9 +64,9 @@ window.painted = {
     for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
     const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
     $("turn-whose").textContent = view.phase === "FINISHED" ? "The game is over" : !playing ? "Opening hands" : yours ? "Your turn" : `${opponent}'s turn`;
-    $("turn-number").textContent = [playing && `Turn ${view.turn}`, window.match.label(view)].filter(Boolean).join(". ");
+    $("turn-number").textContent = [playing && `Turn ${view.turn}, ${window.seats.stepName(view).toLowerCase()}`, window.match.label(view)].filter(Boolean).join(". ");
     $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
-    paintSteps(view, playing, yours);
+    window.seats.table(view);
     if (document.documentElement.dataset.table) paintStack(view);
     // Creatures that fight stand in front of the others.
     const fighting = new Set((view.attacks || []).flatMap(attack => [attack.attackerId, ...attack.blockers]));
@@ -99,55 +99,10 @@ function layFan(view) {
 /** Where a card goes to or comes from when it is not on the table. */
 function placeOfZone(owner, zone) {
   if (zone === "HAND" && owner === "opponent" && $("opponent-fan").offsetWidth) return $("opponent-fan");
+  const pile = window.seats.place(owner, zone);
+  if (pile) return pile;
   const name = { GRAVEYARD: "graveyard", HAND: "hand-count", LIBRARY: "library-count" }[zone];
   return name ? $(`${owner}-${name}`) : null;
-}
-
-/** The steps of a turn, as they are shown on the line across the table. */
-const turnSteps = [["Upkeep", "UPKEEP", "UNTAP"], ["Draw", "DRAW"], ["Main", "PRECOMBAT_MAIN"], ["Combat", "BEGIN_COMBAT"], ["Attack", "DECLARE_ATTACKERS"], ["Block", "DECLARE_BLOCKERS"],
-  ["Damage", "COMBAT_DAMAGE", "END_COMBAT"], ["Second main", "POSTCOMBAT_MAIN"], ["End", "END_STEP", "CLEANUP"]];
-
-function paintSteps(view, playing, yours) {
-  const line = $("turn-steps");
-  line.dataset.whose = !playing ? "" : yours ? "own" : "opponent";
-  [...line.querySelectorAll("li")].forEach((item, index) => {
-    if (playing && turnSteps[index].includes(view.step)) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
-    for (const button of item.querySelectorAll("button")) button.setAttribute("aria-pressed", String(view.automation.stops[button.dataset.stops].includes(turnSteps[index][1])));
-  });
-  moveLight(line, playing ? view : null);
-}
-
-/** The light goes from step to step, also past those where nobody could do anything, so that the turn is seen to go on. */
-const light = { step: -1, turn: null };
-
-function moveLight(line, view) {
-  const step = view ? turnSteps.findIndex(names => names.includes(view.step)) : -1, turn = view && `${view.gameId} ${view.subgame} ${view.turn}`, former = { ...light };
-  const mark = line.querySelector(".step-light"), items = [...line.querySelectorAll("li")];
-  Object.assign(light, { step, turn });
-  items.forEach((item, index) => item.classList.toggle("gone-by", index < step));
-  mark.hidden = step < 0 || !mark.offsetParent && getComputedStyle(mark).display === "none";
-  line.classList.toggle("has-light", !mark.hidden);
-  if (mark.hidden) return;
-  const place = index => { const word = items[index].querySelector("span"), item = items[index]; return { x: item.offsetLeft + word.offsetLeft - (word.offsetParent === item ? 0 : item.offsetLeft), y: word.offsetTop + (word.offsetParent === item ? item.offsetTop : 0), wide: word.offsetWidth }; };
-  const frame = (index, extra = {}) => { const at = place(index); return { transform: `translate(${at.x}px, ${at.y}px)`, width: `${at.wide}px`, ...extra }; };
-  const end = frame(step);
-  Object.assign(mark.style, end);
-  if (former.step < 0 || former.step === step && former.turn === turn || motionOff() || document.hidden) return;
-  mark.getAnimations().forEach(animation => animation.cancel());
-  // Into the next turn it comes in from the start of the line. Within a turn it can also go back, as after an extra combat.
-  const first = former.turn === turn ? former.step : 0, way = former.turn === turn ? Math.sign(step - first) : 1, frames = [];
-  for (let index = first; index !== step; index += way) frames.push(frame(index, former.turn === turn ? {} : { opacity: index ? 1 : 0 }));
-  frames.push({ ...end, opacity: 1 });
-  if (frames.length === 1) frames.unshift({ ...end, opacity: 0 });
-  mark.animate(frames, { duration: pace(Math.min(300, 90 + 45 * (frames.length - 1))), easing: "cubic-bezier(.3,.7,.3,1)" });
-}
-
-/** The server always stops at a step that is marked here, also when it would have passed for you. */
-function toggleStop(which, step) {
-  if (!state.view) return;
-  const { automation } = state.view, { stops } = automation, marked = stops[which];
-  const changed = { ...stops, [which]: marked.includes(step) ? marked.filter(other => other !== step) : [...marked, step] };
-  send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...automation, stops: changed } });
 }
 
 /** A spell on the stack is shown as the card itself, with who cast it and what it aims at. */
@@ -569,7 +524,7 @@ window.painted.play = (events, view, previous) => {
 
 /** Two halves of a library fall into each other, twice, and the library goes back to its place. Both players see it. */
 function showShuffle(owner) {
-  const board = $(`${owner}-board`).getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (board.left + board.width / 2) / zoom, y: (board.top + board.height / 2) / zoom }, end = middleOf($(`${owner}-library-count`));
+  const board = $(`${owner}-board`).getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (board.left + board.width / 2) / zoom, y: (board.top + board.height / 2) / zoom }, end = middleOf(placeOfZone(owner, "LIBRARY"));
   for (let i = 0; i < 12; i++) {
     const back = addEffect("card-back", place), left = i % 2 ? 1 : -1, lift = -i * 1.5;
     const apart = `translate(calc(-50% + ${left * 46}px), calc(-50% + ${lift}px)) rotate(${left * 7}deg)`, together = `translate(-50%, calc(-50% + ${lift}px))`, late = i * .008;
@@ -596,7 +551,7 @@ function layPile(view, move, delay = 0) {
     if (move && !old.spell) playOnce(old.element, [{ opacity: 1, scale: "1", filter: "brightness(1)" }, { opacity: 1, scale: "1.12", filter: "brightness(1.5)", offset: .4 }, { opacity: 0, scale: ".8", filter: "brightness(1)" }], { duration: pace(320), easing: "ease-in" });
     else old.element.remove();
   }
-  const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage(), step = Math.min(56, line.width / zoom * .6 / Math.max(1, stack.length - 1));
+  const line = $("table-middle").getBoundingClientRect(), zoom = zoomOfPage(), step = Math.min(56, line.width / zoom * .6 / Math.max(1, stack.length - 1));
   stack.forEach((item, index) => {
     const beside = index - (stack.length - 1) / 2, place = { x: (line.left + line.width / 2) / zoom + beside * step, y: (line.top + line.height / 2) / zoom + beside * 14 };
     let piled = motion.pile.get(item.id), frames = null, options = null;
@@ -653,7 +608,7 @@ function captionPile(view, move, wait) {
 
 /**
  * The names of the players who can be chosen, in the middle of the table, so that nobody has to aim at the corner.
- * They are always on the line across the table, right below the opponent's cards. The pile fades while they are there.
+ * They are always in the middle of the table, right below the opponent's cards. The pile fades while they are there.
  */
 function namePlayers(ids, choose) {
   $("named-players")?.remove();
@@ -677,7 +632,7 @@ function namePlayers(ids, choose) {
 function placeNames() {
   const names = $("named-players");
   if (!names) return;
-  const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage();
+  const line = $("table-middle").getBoundingClientRect(), zoom = zoomOfPage();
   names.style.left = `${(line.left + line.width / 2) / zoom}px`;
   names.style.top = `${(line.top + line.height / 2) / zoom}px`;
 }
@@ -705,12 +660,12 @@ function announceTurn(view) {
   document.querySelector("#effects :is(.turn-banner, .turn-mark)")?.remove();
   const zoom = zoomOfPage(), yours = view.activePlayer === view.you, whose = yours ? "own" : "opponent", text = $("turn-whose").textContent, delay = Math.max(0, motion.struckUntil - performance.now());
   if (firstRound(view)) {
-    const line = $("turn-steps").getBoundingClientRect(), banner = addEffect(`turn-banner ${whose}`, { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, text);
+    const line = $("table-middle").getBoundingClientRect(), banner = addEffect(`turn-banner ${whose}`, { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, text);
     playOnce(banner, [{ opacity: 0, transform: "translate(-50%, -50%) scaleX(.6)" }, { opacity: 1, transform: "translate(-50%, -50%) scaleX(1)", offset: .2 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .75 }, { opacity: 0, transform: "translate(-50%, -50%)" }],
       { duration: pace(1100), delay, easing: "ease-out" });
     return;
   }
-  const bar = $(`${whose}-name`).closest(".player-bar").getBoundingClientRect(), mark = addEffect(`turn-mark ${whose}`, { x: 0, y: (yours ? bar.top - 30 * zoom : bar.bottom + 30 * zoom) / zoom }, text);
+  const bar = $(`${whose}-seat`).getBoundingClientRect(), mark = addEffect(`turn-mark ${whose}`, { x: 0, y: (yours ? bar.top - 30 * zoom : bar.bottom + 30 * zoom) / zoom }, text);
   playOnce(mark, [{ transform: "translate(-100%, -50%)", easing: "cubic-bezier(.2,.8,.2,1)" }, { transform: "translate(0, -50%)", offset: .2 }, { transform: "translate(0, -50%)", offset: .82, easing: "ease-in" }, { transform: "translate(-100%, -50%)" }],
     { duration: pace(1300), delay });
 }
@@ -720,31 +675,6 @@ function announceTurn(view) {
   line.className = "turn-line";
   line.innerHTML = '<strong id="turn-whose"></strong><span id="turn-number"></span><span id="turn-waiting"></span>';
   document.querySelector(".middle-rail").prepend(line);
-
-  // The line between the two sides of the table shows the turn. The marks above it are stops in the opponent's turn, and those below it in yours.
-  const steps = document.createElement("ol");
-  steps.id = "turn-steps";
-  steps.setAttribute("aria-label", "The steps of the turn");
-  for (const [name, step] of turnSteps) {
-    const item = document.createElement("li"), label = document.createElement("span");
-    label.textContent = name;
-    const [theirs, own] = [["opponentTurnStops", "the opponent's"], ["ownTurnStops", "your own"]].map(([which, whose]) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.stops = which;
-      button.title = `Always stop here in ${whose} turn: ${name.toLowerCase()}`;
-      button.setAttribute("aria-label", button.title);
-      button.addEventListener("click", () => toggleStop(which, step));
-      return button;
-    });
-    item.append(theirs, label, own);
-    steps.append(item);
-  }
-  const glow = document.createElement("i");
-  glow.className = "step-light";
-  glow.setAttribute("aria-hidden", "true");
-  steps.append(glow);
-  document.querySelector(".middle-rail").before(steps);
 
   const fan = document.createElement("div");
   fan.id = "opponent-fan";

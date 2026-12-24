@@ -112,10 +112,10 @@ window.feel = (() => {
     } else finishAction(action, label, []);
   }
 
-  /** While a target is chosen, the card lies at the end of the line across the table, where it hides nothing to aim at. */
+  /** While a target is chosen, the card lies at the edge, halfway between the players, where it hides nothing to aim at. */
   function putAside() {
     if (!held) return;
-    const line = $("turn-steps").getBoundingClientRect(), z = zoom(), { ghost } = held, from = ghost.style.transform;
+    const line = $("table-middle").getBoundingClientRect(), z = zoom(), { ghost } = held, from = ghost.style.transform;
     ghost.style.transform = `translate(${line.right / z - ghost.offsetWidth * .5 - 16}px, ${(line.top + line.height / 2) / z}px) translate(-50%, -50%) scale(.85)`;
     ghost.animate([{ transform: from }, { transform: ghost.style.transform }], { duration: 220, easing: "cubic-bezier(.3,.9,.3,1)" });
   }
@@ -304,7 +304,7 @@ window.feel = (() => {
       if (!text && former.name && main.textContent !== former.name) main.textContent = former.name;
       main.disabled = Boolean(aiming);
     } else if (state.view.decision) {
-      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.pendingAction?.onCard ? "Choose on the table" : "Choose above";
+      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.view.phase === "OPENING_HANDS" ? "Click a card" : state.pendingAction?.onCard ? "Choose on the table" : "Choose above";
       if (main.textContent !== where) main.textContent = where;
       main.disabled = true;
     }

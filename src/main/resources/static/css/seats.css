@@ -1,0 +1,223 @@
+/* The seats at the painted table: the ring of fire, the library, the graveyard and the opening hand. What it belongs to is in js/seats.js. */
+:root:not([data-table]) :is(.seat, .piles, #table-middle, #opening) { display: none; }
+
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.arc { fill: none; stroke: #f3e9d280; stroke-width: 6; stroke-linecap: round; transition: stroke .2s ease, stroke-width .2s ease; }
+.arc.gone { stroke: var(--burnt-out, #d9793a); }
+.arc.now { stroke: var(--fire, #ffb050); stroke-width: 13; filter: drop-shadow(0 0 4px var(--glow, #f0702f)) drop-shadow(0 0 9px var(--glow, #f0702f)); }
+.ember { fill: none; }
+.ember.set { fill: var(--ember-light, #ffd98a); filter: drop-shadow(0 0 4px var(--glow, #f0702f)); }
+/* The opponent's fire has another colour, as everything that is theirs. */
+#opponent-seat, #step-wheel[data-side="opponent"] { --fire: #a9e6d9; --burnt-out: #5f9d92; --glow: #4fb3a1; --ember-light: #c9f2ea; }
+
+.seat { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(#17110e 55%, #17110e88 66%, transparent 71%); color: #efe4cb; cursor: pointer; }
+.face { position: absolute; inset: 15%; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #5b4a3d, #251a15); box-shadow: 0 0 0 2px #17110e, 0 4px 16px #000; font: 600 calc(var(--seat, 60px) * .36)/1 var(--storybook); }
+.face .avatar, :root[data-table] .player-bar .face .avatar { display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 50%; }
+#step-wheel .avatar { object-view-box: inset(6% 19% 32% 19%); }
+
+.library { position: relative; flex: none; display: grid; place-items: center; }
+.library i { position: absolute; inset: 0; }
+.library b { position: relative; color: #fff6e0; font: 700 17px var(--storybook); text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.library.empty i { opacity: .15; }
+.stair, .exiled { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.stair:disabled { cursor: default; }
+.stair ol { margin: 0; padding: 0; list-style: none; }
+.stair li, .exiled { text-align: left; }
+
+:root[data-table] {
+  & .player-bar > div:first-child > .avatar { display: none; }
+  & .player-bar > div:first-child[data-avatar] { display: block; }
+  & .player-bar:has(h2.target-available) .seat { cursor: crosshair; }
+  & .player-bar:has(h2.target-available) .face { box-shadow: 0 0 0 4px var(--ember), 0 0 24px var(--ember); }
+  & .player-bar:has(h2.target-available.selected) .face { box-shadow: 0 0 0 5px var(--bone), 0 0 24px var(--ember); }
+  /* The owner of the playmat plays with yellow sleeves. */
+  &[data-table="playmat"] .own-zone .library { & .card-back { background: linear-gradient(110deg, #e9b80a, #ffd83a 45%, #d9a406); border-color: #6e5104; } & b { color: #2a1c02; text-shadow: none; } }
+
+  /* When the game is over, nothing hides who won. */
+  &:has(#winner-banner:not([hidden])) #effects :is(.piled, #pile-caption) { opacity: 0; }
+  & #table-middle { grid-area: steps; position: relative; height: 0; }
+  & #fuse { position: absolute; z-index: 3; left: 6%; right: 6%; top: -2px; height: 4px; border-radius: 4px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #17110e99 6% var(--burnt), #ffb050 var(--burnt), #f0702f calc(var(--burnt) + 12%), #f0702f33);
+    &[hidden] { display: none; }
+    &::before { content: ""; position: absolute; left: var(--burnt); top: 50%; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: radial-gradient(#fff, #ffd98a 25%, #f0702f 50%, transparent 72%); box-shadow: 0 0 34px 10px #f0702f; }
+    & b { position: absolute; left: var(--burnt); top: 16px; translate: -50% 0; color: #fff6e0; font: 600 24px var(--storybook); text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+  }
+}
+#opening { display: none; }
+
+@media screen {
+  /* With little room: a small portrait, and the piles as single cards, in the bar with the name. */
+  :root[data-table] .app-shell:has(#game:not([hidden])) {
+    & .seat { --seat: 46px; order: -2; width: var(--seat); height: var(--seat); }
+    & .seat .arc { stroke-width: 9; } & .seat .arc.now { stroke-width: 17; } & .seat .ember { r: 8px; }
+    & .player-stats :is(span:has(#own-library-count, #opponent-library-count, #own-hand-count), .pile-button) { display: none; }
+    & .piles { --pile: 32px; display: flex; align-items: center; gap: 9px; }
+    & .library { width: calc(var(--pile) * 1.2); height: calc(var(--pile) * .86); }
+    & .stair { position: relative; width: var(--pile); height: calc(var(--pile) * 1.3); }
+    & .stair .game-card { width: var(--pile); min-width: 0; height: 100%; }
+    & .stair li:not(:last-child), & .stair .game-card > * { display: none; }
+    & .stair .game-card { background: linear-gradient(100deg, var(--frame-a) 35%, var(--frame-b) 65%), var(--ink); }
+    & .stair > b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff6e0; font: 700 17px var(--storybook); text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+    & .exiled { display: none; }
+  }
+
+  /* With enough room there are no bars: the portraits sit in the rows of lands, and each player's cards lie at the side, as on a real table. */
+  @media (min-width: 1001px) and (min-height: 560px) {
+    :root[data-table] .app-shell:has(#game:not([hidden])) {
+      --seat: clamp(88px, 16.5dvh / var(--zoom), 165px); --pile: clamp(56px, 9.8dvh / var(--zoom), 108px); --column: calc(var(--pile) + 34px);
+      & .has-exile { --column: calc(var(--pile) * 1.55 + 30px); }
+      & .game-view:not([data-opening]) { grid-template: "their-cards side" minmax(0, 1fr) "steps choices" 0 "my-cards choices" minmax(0, 1fr) "hand choices" clamp(118px, 20dvh / var(--zoom), 230px) / minmax(0, 1fr) 316px; }
+      & .player-bar, & .player-stats { display: contents; }
+
+      & .seat { --seat: inherit; grid-area: my-cards; place-self: end center; z-index: 3; margin: 0 0 8px; width: var(--seat); height: var(--seat); }
+      & .seat .arc { stroke-width: 6; } & .seat .arc.now { stroke-width: 13; } & .seat .ember { r: 5px; }
+      & .opponent-zone .seat { grid-area: their-cards; place-self: start center; margin: 8px 0 0; }
+      & .player-stats .life { grid-area: my-cards; place-self: end center; z-index: 4; margin-bottom: 0; pointer-events: none; }
+      & .opponent-zone .life { grid-area: their-cards; place-self: start center; margin: calc(8px + var(--seat) * .7) 0 0; }
+      & .player-stats .life b { padding: 0 .4em; font-size: calc(var(--seat) * .29); line-height: 1.15; border-radius: 99px; background: radial-gradient(#17110e 45%, #17110e99 75%, transparent); text-shadow: 0 2px 4px #000; }
+      & .player-stats .life small { display: none; }
+
+      /* The free corners: the opponent's name and hand at the top left, and your own name and mana at the bottom right. */
+      & .player-bar > div:first-child { z-index: 2; max-width: calc(var(--column) + 90px); text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+      & .player-bar h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      & .opponent-zone .player-bar > div:first-child { grid-area: their-cards; place-self: start; margin: 10px 0 0 14px; }
+      & #opponent-fan { grid-area: their-cards; place-self: start; justify-content: flex-start; width: var(--column); height: 46px; margin: 46px 0 0 20px; }
+      & .player-stats span:has(#opponent-hand-count) { grid-area: their-cards; place-self: start; margin: 94px 0 0 14px; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+      & .own-zone .player-bar > div:first-child { grid-area: hand; place-self: end; margin: 0 14px 10px 0; z-index: 3; }
+      & .mana-row { grid-area: hand; place-self: start end; justify-content: flex-end; flex-wrap: wrap; width: var(--column); margin: 8px 12px 0 0; z-index: 3; }
+
+      /* The library, and the graveyard running down from it. With many cards they lie closer, so that it never leaves the table. */
+      & .piles { --pile: inherit; grid-area: my-cards-start / my-cards-start / hand-end / my-cards-end; place-self: stretch start; z-index: 3; position: relative; flex-direction: column; align-items: flex-end; gap: calc(var(--pile) * .16); width: var(--column); min-height: 0; padding: 6px 14px 10px 0; pointer-events: none; }
+      & .opponent-zone .piles { grid-area: their-cards-start / their-cards-start / my-cards-end / their-cards-end; place-self: stretch end; padding-top: 14px; }
+      & .piles > * { pointer-events: auto; }
+      & .library { width: calc(var(--pile) * 1.16); height: calc(var(--pile) * .84); margin: 0 calc(var(--pile) * -.06) 0 0; rotate: -8deg; }
+      & .library .card-back { border-radius: 5px; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 8px 16px #000a; }
+      & .stair { flex: 0 1 auto; min-height: 0; width: var(--pile); height: auto; }
+      & .stair ol { display: flex; flex-direction: column; height: 100%; }
+      & .stair li { flex: 0 1 calc(var(--pile) * .26); min-height: 3px; position: relative; }
+      & .stair li:last-child { flex: 0 0 calc(var(--pile) * 1.4); }
+      & .stair .game-card { position: absolute; width: var(--pile); height: auto; aspect-ratio: 5 / 7; rotate: var(--tilt); left: var(--aside); box-shadow: 0 -2px 6px #0008; }
+      & .stair li:not(:last-child) { display: block; } & .stair .game-card > * { display: revert; } & .stair .game-card > .card-rules { display: none; }
+      & .stair .card-name { font-size: max(9px, 10.4cqi); padding-inline: 5cqi 0; white-space: nowrap; text-overflow: clip; }
+      & .stair .mana-cost { display: none; }
+      & .stair > b { display: none; }
+      & .stair:hover:not(:disabled) .game-card { box-shadow: 0 0 0 1px var(--brass), 0 -2px 6px #0008; }
+      & .exiled:not([hidden]) { display: block; position: absolute; z-index: -1; right: calc(14px + var(--pile) * .16); top: calc(var(--pile) * 1.75); width: calc(var(--pile) * 1.4); height: var(--pile); }
+      & .exiled .game-card { position: absolute; left: calc(var(--pile) * .2); top: calc(var(--pile) * -.2); width: var(--pile); height: calc(var(--pile) * 1.4); min-width: 0; rotate: -90deg; & .card-rules { display: none; } & + .game-card { translate: 5px 4px; } }
+      & .shown-panel.only-exiled, & #shown-panel.only-exiled, & #shown-cards .is-exiled { display: none; }
+
+      /* The cards keep away from the piles, and the lands from the portrait. */
+      & #opponent-board, & #own-board { padding-inline: var(--column); }
+      & .card-row > .seat-room, & .card-row[data-less]::after {
+        --room: var(--room-seat); --count: var(--count-seat); --space: calc(100cqi - var(--seat) - 12px);
+        --wide: clamp(62px, min(48cqh * 5 / 7 - 6px, (var(--space) - 10px) / var(--room) - 9px), 138px);
+        --lap: min(0px, (var(--space) - 4px - var(--room) * (var(--wide) + var(--gap))) / (var(--count) * 2));
+        --unit: calc(var(--wide) + var(--gap) + 2 * var(--lap));
+        display: block; flex: none; width: calc(var(--seat) - 4px); height: var(--seat);
+      }
+      /* Where fewer lands lie, the empty room is at the outer end. */
+      & .card-row[data-less]::after { content: ""; width: calc(var(--less) * var(--unit)); height: 0; margin-left: calc(var(--gap) * -1); }
+      & .card-row [data-lane="back"] { --room: var(--room-seat); --count: var(--count-seat); }
+      & .card-row .game-card[data-lane="back"] {
+        --space: calc(100cqi - var(--seat) - 12px);
+        --wide: clamp(62px, min(48cqh * 5 / 7 - 6px, (var(--space) - 10px) / var(--room) - 9px), 138px);
+        --lap: min(0px, (var(--space) - 4px - var(--room) * (var(--wide) + var(--gap))) / (var(--count) * 2));
+      }
+      & #opponent-board { align-items: flex-start; } & #own-board { align-items: flex-end; }
+      & #opponent-board [data-half="left"] { order: -3; } & #opponent-board .seat-room { order: -2; } & #opponent-board [data-half="right"] { order: -1; }
+      & #opponent-board[data-less="left"]::after { order: -4; } & #opponent-board[data-less="right"]::after { order: 0; } & #own-board[data-less="left"]::after { order: 2; } & #own-board[data-less="right"]::after { order: 6; }
+      & #own-board [data-half="left"] { order: 3; } & #own-board .seat-room { order: 4; } & #own-board [data-half="right"] { order: 5; }
+
+      & .hand-dock { background: none; }
+      & .hand-row { padding-inline: var(--column); }
+    }
+    :root[data-table] .app-shell:has(#game:not([hidden])) .game-view:not([data-opening]) { @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr) 250px; } }
+  }
+  .seat-room { display: none; }
+
+  /* The opening hand: nothing but the cards and the choice, with the table dark behind them. */
+  :root[data-table] .app-shell:has(#game:not([hidden])) .game-view[data-opening] {
+    grid-template: "title" auto "hand" auto "choices" auto / minmax(0, 1fr); align-content: center; gap: 22px; overflow: hidden auto; background: #17110e8c;
+    &::before { display: none; }
+    & :is(.player-bar, .card-row, .mana-row, .middle-rail, #table-middle, .winner-banner) { display: none; }
+    & #opening { grid-area: title; display: block; padding: 0 16px; text-align: center; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+    & #opening h2 { margin: 0; color: var(--bone); font: 600 44px/1.1 var(--storybook); }
+    & #opening p { min-height: 1.4em; margin: 6px 0 0; color: #d9ccb0; font-size: 18px; }
+    & .hand-dock { grid-area: hand; height: min(48dvh / var(--zoom), 400px); background: none; }
+    & .hand-row { padding: 14px 20px; }
+    & .hand-row .game-card { --wide: clamp(60px, min(84cqh * 5 / 7, (100cqi - 90px) / (1 + .9 * (var(--room) - 1))), 260px); --step: calc(var(--wide) * .9); &:is(:hover, :focus-visible) { scale: 1.08; } }
+    & .decision-dock { grid-area: choices; justify-self: center; width: min(560px, 100%); border: 0; overflow: visible; }
+    & #decision-panel { flex: none; justify-content: center; overflow: visible; text-align: center; font-size: 16px; color: #d9ccb0; }
+    & #decision-panel h3, & #decision-panel p { flex: 0 0 100%; margin: 0; }
+    & .decision-heading { padding: 6px 16px; border: 0; }
+    & .game-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+    & .clock { flex: 0 0 100%; order: 3; text-align: center; }
+    & :is(#pass-turn-button, #auto-pass-button, #stop-mode-button, #undo-button) { display: none; }
+    & #pass-button { min-width: 190px; border-radius: 99px; }
+    & #concede-button { order: 4; border: 0; background: none; color: #c9bda3; font-size: 14px; text-decoration: underline; }
+    /* Keep and Mulligan beside each other, and what a mulligan costs below its button. */
+    &[data-choice="KEEP_OR_MULLIGAN"] {
+      & .decision-dock { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+      & .decision-heading { order: 0; }
+      & #decision-panel { order: 1; padding: 6px 16px; display: grid; justify-items: center; gap: 9px; }
+      & #decision-panel h3 { display: none; }
+      & #decision-panel p { order: 2; max-width: 250px; font-size: 14px; line-height: 1.35; }
+      & #decision-panel .decision-button { min-width: 190px; min-height: 48px; border-radius: 99px; background: #17110ecc; border-color: #efe4cb99; font-size: 17px; font-weight: 700; }
+    }
+  }
+  @media (max-width: 760px) and (orientation: portrait) {
+    /* The pile on the table already tells what is on the stack, and the table needs the room. */
+    :root[data-table] .app-shell:has(#game:not([hidden])) .stack-panel:has(#stack-list) { display: none; }
+    :root[data-table] .app-shell:has(#game:not([hidden])) .game-view[data-opening] {
+      gap: 14px;
+      & #opening h2 { font-size: 34px; }
+      & .hand-dock { height: 74vw; }
+      & .hand-row { flex-wrap: wrap; align-content: center; gap: 8px; padding: 0 8px; }
+      & .hand-row .game-card { --wide: calc((100cqi - 26px) / 4); margin: 0; rotate: 0deg; translate: none; }
+      &[data-choice="KEEP_OR_MULLIGAN"] :is(#pass-button, #decision-panel .decision-button) { min-width: 0; width: 100%; }
+    }
+  }
+  @media (max-height: 559px) { :root[data-table] .app-shell:has(#game:not([hidden])) #opponent-fan { align-items: flex-end; margin-block: 0; } }
+  @media (max-height: 559px) { :root[data-table] .app-shell:has(#game:not([hidden])) .game-view[data-opening] { gap: 4px; & #opening h2 { font-size: 24px; } & #opening p { display: none; } & #decision-panel p { font-size: 12px; } } }
+}
+
+/* The ring held up large, and a pile held up in a row. */
+#step-wheel, #pile-viewer {
+  width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 16px 0; box-sizing: border-box; border: 0; overflow: hidden auto; background: none; color: var(--bone, #efe4cb); text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; font: 17px/1.4 var(--plain-text);
+  &::backdrop { background: #17110ed1; }
+  &[open] { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; }
+  & p { margin: 0; padding: 0 16px; color: #d9ccb0; } & h2 { margin: 0; font: 600 40px/1.1 var(--storybook); }
+  & > * { flex: none; }
+  & .back, & .quiet { padding: 11px 28px; border: 1px solid #efe4cb80; border-radius: 99px; background: #17110eb3; color: inherit; font: 600 18px var(--storybook); cursor: pointer; }
+  & .back:hover, & .quiet:hover { background: #efe4cb26; }
+  & :focus-visible { outline: 3px solid #6fa39a; outline-offset: 3px; }
+}
+#step-wheel {
+  & .wheel { --size: min(66dvh, 76vw); --seat: calc(var(--size) * .8); position: relative; width: var(--size); height: var(--size); margin-top: 16px; }
+  & .arc { stroke-width: 3; } & .arc.now { stroke-width: 6; } & .ember { display: none; }
+  & .face { inset: 29%; }
+  & .step { position: absolute; padding: .3em .5em; border: 0; border-radius: 99px; background: none; color: inherit; font: 600 clamp(16px, calc(var(--size) * .046), 30px)/1.05 var(--storybook); white-space: nowrap; cursor: pointer; translate: 0 -50%; }
+  & .step.left { translate: -100% -50%; } & .step.top { translate: -50% -88%; }
+  & .step:hover { background: #efe4cb26; }
+  & .step::after { content: ""; display: inline-block; width: .5em; height: .5em; margin-left: .4em; border: 1.5px solid #efe4cb99; border-radius: 50%; vertical-align: .08em; }
+  & .step[aria-pressed="true"]::after { border-color: transparent; background: var(--ember-light, #ffd98a); box-shadow: 0 0 9px 3px var(--glow, #f0702f); }
+  & .whose { display: flex; gap: 10px; } & .quiet { padding: 6px 18px; border-color: transparent; font-size: 16px; } & .quiet[aria-pressed="true"] { border-color: #efe4cb99; }
+}
+#pile-viewer {
+  & .pile-list {
+    --wide: min(250px, 66vw, 46dvh); --tall: calc(var(--wide) * 1.4); flex: 0 1 auto; min-height: 0; width: calc(var(--wide) + 72px); margin: 0; padding: 10px 32px 20px; box-sizing: border-box; list-style: none;
+    overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #efe4cb77 transparent; text-align: left; text-shadow: none; outline: none;
+  }
+  /* So much of each card can be seen that the name and the picture are free. The last one is whole. */
+  & li { position: relative; height: calc(var(--tall) * .555); transition: height .16s ease; }
+  & li:last-child, & li.whole { height: auto; padding-bottom: 10px; }
+  /* A long text makes the card longer, so that all of it can be read. */
+  & .game-card { width: var(--wide); min-width: 0; height: auto; min-height: var(--tall); aspect-ratio: auto; cursor: pointer; }
+  & .card-art { flex: 0 0 calc(var(--wide) * .6); }
+  & .game-card:is(:hover, :focus-visible) { z-index: 2; }
+  & .card-rules { display: block; flex: 1 0 auto; padding-bottom: 9cqi; }
+  & .game-card.target-available { outline: 3px solid var(--ember, #d8602f); cursor: crosshair; }
+}
+@media (max-width: 760px) and (orientation: portrait) { #step-wheel { & .wheel { --size: 60vw; } & .step { font-size: 17px; white-space: normal; } & .step.long { width: min-content; } } }
+@media (max-width: 760px) { #pile-viewer h2 { font-size: 32px; } }
+@media (prefers-reduced-motion: reduce) { .arc, #pile-viewer li { transition: none; } }

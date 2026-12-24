@@ -1,0 +1,343 @@
+// The two seats at the painted table. Each has a portrait with a ring of fire that shows the step of the turn, and beside
+// it the library, the graveyard and what is exiled, as they lie on a real table. The opening hand is also here.
+// It is only a look: it reads the view the server sent and never changes the game.
+
+window.seats = (() => {
+  const turnSteps = [["Upkeep", "UPKEEP", "UNTAP"], ["Draw", "DRAW"], ["Main", "PRECOMBAT_MAIN"], ["Combat", "BEGIN_COMBAT"], ["Attack", "DECLARE_ATTACKERS"], ["Block", "DECLARE_BLOCKERS"],
+    ["Damage", "COMBAT_DAMAGE", "END_COMBAT"], ["Second main", "POSTCOMBAT_MAIN"], ["End", "END_STEP", "CLEANUP"]];
+  const sides = ["own", "opponent"], stopsOf = { own: "ownTurnStops", opponent: "opponentTurnStops" };
+  const seats = {}, piles = {}, shown = {};
+  const painted = () => Boolean(document.documentElement.dataset.table);
+
+  /* ---- The ring: one arc for each step, clockwise from the lower left. The opening at the bottom is for the life total. ---- */
+
+  const start = 212, span = 296 / turnSteps.length;
+  const pointAt = (angle, radius) => [100 + radius * Math.sin(angle * Math.PI / 180), 100 - radius * Math.cos(angle * Math.PI / 180)].map(value => value.toFixed(1));
+  const middleOfArc = index => start + (index + .5) * span;
+
+  function makeRing(radius, space) {
+    const holder = document.createElement("template");
+    holder.innerHTML = `<svg class="ring" viewBox="0 0 200 200" aria-hidden="true">${turnSteps.map((step, index) => {
+      const from = pointAt(start + index * span + space, radius), to = pointAt(start + (index + 1) * span - space, radius);
+      return `<path class="arc" d="M${from}A${radius} ${radius} 0 0 1 ${to}"/>`;
+    }).join("")}${turnSteps.map((step, index) => { const [x, y] = pointAt(middleOfArc(index), radius + 11); return `<circle class="ember" cx="${x}" cy="${y}" r="5"/>`; }).join("")}</svg>`;
+    return holder.content.firstChild;
+  }
+
+  /** Lights the ring of the player whose turn it is. The fire also goes past the steps where nobody could do anything. */
+  function lightRing(ring, step, stops, former = -1) {
+    [...ring.querySelectorAll(".arc")].forEach((arc, index) => {
+      arc.classList.toggle("now", index === step);
+      arc.classList.toggle("gone", index < step);
+      arc.style.transitionDelay = !motionOff() && former >= 0 && index > former && index <= step ? `${(index - former) * 45}ms` : "0ms";
+    });
+    [...ring.querySelectorAll(".ember")].forEach((ember, index) => ember.classList.toggle("set", stops.includes(turnSteps[index][1])));
+  }
+
+  const nameOf = side => $(`${side}-name`).textContent;
+  const stepOf = view => view.phase === "PLAYING" ? turnSteps.findIndex(names => names.includes(view.step)) : -1;
+  const activeSide = view => view.activePlayer === view.you ? "own" : "opponent";
+
+  function paintFace(face, player) {
+    const key = `${player.avatar || ""}|${player.name}`;
+    if (face.dataset.key === key) return;
+    face.dataset.key = key;
+    const picture = avatarOf(player);
+    face.replaceChildren(...picture.length ? picture : [(player.name || "?").slice(0, 1).toUpperCase()]);
+  }
+
+  function paintSeat(view, side) {
+    const { button, ring, face } = seats[side], player = view.players[side === "own" ? 0 : 1], step = activeSide(view) === side ? stepOf(view) : -1;
+    lightRing(ring, step, view.automation.stops[stopsOf[side]], shown[side]);
+    shown[side] = step;
+    paintFace(face, player);
+    button.classList.toggle("active", step >= 0);
+    button.title = side === "own" ? "Choose where the game stops in your turn" : `Choose where the game stops in ${nameOf(side)}'s turn`;
+    button.setAttribute("aria-label", `${nameOf(side)}${step >= 0 ? `, in the step ${turnSteps[step][0]}` : ""}. ${button.title}`);
+  }
+
+  /** The server always stops at a step that is marked here, also when it would have passed for you. */
+  function toggleStop(which, step) {
+    if (!state.view) return;
+    const { automation } = state.view, { stops } = automation, marked = stops[which];
+    const changed = { ...stops, [which]: marked.includes(step) ? marked.filter(other => other !== step) : [...marked, step] };
+    send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...automation, stops: changed } });
+  }
+
+  /* ---- The ring held up large, with the names of the steps ---- */
+
+  const wheel = document.createElement("dialog"), wheelRing = makeRing(70, 3), wheelFace = document.createElement("span"), wheelText = document.createElement("p"), tabs = document.createElement("div");
+  let wheelSide = "own";
+  const wheelSteps = turnSteps.map(([name, step], index) => {
+    const button = document.createElement("button"), [x, y] = pointAt(middleOfArc(index), 79);
+    button.type = "button";
+    button.className = `step ${index === 4 ? "top" : index < 4 ? "left" : "right"}${name.includes(" ") ? " long" : ""}`;
+    button.textContent = name;
+    button.style.left = `${x / 2}%`;
+    button.style.top = `${y / 2}%`;
+    button.addEventListener("click", () => toggleStop(stopsOf[wheelSide], step));
+    return button;
+  });
+
+  function paintWheel() {
+    const view = state.view;
+    if (!wheel.open || !view) return;
+    const stops = view.automation.stops[stopsOf[wheelSide]];
+    wheel.dataset.side = wheelSide;
+    lightRing(wheelRing, activeSide(view) === wheelSide ? stepOf(view) : -1, stops);
+    wheelSteps.forEach((button, index) => button.setAttribute("aria-pressed", String(stops.includes(turnSteps[index][1]))));
+    paintFace(wheelFace, view.players[wheelSide === "own" ? 0 : 1]);
+    wheelText.textContent = `Click a step, and the game always stops there in ${wheelSide === "own" ? "your" : `${nameOf("opponent")}'s`} turn`;
+    [...tabs.children].forEach(tab => tab.setAttribute("aria-pressed", String(tab.dataset.side === wheelSide)));
+  }
+
+  function openWheel(side) {
+    if (!state.view) return;
+    wheelSide = side;
+    if (!wheel.open) wheel.showModal();
+    paintWheel();
+  }
+
+  /** While players can be chosen as targets, the portrait is the player. */
+  function pressSeat(side) {
+    const name = $(`${side}-name`);
+    if (name.classList.contains("target-available") && name.onclick) name.click(); else openWheel(side);
+  }
+
+  /* ---- Library, graveyard and exile ---- */
+
+  /** A card that is only looked at. It is no button, since the pile it lies in is one. */
+  function pictureOf(card) {
+    const drawn = drawnCard(card), picture = document.createElement("div");
+    showCost(drawn, card);
+    picture.className = drawn.className;
+    Object.assign(picture.dataset, drawn.dataset);
+    for (const name of drawn.style) picture.style.setProperty(name, drawn.style.getPropertyValue(name));
+    picture.append(...drawn.childNodes);
+    return picture;
+  }
+
+  /** The library lies at the top. The graveyard runs down from it, so that the names can be read, with the newest card whole at the bottom. */
+  function paintPiles(view, side) {
+    const { library, count, stair, list, number, exiled } = piles[side], player = view.players[side === "own" ? 0 : 1], cards = player.graveyard || [], out = player.exile || [];
+    const whose = side === "own" ? "Your" : `${nameOf(side)}'s`, many = (amount, zone) => `${whose} ${zone}, ${amount} card${amount === 1 ? "" : "s"}`;
+    count.textContent = player.librarySize;
+    library.title = many(player.librarySize, "library");
+    library.classList.toggle("empty", !player.librarySize);
+    number.textContent = cards.length || "";
+    stair.disabled = !cards.length;
+    stair.setAttribute("aria-label", many(cards.length, "graveyard"));
+    const key = `${view.gameId} ${view.subgame} ${cards.map(card => card.id)}`;
+    if (list.dataset.key !== key) {
+      const before = new Set([...list.children].map(item => item.dataset.pileId)), known = list.dataset.key?.startsWith(`${view.gameId} ${view.subgame} `);
+      list.dataset.key = key;
+      list.replaceChildren(...cards.map(card => {
+        const item = document.createElement("li"), chance = paintedNumber(card.id);
+        item.dataset.pileId = card.id;
+        item.style.setProperty("--tilt", `${(chance % 21 - 10) / 9}deg`);
+        item.style.setProperty("--aside", `${(chance >> 5) % 7 - 3}px`);
+        item.append(pictureOf(card));
+        return item;
+      }));
+      // It appears when the card that is on its way arrives.
+      if (known && !motionOff()) for (const item of list.children) if (!before.has(item.dataset.pileId)) item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(100), delay: pace(230), fill: "backwards" });
+    }
+    const outKey = `${view.gameId} ${out.map(card => card.id)}`;
+    exiled.hidden = !out.length;
+    exiled.setAttribute("aria-label", many(out.length, "exiled cards"));
+    exiled.title = many(out.length, "exiled cards");
+    if (exiled.dataset.key === outKey) return;
+    exiled.dataset.key = outKey;
+    exiled.replaceChildren(...out.slice(-2).map(pictureOf));
+  }
+
+  const viewer = document.createElement("dialog"), viewerTitle = document.createElement("h2"), viewerText = document.createElement("p"), row = document.createElement("ol");
+  let looking = null;
+
+  /** The cards of a pile that both players may look at, one below the other so that the name and the picture of each can be seen. The one that is pointed at or tapped is shown whole. It follows the game while it is open. */
+  function paintViewer() {
+    if (!viewer.open || !state.view || !looking) return;
+    const { index, zone } = looking, cards = [...state.view.players[index][zone] || []].reverse(), targets = state.pendingAction?.action?.targets || [];
+    viewerTitle.textContent = `${index ? `${nameOf("opponent")}'s` : "Your"} ${zone === "exile" ? "exiled cards" : zone}`;
+    viewerText.textContent = cards.some(card => targets.includes(card.id)) ? `${state.pendingAction.label}: choose a card`
+      : cards.length ? `${cards.length} card${cards.length === 1 ? "" : "s"}, the newest first` : "No cards";
+    const key = JSON.stringify([index, zone, cards.map(card => card.id), targets]);
+    if (row.dataset.key === key) return;
+    row.dataset.key = key;
+    row.replaceChildren(...cards.map(card => {
+      const item = document.createElement("li"), picture = pictureOf(card), target = targets.includes(card.id);
+      picture.tabIndex = 0;
+      picture.classList.toggle("target-available", target);
+      if (target) picture.title = `Target ${card.name}`;
+      const press = () => {
+        if (target) { viewer.close(); submitTarget(card.id); return; }
+        const whole = item.classList.contains("whole");
+        row.querySelector(".whole")?.classList.remove("whole");
+        item.classList.toggle("whole", !whole);
+        if (!whole) item.scrollIntoView({ block: "nearest" });
+      };
+      picture.addEventListener("click", press);
+      picture.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(); } });
+      item.append(picture);
+      return item;
+    }));
+  }
+
+  function open(index, zone) {
+    looking = { index, zone };
+    delete row.dataset.key;
+    if (!viewer.open) viewer.showModal();
+    paintViewer();
+    row.scrollTop = 0;
+  }
+
+  /** Opens the graveyard when a spell asks for one card, and it can only be found there. */
+  function ask(targets) {
+    if (!document.documentElement.dataset.table || !targets.length) return;
+    const index = state.view.players.findIndex(player => targets.every(id => (player.graveyard || []).some(card => card.id === id)));
+    if (index >= 0) open(index, "graveyard");
+  }
+
+  /* ---- The rows of the table make room for the portrait ---- */
+
+  const roomFor = {};
+
+  /** Lands lie on both sides of the portrait. Where there are fewer, as much room is kept, so that the portrait stays in the middle. */
+  function makeRoom(id) {
+    const board = $(id), groups = [];
+    let group = [], wide = 0;
+    for (const element of board.querySelectorAll(":scope > .game-card")) {
+      delete element.dataset.half;
+      if (element.dataset.lane !== "back") continue;
+      const has = name => element.classList.contains(name);
+      group.push(element);
+      wide += has("attached") ? Number(element.style.getPropertyValue("--peek")) : !has("tapped") ? 1 : has("half-turn") ? 1.5 : 1.25;
+      // What enchants a land lies under it, and is not parted from it.
+      if (!has("attached")) { groups.push({ group, wide }); group = []; wide = 0; }
+    }
+    const half = Math.ceil(groups.length / 2), sum = list => list.reduce((total, item) => total + item.wide, 0), left = sum(groups.slice(0, half)), right = sum(groups.slice(half));
+    groups.forEach((item, index) => item.group.forEach(element => { element.dataset.half = index < half ? "left" : "right"; }));
+    board.style.setProperty("--room-seat", Math.max(1, 2 * Math.max(left, right)));
+    board.style.setProperty("--count-seat", Math.max(1, groups.length + Math.abs(left - right)));
+    board.style.setProperty("--less", Math.abs(left - right));
+    if (left === right) delete board.dataset.less; else board.dataset.less = left < right ? "left" : "right";
+    board.append(roomFor[id] ??= Object.assign(document.createElement("i"), { className: "seat-room" }));
+  }
+
+  /* ---- The opening hand ---- */
+
+  const opening = document.createElement("header"), openingTitle = document.createElement("h2"), openingText = document.createElement("p");
+
+  function paintOpening(view) {
+    const open = view.phase === "OPENING_HANDS";
+    $("game").toggleAttribute("data-opening", open);
+    if (!open) return;
+    openingTitle.textContent = view.activePlayer === view.you ? "You play first" : `${nameOf("opponent")} plays first`;
+    openingText.textContent = view.decision?.kind === "KEEP_OR_MULLIGAN" ? "Do you want to keep these cards?" : "";
+  }
+
+  /* ---- The fuse only burns when a player is about to lose on time ---- */
+
+  const fuse = document.createElement("div"), fuseTime = document.createElement("b");
+
+  /** Seconds left until the other player can claim the win, or null. */
+  function burn(seconds) {
+    fuse.hidden = seconds === null || seconds > 60;
+    if (fuse.hidden) return;
+    fuse.style.setProperty("--burnt", `${100 - seconds / 60 * 100}%`);
+    fuseTime.textContent = `0:${String(Math.min(59, seconds)).padStart(2, "0")}`;
+  }
+
+  /* ---- Building it ---- */
+
+  const button = (text, className, press) => {
+    const element = Object.assign(document.createElement("button"), { type: "button", className, textContent: text });
+    element.addEventListener("click", press);
+    return element;
+  };
+
+  for (const side of sides) {
+    const seat = button("", "seat", () => pressSeat(side)), ring = makeRing(84, 5), face = document.createElement("span");
+    seat.id = `${side}-seat`;
+    face.className = "face";
+    seat.append(ring, face);
+    const area = document.createElement("div"), library = document.createElement("div"), count = document.createElement("b"), list = document.createElement("ol"), number = document.createElement("b");
+    const index = side === "own" ? 0 : 1, stair = button("", "stair", () => open(index, "graveyard")), exiled = button("", "exiled", () => open(index, "exile"));
+    area.className = "piles";
+    library.className = "library";
+    library.append(Object.assign(document.createElement("i"), { className: "card-back" }), count);
+    stair.append(list, number);
+    exiled.hidden = true;
+    area.append(library, stair, exiled);
+    // The card under the pointer is shown large, as on the rest of the table.
+    stair.addEventListener("pointerover", event => {
+      if (event.pointerType !== "mouse" || !window.feel) return;
+      event.stopPropagation();
+      const item = event.target.closest("li"), card = item && state.view?.players[index].graveyard.find(other => other.id === item.dataset.pileId);
+      window.feel.read(item, card);
+    });
+    stair.addEventListener("pointerleave", () => window.feel?.read(null, null));
+    document.querySelector(`.${side}-zone .player-bar`).append(seat, area);
+    seats[side] = { button: seat, ring, face };
+    piles[side] = { library, count, stair, list, number, exiled };
+  }
+
+  const middle = document.createElement("div");
+  middle.id = "table-middle";
+  fuse.id = "fuse";
+  fuse.hidden = true;
+  fuse.append(fuseTime);
+  middle.append(fuse);
+  document.querySelector(".middle-rail").before(middle);
+
+  opening.id = "opening";
+  opening.append(openingTitle, openingText);
+  $("game").prepend(opening);
+
+  const closeOutside = dialog => dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  const round = document.createElement("div");
+  wheel.id = "step-wheel";
+  wheel.setAttribute("aria-label", "Where the game stops");
+  round.className = "wheel";
+  wheelFace.className = "face";
+  round.append(wheelRing, wheelFace, ...wheelSteps);
+  tabs.className = "whose";
+  tabs.append(...[["own", "Your turn"], ["opponent", "Opponent's turn"]].map(([side, text]) => {
+    const tab = button(text, "quiet", () => { wheelSide = side; paintWheel(); });
+    tab.dataset.side = side;
+    return tab;
+  }));
+  wheel.append(round, wheelText, tabs, button("Back to the game", "back", () => wheel.close()));
+  closeOutside(wheel);
+
+  viewer.id = "pile-viewer";
+  viewer.setAttribute("aria-label", "The cards of a pile");
+  row.className = "pile-list";
+  viewer.append(viewerTitle, viewerText, row, button("Back to the game", "back", () => viewer.close()));
+  closeOutside(viewer);
+  document.body.append(wheel, viewer);
+
+  return {
+    open, burn, ask,
+    /** The name of the step, in the words that stand on the ring. */
+    stepName: view => turnSteps[stepOf(view)]?.[0] || "",
+    /** Called when the whole game has been drawn. */
+    table(view) {
+      for (const side of sides) {
+        paintSeat(view, side);
+        paintPiles(view, side);
+        makeRoom(`${side}-board`);
+      }
+      $("game").classList.toggle("has-exile", view.players.some(player => player.exile?.length));
+      paintOpening(view);
+      paintWheel();
+      paintViewer();
+    },
+    /** Where a card goes to or comes from, when that pile can be seen. */
+    place(side, zone) {
+      const pile = piles[side], element = { GRAVEYARD: pile.list.lastElementChild || pile.stair, LIBRARY: pile.library, EXILE: pile.exiled, HAND: side === "own" ? $("hand") : null }[zone];
+      return painted() && element?.offsetWidth ? element : null;
+    },
+    closeAll() { wheel.close(); viewer.close(); }
+  };
+})();

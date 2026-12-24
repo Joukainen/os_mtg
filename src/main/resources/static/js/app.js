@@ -313,7 +313,7 @@ function inspectCard(card, zone) {
   text.textContent = card.rulesText || cardData(card).oracleText || "No rules text.";
   const location = document.createElement("div");
   location.className = "detail-meta";
-  location.textContent = `${zone} · ${card.id}`;
+  location.textContent = zone;
   detail.append(title, meta, text, location);
   if (pile) addActionButton(detail, `Back to ${pile.title}`, () => showPile(pile.title, pile.cardsIn), "secondary");
   openInspector();
@@ -347,6 +347,7 @@ function showPile(title, cardsIn) {
 
 /** The graveyard or the exile pile of the player at this place in the view: 0 is you. */
 function showPlayersPile(index, zone) {
+  if (document.documentElement.dataset.table) { window.seats.open(index, zone); return; }
   const name = index ? `${shownName(state.view.players[1])}'s` : "Your";
   showPile(`${name} ${zone}`, view => view.players[index][zone] || []);
 }
@@ -527,6 +528,7 @@ function renderClock() {
   const { clock, view } = state;
   $("claim-button").hidden = true;
   $("clock").textContent = "";
+  window.seats?.burn(null);
   if (!clock || !view) return;
   const passed = Math.floor((performance.now() - clock.receivedAt) / 1000);
   const yours = view.waitingFor === view.you, theirs = Boolean(view.waitingFor) && !yours;
@@ -540,6 +542,7 @@ function renderClock() {
   if (yours && claimIn !== null && claimIn <= 60) parts.push(claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now");
   $("clock").textContent = parts.join(" · ");
   $("claim-button").hidden = !theirs || claimIn !== 0;
+  if (view.phase === "PLAYING") window.seats?.burn(claimIn);
 }
 
 /** With auto-pass the server passes where you can do nothing. Without it you are asked every time you have priority. */
@@ -605,13 +608,15 @@ function renderStack(stack) {
 /** Cards that both players may see, but that have no place on the table yet. */
 function renderShown(view) {
   const lines = view.players.flatMap((player, index) => [["Revealed", player.revealed || []], ["Top of library", player.topCard ? [player.topCard] : []], ["Exile", player.exile || []]]
-    .filter(([, cards]) => cards.length).map(([zone, cards]) => [`${player.name}, ${zone}: ${cards.map(card => card.name).join(", ")}`, zone === "Exile" ? () => showPlayersPile(index, "exile")
+    .filter(([, cards]) => cards.length).map(([zone, cards]) => [`${player.name}, ${zone}: ${cards.map(card => card.name).join(", ")}`, zone === "Exile" ? Object.assign(() => showPlayersPile(index, "exile"), { exiled: true })
       : () => { state.pile = null; inspectCard(cards[0], zone); }]));
   $("shown-panel").hidden = !lines.length;
+  // At the painted table, what is exiled lies beside the graveyard.
+  $("shown-panel").classList.toggle("only-exiled", !view.players.some(player => player.revealed?.length || player.topCard));
   $("shown-cards").replaceChildren(...lines.map(([text, open]) => {
     const line = document.createElement("button");
     line.type = "button";
-    line.className = "stack-item";
+    line.className = `stack-item${open.exiled ? " is-exiled" : ""}`;
     line.textContent = text;
     line.addEventListener("click", open);
     return line;
@@ -671,7 +676,7 @@ function renderDecision(decision, view) {
   if (view.activePlayer !== view.you || view.step === "POSTCOMBAT_MAIN") state.attackWith = null;
   if (!decision) {
     namePassButtons(false);
-    if (view.phase !== "FINISHED") root.textContent = `${whoStarts(view)}Waiting for the opponent…`;
+    if (view.phase !== "FINISHED") root.textContent = `${document.documentElement.dataset.table ? "" : whoStarts(view)}Waiting for the opponent…`;
     else if (!window.match.showResult(root, view)) root.textContent = "The game is over.";
     if (window.match.isOver(view)) addActionButton(root, window.draft.isActive() ? "Back to the draft" : "Back to start", resetForNewGame, "lead");
     $("end-button").disabled = true;
@@ -688,7 +693,7 @@ function renderDecision(decision, view) {
   root.append(heading);
   if (decision.kind === "KEEP_OR_MULLIGAN") {
     const taken = view.players[0].mulligans, cards = count => `${count} card${count === 1 ? "" : "s"}`;
-    addHint(root, `${whoStarts(view)}${taken ? `If you keep, you choose ${cards(taken)} to put on the bottom of your library. ` : ""}`
+    addHint(root, `${document.documentElement.dataset.table ? "" : whoStarts(view)}${taken ? `If you keep, you choose ${cards(taken)} to put on the bottom of your library. ` : ""}`
       + `A mulligan gives you seven new cards, and ${cards(taken + 1)} to put on the bottom when you keep.`);
     addActionButton(root, "Keep hand", () => decide({ action: "KEEP" }), "lead");
     addActionButton(root, "Mulligan", () => decide({ action: "MULLIGAN" }));
@@ -1170,6 +1175,7 @@ function chooseTarget(action, label, chosen = []) {
     }
   }
   window.painted?.namePlayers(action.targets, submitTarget);
+  if (maximum === 1) window.seats?.ask(action.targets);
 }
 
 function chooseCardForAction(cardId) {

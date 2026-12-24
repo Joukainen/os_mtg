@@ -107,7 +107,7 @@ window.blackjack = (() => {
   /** In the middle of the table, and never outside the window. */
   function place() {
     if (!table) return;
-    const line = $("turn-steps").getBoundingClientRect(), zoom = table.currentCSSZoom || 1, half = table.offsetHeight * zoom / 2;
+    const line = $("table-middle").getBoundingClientRect(), zoom = table.currentCSSZoom || 1, half = table.offsetHeight * zoom / 2;
     table.style.left = `${(line.left + line.width / 2) / zoom}px`;
     table.style.top = `${Math.min(Math.max(line.top + line.height / 2, half + 8), innerHeight - half - 8) / zoom}px`;
   }

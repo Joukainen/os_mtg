@@ -1,8 +1,12 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-24",
+  version: "2026-12-24 b",
   items: [
+    "The painted tables are new. You and your opponent sit at the table with your avatars, among your lands. The ring around the avatar burns through the steps of the turn. Click it to choose where the game always stops, in your own turn and in your opponent's.",
+    "The graveyard runs down from the library as on a real table, so you can read the name of every card in it. Exiled cards lie sideways beside it. Click a graveyard to see the cards larger, one below the other. When a spell such as Regrowth asks for a card there, the list opens, and you click the card.",
+    "Your opening hand is shown large, and the game tells who plays first.",
+    "When a player has less than a minute left before the game can be lost on time, a fuse burns across the table.",
     "Untap Basalt Monolith with Power Artifact three times in a turn, and you are asked how much more mana you want to make, up to 1000. Your opponent sees the number first, and can respond at once, let it all happen, or choose a round to stop in.",
     "Z and Undo mana now work until the mana is used. Tap everything, cast a spell, and take back the lands you did not need, in the same step and until your opponent does something. Until you do anything else, you can also take back Black Lotus and City of Brass.",
     "The Rack, Black Vise and Cursed Rack stay on the player who was chosen when they came into play, also when somebody steals them.",
@@ -50,9 +54,7 @@ const whatsNew = {
     "The large button always moves the game on, whatever you are asked. The space bar does the same.",
     "Point at a card on the table for a moment to read it in full size.",
     "The pile of spells tells who cast the top one, what it aims at, and that it resolves first.",
-    "A light follows the steps of the turn.",
     "A painted table: choose Bayou, Tundra, Savannah, Tropical Island or Badlands at the top. Plain table is the look from before.",
-    "The line across the middle shows the steps of the turn. Click a mark to always stop there: above the line in your opponent's turn, below it in yours.",
     "Choose where the game stops when you can do something. Stops: Arena style, which you start with, asks you in the same places as MTG Arena. Stops: Every phase asks you in every phase of both turns, also in your second main phase when you have nothing to play. Your choice is remembered.",
     "If one of your opponent's cards, such as Howling Mine, will trigger in the next draw step or end step, the game tells you so and gives you a chance to act first.",
     "The game always stops when you come to your own first main phase. Once you have done all you can there, it goes on to the attack by itself.",
