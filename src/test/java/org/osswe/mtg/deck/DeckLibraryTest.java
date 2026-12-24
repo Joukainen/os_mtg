@@ -91,7 +91,7 @@ class DeckLibraryTest {
         JsonNode shared = body(send("Anna", get("/api/decks/shared")));
         assertEquals(shared, body(send("Bo", get("/api/decks/shared"))));
         assertEquals(java.util.List.of("Robs 2.0 by Baronen", "Weenie Special by LeifisLeif", "Angels in Stasis arguing by Joukainen",
-                "Autumn is coming Grixis Flying-Tempobolt by Joukainen", "UWb Midrange by Monomachos", "The Priest Brought a Rocketlauncher by Baronen"),
+                "Grixis Tempo Flying by Joukainen", "UWb Midrange by Monomachos", "The Priest Brought a Rocketlauncher by Baronen"),
                 shared.valueStream().map(deck -> deck.get("name").asString() + " by " + deck.get("creator").asString()).toList());
         JsonNode robs = shared.get(0);
         assertEquals("Robs 2.0", robs.get("name").asString());

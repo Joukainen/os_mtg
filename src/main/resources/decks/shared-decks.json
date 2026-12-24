@@ -139,7 +139,7 @@
     "sideboard": {}
   },
   {
-    "name": "Autumn is coming Grixis Flying-Tempobolt",
+    "name": "Grixis Tempo Flying",
     "creator": "Joukainen",
     "main": {
       "Ancestral Recall": 1,
@@ -155,8 +155,7 @@
       "City of Brass": 3,
       "Demonic Tutor": 1,
       "Fireball": 1,
-      "Howling Mine": 4,
-      "Jalum Tome": 1,
+      "Jalum Tome": 2,
       "Library of Alexandria": 1,
       "Lightning Bolt": 4,
       "Mana Drain": 1,
@@ -169,6 +168,7 @@
       "Mox Sapphire": 1,
       "Psionic Blast": 3,
       "Red Elemental Blast": 1,
+      "Relic Barrier": 3,
       "Sinkhole": 4,
       "Sol Ring": 1,
       "Strip Mine": 1,
