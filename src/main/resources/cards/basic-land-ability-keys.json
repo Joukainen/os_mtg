@@ -1,0 +1,77 @@
+[
+  {
+    "name": "Plains",
+    "oracleText": "({T}: Add {W}.)",
+    "abilities": []
+  },
+  {
+    "name": "Island",
+    "oracleText": "({T}: Add {U}.)",
+    "abilities": []
+  },
+  {
+    "name": "Swamp",
+    "oracleText": "({T}: Add {B}.)",
+    "abilities": []
+  },
+  {
+    "name": "Mountain",
+    "oracleText": "({T}: Add {R}.)",
+    "abilities": []
+  },
+  {
+    "name": "Forest",
+    "oracleText": "({T}: Add {G}.)",
+    "abilities": []
+  },
+  {
+    "name": "Badlands",
+    "oracleText": "({T}: Add {B} or {R}.)",
+    "abilities": []
+  },
+  {
+    "name": "Bayou",
+    "oracleText": "({T}: Add {B} or {G}.)",
+    "abilities": []
+  },
+  {
+    "name": "Taiga",
+    "oracleText": "({T}: Add {R} or {G}.)",
+    "abilities": []
+  },
+  {
+    "name": "Tundra",
+    "oracleText": "({T}: Add {W} or {U}.)",
+    "abilities": []
+  },
+  {
+    "name": "Underground Sea",
+    "oracleText": "({T}: Add {U} or {B}.)",
+    "abilities": []
+  },
+  {
+    "name": "Plateau",
+    "oracleText": "({T}: Add {R} or {W}.)",
+    "abilities": []
+  },
+  {
+    "name": "Savannah",
+    "oracleText": "({T}: Add {G} or {W}.)",
+    "abilities": []
+  },
+  {
+    "name": "Scrubland",
+    "oracleText": "({T}: Add {W} or {B}.)",
+    "abilities": []
+  },
+  {
+    "name": "Tropical Island",
+    "oracleText": "({T}: Add {G} or {U}.)",
+    "abilities": []
+  },
+  {
+    "name": "Volcanic Island",
+    "oracleText": "({T}: Add {U} or {R}.)",
+    "abilities": []
+  }
+]

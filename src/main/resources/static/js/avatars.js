@@ -1,0 +1,54 @@
+// The pictures of the players, and choosing one. Uses $, state and lobbyCommand from app.js and lobby.js.
+
+const avatarNames = { dawnfist: "Dawnfist", undertow: "Undertow", gravehook: "Gravehook", cinderheel: "Cinderheel", bramblehorn: "Bramblehorn",
+  brassjaw: "Brassjaw", thunderpalm: "Thunderpalm", duskveil: "Duskveil" };
+
+/** An empty list for a player who has not chosen one. */
+function avatarOf(player) {
+  if (!avatarNames[player?.avatar]) return [];
+  const picture = document.createElement("img");
+  picture.className = "avatar";
+  picture.src = `/avatars/${player.avatar}.webp`;
+  picture.alt = "";
+  picture.title = avatarNames[player.avatar];
+  picture.draggable = false;
+  return [picture];
+}
+
+/** Puts the avatar in front of the name at the table. Changes nothing when it is there already. */
+function showTableAvatar(name, player) {
+  const bar = $(name).parentElement;
+  if ((bar.dataset.avatar ?? "") === (player.avatar ?? "")) return;
+  bar.dataset.avatar = player.avatar ?? "";
+  bar.querySelector(".avatar")?.remove();
+  bar.prepend(...avatarOf(player));
+}
+
+function showOwnAvatar(you) {
+  const button = $("choose-avatar");
+  button.replaceChildren(...avatarOf(you), you.avatar ? "Change fighter" : "Choose your fighter");
+}
+
+function chooseAvatar() {
+  const dialog = document.createElement("dialog"), title = document.createElement("h2"), all = document.createElement("div");
+  dialog.className = "question avatar-choice";
+  title.textContent = "Choose your fighter";
+  all.className = "avatar-grid";
+  all.append(...Object.entries(avatarNames).map(([avatar, name]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(state.lobby?.you.avatar === avatar));
+    button.append(...avatarOf({ avatar }), name);
+    button.addEventListener("click", () => {
+      lobbyCommand("SET_PROFILE", { affiliation: $("affiliation").value, avatar, hidden: $("hide-me").checked });
+      dialog.close();
+    });
+    return button;
+  }));
+  const buttons = document.createElement("div");
+  addActionButton(buttons, "Cancel", () => dialog.close(), "secondary");
+  dialog.append(title, all, buttons);
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}

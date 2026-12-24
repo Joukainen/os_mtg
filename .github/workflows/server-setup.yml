@@ -1,0 +1,115 @@
+name: Server setup # Runs deploy/install.sh on a clean Ubuntu, as on the real server
+
+on:
+  push:
+    branches: ["feat/**", "fix/**"]
+    paths: ["deploy/**", ".github/workflows/server-setup.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install and update
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build the server
+        run: |
+          mvn --batch-mode --no-transfer-progress -DskipTests package
+          mkdir upload
+          cp deploy/* upload/
+          cp "$(ls target/*.jar | grep -v original | head -n 1)" upload/server.jar
+      - name: Install
+        # Caddy makes its own certificate for names that end in .localhost.
+        run: sudo bash upload/install.sh osswe.localhost upload/server.jar
+      - name: Check HTTPS, redirects and the login cookie
+        run: |
+          set -x
+          resolve="--resolve osswe.localhost:443:127.0.0.1 --resolve www.osswe.localhost:443:127.0.0.1 --resolve osswe.localhost:80:127.0.0.1"
+          # Caddy needs a moment to make its certificates, and longer on a busy machine.
+          for name in osswe.localhost www.osswe.localhost; do
+            for second in $(seq 60); do
+              sudo install -m 0644 /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ca.crt || true
+              if curl -sSf --cacert ca.crt $resolve -o /dev/null "https://$name/login"; then break; fi
+              sleep 1
+            done
+          done
+          curl -sSf --cacert ca.crt $resolve -D headers.txt -o login.html https://osswe.localhost/login
+          grep -i '^strict-transport-security' headers.txt
+          grep -i '^set-cookie: .*secure' headers.txt
+          test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' $resolve http://osswe.localhost/login)" = "308 https://osswe.localhost/login"
+          test "$(curl -sS --cacert ca.crt -o /dev/null -w '%{http_code} %{redirect_url}' $resolve https://www.osswe.localhost/login)" = "301 https://osswe.localhost/login"
+      - name: Check who can reach and read what
+        run: |
+          set -x
+          sudo ss -ltnp
+          test "$(sudo ss -ltnH 'sport = :8080' | awk '{ print $4 }')" = "[::ffff:127.0.0.1]:8080"
+          sudo ufw status
+          test "$(sudo ufw status | grep -c ALLOW)" = 6
+          test "$(sudo stat -c '%U %a' /var/lib/osswe)" = "osswe 700"
+          test "$(sudo stat -c '%U %a' /var/lib/osswe/games.key)" = "osswe 600"
+          test "$(ps -o user= -C java)" = osswe
+      - name: Check the copy of the accounts
+        run: |
+          set -x
+          sudo systemctl start osswe-backup.service
+          sudo ls -l /var/backups/osswe
+          test "$(sudo find /var/backups/osswe -name 'accounts-*.db' | wc -l)" = 1
+          systemctl is-active osswe-backup.timer
+      - name: Choose a new password with a code from the owner, and report a problem
+        run: |
+          set -x
+          site=https://osswe.localhost
+          curl="curl -sS --cacert ca.crt --resolve osswe.localhost:443:127.0.0.1 -b jar -c jar"
+          post() { $curl -o answer -w '%{http_code}' -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' jar)" "$@"; }
+          json='Content-Type: application/json'
+          first=$(openssl rand -hex 12) second=$(openssl rand -hex 12)
+          $curl -o /dev/null $site/api/account
+          test "$(post -H "$json" -d "{\"name\":\"Tester\",\"password\":\"$first\"}" $site/api/account/register)" = 201
+          if sudo osswe new-password "Nobody' OR '1'='1"; then exit 1; fi
+          code=$(sudo osswe new-password Tester | awk '/^Code for/ { print $4 }')
+          test "$(post -H "$json" -d "{\"name\":\"Tester\",\"code\":\"$code\",\"password\":\"$second\"}" $site/api/account/reset)" = 204
+          test "$(post -d "username=Tester&password=$first" $site/login)" = 401
+          test "$(post -d "username=Tester&password=$second" $site/login)" = 204
+          $curl -o /dev/null $site/api/account
+          test "$(sudo osswe reports)" = "Nobody has reported a problem."
+          for second in $(seq 40); do if sudo osswe status | grep 'Online now: 0   Games being played: 0'; then break; fi; sleep 1; done
+          sudo osswe status | tee status.txt
+          grep 'Online now: 0   Games being played: 0   Drafts: 0' status.txt
+          grep 'Accounts: 1   New in the last 7 days: 1' status.txt
+          test "$(post -H "$json" -d '{"text":"The orb rolled away"}' $site/api/problem)" = 204
+          sudo osswe reports | grep 'Tester: The orb rolled away'
+          sudo osswe report "$(sudo osswe reports | awk '{ print $1 }')" | grep 'The orb rolled away'
+      - name: Update, stop the server hard, and check that the data is still there
+        run: |
+          set -x
+          before=$(sudo sha256sum /var/lib/osswe/games.key)
+          if sudo bash upload/install.sh osswe.localhost upload/server.jar 'Tester; reboot'; then exit 1; fi
+          sudo bash upload/install.sh osswe.localhost upload/server.jar Tester
+          sudo grep -x 'OS_SWE_TRAINING_PLAYERS=Tester' /etc/osswe.env
+          if sudo osswe training-games > games.tar; then exit 1; fi
+          sudo -u osswe mkdir /var/lib/osswe/training
+          sudo -u osswe touch /var/lib/osswe/training/one.jsonl.gz
+          sudo osswe training-games > games.tar
+          tar -tf games.tar | grep one.jsonl.gz
+          test "$(sudo sha256sum /var/lib/osswe/games.key)" = "$before"
+          sudo test -f /opt/osswe/osswe.jar.previous
+          sudo systemctl kill -s KILL osswe.service
+          sleep 25
+          curl -sSf http://127.0.0.1:8080/actuator/health
+      - name: Show the logs
+        if: always()
+        run: sudo journalctl -u osswe.service -u caddy -u osswe-backup.service --no-pager | tail -n 150

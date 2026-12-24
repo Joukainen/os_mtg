@@ -1,0 +1,159 @@
+/*
+ * The sounds of the game. They are made here from tones and noise, so there are no recordings and nobody else's rights.
+ * The same thing always sounds the same, so that a player learns to know it without looking.
+ */
+window.sounds = (() => {
+  let context = null, volume = 60;
+  try { volume = Math.min(100, Math.max(0, Number(localStorage.getItem("sound") ?? 60))) || 0; } catch { }
+
+  /** Something that goes quickly up to its loudest and then dies away. */
+  function fading(audio, peak, start, rise, end) {
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + rise);
+    gain.gain.exponentialRampToValueAtTime(.0001, end);
+    return gain;
+  }
+
+  function tone(audio, out, type, from, to, peak, start, rise, end) {
+    const source = audio.createOscillator();
+    source.type = type;
+    source.frequency.setValueAtTime(from, start);
+    source.frequency.exponentialRampToValueAtTime(to, end);
+    source.connect(fading(audio, peak, start, rise, end)).connect(out);
+    source.start(start);
+    source.stop(end);
+  }
+
+  function noise(audio, seconds, falling = false) {
+    const buffer = audio.createBuffer(falling ? 2 : 1, audio.sampleRate * seconds, audio.sampleRate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const data = buffer.getChannelData(channel);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (falling ? (1 - i / data.length) ** 3 : 1);
+    }
+    return buffer;
+  }
+
+  function rush(audio, out, low, high, peak, start, rise, end) {
+    const source = audio.createBufferSource(), filter = audio.createBiquadFilter();
+    source.buffer = noise(audio, end - start);
+    filter.type = "bandpass";
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(low, start);
+    filter.frequency.exponentialRampToValueAtTime(high, start + rise);
+    filter.frequency.exponentialRampToValueAtTime(low * 1.5, end);
+    source.connect(filter).connect(fading(audio, peak, start, rise, end)).connect(out);
+    source.start(start);
+  }
+
+  /** A room for the sound to die away in. */
+  function room(audio, out, seconds, amount) {
+    const input = audio.createGain(), echo = audio.createConvolver(), wet = audio.createGain();
+    echo.buffer = noise(audio, seconds, true);
+    wet.gain.value = amount;
+    input.connect(out);
+    input.connect(echo).connect(wet).connect(out);
+    return input;
+  }
+
+  const made = {
+    /** The rustle of cards falling into each other, twice. */
+    shuffle(audio, out, start) {
+      for (const half of [0, .48]) for (let i = 0; i < 14; i++) rush(audio, out, 1500 + i * 60, 3400, .28, start + .22 + half + i * .019, .003, start + .25 + half + i * .019);
+    },
+    /** Two soft wooden notes going up: it is your turn. */
+    yourTurn(audio, out, start) {
+      const hall = room(audio, out, .8, .2);
+      [392, 523].forEach((pitch, i) => tone(audio, hall, "triangle", pitch, pitch * .995, .13, start + i * .12, .008, start + .38 + i * .16));
+    },
+    /** One lower note: it is the opponent's. */
+    theirTurn(audio, out, start) { tone(audio, room(audio, out, .8, .2), "triangle", 262, 259, .11, start, .01, start + .42); },
+    /** A breath of air and three clear bells going up. */
+    spell(audio, out, start) {
+      const hall = room(audio, out, 1.2, .35);
+      rush(audio, hall, 350, 2600, .5, start, .28, start + .8);
+      [587, 880, 1319].forEach((pitch, i) => {
+        tone(audio, hall, "sine", pitch, pitch, .16, start + .12 + i * .07, .012, start + .95 + i * .1);
+        tone(audio, hall, "triangle", pitch * 2.01, pitch * 2, .035, start + .12 + i * .07, .008, start + .5 + i * .1);
+      });
+    },
+    /** A heavy blow, a growl under it and struck iron that rings for a long time. */
+    legendary(audio, out, start) {
+      const hall = room(audio, out, 3.2, .5), growl = audio.createWaveShaper(), dark = audio.createBiquadFilter();
+      growl.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 5));
+      dark.type = "lowpass";
+      dark.Q.value = 4;
+      dark.frequency.setValueAtTime(140, start);
+      dark.frequency.exponentialRampToValueAtTime(1300, start + .38);
+      dark.frequency.exponentialRampToValueAtTime(110, start + 1.9);
+      growl.connect(dark).connect(fading(audio, .3, start, .3, start + 2)).connect(hall);
+      for (const pitch of [55, 55.7, 82.4]) tone(audio, growl, "sawtooth", pitch, pitch * .97, .3, start, .1, start + 2);
+      tone(audio, hall, "sine", 130, 36, .8, start + .3, .01, start + 1.7);
+      rush(audio, hall, 110, 900, .8, start, .32, start + 1.1);
+      [1, 1.48, 2.09, 2.56, 3.4].forEach((part, i) => tone(audio, hall, "sine", 196 * part, 195 * part, .13 / (i + 1), start + .3, .006, start + 2.6 - i * .3));
+    }
+  };
+
+  /** Browsers only let a page make sounds after the player has clicked something. */
+  function wake() {
+    if (!volume) return;
+    try {
+      context ??= new AudioContext();
+      if (context.state === "suspended") context.resume();
+    } catch { /* A browser without sound can still be played on. */ }
+  }
+  addEventListener("pointerdown", wake, true);
+  addEventListener("keydown", wake, true);
+
+  function make(name, audio, level = volume) {
+    const loudness = audio.createGain(), limit = audio.createDynamicsCompressor();
+    loudness.gain.value = (level / 100) ** 2;
+    limit.threshold.value = -14;
+    limit.ratio.value = 12;
+    limit.connect(loudness).connect(audio.destination);
+    made[name](audio, limit, audio.currentTime + .01);
+  }
+
+  function play(name) { if (volume && context?.state === "running") make(name, context); }
+
+  const menu = document.createElement("details");
+  menu.id = "sound-menu";
+  menu.innerHTML = '<summary></summary><div><label for="sound-volume">Sounds</label><input id="sound-volume" type="range" min="0" max="100" step="5"><button type="button" class="decision-button"></button></div>';
+  const [title, slider, button] = ["summary", "input", "button"].map(name => menu.querySelector(name));
+  let before = volume || 60;
+  function choose(next) {
+    volume = next;
+    if (volume) before = volume;
+    title.textContent = volume ? "Sound" : "Sound off";
+    slider.value = volume;
+    button.textContent = volume ? "Turn off sound" : "Turn on sound";
+  }
+  function change(next) {
+    choose(next);
+    try { localStorage.setItem("sound", volume); } catch { }
+    wake();
+    play("spell");
+    dispatchEvent(new Event("sound-changed"));
+  }
+  slider.addEventListener("change", () => change(Number(slider.value)));
+  button.addEventListener("click", () => change(volume ? 0 : before));
+  document.addEventListener("click", event => { if (!menu.contains(event.target)) menu.open = false; });
+  choose(volume);
+  document.querySelector(".top-actions").prepend(menu);
+
+  /** What the table heard: a legendary spell sounds heavier than the others. Only what the player may see counts. */
+  function hear(events, view, previous) {
+    if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) play(view.activePlayer === view.you ? "yourTurn" : "theirTurn");
+    if (previous.phase === "PLAYING" && events.some(event => ["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type))) play("shuffle");
+    const cast = events.filter(event => event.type === "SPELL_CAST");
+    if (!cast.length) return;
+    play(cast.some(event => isLegendary(cardOnStack(event.cardId, view))) ? "legendary" : "spell");
+  }
+  const cardOnStack = (id, view) => (view.stack || []).find(item => item.card?.id === id)?.card;
+  const isLegendary = card => /\bLegendary\b/.test(card?.typeLine || "");
+
+  /** Something else than a game needs the player. */
+  const call = () => play("yourTurn");
+
+  return { hear, call, make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
+})();

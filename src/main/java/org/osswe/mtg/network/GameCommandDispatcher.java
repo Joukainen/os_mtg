@@ -1,0 +1,359 @@
+package org.osswe.mtg.network;
+
+import org.osswe.mtg.card.Ruleset;
+import org.osswe.mtg.draft.DraftTable;
+import org.osswe.mtg.engine.GameRuleViolation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+
+/** Carries out client commands. The messages are described in {@code docs/PROTOCOL.md}. */
+@Component
+public class GameCommandDispatcher {
+    private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
+    private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN");
+
+    /**
+     * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
+     *
+     * @param sideboard may be left out
+     * @param bestOf    1 or 3 games; only for {@code CREATE_GAME}, and 1 if it is left out
+     * @param ruleset   only for {@code CREATE_GAME} and {@code JOIN_GAME}, and {@code SWEDISH} if it is left out
+     */
+    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset) {
+        DeckPayload {
+            requireCards(deck, sideboard);
+            if (ruleset == null) ruleset = Ruleset.SWEDISH;
+            bestOf = checkedBestOf(bestOf);
+        }
+    }
+
+    private static void requireCards(Map<String, Integer> deck, Map<String, Integer> sideboard) {
+        if (deck == null || deck.containsValue(null)) throw new IllegalArgumentException("A deck is required");
+        if (sideboard != null && sideboard.containsValue(null)) throw new IllegalArgumentException("The sideboard must say how many of each card");
+    }
+
+    private static int checkedBestOf(Integer bestOf) {
+        if (bestOf == null) return 1;
+        if (bestOf != 1 && bestOf != BestOfThree.GAMES) throw new IllegalArgumentException("bestOf must be 1 or " + BestOfThree.GAMES);
+        return bestOf;
+    }
+
+    /**
+     * The payload of {@code SIDEBOARD}.
+     *
+     * @param begin whether you begin the next game; only for the player who chooses, and may be left out
+     */
+    record SideboardPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Boolean begin) {
+        SideboardPayload { requireCards(deck, sideboard); }
+    }
+
+    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 and {@code ruleset} is {@code SWEDISH} if they are left out. */
+    record ChallengePayload(String player, Integer bestOf, Ruleset ruleset) {
+        ChallengePayload {
+            if (player == null) throw new IllegalArgumentException("A player is required");
+            if (ruleset == null) ruleset = Ruleset.SWEDISH;
+            bestOf = checkedBestOf(bestOf);
+        }
+    }
+
+    /** The payload of commands about another player. */
+    record PlayerPayload(String player) {
+        PlayerPayload {
+            if (player == null) throw new IllegalArgumentException("A player is required");
+        }
+    }
+
+    /** The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out. */
+    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf) {
+        OpenDraftPayload {
+            if (seats == null || withPower == null) throw new IllegalArgumentException("seats and withPower are required");
+            if (strong == null) strong = false;
+            bestOf = checkedBestOf(bestOf);
+        }
+    }
+
+    /** The payload of {@code JOIN_DRAFT}. */
+    record JoinDraftPayload(UUID draft) {
+        JoinDraftPayload {
+            if (draft == null) throw new IllegalArgumentException("A draft is required");
+        }
+    }
+
+    /** The payload of {@code PICK}. */
+    record PickPayload(String card) {
+        PickPayload {
+            if (card == null) throw new IllegalArgumentException("A card is required");
+        }
+    }
+
+    /** The payload of {@code BUILD_DECK}. */
+    record BuildPayload(Map<String, Integer> deck, Boolean ready) {
+        BuildPayload {
+            requireCards(deck, null);
+            if (ready == null) throw new IllegalArgumentException("ready is required");
+        }
+    }
+
+    /** The payload of {@code TRAIN_ROBOTS}. */
+    record LearningPayload(Boolean allowed) {
+        LearningPayload {
+            if (allowed == null) throw new IllegalArgumentException("allowed is required");
+        }
+    }
+
+    /** The payload of {@code SET_PROFILE}. The avatar stays as it is if it is left out. */
+    record ProfilePayload(String affiliation, String avatar, Boolean hidden) {
+        ProfilePayload {
+            if (hidden == null) throw new IllegalArgumentException("hidden is required");
+        }
+    }
+
+    private final GameLobby lobby;
+    private final JsonMapper jsonMapper;
+    private final TrainingGames training;
+
+    @Autowired
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training) {
+        this.lobby = lobby;
+        this.jsonMapper = jsonMapper;
+        this.training = training;
+    }
+
+    public GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper) { this(lobby, jsonMapper, TrainingGames.NONE); }
+
+    /**
+     * @param push delivers a message to all connections of a player
+     * @return the direct answer to the sender, if there is one; accepted game commands are answered by a push
+     */
+    public Optional<ServerMessage> dispatch(String authenticatedPlayer, ClientCommand command, BiConsumer<String, ServerMessage> push) {
+        Optional<ServerMessage> answer = carryOut(authenticatedPlayer, command, push);
+        // The others see it when a player becomes free or busy. During a game nothing can change in the lobby.
+        if (authenticatedPlayer != null && command != null && command.type() != null
+                && (!GAME_COMMANDS.contains(command.type()) || lobby.roomOf(authenticatedPlayer).map(GameRoom::isFinished).orElse(true))) tellNews(push);
+        return answer;
+    }
+
+    private Optional<ServerMessage> carryOut(String authenticatedPlayer, ClientCommand command, BiConsumer<String, ServerMessage> push) {
+        if (command == null || command.commandId() == null || command.type() == null || command.type().isBlank()) {
+            return error(command, "INVALID_COMMAND", "Command type and commandId are required");
+        }
+        if (authenticatedPlayer == null || authenticatedPlayer.isBlank()) {
+            return error(command, "UNAUTHENTICATED", "An authenticated player session is required");
+        }
+        try {
+            return switch (command.type()) {
+                case "PING" -> Optional.of(ServerMessage.pong(command.commandId()));
+                case "CREATE_GAME" -> {
+                    DeckPayload cards = payload(command, DeckPayload.class);
+                    yield Optional.of(ServerMessage.game("GAME_CREATED", command.commandId(),
+                            lobby.create(authenticatedPlayer, cards.deck(), cards.sideboard(), new Terms(cards.bestOf(), cards.ruleset())), null, null));
+                }
+                case "JOIN_GAME" -> {
+                    if (command.gameId() == null) throw new IllegalArgumentException("gameId is required");
+                    DeckPayload cards = payload(command, DeckPayload.class);
+                    lobby.join(authenticatedPlayer, command.gameId(), cards.deck(), cards.sideboard(), cards.ruleset())
+                            .begin(publisher(authenticatedPlayer, command, push));
+                    yield Optional.empty();
+                }
+                case "SYNC" -> {
+                    send(lobby.newsFor(authenticatedPlayer), push);
+                    yield Optional.of(sync(authenticatedPlayer, command));
+                }
+                case "CHALLENGE" -> {
+                    ChallengePayload challenge = payload(command, ChallengePayload.class);
+                    lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset()));
+                    yield Optional.empty();
+                }
+                case "WITHDRAW_CHALLENGE" -> {
+                    lobby.withdrawChallenge(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "ACCEPT_CHALLENGE" -> {
+                    lobby.accept(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "DECLINE_CHALLENGE" -> {
+                    lobby.decline(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "CHOOSE_DECK" -> {
+                    DeckPayload cards = payload(command, DeckPayload.class);
+                    lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
+                            .ifPresent(room -> room.begin(publisher(authenticatedPlayer, command, push)));
+                    yield Optional.empty();
+                }
+                case "LEAVE_MATCH" -> {
+                    lobby.leaveMatch(authenticatedPlayer);
+                    lobby.roomOf(authenticatedPlayer).ifPresent(room -> room.leaveMatch(authenticatedPlayer, matchPublisher(room, push)));
+                    yield Optional.empty();
+                }
+                case "SIDEBOARD" -> {
+                    SideboardPayload cards = payload(command, SideboardPayload.class);
+                    GameRoom room = room(authenticatedPlayer, command);
+                    // The next game starts when the news are told, right after this.
+                    room.sideboard(authenticatedPlayer, cards.deck(), cards.sideboard(), cards.begin(), matchPublisher(room, push));
+                    yield Optional.empty();
+                }
+                case "OPEN_DRAFT" -> {
+                    OpenDraftPayload draft = payload(command, OpenDraftPayload.class);
+                    lobby.openDraft(authenticatedPlayer, new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf()));
+                    yield Optional.empty();
+                }
+                case "JOIN_DRAFT" -> {
+                    lobby.joinDraft(authenticatedPlayer, payload(command, JoinDraftPayload.class).draft());
+                    yield Optional.empty();
+                }
+                case "LEAVE_DRAFT" -> {
+                    lobby.leaveDraft(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "START_DRAFT" -> {
+                    lobby.startDraft(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "PICK" -> {
+                    lobby.pick(authenticatedPlayer, payload(command, PickPayload.class).card());
+                    yield Optional.empty();
+                }
+                case "BUILD_DECK" -> {
+                    BuildPayload cards = payload(command, BuildPayload.class);
+                    lobby.buildDeck(authenticatedPlayer, cards.deck(), cards.ready());
+                    yield Optional.empty();
+                }
+                case "TRAIN_ROBOTS" -> {
+                    lobby.allowLearning(authenticatedPlayer, payload(command, LearningPayload.class).allowed());
+                    yield Optional.empty();
+                }
+                case "READY_FOR_MATCH" -> {
+                    lobby.readyForDraftMatch(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "SET_PROFILE" -> {
+                    ProfilePayload profile = payload(command, ProfilePayload.class);
+                    lobby.changeProfile(authenticatedPlayer, profile.affiliation(), profile.avatar(), profile.hidden());
+                    yield Optional.empty();
+                }
+                case "DECIDE" -> {
+                    if (command.expectedRevision() == null) throw new IllegalArgumentException("expectedRevision is required");
+                    GameRoom room = room(authenticatedPlayer, command);
+                    PlayerDecision decision = payload(command, PlayerDecision.class);
+                    GameView seen = training.keeps(authenticatedPlayer) ? room.view(authenticatedPlayer) : null;
+                    room.decide(authenticatedPlayer, command.expectedRevision(), decision, publisher(authenticatedPlayer, command, push));
+                    // An accepted decision is about the revision that the player expected.
+                    if (seen != null && seen.revision() == command.expectedRevision()) {
+                        training.decided(authenticatedPlayer, room.gameId(), jsonMapper.valueToTree(seen), command.payload());
+                    }
+                    keepResult(room);
+                    yield Optional.empty();
+                }
+                case "SET_AUTOMATION" -> {
+                    room(authenticatedPlayer, command).automate(authenticatedPlayer, payload(command, GameView.Automation.class),
+                            view -> push.accept(authenticatedPlayer, snapshot(command, view)));
+                    yield Optional.empty();
+                }
+                case "CONCEDE" -> {
+                    GameRoom room = room(authenticatedPlayer, command);
+                    room.concede(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    keepResult(room);
+                    yield Optional.empty();
+                }
+                case "CLAIM_WIN" -> {
+                    GameRoom room = room(authenticatedPlayer, command);
+                    room.claimWin(authenticatedPlayer, publisher(authenticatedPlayer, command, push));
+                    keepResult(room);
+                    yield Optional.empty();
+                }
+                default -> error(command, "UNKNOWN_COMMAND", "Unknown command type");
+            };
+        } catch (GameRoom.StaleRevision stale) {
+            return error(command, "STALE_REVISION", stale.getMessage());
+        } catch (GameRoom.ConfirmPayment ask) {
+            return Optional.of(ServerMessage.game("CONFIRM_PAYMENT", command.commandId(), command.gameId(), command.expectedRevision(), jsonMapper.valueToTree(ask.payment())));
+        } catch (GameRuleViolation illegal) {
+            return error(command, "ILLEGAL_ACTION", illegal.getMessage());
+        } catch (JacksonException malformed) {
+            return error(command, "INVALID_PAYLOAD", "The payload does not match the command");
+        } catch (IllegalArgumentException invalid) {
+            return error(command, "INVALID_PAYLOAD", invalid.getMessage());
+        } catch (RuntimeException unexpected) {
+            LOG.error("Command {} failed", command.type(), unexpected);
+            return error(command, "INTERNAL_ERROR", "The server could not carry out the command");
+        }
+    }
+
+    private void keepResult(GameRoom room) {
+        if (!room.isFinished()) return;
+        for (String player : room.players()) if (training.keeps(player)) training.finished(player, room.gameId(), jsonMapper.valueToTree(room.view(player)));
+    }
+
+    /** Tells the opponent when a player loses their last connection or comes back. */
+    void connectionChanged(String player, BooleanSupplier connected, BiConsumer<String, ServerMessage> push) {
+        lobby.connectionChanged(player, connected).ifPresent(room -> room.connected(player, connected,
+                (opponent, clock) -> push.accept(opponent, ServerMessage.game("CLOCK", null, room.gameId(), null, jsonMapper.valueToTree(clock)))));
+        tellNews(push);
+    }
+
+    /**
+     * Tells the players what has changed outside the games, goes on with the drafts, and starts the games that are ready.
+     * Call it often, since the time for picks, sideboards and challenges runs out by itself.
+     */
+    void tellNews(BiConsumer<String, ServerMessage> push) {
+        lobby.startNextGames().forEach(room -> room.begin(publisher(null, null, push)));
+        send(lobby.news(), push);
+    }
+
+    private BiConsumer<String, GameView.MatchView> matchPublisher(GameRoom room, BiConsumer<String, ServerMessage> push) {
+        return (player, match) -> push.accept(player, ServerMessage.game("MATCH", null, room.gameId(), null, jsonMapper.valueToTree(match)));
+    }
+
+    private void send(GameLobby.News news, BiConsumer<String, ServerMessage> push) {
+        news.views().forEach((player, view) -> push.accept(player, ServerMessage.game("LOBBY", null, null, news.number(), jsonMapper.valueToTree(view))));
+        news.drafts().forEach((player, view) -> push.accept(player, ServerMessage.game("DRAFT", null, null, news.number(), jsonMapper.valueToTree(view))));
+    }
+
+    private ServerMessage sync(String player, ClientCommand command) {
+        // The game that has been agreed matters more than the last one.
+        if (lobby.isChoosingDeck(player)) return ServerMessage.game("NO_GAME", command.commandId(), null, null, null);
+        Optional<UUID> invitation = lobby.invitationOf(player);
+        if (invitation.isPresent()) return ServerMessage.game("GAME_CREATED", command.commandId(), invitation.get(), null, null);
+        // A game that is over is only shown again to somebody who was looking at it when the connection was lost.
+        return lobby.roomOf(player).filter(room -> !room.isOver() || room.gameId().equals(command.gameId())).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
+    }
+
+    private ServerMessage snapshot(ClientCommand command, GameView view) {
+        return ServerMessage.game("GAME_SNAPSHOT", command.commandId(), view.gameId(), view.revision(),
+                jsonMapper.valueToTree(Map.of("view", view)));
+    }
+
+    private GameRoom room(String player, ClientCommand command) {
+        return lobby.roomOf(player).filter(room -> room.gameId().equals(command.gameId()))
+                .orElseThrow(() -> new GameRuleViolation("You are not in this game"));
+    }
+
+    private BiConsumer<String, GameRoom.Update> publisher(String sender, ClientCommand command, BiConsumer<String, ServerMessage> push) {
+        // Only the sender sees the command id, which tells the client that its command was accepted.
+        return (player, update) -> push.accept(player, ServerMessage.game("GAME_UPDATE",
+                player.equals(sender) ? command.commandId() : null, update.view().gameId(), update.view().revision(),
+                jsonMapper.valueToTree(update)));
+    }
+
+    private <T> T payload(ClientCommand command, Class<T> type) {
+        if (command.payload() == null || command.payload().isNull()) throw new IllegalArgumentException("A payload is required");
+        return jsonMapper.treeToValue(command.payload(), type);
+    }
+
+    private static Optional<ServerMessage> error(ClientCommand command, String code, String message) {
+        return Optional.of(ServerMessage.error(command == null ? null : command.commandId(), code, message));
+    }
+}

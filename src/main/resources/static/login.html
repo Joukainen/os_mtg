@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101714">
+  <title>Log in · OS SWE Arena</title>
+  <link rel="stylesheet" href="/css/login.css">
+  <script src="/js/login.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="brand">OLD SCHOOL ARENA</p>
+
+    <form id="account-form" hidden>
+      <h1 id="title">Log in</h1>
+      <label for="name">Player name</label>
+      <input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
+      <div id="code-field" hidden>
+        <label for="code">Code from the owner of the server</label>
+        <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+      </div>
+      <label for="password" id="password-label">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="hint" id="hint" hidden>At least 10 characters. If you lose it, the owner of the server can give you a code for a new one.</p>
+      <fieldset id="avatars" hidden>
+        <legend>Choose your fighter</legend>
+        <div>
+          <label title="Dawnfist"><input type="radio" name="avatar" value="dawnfist"><img src="/avatars/dawnfist.webp" alt="Dawnfist" width="64" height="64"></label>
+          <label title="Undertow"><input type="radio" name="avatar" value="undertow"><img src="/avatars/undertow.webp" alt="Undertow" width="64" height="64"></label>
+          <label title="Gravehook"><input type="radio" name="avatar" value="gravehook"><img src="/avatars/gravehook.webp" alt="Gravehook" width="64" height="64"></label>
+          <label title="Cinderheel"><input type="radio" name="avatar" value="cinderheel"><img src="/avatars/cinderheel.webp" alt="Cinderheel" width="64" height="64"></label>
+          <label title="Bramblehorn"><input type="radio" name="avatar" value="bramblehorn"><img src="/avatars/bramblehorn.webp" alt="Bramblehorn" width="64" height="64"></label>
+          <label title="Brassjaw"><input type="radio" name="avatar" value="brassjaw"><img src="/avatars/brassjaw.webp" alt="Brassjaw" width="64" height="64"></label>
+          <label title="Thunderpalm"><input type="radio" name="avatar" value="thunderpalm"><img src="/avatars/thunderpalm.webp" alt="Thunderpalm" width="64" height="64"></label>
+          <label title="Duskveil"><input type="radio" name="avatar" value="duskveil"><img src="/avatars/duskveil.webp" alt="Duskveil" width="64" height="64"></label>
+        </div>
+      </fieldset>
+      <p class="message" id="message" role="alert"></p>
+      <button type="submit" id="submit">Log in</button>
+      <button type="button" class="link" id="switch">Create a new account</button>
+      <button type="button" class="link" id="use-code">I have a code for a new password</button>
+    </form>
+
+    <section id="logged-in" hidden>
+      <h1>Welcome, <span id="player"></span></h1>
+      <a class="button" href="/">Go to the game</a>
+      <button type="button" class="link" id="logout">Log out</button>
+      <button type="button" class="link" id="delete-open">Delete my account</button>
+      <form id="delete-form" hidden>
+        <h2>Delete your account?</h2>
+        <p>Your account, your decks and your clan name are deleted at once, and you are logged out everywhere. This cannot be undone. Backup copies are gone after a little over two weeks. Somebody else can take your name afterwards.</p>
+        <label for="delete-password">Your password</label>
+        <input id="delete-password" type="password" autocomplete="current-password" required>
+        <p class="message" id="delete-message" role="alert"></p>
+        <button type="submit" class="danger" id="delete-submit">Delete my account for good</button>
+        <button type="button" class="link" id="delete-cancel">Keep my account</button>
+      </form>
+    </section>
+    <p class="message" id="deleted" role="status" hidden>Your account is deleted.</p>
+    <aside class="safety">
+      <h2>Safety and your data</h2>
+      <p>No email address, no advertisements and no tracking. Your password is only kept as a hash that cannot be read back, and you can delete your account yourself.</p>
+      <a href="/security">See everything the server keeps</a>
+    </aside>
+  </main>
+</body>
+</html>

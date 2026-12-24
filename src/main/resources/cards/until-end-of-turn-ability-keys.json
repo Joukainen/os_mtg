@@ -1,0 +1,177 @@
+[
+  {
+    "name": "Giant Growth",
+    "oracleText": "Target creature gets +3/+3 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:+3/+3:creature"
+    ]
+  },
+  {
+    "name": "Howl from Beyond",
+    "oracleText": "Target creature gets +X/+0 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:+X/+0:creature"
+    ]
+  },
+  {
+    "name": "Jump",
+    "oracleText": "Target creature gains flying until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:flying:creature"
+    ]
+  },
+  {
+    "name": "Righteousness",
+    "oracleText": "Target blocking creature gets +7/+7 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:+7/+7:creature blocking"
+    ]
+  },
+  {
+    "name": "Transmutation",
+    "oracleText": "Switch target creature's power and toughness until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:switch:creature"
+    ]
+  },
+  {
+    "name": "Army of Allah",
+    "oracleText": "Attacking creatures get +2/+0 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:+2/+0:creature attacking",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Morale",
+    "oracleText": "Attacking creatures get +1/+1 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:+1/+1:creature attacking"
+    ]
+  },
+  {
+    "name": "Piety",
+    "oracleText": "Blocking creatures get +0/+3 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:+0/+3:creature blocking",
+      "originally_arabian_nights"
+    ]
+  },
+  {
+    "name": "Shield Wall",
+    "oracleText": "Creatures you control get +0/+2 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:+0/+2:creature you_control"
+    ]
+  },
+  {
+    "name": "Holy Light",
+    "oracleText": "Nonwhite creatures get -1/-1 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:-1/-1:creature nonwhite"
+    ]
+  },
+  {
+    "name": "Hell Swarm",
+    "oracleText": "All creatures get -1/-0 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:-1/-0:creature"
+    ]
+  },
+  {
+    "name": "Marsh Gas",
+    "oracleText": "All creatures get -2/-0 until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn_all:-2/-0:creature"
+    ]
+  },
+  {
+    "name": "Berserk",
+    "oracleText": "Cast this spell only before the combat damage step.\nTarget creature gains trample and gets +X/+0 until end of turn, where X is its power. At the beginning of the next end step, destroy that creature if it attacked this turn.",
+    "abilities": [
+      "cast_only=before_combat_damage",
+      "spell:until_end_of_turn:+power/+0;trample:creature&later:end_step:[target=attacked_this_turn]destroy::@target"
+    ]
+  },
+  {
+    "name": "Blaze of Glory",
+    "oracleText": "Cast this spell only during combat before blockers are declared.\nTarget creature defending player controls can block any number of creatures this turn. It blocks each attacking creature this turn if able.",
+    "abilities": [
+      "cast_only=combat_before_blockers",
+      "spell:until_end_of_turn:blocks_more=99;blocks_all:creature defending"
+    ]
+  },
+  {
+    "name": "Dwarven Song",
+    "oracleText": "One or more target creatures become red until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:color=R:+*creature"
+    ]
+  },
+  {
+    "name": "Great Defender",
+    "oracleText": "Target creature gets +0/+X until end of turn, where X is its mana value.",
+    "abilities": [
+      "spell:until_end_of_turn:+0/+mv:creature"
+    ]
+  },
+  {
+    "name": "Heaven's Gate",
+    "oracleText": "One or more target creatures become white until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:color=W:+*creature"
+    ]
+  },
+  {
+    "name": "Part Water",
+    "oracleText": "X target creatures gain islandwalk until end of turn. (They can't be blocked as long as defending player controls an Island.)",
+    "abilities": [
+      "spell:until_end_of_turn:landwalk_island:X*creature"
+    ]
+  },
+  {
+    "name": "Rapid Fire",
+    "oracleText": "Cast this spell only before blockers are declared.\nTarget creature gains first strike until end of turn. If it doesn't have rampage, that creature gains rampage 2 until end of turn. (Whenever the creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+    "abilities": [
+      "cast_only=before_blockers",
+      "spell:until_end_of_turn:first_strike:creature&[!target=has_rampage]until_end_of_turn:rampage_2:@target"
+    ]
+  },
+  {
+    "name": "Sea Kings' Blessing",
+    "oracleText": "One or more target creatures become blue until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:color=U:+*creature"
+    ]
+  },
+  {
+    "name": "Siren's Call",
+    "oracleText": "Cast this spell only during an opponent's turn, before attackers are declared.\nCreatures the active player controls attack this turn if able.\nAt the beginning of the next end step, destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each creature the player didn't control continuously since the beginning of the turn.",
+    "abilities": [
+      "cast_only=opponents_turn_before_attack",
+      "spell:until_end_of_turn_all:must_attack:creature opponent_controls&later:end_step:destroy_all::creature nonwall opponent_controls nonattacked_this_turn since_turn_began"
+    ]
+  },
+  {
+    "name": "Sylvan Paradise",
+    "oracleText": "One or more target creatures become green until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:color=G:+*creature"
+    ]
+  },
+  {
+    "name": "Teleport",
+    "oracleText": "Cast this spell only during the declare attackers step.\nTarget creature can't be blocked this turn.",
+    "abilities": [
+      "cast_only=attackers_declared",
+      "spell:until_end_of_turn:unblockable:creature"
+    ]
+  },
+  {
+    "name": "Touch of Darkness",
+    "oracleText": "One or more target creatures become black until end of turn.",
+    "abilities": [
+      "spell:until_end_of_turn:color=B:+*creature"
+    ]
+  }
+]

@@ -1,0 +1,50 @@
+/* Changing the deck between two games of a match. It lies over the table, which can be looked at again. */
+.sideboarding {
+  position: fixed; inset: 0; z-index: 8; display: grid; grid-template: "head head" auto "main side" minmax(0, 1fr) "foot foot" auto / minmax(0, var(--deck-share, 1.75fr)) minmax(0, 1fr);
+  gap: 0 18px; padding: 14px 20px; background: #17110efa; color: var(--bone); user-select: none;
+
+  & header { grid-area: head; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; padding-bottom: 8px; }
+  & h2 { margin: 0; font: 600 26px var(--storybook); }
+  & h3 { margin: 0 0 8px; font: 600 16px var(--storybook); }
+  & header p { margin: 0; color: #c9bda3; font-size: 15px; }
+  & #sideboard-time { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+  & #sideboard-time.soon { color: #f0906a; font-weight: 700; }
+  & footer { grid-area: foot; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; padding-top: 12px; }
+  & #sideboard-ready { margin-left: auto; min-width: 230px; padding: 12px 18px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 16px; font-weight: 700; }
+  & #sideboard-problem { color: #f0906a; font-size: 14px; }
+  & #sideboard-begin { display: flex; align-items: center; gap: 14px; margin: 0; padding: 0; border: 0; font-size: 14px; }
+  & #sideboard-begin label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  & #sideboard-begin input { accent-color: var(--brass); }
+}
+.sideboard-pile {
+  display: flex; flex-direction: column; min-height: 0; padding: 12px; border-radius: 4px; background: #efe4cb12; outline: 2px solid transparent; outline-offset: -2px; transition: outline-color .12s, background-color .12s;
+  &[data-pile="main"] { grid-area: main; }
+  &[data-pile="sideboard"] { grid-area: side; }
+  &.over { outline-color: var(--brass); background: #c99b4526; }
+}
+/* It lies in the gap between the piles. */
+.pile-divider {
+  grid-area: main; justify-self: end; position: relative; width: 18px; margin-right: -18px; cursor: col-resize; touch-action: none;
+  &::after { content: ""; position: absolute; inset: calc(50% - 28px) 7px auto; height: 56px; border-radius: 2px; background: #efe4cb40; transition: background-color .12s; }
+  &:is(:hover, .held, :focus-visible)::after { background: var(--brass); }
+}
+@media (max-width: 760px) { .pile-divider { display: none; } }
+.sideboard-cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); align-content: start; gap: 16px 14px; padding: 4px 6px 10px 2px; }
+.sideboard-tile {
+  position: relative; padding: 0; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: grab; touch-action: pan-y;
+  /* A copy behind for each one there is, up to four. */
+  & .game-card { width: 100%; min-width: 0; aspect-ratio: 5 / 7; height: auto; pointer-events: none; transform: none; box-shadow: 0 1px 2px #000a, calc((var(--copies) - 1) * 2px) calc((var(--copies) - 1) * 2px) 0 #0d0908, calc((var(--copies) - 1) * 2px + 1px) calc((var(--copies) - 1) * 2px + 1px) 0 #efe4cb55; }
+  & .copies { position: absolute; top: -7px; right: -5px; min-width: 24px; padding: 1px 6px; border-radius: 12px; background: var(--bone); color: var(--ink); font: 700 15px/1.4 var(--plain-text); text-align: center; box-shadow: 0 1px 3px #000a; }
+  &:hover .game-card, &:focus-visible .game-card { filter: brightness(1.12); }
+}
+.sideboard-ghost.game-card { position: fixed; z-index: 3; min-width: 0; aspect-ratio: 5 / 7; height: auto; margin: 0; pointer-events: none; transform: none; box-shadow: 0 16px 28px #000b; }
+.sideboarding.dragging, .sideboarding.dragging .sideboard-tile { cursor: grabbing; }
+.length-choice { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 16px; padding: 0; border: 0; font-size: 14px; }
+.length-choice label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.length-choice input { accent-color: var(--brass); }
+@media (max-width: 760px) {
+  .sideboarding { grid-template: "head" auto "main" minmax(0, 1.5fr) "side" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 8px; padding: 10px; }
+  .sideboarding h2 { font-size: 20px; }
+  .sideboard-cards { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 12px 10px; }
+  .sideboarding #sideboard-ready { flex: 1 1 100%; margin: 0; }
+}

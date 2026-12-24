@@ -16,17 +16,18 @@ This is the newest version of the code. The one on oldschooltable.com can be som
 - **Use almost every card:** 876 of the 883 different cards from Alpha to The Dark. Only the seven ante cards are left out.
 - **Choose the rules:** Swedish, Atlantic, Eternal Central, Pacific or X-points. The game shows how they differ.
 - **Build and save decks**, or import a deck from a file.
-- **Draft** with up to eight seats. Robots pick cards in the empty ones.
+- **Draft** with up to eight seats. Robots take the empty ones, build decks and play the matches.
+- **Practise against a robot** when nobody else is online.
 
-Not done yet: watching the games of others, chat, and playing a game against a robot.
+Not done yet: watching the games of others, and chat.
 
 ## Run it on your own computer
 
 This is only needed if you want the newest version, or want to look at the code. You need Git, JDK 21 and Maven 3.6.3 or later.
 
 ```bash
-git clone --branch feat/claude-painted-table https://github.com/Joukainen/os_swe_mtg.git
-cd os_swe_mtg
+git clone https://github.com/Joukainen/os_mtg.git
+cd os_mtg
 mvn spring-boot:run
 ```
 
@@ -34,18 +35,26 @@ Open `http://localhost:8080` and create an account. To play both sides, log in w
 
 ## Tell us what is wrong
 
-[Open an issue](https://github.com/Joukainen/os_swe_mtg/issues/new) and write which cards were involved, what happened, and what should have happened. Wrong rulings and strange card interactions are the most useful to hear about. Issues are public.
+[Open an issue](https://github.com/Joukainen/os_mtg/issues/new) and write which cards were involved, what happened, and what should have happened. Wrong rulings and strange card interactions are the most useful to hear about. Issues are public.
 
-## Where is the code?
+## For developers
 
-`main` only has this page until a version is stable.
+`main` has the whole game. Changes are proposed in pull requests from a branch of their own.
 
-- [`feat/claude-painted-table`](https://github.com/Joukainen/os_swe_mtg/tree/feat/claude-painted-table): the whole game, and the version to try. Its [README](https://github.com/Joukainen/os_swe_mtg/blob/feat/claude-painted-table/README.md) has more for developers.
-- [`feat/claude-shared-decks`](https://github.com/Joukainen/os_swe_mtg/tree/feat/claude-shared-decks): the same server with a plain table.
+The server is written in Java 21 with Spring Boot, and the client is plain JavaScript without a build step. The rules engine does not use Spring. Run all the tests with:
+
+```bash
+mvn --batch-mode verify
+```
+
+- [docs/PROTOCOL.md](docs/PROTOCOL.md): the messages between the browser and the server.
+- [docs/RULES_ENGINE_DESIGN.md](docs/RULES_ENGINE_DESIGN.md) and [the note about layers](docs/architecture/layers-and-state-based-actions.md): how the rules engine is built.
+- [docs/handoff](docs/handoff): what each part does, and what it does not do yet.
+- [docs/ONLINE.md](docs/ONLINE.md): how to set up a server with HTTPS. Do not open one to the internet without it.
 
 ## Can I trust it?
 
-- **All of the code is open to read.** An automatic check, [CodeQL](https://github.com/Joukainen/os_swe_mtg/actions/workflows/codeql.yml), looks for known kinds of security holes when it changes.
+- **All of the code is open to read.** An automatic check, [CodeQL](https://github.com/Joukainen/os_mtg/actions/workflows/codeql.yml), looks for known kinds of security holes when it changes.
 - **The server shuffles.** It never sends a browser the opponent's hand or the order of a library, unless the rules let the player see them.
 - **An account needs a name and a password, not an email address.** In the newest version, players can delete the account themselves.
 - **What cannot be proved:** nobody can see from the outside that a server runs exactly this code. You also have to trust those who run it.

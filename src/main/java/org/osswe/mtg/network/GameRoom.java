@@ -1,0 +1,733 @@
+package org.osswe.mtg.network;
+
+import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.card.ManaCost;
+import org.osswe.mtg.card.Ruleset;
+import org.osswe.mtg.engine.*;
+import org.osswe.mtg.engine.EngineEvent.EventType;
+import org.osswe.mtg.engine.GameOpening.DecisionKind;
+import org.osswe.mtg.engine.SpellEngine.CastRequest;
+import org.osswe.mtg.game.*;
+import org.osswe.mtg.network.GameView.*;
+import org.osswe.mtg.network.SavedGame.PassingTurn;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.random.RandomGenerator;
+
+/**
+ * One game between two logged-in players. It passes their decisions to the engine and shows each of them
+ * only what they may see. All methods are safe to call from several threads.
+ */
+final class GameRoom {
+    private static final Logger LOG = LoggerFactory.getLogger(GameRoom.class);
+
+    /** What one player receives after a change. */
+    record Update(GameView view, List<EventView> events) {}
+
+    /** The client acted on an outdated view. */
+    static final class StaleRevision extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        StaleRevision() { super("The game has changed since this decision was made"); }
+    }
+
+    private final UUID gameId;
+    private final Map<String, PlayerId> seats = new LinkedHashMap<>();
+    private final GameSetup setup;
+    private final RulesSequencer sequencer;
+    private final LegalChoices choices;
+    private final AutoPass autoPass;
+    private final Map<PlayerId, Automation> automation = new HashMap<>();
+    private final Map<PlayerId, PassingTurn> passingTurn = new HashMap<>();
+    /** The step in which the player who has priority last chose to do something. Not saved: after a restart they are asked once more. */
+    private ActedIn actedIn;
+    /** Mana that can be taken back, or null. Not saved. */
+    private MadeMana madeMana;
+    /** What the players have chosen to show about themselves. */
+    private final Map<PlayerId, Profiles.Profile> profiles = new java.util.concurrent.ConcurrentHashMap<>();
+    private final List<EngineEvent> firstDeal;
+    private final Set<UUID> losers = new HashSet<>();
+    private final GameClock clock;
+    private final GameStore store;
+    /** Null for a single game. */
+    private final BestOfThree match;
+    private final Ruleset ruleset;
+    /** The finished game before this one in the match, which is kept until this one is saved; otherwise null. */
+    private final UUID previousGame;
+    /**
+     * What a player decided, or what came of it, for {@link #record}.
+     *
+     * @param decision null when the entry says what happened
+     */
+    private record Happened(long revision, int turn, GameStep step, String player, PlayerDecision decision, List<EngineEvent> events) {}
+
+    private static final int REMEMBERED = 2_000;
+    /** The latest that has happened, oldest first. Not saved: after a restart it begins again. */
+    private final java.util.ArrayDeque<Happened> history = new java.util.ArrayDeque<>();
+    /** What the players receive when the current command is finished and saved. */
+    private final List<Map.Entry<String, Update>> outbox = new ArrayList<>();
+    /** Null once both players have kept their hands. */
+    private GameOpening opening;
+    private volatile GameState state;
+    /** True while the server is about to act for the player it would otherwise wait for. */
+    private boolean movingOn;
+    /** The orders of triggers that a player wants every time, by the abilities they are about. They are asked again after a restart. */
+    private final Map<PlayerId, Map<Set<String>, List<String>>> triggerOrders = new HashMap<>();
+
+    GameRoom(UUID gameId, String one, DeckList deckOne, String two, DeckList deckTwo, CardCatalog catalog, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, one, deckOne.deck(catalog), deckOne.sideboardCards(catalog), two, deckTwo.deck(catalog), deckTwo.sideboardCards(catalog), null, null, null, random, clock, store);
+    }
+
+    /** The first game of a match, or the next one. */
+    GameRoom(UUID gameId, BestOfThree match, UUID previousGame, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, first(match), match.deckOf(first(match)), match.sideboardOf(first(match)), second(match), match.deckOf(second(match)), match.sideboardOf(second(match)), match.beginner(), match, previousGame, random, clock, store);
+    }
+
+    private static String first(BestOfThree match) { return List.copyOf(match.players()).getFirst(); }
+
+    private static String second(BestOfThree match) { return List.copyOf(match.players()).getLast(); }
+
+    /** @param beginner null to flip a coin */
+    private GameRoom(UUID gameId, String one, Deck deckOne, List<CardDefinition> sideboardOne, String two, Deck deckTwo, List<CardDefinition> sideboardTwo, String beginner, BestOfThree match, UUID previousGame,
+                     RandomGenerator random, GameClock clock, GameStore store) {
+        if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
+        this.gameId = gameId;
+        PlayerId first = PlayerId.create(), second = PlayerId.create();
+        seats.put(one, first);
+        seats.put(two, second);
+        seats.values().forEach(id -> automation.put(id, new Automation(PlayerStopPreferences.none(), false, StopMode.STANDARD)));
+        setup = new GameSetup(random);
+        sequencer = new RulesSequencer(random);
+        choices = new LegalChoices(sequencer);
+        autoPass = new AutoPass(choices);
+        opening = setup.deal(new GameSetup.Seat(first, one, deckOne, sideboardOne), new GameSetup.Seat(second, two, deckTwo, sideboardTwo),
+                beginner == null ? setup.flipCoin(first, second) : seats.get(beginner), deckOne.ruleset().manaBurn());
+        ruleset = deckOne.ruleset();
+        firstDeal = opening.events();
+        state = opening.table();
+        this.clock = clock;
+        this.store = store;
+        this.match = match;
+        this.previousGame = previousGame;
+        clock.waitFor(deciding());
+    }
+
+    /** Goes on with a game that was being played when the server stopped. Nobody loses time while it is stopped. */
+    GameRoom(SavedGame saved, BestOfThree match, RandomGenerator random, GameClock clock, GameStore store) {
+        gameId = saved.gameId();
+        ruleset = saved.ruleset();
+        saved.seats().forEach(seat -> seats.put(seat.name(), seat.id()));
+        automation.putAll(saved.automation());
+        passingTurn.putAll(saved.passingTurn());
+        losers.addAll(saved.losers());
+        setup = new GameSetup(random);
+        sequencer = new RulesSequencer(random);
+        choices = new LegalChoices(sequencer);
+        autoPass = new AutoPass(choices);
+        opening = saved.opening();
+        firstDeal = List.of();
+        state = saved.state();
+        this.clock = clock;
+        this.store = store;
+        this.match = match;
+        previousGame = null;
+        clock.restore(saved.savedMillis());
+        clock.waitFor(deciding());
+    }
+
+    UUID gameId() { return gameId; }
+
+    /** The names of the players. */
+    Set<String> players() { return seats.keySet(); }
+
+    /** Does not wait for the room, since the lobby asks about all rooms. */
+    boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
+
+    /** Whether the players are free to play somebody else. In a match, that is after the last game. */
+    boolean isOver() { return isFinished() && (match == null || match.isOver()); }
+
+    /** Who won the match, or the single game. Empty for a draw, and while it is not over. */
+    synchronized Optional<String> winner() {
+        if (!isOver()) return Optional.empty();
+        if (match != null) return Optional.of(match.winner());
+        return losers.size() != 1 ? Optional.empty() : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).map(Map.Entry::getKey).findFirst();
+    }
+
+    /** The match, if the next game of it can start now. */
+    Optional<BestOfThree> readyForNextGame() { return isFinished() && match != null && match.isReady() ? Optional.of(match) : Optional.empty(); }
+
+    /** The player is done with the sideboard. Both players see it, but not what was changed. */
+    synchronized void sideboard(String player, Map<String, Integer> main, Map<String, Integer> sideboard, Boolean begin, BiConsumer<String, MatchView> publish) {
+        if (match == null) throw new GameRuleViolation("You can only change your deck between the games of a match");
+        match.choose(player, main, sideboard, begin);
+        save();
+        seats.keySet().forEach(name -> publish.accept(name, match.view(name)));
+    }
+
+    /** Gives up the match between two games. Does nothing at any other time. */
+    synchronized void leaveMatch(String player, BiConsumer<String, MatchView> publish) {
+        if (match == null || !match.forfeitBetweenGames(player)) return;
+        save();
+        seats.keySet().forEach(name -> publish.accept(name, match.view(name)));
+    }
+
+    synchronized GameView view(String player) { return viewOf(seats.get(player)); }
+
+    /** Sends the first hands. Like every change, it is published while the room is locked, so updates keep their order. */
+    synchronized void begin(BiConsumer<String, Update> publish) {
+        save();
+        if (previousGame != null) forget(previousGame);
+        seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
+    }
+
+    /** Changes when the server passes for a player. It takes effect the next time they receive priority. */
+    synchronized void automate(String player, Automation settings, java.util.function.Consumer<GameView> publish) {
+        automation.put(seats.get(player), settings);
+        save();
+        publish.accept(view(player));
+    }
+
+    /** The players see it with the next change in the game. Like {@link #isFinished}, it does not wait for the room. */
+    void profile(String player, Profiles.Profile profile) { profiles.put(seats.get(player), profile); }
+
+    /** Remembers whether the player has a connection. The opponent is told, but nothing in the game changes. */
+    synchronized void connected(String player, BooleanSupplier connected, BiConsumer<String, ClockView> publish) {
+        PlayerId id = seats.get(player);
+        // Asked here, since several connections of a player can change at the same time.
+        boolean now = connected.getAsBoolean();
+        if (clock.isConnected(id) == now) return;
+        clock.connected(id, now);
+        if (!isFinished()) seats.forEach((name, other) -> { if (!other.equals(id)) publish.accept(name, clockView(other)); });
+    }
+
+    synchronized void decide(String player, long expectedRevision, PlayerDecision decision, BiConsumer<String, Update> publish) {
+        PlayerId actor = seats.get(player);
+        if (isFinished()) throw new GameRuleViolation("The game is finished");
+        if (expectedRevision != state.revision()) throw new StaleRevision();
+        remember(player, decision, List.of());
+        saveAndPublish(publish, () -> carryOut(actor, decision));
+    }
+
+    private void carryOut(PlayerId actor, PlayerDecision decision) {
+        GameState before = state;
+        if (opening == null) {
+            RulesSequencer.PendingChoice asked = sequencer.pendingChoice(state).orElse(null);
+            EngineResult result = decideGame(actor, decision);
+            if (asked != null && asked.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS && Boolean.TRUE.equals(decision.always())) {
+                List<String> order = decision.cards().stream().map(asked.labels()::get).distinct().toList();
+                triggerOrders.computeIfAbsent(actor, player -> new HashMap<>()).put(Set.copyOf(order), order);
+            }
+            switch (decision.action()) {
+                case PASS_TURN -> passingTurn.put(actor, new PassingTurn(before.turnNumber(), true));
+                case PASS_TURN_NO_RESPONSES -> passingTurn.put(actor, new PassingTurn(before.turnNumber(), false));
+                // Required choices do not end the passing; anything the player chooses to do does.
+                case CHOOSE, BLOCK, ASSIGN_DAMAGE -> { }
+                default -> passingTurn.remove(actor);
+            }
+            if (!NOT_ACTING.contains(decision.action())) actedIn = new ActedIn(actor, before.turnNumber(), before.step());
+            madeMana = madeMana(actor, decision, result);
+            finish(before, List.of(), result);
+            return;
+        }
+        GameOpening next = decideOpening(actor, decision);
+        if (next.isComplete()) {
+            EngineResult started = sequencer.start(setup.finish(next));
+            opening = null;
+            // The opening events already describe cards put back by this decision.
+            finish(next.table(), next.events(), started);
+        } else {
+            opening = next;
+            state = next.table();
+            clock.waitFor(deciding());
+            seats.forEach((name, id) -> outbox.add(Map.entry(name, new Update(viewOf(id), EventView.ofOpening(next.events(), before, id)))));
+        }
+    }
+
+    /** Gives up the game at any time, also when the game waits for the opponent (CR 104.3a). In a subgame, only that one is lost. */
+    synchronized void concede(String player, BiConsumer<String, Update> publish) {
+        if (isFinished()) throw new GameRuleViolation("The game is finished");
+        saveAndPublish(publish, () -> lose(seats.get(player)));
+    }
+
+    private void lose(PlayerId player) {
+        GameState now = state;
+        opening = null;
+        finish(now, List.of(), sequencer.concede(now, player));
+    }
+
+    /** Wins the whole game, with all subgames, and the match, because the opponent has used too much time. */
+    synchronized void claimWin(String player, BiConsumer<String, Update> publish) {
+        if (isFinished()) throw new GameRuleViolation("The game is finished");
+        PlayerId slow = deciding();
+        if (slow == null || slow.equals(seats.get(player)) || !clock.untilClaim().isZero()) {
+            throw new GameRuleViolation("Your opponent still has time");
+        }
+        saveAndPublish(publish, () -> {
+            if (match != null) match.forfeit(nameOf(slow));
+            while (!isFinished()) lose(slow);
+        });
+    }
+
+    /** Whether the game waits for a decision from this player. */
+    synchronized boolean waitsFor(String player) { return seats.get(player).equals(deciding()); }
+
+    synchronized boolean canClaimWin(String player) {
+        PlayerId slow = deciding();
+        return slow != null && !slow.equals(seats.get(player)) && clock.untilClaim() != null && clock.untilClaim().isZero();
+    }
+
+    private String nameOf(PlayerId id) { return seats.entrySet().stream().filter(seat -> seat.getValue().equals(id)).findFirst().orElseThrow().getKey(); }
+
+    /**
+     * Players only see what has been saved, so a restart never takes back something they have seen. A refused command changes nothing.
+     * Nobody sees a game between robots, so it begins again after a restart.
+     */
+    private void saveAndPublish(BiConsumer<String, Update> publish, Runnable command) {
+        try {
+            command.run();
+        } finally {
+            List<Map.Entry<String, Update>> updates = List.copyOf(outbox);
+            outbox.clear();
+            if (!updates.isEmpty() && (isFinished() || !seats.keySet().stream().allMatch(GameLobby::isRobot))) save();
+            updates.forEach(update -> publish.accept(update.getKey(), update.getValue()));
+        }
+    }
+
+    /** The game goes on even if it cannot be saved. */
+    private void save() {
+        try {
+            if (isOver()) store.delete(gameId);
+            else store.save(gameId, saved().toJson());
+        } catch (RuntimeException failure) {
+            LOG.error("Game {} could not be saved", gameId, failure);
+        }
+    }
+
+    private SavedGame saved() {
+        return new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
+                opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
+                ruleset, match == null ? null : match.saved());
+    }
+
+    /** Everything about the game, also what is hidden, for whoever has to find a fault in it. It must never be sent to a player. */
+    synchronized ObjectNode record() {
+        ObjectNode record = SavedGame.JSON.createObjectNode();
+        record.set("history", SavedGame.JSON.valueToTree(history));
+        record.set("now", SavedGame.JSON.valueToTree(saved()));
+        return record;
+    }
+
+    private void remember(String player, PlayerDecision decision, List<EngineEvent> events) {
+        if (history.size() >= REMEMBERED) history.removeFirst();
+        history.add(new Happened(state.revision(), state.turnNumber(), state.step(), player, decision, List.copyOf(events)));
+    }
+
+    private void forget(UUID finished) {
+        try {
+            store.delete(finished);
+        } catch (RuntimeException failure) {
+            LOG.error("The finished game {} could not be deleted", finished, failure);
+        }
+    }
+
+    /** Keeps the result of a command, and then of every step the server takes for the players. */
+    private void finish(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
+        apply(before, openingEvents, result);
+        while (movingOn) apply(state, List.of(), moveOn());
+    }
+
+    private EngineResult moveOn() {
+        PlayerId player = deciding();
+        if (state.priority().isOpen()) return sequencer.pass(state, player);
+        RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        return sequencer.choose(state, player, choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS ? knownOrder(choice) : List.of());
+    }
+
+    /** The order the player has asked for every time; empty if they have not. */
+    private List<UUID> knownOrder(RulesSequencer.PendingChoice choice) {
+        List<String> order = triggerOrders.getOrDefault(choice.playerId(), Map.of()).get(Set.copyOf(choice.labels().values()));
+        return order == null ? List.of() : choice.options().stream().sorted(Comparator.comparing(id -> order.indexOf(choice.labels().get(id)))).toList();
+    }
+
+    private record ActedIn(PlayerId player, int turn, GameStep step) { }
+
+    /** Making mana, or taking it back, is not yet doing something. */
+    private static final Set<PlayerDecision.Action> NOT_ACTING = EnumSet.of(PlayerDecision.Action.PASS, PlayerDecision.Action.PASS_TURN,
+            PlayerDecision.Action.PASS_TURN_NO_RESPONSES, PlayerDecision.Action.ADD_MANA, PlayerDecision.Action.ADD_ALL_MANA, PlayerDecision.Action.UNDO_MANA);
+
+    /**
+     * What a player has tapped for mana since they last did anything else.
+     *
+     * @param start the game before the first of it
+     * @param now   the game after the last of it. When the game has gone on, nothing can be taken back
+     */
+    private record MadeMana(PlayerId player, GameState start, List<AutoTap.Tap> taps, GameState now) { }
+
+    private List<AutoTap.Tap> undoable(PlayerId player) {
+        return madeMana != null && madeMana.now() == state && madeMana.player().equals(player) ? madeMana.taps() : List.of();
+    }
+
+    /** Called before the result becomes the state of the game. */
+    private MadeMana madeMana(PlayerId actor, PlayerDecision decision, EngineResult result) {
+        List<AutoTap.Tap> known = undoable(actor), taps = new ArrayList<>(known);
+        switch (decision.action()) {
+            case ADD_MANA -> taps.add(new AutoTap.Tap(decision.cardId(), decision.mana()));
+            case ADD_ALL_MANA -> taps.addAll(sequencer.allMana(state, actor));
+            case UNDO_MANA -> taps.removeIf(tap -> undone(decision, tap));
+            default -> { return null; }
+        }
+        if (taps.isEmpty() || decision.action() != PlayerDecision.Action.UNDO_MANA && !RulesSequencer.onlyMadeMana(state, result)) return null;
+        return new MadeMana(actor, known.isEmpty() ? state : madeMana.start(), List.copyOf(taps), result.state());
+    }
+
+    private static boolean undone(PlayerDecision decision, AutoTap.Tap tap) { return decision.cardId() == null || decision.cardId().equals(tap.cardId()); }
+
+    /** Whether the server acts for the player the game waits for. Choices are never made for them, except not to attack, and an order they have asked for. */
+    private boolean shouldMoveOn() {
+        PlayerId player = deciding();
+        if (player == null) return false;
+        PassingTurn passing = passingTurn.get(player);
+        boolean passesTurn = passing != null && passing.turn() == state.turnNumber();
+        if (!state.priority().isOpen()) {
+            RulesSequencer.PendingChoice choice = opening != null ? null : sequencer.pendingChoice(state).orElseThrow();
+            if (choice != null && choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS) return !knownOrder(choice).isEmpty();
+            return passesTurn && choice != null && choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS
+                    && choices.mustAttack(state).isEmpty();
+        }
+        if (passesTurn) return !passing.responses() || autoPass.passesRestOfTurn(state, player);
+        Automation settings = automation.get(player);
+        return !settings.fullControl() && autoPass.passes(state, player, settings.stops(), settings.stopMode(),
+                new ActedIn(player, state.turnNumber(), state.step()).equals(actedIn));
+    }
+
+    private void apply(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
+        if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
+        state = result.state();
+        if (!result.events().isEmpty()) remember(null, null, result.events());
+        result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
+        int subgamesBefore = RulesSequencer.subgames(before);
+        if (subgamesBefore != RulesSequencer.subgames(state)) {
+            passingTurn.clear();
+            actedIn = null;
+        }
+        if (isFinished() && match != null) {
+            match.gameEnded(losers.size() != 1 ? null : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).findFirst().orElseThrow().getKey());
+        }
+        movingOn = shouldMoveOn();
+        clock.waitFor(movingOn ? null : deciding());
+        if (subgamesBefore == RulesSequencer.subgames(state) && before.turnNumber() < state.turnNumber()) clock.turnEnded(before.activePlayerId());
+        seats.forEach((name, id) -> {
+            List<EventView> events = new ArrayList<>(EventView.ofOpening(openingEvents, null, id));
+            events.addAll(EventView.ofGame(result.events(), before, state, id));
+            outbox.add(Map.entry(name, new Update(viewOf(id), events)));
+        });
+    }
+
+    private GameOpening decideOpening(PlayerId actor, PlayerDecision decision) {
+        return switch (decision.action()) {
+            case KEEP -> setup.keep(opening, actor);
+            case MULLIGAN -> setup.mulligan(opening, actor);
+            case PUT_ON_BOTTOM -> setup.putOnBottom(opening, actor, decision.cards());
+            default -> throw new GameRuleViolation("The opening hands are not settled yet");
+        };
+    }
+
+    private EngineResult decideGame(PlayerId actor, PlayerDecision decision) {
+        return switch (decision.action()) {
+            case KEEP, MULLIGAN, PUT_ON_BOTTOM -> {
+                if (!RulesSequencer.isOpeningSubgame(state)) throw new GameRuleViolation("The opening hands are already settled");
+                yield sequencer.choose(state, actor, decision.action() == PlayerDecision.Action.PUT_ON_BOTTOM ? decision.cards()
+                        : sequencer.pendingChoice(state).orElseThrow().labels().entrySet().stream()
+                                .filter(option -> option.getValue().equalsIgnoreCase(decision.action().name())).map(Map.Entry::getKey).toList());
+            }
+            case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> sequencer.pass(state, actor);
+            case PLAY_LAND -> sequencer.playLand(state, actor, decision.cardId());
+            case CAST -> cast(actor, decision);
+            case ADD_MANA -> sequencer.activateManaAbility(state, actor, decision.cardId(),
+                    sequencer.manaAbilities(state, decision.cardId()).stream()
+                            .filter(ability -> ability.mana().equals(decision.mana())).findFirst()
+                            .orElseThrow(() -> new GameRuleViolation("The permanent cannot add this mana")));
+            case ADD_ALL_MANA -> {
+                List<AutoTap.Tap> all = sequencer.allMana(state, actor);
+                if (all.isEmpty()) throw new GameRuleViolation("There is nothing to tap for mana");
+                yield sequencer.tapForMana(state, actor, all);
+            }
+            case UNDO_MANA -> {
+                List<AutoTap.Tap> made = undoable(actor), kept = made.stream().filter(tap -> !undone(decision, tap)).toList();
+                if (kept.size() == made.size()) throw new GameRuleViolation("This mana cannot be taken back");
+                yield sequencer.undoMana(state, actor, madeMana.start(), kept);
+            }
+            case USE_ABILITY -> {
+                List<UUID> targets = targets(decision);
+                int x = decision.x() != null ? decision.x() : decision.ability() == null || !state.cardInstances().containsKey(decision.cardId()) ? 0
+                        : sequencer.impliedX(state, decision.cardId(), decision.ability(), targets).orElse(0);
+                yield paid(actor, decision, targets, x, taps -> sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x, taps));
+            }
+            case CHOOSE -> decision.bands().isEmpty() ? sequencer.choose(state, actor, decision.cards())
+                    : sequencer.declareAttackers(state, actor, decision.cards(), decision.bands());
+            case BLOCK -> {
+                Map<UUID, List<UUID>> blocks = new HashMap<>(decision.moreBlocks());
+                decision.blocks().forEach((blocker, attacker) -> blocks.putIfAbsent(blocker, List.of(attacker)));
+                yield sequencer.declareBlocks(state, actor, blocks);
+            }
+            case ASSIGN_DAMAGE -> sequencer.assignCombatDamage(state, actor, decision.damage());
+        };
+    }
+
+    private EngineResult cast(PlayerId actor, PlayerDecision decision) {
+        PlayerState player = state.players().get(actor);
+        // Checked first, so that an error message never says anything about a hidden card.
+        if (!player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
+        List<UUID> targets = targets(decision);
+        String mode = decision.ability();
+        int x = decision.x() != null ? decision.x() : sequencer.impliedX(state, decision.cardId(), mode, targets).orElse(0);
+        if (decision.mana() == null) return paid(actor, decision, targets, x, taps -> sequencer.castSpell(state, actor, decision.cardId(), mode, targets, x, taps));
+        return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, ManaPool.of(decision.mana()), decision.moreTargets(), mode));
+    }
+
+    /** What the player is asked before the server taps anything that could also have been done in another way. Nothing has changed yet. */
+    static final class ConfirmPayment extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final transient GameView.PaymentView payment;
+
+        private ConfirmPayment(GameView.PaymentView payment) {
+            super("The player must confirm the payment", null, false, false);
+            this.payment = payment;
+        }
+
+        GameView.PaymentView payment() { return payment; }
+    }
+
+    /** Taps what the player has chosen, or otherwise what the server finds. With full control, the player always sees that first. */
+    private EngineResult paid(PlayerId actor, PlayerDecision decision, List<UUID> targets, int x, Function<List<AutoTap.Tap>, EngineResult> action) {
+        if (decision.taps() != null) return action.apply(decision.taps());
+        AutoTap.Plan plan = sequencer.planPayment(state, actor, decision.cardId(), decision.ability(), targets, x);
+        EngineResult result = action.apply(plan.taps());
+        if (!plan.taps().isEmpty() && (automation.get(actor).fullControl() || !plan.doubts().isEmpty())) {
+            throw new ConfirmPayment(new GameView.PaymentView(plan.cost(), plan.taps(), plan.sources(), plan.doubts()));
+        }
+        return result;
+    }
+
+    private static List<UUID> targets(PlayerDecision decision) {
+        List<UUID> targets = new ArrayList<>(decision.moreTargets());
+        if (decision.targetId() != null) targets.addFirst(decision.targetId());
+        return targets;
+    }
+
+    private GameView viewOf(PlayerId viewer) {
+        PlayerId opponent = state.players().keySet().stream().filter(id -> !id.equals(viewer)).findFirst().orElseThrow();
+        DerivedGameState derived = sequencer.project(state);
+        PlayerId deciding = movingOn ? null : deciding();
+        boolean finished = isFinished();
+        UUID winner = !finished || losers.size() != 1 ? null
+                : losers.contains(viewer.value()) ? opponent.value() : viewer.value();
+        Phase phase = finished ? Phase.FINISHED : opening != null || RulesSequencer.isOpeningSubgame(state) ? Phase.OPENING_HANDS : Phase.PLAYING;
+        return new GameView(gameId, state.revision(), viewer.value(), phase, state.turnNumber(),
+                state.activePlayerId().value(), state.step(), state.priority().playerWithPriority().map(PlayerId::value).orElse(null),
+                deciding == null ? null : deciding.value(), winner, List.of(player(viewer, derived, viewer), player(opponent, derived, viewer)),
+                cards(state.players().get(viewer).hand(), derived, viewer),
+                state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
+                viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
+                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)));
+    }
+
+    private ClockView clockView(PlayerId viewer) {
+        PlayerId opponent = seats.values().stream().filter(id -> !id.equals(viewer)).findFirst().orElseThrow();
+        java.time.Duration free = clock.freeLeft(), claim = clock.untilClaim();
+        return new ClockView(clock.left(viewer).toSeconds(), clock.left(opponent).toSeconds(), free == null ? null : free.toSeconds(),
+                clock.isConnected(opponent), claim == null ? null : claim.plusMillis(999).toSeconds());
+    }
+
+    /** The player the game waits for, or null when it is finished. */
+    private PlayerId deciding() {
+        if (isFinished()) return null;
+        if (opening != null) return setup.pendingDecision(opening).orElseThrow().playerId();
+        return state.priority().playerWithPriority()
+                .orElseGet(() -> sequencer.pendingChoice(state).orElseThrow().playerId());
+    }
+
+    private DecisionView decision(PlayerId viewer) {
+        if (opening != null) {
+            GameOpening.Decision decision = setup.pendingDecision(opening).orElseThrow();
+            boolean bottom = decision.kind() == DecisionKind.PUT_ON_BOTTOM;
+            return new DecisionView(decision.kind().name(), List.of(), bottom ? state.players().get(viewer).hand() : List.of(),
+                    decision.cardsToPutBack(), decision.cardsToPutBack());
+        }
+        if (state.priority().isOpen()) {
+            return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(),
+                    choices.attackersNext(state, viewer), choices.triggersNext(state, viewer),
+                    sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoable(viewer).stream().map(AutoTap.Tap::cardId).toList());
+        }
+        RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        return new DecisionView(choice.kind().name(), List.of(), choice.options(),
+                cards(choice.options().stream().filter(id -> isHiddenFrom(viewer, id)).toList(), sequencer.project(state), viewer),
+                choice.minimum(), choice.maximum(),
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocks(state) : Map.of(),
+                choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of(),
+                choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state)
+                        : choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.mustBlock(state) : List.of(),
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
+    /** Cards in a library, or in the opponent's hand, are only shown to the player who may choose among them. */
+    private boolean isHiddenFrom(PlayerId viewer, UUID id) {
+        CardInstance card = state.cardInstances().get(id);
+        return card != null && (card.zone() == Zone.LIBRARY || card.zone() == Zone.HAND && !card.ownerId().equals(viewer));
+    }
+
+    /** The rules text of the object that asks. Its source can be hidden again, and then nothing is said. */
+    private String prompt(RulesSequencer.PendingChoice choice) {
+        if (state.scheduled().paused() == null || choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS) return null;
+        StackObject asking = state.scheduled().paused().reason() == Scheduled.PauseReason.TRIGGER_TARGET ? state.scheduled().waiting().getFirst()
+                : state.stack().isEmpty() ? null : state.stack().getLast();
+        UUID card = asking == null ? null : asking.cardInstanceId() != null ? asking.cardInstanceId() : asking.sourceCardInstanceId();
+        if (card == null || state.cardInstances().get(card).zone() == Zone.HAND || state.cardInstances().get(card).zone() == Zone.LIBRARY) return null;
+        if (choice.kind() == RulesSequencer.ChoiceKind.CHOOSE_CARDS && asking.memory().numbers().containsKey("command_lands")) return "Choose the lands that are tapped to pay for the spell. If you choose too few, others are added.";
+        return definition(card).name() + ": " + definition(card).oracleText();
+    }
+
+    private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
+        PlayerState player = state.players().get(id);
+        Profiles.Profile profile = profiles.getOrDefault(id, Profiles.Profile.NONE);
+        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+                player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
+                cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),
+                cards(player.hand().stream().filter(card -> state.cardInstances().get(card).counters("note:locked") > 0 || isInPlay("hands_revealed")).toList(), derived, viewer),
+                player.library().isEmpty() || !isInPlay("tops_revealed") ? null : card(player.library().getFirst(), derived, viewer));
+    }
+
+    private boolean isInPlay(String ability) {
+        return opening == null && state.players().values().stream().flatMap(player -> player.battlefield().stream()).anyMatch(id -> definition(id).abilities().contains(ability));
+    }
+
+    /** In gentleman blackjack the other player only sees how many cards somebody has until they stand or go over 21. */
+    private BlackjackView blackjack(PlayerId viewer) {
+        Blackjack round = state.scheduled().blackjack();
+        if (round == null) return null;
+        Map<UUID, List<String>> hands = new HashMap<>();
+        Map<UUID, Integer> totals = new HashMap<>();
+        Scheduled.Pause paused = state.scheduled().paused();
+        PlayerId drawing = round.gentleman() && paused != null && paused.reason() == Scheduled.PauseReason.ORB_DRAW ? paused.playerId() : null;
+        round.hands().forEach((player, cards) -> {
+            if (player.equals(drawing) && !player.equals(viewer)) {
+                hands.put(player.value(), Collections.nCopies(cards.size(), "?"));
+                return;
+            }
+            hands.put(player.value(), cards);
+            totals.put(player.value(), round.total(player));
+        });
+        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit());
+    }
+
+    /** A creature that has left stays in the engine's combat until the next step, but it is another object now, perhaps a card in a hand. */
+    private List<AttackView> attacks() {
+        CombatState combat = state.combat();
+        return combat == null ? List.of() : combat.attackers().stream().filter(this::isStillThere).map(attacker -> new AttackView(attacker.instanceId(),
+                combat.blocked().contains(attacker),
+                combat.blockersOf(attacker).stream().filter(this::isStillThere).map(CardObjectReference::instanceId).toList(),
+                combat.bandOf(attacker).stream().filter(other -> !other.equals(attacker) && isStillThere(other)).map(CardObjectReference::instanceId).sorted().toList())).toList();
+    }
+
+    private boolean isStillThere(CardObjectReference creature) {
+        CardInstance card = state.cardInstances().get(creature.instanceId());
+        // A token that has left is gone.
+        return card != null && card.matches(creature);
+    }
+
+    private StackView onStack(StackObject object, DerivedGameState derived, PlayerId viewer) {
+        UUID card = object.cardInstanceId() != null ? object.cardInstanceId() : object.sourceCardInstanceId();
+        CardInstance source = card == null ? null : state.cardInstances().get(card);
+        // A source that has gone back to a hand or library is hidden again.
+        boolean visible = source != null && source.zone() != Zone.HAND && source.zone() != Zone.LIBRARY;
+        return new StackView(object.objectId(), object.kind(), object.controllerId().value(), visible ? card(card, derived, viewer) : null,
+                object.targets().stream().map(StackObject.TargetReference::targetId).toList(), object.chosenX());
+    }
+
+    private List<CardView> cards(List<UUID> ids, DerivedGameState derived, PlayerId viewer) {
+        return ids.stream().map(id -> card(id, derived, viewer)).toList();
+    }
+
+    private CardView card(UUID id, DerivedGameState derived, PlayerId viewer) {
+        CardInstance card = state.cardInstances().get(id);
+        CardDefinition printed = definition(id);
+        if (EventView.isExiledFaceDown(card)) {
+            // Its own id would tell who it is, if it was seen before it went to the library. The place in the pile is enough for the client.
+            List<UUID> pile = state.players().get(card.ownerId()).exile().stream().filter(other -> EventView.isExiledFaceDown(state.cardInstances().get(other))).toList();
+            UUID place = UUID.nameUUIDFromBytes((card.ownerId().value() + " face down " + pile.indexOf(id)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return new CardView(place, null, "Face-down card", "", "", "", Set.of(), null, null, Set.of(), card.ownerId().value(), card.controllerId().value(), false, 0, null, false, Map.of());
+        }
+        boolean permanent = card.zone() == Zone.BATTLEFIELD;
+        DerivedCharacteristics now = permanent ? derived.characteristics(id) : null;
+        return new CardView(id, printed.oracleId(), printed.name(), symbols(printed), permanent ? typeLine(printed, now) : printed.typeLine(), rulesText(card, printed, permanent ? now.controllerId() : card.controllerId(), viewer),
+                permanent ? now.colors() : printed.colors(),
+                permanent ? text(now.power()) : printed.power(), permanent ? text(now.toughness()) : printed.toughness(),
+                permanent ? now.abilities() : printed.abilities(), card.ownerId().value(),
+                (permanent ? now.controllerId() : card.controllerId()).value(), card.tapped(), card.markedDamage(),
+                card.attachedTo() == null ? null : card.attachedTo().instanceId(),
+                permanent && (now.isCreature() || now.abilities().stream().anyMatch(key -> key.contains("::become_creature:"))) && !now.abilities().contains("haste") && !state.presentSinceControllersTurnBegan(card),
+                visibleCounters(card));
+    }
+
+    /** Only the controller of a face-down creature may look at it (CR 708.5), until it is shown when the game ends (CR 708.9). */
+    private String rulesText(CardInstance card, CardDefinition printed, PlayerId controller, PlayerId viewer) {
+        if (!card.isFaceDown()) {
+            String real = card.token() || card.ownDefinitionId() == null ? printed.name() : state.cardDefinitions().get(card.ownDefinitionId()).name();
+            return printed.oracleText() + chosen(card) + (real.equals(printed.name()) ? "" : "\n(This card is " + real + ", a copy of " + printed.name() + ".)");
+        }
+        if (!controller.equals(viewer) && !isFinished()) return printed.oracleText();
+        CardDefinition own = state.cardDefinitions().get(card.ownDefinitionId());
+        return "This is " + own.name() + " " + symbols(own) + ". " + own.typeLine() + ". " + own.oracleText();
+    }
+
+    /** The color or land type that was chosen for a permanent. Both players know it. */
+    private static String chosen(CardInstance card) {
+        StringBuilder text = new StringBuilder();
+        for (String kind : new TreeSet<>(card.counters().keySet())) {
+            if (kind.startsWith("note:color=")) text.append("\nChosen color: ").append(List.of("white", "blue", "black", "red", "green").get("WUBRG".indexOf(kind.substring("note:color=".length())))).append('.');
+            if (kind.startsWith("note:land=")) text.append("\nChosen land type: ").append(kind.substring("note:land=".length())).append('.');
+        }
+        return text.toString();
+    }
+
+    /** Without what the engine only uses to remember something about a permanent. */
+    private static Map<String, Integer> visibleCounters(CardInstance card) {
+        Map<String, Integer> counters = new TreeMap<>(card.counters());
+        counters.keySet().removeIf(kind -> kind.startsWith("note"));
+        return counters;
+    }
+
+    /** The printed type line, with the types a permanent has gained, such as "Artifact Creature Land — Assembly-Worker". */
+    private static String typeLine(CardDefinition printed, DerivedCharacteristics now) {
+        String[] parts = printed.typeLine().split(" — ", 2);
+        String types = now.cardTypes().stream().filter(type -> !parts[0].contains(type)).sorted()
+                .map(type -> type + " ").collect(java.util.stream.Collectors.joining()) + parts[0];
+        String subtypes = (parts.length > 1 ? parts[1] : "") + now.subtypes().stream()
+                .filter(type -> !printed.typeLine().contains(type)).sorted().map(type -> " " + type).collect(java.util.stream.Collectors.joining());
+        return subtypes.isBlank() ? types : types + " — " + subtypes.trim();
+    }
+
+    private CardDefinition definition(UUID id) {
+        return state.cardDefinitions().get(state.cardInstances().get(id).cardDefinitionId());
+    }
+
+    private static String text(Integer value) { return value == null ? null : value.toString(); }
+
+    /** The mana cost as text, for example {@code {X}{2}{R}}; empty for a land. */
+    private static String symbols(CardDefinition card) {
+        if (card.isLand()) return "";
+        ManaCost cost = card.manaCost();
+        String symbols = "{X}".repeat(cost.xSymbols()) + (cost.generic() > 0 ? "{" + cost.generic() + "}" : "")
+                + "{W}".repeat(cost.white()) + "{U}".repeat(cost.blue()) + "{B}".repeat(cost.black())
+                + "{R}".repeat(cost.red()) + "{G}".repeat(cost.green()) + "{C}".repeat(cost.colorless());
+        return symbols.isEmpty() ? "{0}" : symbols;
+    }
+}

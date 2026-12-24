@@ -1,0 +1,795 @@
+// The painted table: the project's own battlefield paintings behind the game, cards in the colours of their mana,
+// and everything on one screen. It is only a look. It reads the view the server sent and never changes the game.
+
+const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands" };
+
+/** Where to look in a painting for a card: the painting and the place, as background-position. */
+const paintedLands = {
+  Plains: ["savannah", "22% 30%"], Island: ["tropical-island", "58% 26%"], Swamp: ["bayou", "63% 4%"], Mountain: ["badlands", "74% 14%"], Forest: ["bayou", "4% 26%"],
+  Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-island", "0% 14%"], Badlands: ["badlands", "4% 20%"], Bayou: ["bayou", "14% 42%"],
+  "Volcanic Island": ["tropical-island", "66% 18%"], "Underground Sea": ["bayou", "62% 58%"], Plateau: ["badlands", "36% 20%"], Scrubland: ["bayou", "98% 24%"], Taiga: ["tundra", "80% 22%"]
+};
+const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
+const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
+
+const paintedKind = type => ["Creature", "Land", "Artifact", "Enchantment", "Instant", "Sorcery"].find(kind => new RegExp(`\\b${kind}\\b`).test(type)) || "Enchantment";
+
+/** The same card always gets the same place in the painting. */
+function paintedNumber(name) {
+  let number = 7;
+  for (const letter of name) number = (number * 31 + letter.codePointAt(0)) >>> 0;
+  return number;
+}
+
+/** The colours of the frame. A land has the colours of the mana it makes. */
+function paintedFrame(card, type) {
+  const rules = card.rulesText || cardData(card).oracleText || "";
+  const made = /\bLand\b/.test(type) ? [...new Set([...rules.matchAll(/Add ([^.\n]*)/g)].flatMap(match => match[1].match(/\{[WUBRG]\}/g) || []).map(symbol => symbol[1]))] : card.colors || cardData(card).colors || [];
+  if (made.length > 2) return ["gold", "gold"];
+  if (!made.length) return /\bLand\b/.test(type) ? ["land", "land"] : ["artifact", "artifact"];
+  return [made[0], made.at(-1)];
+}
+
+window.painted = {
+  namePlayers,
+
+  /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
+  card(element, card) {
+    const type = card.typeLine || cardData(card).typeLine || "", [first, last] = paintedFrame(card, type);
+    element.dataset.kind = paintedKind(type).toLowerCase();
+    // The back row: lands, and artifacts that make mana.
+    element.dataset.lane = /\bLand\b/.test(type) || isManaSource(card) ? "back" : "front";
+    element.style.setProperty("--frame-a", `var(--frame-${first})`);
+    element.style.setProperty("--frame-b", `var(--frame-${last})`);
+    const number = paintedNumber(card.name), choices = paintedColors[(card.colors || [])[0] || ""];
+    const [painting, place] = paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
+    element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
+    element.style.setProperty("--art-place", place);
+  },
+
+  /** Called when the whole game has been drawn. */
+  table(view) {
+    // The cards of a row get smaller when there are many, so that a row never needs to be scrolled. Many lands do not make the creatures smaller.
+    // Of a card that lies under another one, only a part needs room.
+    const has = (element, name) => element.classList.contains(name);
+    const room = cards => cards.reduce((sum, card) => sum + (has(card, "attached") ? Number(card.style.getPropertyValue("--peek")) : !has(card, "tapped") ? 1 : has(card, "half-turn") ? 1.5 : 1.25), 0);
+    for (const id of ["own-board", "opponent-board"]) {
+      for (const lane of ["back", "front"]) {
+        const cards = [...$(id).children].filter(element => element.dataset.lane === lane);
+        $(id).style.setProperty(`--room-${lane}`, Math.max(1, room(cards)));
+        $(id).style.setProperty(`--count-${lane}`, Math.max(1, cards.filter(element => !has(element, "attached")).length));
+      }
+    }
+    layFan(view);
+    for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
+    const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
+    $("turn-whose").textContent = view.phase === "FINISHED" ? "The game is over" : !playing ? "Opening hands" : yours ? "Your turn" : `${opponent}'s turn`;
+    $("turn-number").textContent = [playing && `Turn ${view.turn}`, window.match.label(view)].filter(Boolean).join(". ");
+    $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
+    paintSteps(view, playing, yours);
+    if (document.documentElement.dataset.table) paintStack(view);
+    // Creatures that fight stand in front of the others.
+    const fighting = new Set((view.attacks || []).flatMap(attack => [attack.attackerId, ...attack.blockers]));
+    for (const [id, element] of state.cards) element.classList.toggle("fighting", fighting.has(element.dataset.on || id));
+    $("game").dataset.choice = view.decision?.kind || "";
+    const heading = $("decision-panel").querySelector("h3");
+    // Kinds without a title of their own are shown as the server names them.
+    if (heading && heading.textContent === view.decision?.kind.replaceAll("_", " ")) heading.textContent = { PRIORITY: "What will you do?", KEEP_OR_MULLIGAN: "Keep this hand?" }[view.decision.kind] || heading.textContent;
+  }
+};
+
+/** A hand is held like a fan: each card is turned a little more than the one before it, and the outer ones lie lower. */
+function layFan(view) {
+  const hand = view.hand || [], middle = (hand.length - 1) / 2, fan = $("opponent-fan");
+  const lay = (element, index, middle) => {
+    const beside = index - middle;
+    element.style.setProperty("--turn", `${(beside * Math.min(3, 10 / Math.max(1, middle))).toFixed(2)}deg`);
+    element.style.setProperty("--drop", (beside * beside * Math.min(.02, .16 / Math.max(1, middle * middle))).toFixed(4));
+  };
+  $("hand").style.setProperty("--room", Math.max(1, hand.length));
+  hand.forEach((card, index) => { const element = state.cards.get(card.id); if (element) lay(element, index, middle); });
+  // The opponent's cards are only counted. The server never says which they are.
+  const count = view.players[1].handSize;
+  while (fan.children.length > count) fan.lastChild.remove();
+  while (fan.children.length < count) fan.append(Object.assign(document.createElement("i"), { className: "card-back" }));
+  fan.style.setProperty("--room", Math.max(1, count));
+  [...fan.children].forEach((back, index) => lay(back, index, (count - 1) / 2));
+}
+
+/** Where a card goes to or comes from when it is not on the table. */
+function placeOfZone(owner, zone) {
+  if (zone === "HAND" && owner === "opponent" && $("opponent-fan").offsetWidth) return $("opponent-fan");
+  const name = { GRAVEYARD: "graveyard", HAND: "hand-count", LIBRARY: "library-count" }[zone];
+  return name ? $(`${owner}-${name}`) : null;
+}
+
+/** The steps of a turn, as they are shown on the line across the table. */
+const turnSteps = [["Upkeep", "UPKEEP", "UNTAP"], ["Draw", "DRAW"], ["Main", "PRECOMBAT_MAIN"], ["Combat", "BEGIN_COMBAT"], ["Attack", "DECLARE_ATTACKERS"], ["Block", "DECLARE_BLOCKERS"],
+  ["Damage", "COMBAT_DAMAGE", "END_COMBAT"], ["Second main", "POSTCOMBAT_MAIN"], ["End", "END_STEP", "CLEANUP"]];
+
+function paintSteps(view, playing, yours) {
+  const line = $("turn-steps");
+  line.dataset.whose = !playing ? "" : yours ? "own" : "opponent";
+  [...line.querySelectorAll("li")].forEach((item, index) => {
+    if (playing && turnSteps[index].includes(view.step)) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
+    for (const button of item.querySelectorAll("button")) button.setAttribute("aria-pressed", String(view.automation.stops[button.dataset.stops].includes(turnSteps[index][1])));
+  });
+  moveLight(line, playing ? view : null);
+}
+
+/** The light goes from step to step, also past those where nobody could do anything, so that the turn is seen to go on. */
+const light = { step: -1, turn: null };
+
+function moveLight(line, view) {
+  const step = view ? turnSteps.findIndex(names => names.includes(view.step)) : -1, turn = view && `${view.gameId} ${view.subgame} ${view.turn}`, former = { ...light };
+  const mark = line.querySelector(".step-light"), items = [...line.querySelectorAll("li")];
+  Object.assign(light, { step, turn });
+  items.forEach((item, index) => item.classList.toggle("gone-by", index < step));
+  mark.hidden = step < 0 || !mark.offsetParent && getComputedStyle(mark).display === "none";
+  line.classList.toggle("has-light", !mark.hidden);
+  if (mark.hidden) return;
+  const place = index => { const word = items[index].querySelector("span"), item = items[index]; return { x: item.offsetLeft + word.offsetLeft - (word.offsetParent === item ? 0 : item.offsetLeft), y: word.offsetTop + (word.offsetParent === item ? item.offsetTop : 0), wide: word.offsetWidth }; };
+  const frame = (index, extra = {}) => { const at = place(index); return { transform: `translate(${at.x}px, ${at.y}px)`, width: `${at.wide}px`, ...extra }; };
+  const end = frame(step);
+  Object.assign(mark.style, end);
+  if (former.step < 0 || former.step === step && former.turn === turn || motionOff() || document.hidden) return;
+  mark.getAnimations().forEach(animation => animation.cancel());
+  // Into the next turn it comes in from the start of the line. Within a turn it can also go back, as after an extra combat.
+  const first = former.turn === turn ? former.step : 0, way = former.turn === turn ? Math.sign(step - first) : 1, frames = [];
+  for (let index = first; index !== step; index += way) frames.push(frame(index, former.turn === turn ? {} : { opacity: index ? 1 : 0 }));
+  frames.push({ ...end, opacity: 1 });
+  if (frames.length === 1) frames.unshift({ ...end, opacity: 0 });
+  mark.animate(frames, { duration: pace(Math.min(300, 90 + 45 * (frames.length - 1))), easing: "cubic-bezier(.3,.7,.3,1)" });
+}
+
+/** The server always stops at a step that is marked here, also when it would have passed for you. */
+function toggleStop(which, step) {
+  if (!state.view) return;
+  const { automation } = state.view, { stops } = automation, marked = stops[which];
+  const changed = { ...stops, [which]: marked.includes(step) ? marked.filter(other => other !== step) : [...marked, step] };
+  send("SET_AUTOMATION", { gameId: state.gameId, payload: { ...automation, stops: changed } });
+}
+
+/** A spell on the stack is shown as the card itself, with who cast it and what it aims at. */
+function paintStack(view) {
+  const inPlay = new Set(view.players.flatMap(player => player.battlefield.map(card => card.id)));
+  for (const item of view.stack || []) {
+    const row = document.querySelector(`#stack-list [data-stack-id="${item.id}"]`);
+    if (!row) continue;
+    const text = document.createElement("span"), title = document.createElement("strong"), whose = item.controllerId === view.you ? "You" : $("opponent-name").textContent;
+    const isSpell = item.card && !inPlay.has(item.card.id);
+    title.textContent = item.card?.name || "An ability";
+    text.append(title, `${isSpell ? "Cast" : "Used"} by ${whose === "You" ? "you" : whose}${item.x ? `, X is ${item.x}` : ""}`);
+    if (item.targets.length) text.append(document.createElement("br"), `Target: ${item.targets.map(describe).join(", ")}`);
+    row.replaceChildren(text);
+    if (!isSpell) continue;
+    const element = state.cards.get(item.card.id) || makeCard(item.card, "stack");
+    element.classList.remove("tapped", "raised", "fighting", "attached");
+    delete element.dataset.on;
+    showCost(element, item.card);
+    element.ondblclick = null;
+    // While a target is chosen, the click goes on to the row.
+    element.onclick = () => { if (!state.pendingAction) { state.pile = null; inspectCard(item.card, "stack"); } };
+    window.painted.card(element, item.card);
+    row.prepend(element);
+  }
+}
+
+/*
+ * Motion. Each movement answers one question: where did the card go, who hit whom, who lost life. The server often sends
+ * many updates at once, so they are shown one at a time. The player chooses the speed or turns it all off, and it is
+ * off when the computer asks for less motion.
+ */
+const motion = { before: new Map(), stacked: new Map(), planned: [], struckUntil: 0, pile: new Map() };
+
+const motionOff = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** How long something takes, in milliseconds, at the speed the player has chosen. */
+const pace = duration => document.documentElement.dataset.motion === "quick" ? duration : duration * 1.6;
+const zoomOfPage = () => $("effects").currentCSSZoom || 1;
+
+/** The middle of an element, in the measure of the page. A turned card has the same middle as an upright one. */
+function middleOf(element) {
+  const box = element.getBoundingClientRect(), zoom = zoomOfPage();
+  return { x: (box.left + box.width / 2) / zoom, y: (box.top + box.height / 2) / zoom, height: box.height / zoom };
+}
+
+/** Where a player, a card or something on the stack is, or was before this update. */
+function placeOf(id, view) {
+  const player = view.players.findIndex(item => item.id === id);
+  if (player >= 0) return middleOf($(player ? "opponent-life" : "own-life"));
+  const element = state.cards.get(id);
+  if (element?.isConnected) return middleOf(element);
+  return motion.before.get(id) || motion.stacked.get(id) || null;
+}
+
+function addEffect(className, place, text = "") {
+  const element = document.createElement("div");
+  element.className = className;
+  element.textContent = text;
+  element.style.left = `${place.x}px`;
+  element.style.top = `${place.y}px`;
+  $("effects").append(element);
+  return element;
+}
+
+/** Plays once and is then taken away. */
+function playOnce(element, frames, options) {
+  element.animate(frames, { fill: "both", ...options }).finished.then(() => element.remove(), () => element.remove());
+}
+
+function showNumber(place, text, kind, delay) {
+  playOnce(addEffect(`number ${kind}`, place, text), [{ opacity: 0, transform: "translate(-50%, -50%) scale(.5)" }, { opacity: 1, transform: "translate(-50%, -60%) scale(1.15)", offset: .15 },
+    { opacity: 1, transform: "translate(-50%, -80%) scale(1)", offset: .7 }, { opacity: 0, transform: "translate(-50%, -130%) scale(1)" }], { duration: pace(1000), delay });
+}
+
+/** A copy of a card that has left the table, so that it can still be seen dying. */
+function ghostOf(old) {
+  const ghost = old.element.cloneNode(true);
+  ghost.removeAttribute("id");
+  delete ghost.dataset.stackId;
+  ghost.className = `game-card ghost${old.onStack ? " from-stack" : ""}`;
+  ghost.style.width = `${old.width}px`;
+  ghost.style.left = `${old.x}px`;
+  ghost.style.top = `${old.y}px`;
+  $("effects").append(ghost);
+  return ghost;
+}
+
+function drawLines(view) {
+  const svg = $("target-lines"), lines = [];
+  for (const attack of view.attacks || []) for (const blocker of attack.blockers) lines.push([blocker, attack.attackerId, "block"]);
+  for (const [blocker, attacker] of motion.planned) lines.push([blocker, attacker, "block"]);
+  for (const item of view.stack || []) for (const target of item.targets) lines.push([item.id, target, item.controllerId === view.you ? "mine" : "theirs"]);
+  svg.replaceChildren();
+  for (const [from, to, kind] of lines) {
+    // Between two cards on the stack the line is hidden by the cards, which lie on top of each other.
+    const piled = motion.pile.get(from), start = piled?.place || placeOf(from, view), end = motion.pile.get(to)?.place || placeOf(to, view);
+    if (!start || !end) continue;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), bend = Math.min(70, Math.hypot(end.x - start.x, end.y - start.y) / 5);
+    path.setAttribute("d", `M${start.x} ${start.y}Q${(start.x + end.x) / 2} ${(start.y + end.y) / 2 - (piled ? bend : 0)} ${end.x} ${end.y}`);
+    path.setAttribute("class", kind);
+    path.setAttribute("marker-end", `url(#tip-${kind})`);
+    svg.append(path);
+  }
+}
+
+/** Shows blocks that are chosen but not confirmed. */
+window.painted.blocks = pairs => {
+  motion.planned = pairs;
+  if (document.documentElement.dataset.table) drawLines(state.view);
+};
+
+/** Mana is usually tapped by the server or by clicking the land, so its many buttons are folded together. */
+window.painted.actions = root => {
+  const buttons = [...root.querySelectorAll(".decision-button")].filter(button => button.textContent.startsWith("Tap ") && !button.classList.contains("tap-all"));
+  if (!document.documentElement.dataset.table || buttons.length < 2) return;
+  const fold = document.createElement("details"), title = document.createElement("summary");
+  title.textContent = `Tap for mana yourself (${buttons.length})`;
+  fold.append(title, ...buttons);
+  root.append(fold);
+};
+
+/**
+ * Cards that are not on the table, such as a library that is searched, are held up as a fan to leaf through. The cards
+ * near the pointer lie further apart, so that a whole library fits. The first click picks a card, and the second takes it.
+ * Only the player who chooses gets these cards from the server. A library lies as it is, with its top card to the left, and is shuffled afterwards.
+ */
+window.painted.spread = (root, decision, choose) => {
+  const known = new Map((decision.cards || []).map(card => [card.id, card])), cards = decision.options.map(id => known.get(id));
+  if (!document.documentElement.dataset.table || cards.length < 2 || cards.includes(undefined)) return false;
+  const area = document.createElement("section"), strip = document.createElement("div"), caption = document.createElement("p"), find = document.createElement("input");
+  area.id = "spread";
+  area.setAttribute("aria-label", choiceTitles[decision.kind] || "Choose a card");
+  strip.className = "strip";
+  strip.tabIndex = 0;
+  strip.setAttribute("role", "slider");
+  strip.setAttribute("aria-label", "Leaf through the cards with the arrow keys, and press Enter to pick one");
+  strip.setAttribute("aria-valuemin", 1);
+  strip.setAttribute("aria-valuemax", cards.length);
+  find.placeholder = "Find a card";
+  find.setAttribute("aria-label", "Find a card");
+  caption.setAttribute("aria-live", "polite");
+  strip.append(...cards.map(card => { const element = drawnCard(card); showCost(element, card); return element; }));
+  let focus = (cards.length - 1) / 2, picked = null;
+  const take = addActionButton(root, "", () => { if (picked !== null) { area.remove(); choose([cards[picked].id]); } });
+  if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => { area.remove(); choose([]); }, "secondary");
+
+  function lay() {
+    const width = strip.clientWidth, wide = strip.firstChild.offsetWidth, room = width - wide, last = cards.length - 1, at = room * focus / last, nearest = Math.round(focus);
+    [...strip.children].forEach((element, index) => {
+      const away = index - focus, x = away <= 0 ? at * (1 - (focus ? (-away / focus) ** .62 : 0)) : at + (room - at) * (away / (last - focus)) ** .62, side = room ? x / room - .5 : 0;
+      element.style.left = `${x}px`;
+      element.style.rotate = index === nearest ? "0deg" : `${side * 22}deg`;
+      element.style.translate = `0 ${side * side * wide * .8}px`;
+      element.style.zIndex = 100 - Math.round(Math.abs(away));
+      element.classList.toggle("near", index === nearest);
+      element.classList.toggle("selected", index === picked);
+    });
+    caption.textContent = `${cards[nearest].name} (${nearest + 1} of ${cards.length})`;
+    strip.setAttribute("aria-valuenow", nearest + 1);
+    strip.setAttribute("aria-valuetext", cards[nearest].name);
+    take.disabled = picked === null;
+    take.textContent = picked === null ? "Pick a card first" : `Take ${cards[picked].name}`;
+  }
+  const look = next => { focus = Math.min(cards.length - 1, Math.max(0, next)); lay(); };
+  const pick = () => { const nearest = Math.round(focus); if (picked === nearest) take.click(); else { picked = nearest; lay(); } };
+  const follow = event => {
+    const box = strip.getBoundingClientRect(), half = strip.firstChild.offsetWidth * zoomOfPage() / 2;
+    look((event.clientX - box.left - half) / (box.width - 2 * half) * (cards.length - 1));
+  };
+  strip.addEventListener("pointermove", follow);
+  strip.addEventListener("pointerdown", follow);
+  strip.addEventListener("click", pick);
+  strip.addEventListener("keydown", event => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -5, PageDown: 5, Home: -cards.length, End: cards.length }[event.key];
+    if (step) look(Math.round(focus) + step); else if (event.key === "Enter" || event.key === " ") pick(); else return;
+    event.preventDefault();
+  });
+  find.addEventListener("input", () => {
+    const wanted = plainName(find.value), names = cards.map(card => plainName(card.name)), found = names.findIndex(name => name.startsWith(wanted));
+    const index = found >= 0 ? found : names.findIndex(name => name.includes(wanted));
+    if (wanted && index >= 0) look(index);
+  });
+  find.addEventListener("keydown", event => { if (event.key === "Enter") pick(); });
+  const top = document.createElement("div");
+  top.className = "spread-top";
+  top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }), find);
+  area.append(top, strip, caption);
+  $("game").append(area);
+  lay();
+  new ResizeObserver(() => requestAnimationFrame(() => { if (strip.isConnected) lay(); })).observe(strip);
+  if (!motionOff()) area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(160) });
+  return true;
+};
+
+/** A card that is only looked at. It is not one of the cards on the table. */
+function drawnCard(card) {
+  const known = state.cards.get(card.id), element = (known || makeCard(card, "looked at")).cloneNode(true);
+  if (!known) state.cards.delete(card.id);
+  window.painted.card(element, card);
+  element.removeAttribute("id");
+  element.removeAttribute("tabindex");
+  delete element.dataset.cardId;
+  element.className = "game-card";
+  return element;
+}
+
+/** Updates that have arrived but are not shown yet. */
+const waiting = { updates: [], timer: null, until: 0, showing: false };
+/** Nobody watches a hidden page, and browsers let it wait for a very long time. */
+const atOnce = () => motionOff() || document.hidden;
+
+/** How long a player needs to see what happened, before the next thing. What the opponent does needs longer than what you did yourself. */
+const timeToSee = { SPELL_CAST: [1300, 1000], ABILITY_ACTIVATED: [700, 300], ABILITY_TRIGGERED: [600, 600], SPELL_RESOLVED: [500, 500], ABILITY_RESOLVED: [400, 400], SPELL_DID_NOT_RESOLVE: [700, 700], SPELL_COUNTERED: [1100, 1100],
+  LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], MANA_BURNED: [1000, 1000], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], LIBRARY_SHUFFLED: [900, 900], HAND_AND_GRAVEYARD_SHUFFLED: [900, 900], TAPPED: [200, 100] };
+
+function timeFor(update, before = state.view) {
+  const { view, events = [] } = update.payload;
+  const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : 450 : 0;
+  return pace(Math.max(turn, ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
+}
+
+/** Keeps an update until the one before it has been seen. Returns false when it should be shown at once. */
+window.painted.hold = message => {
+  if (waiting.showing) return false;
+  if (!document.documentElement.dataset.table || atOnce() || !state.view || message.payload?.view?.gameId !== state.gameId || state.view.subgame !== message.payload.view.subgame && !waiting.updates.length) {
+    window.painted.forget();
+    return false;
+  }
+  message.receivedAt = performance.now();
+  // Whoever has acted has seen what was there, so the answer to it never waits for an earlier movement to end.
+  if (message.commandId && message.commandId !== waiting.answered && !waiting.updates.length) waiting.until = 0;
+  waiting.answered = message.commandId ?? waiting.answered;
+  waiting.updates.push(message);
+  if (!waiting.timer) showNextUpdate();
+  return true;
+};
+
+function showNextUpdate() {
+  clearTimeout(waiting.timer);
+  waiting.timer = null;
+  if (!state.view || waiting.updates[0]?.payload.view.gameId !== state.gameId) window.painted.forget();
+  const rest = waiting.until - performance.now();
+  if (waiting.updates.length && rest > 5 && !atOnce()) waiting.timer = setTimeout(showNextUpdate, rest);
+  else if (waiting.updates.length) {
+    let next = waiting.updates.shift();
+    // A step where nothing happens is not worth a stop: the table goes straight on to the next thing that does.
+    while (waiting.updates.length && (atOnce() || !timeFor(next))) {
+      const later = waiting.updates.shift();
+      later.payload.events = [...(next.payload.events || []), ...(later.payload.events || [])];
+      next = later;
+    }
+    // When much is waiting it goes faster, so that nobody waits long for their own turn. What happens to a spell always gets most of its time.
+    const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 9000);
+    waiting.until = performance.now() + timeFor(next) / (next.payload.events?.some(event => event.type.startsWith("SPELL_")) ? Math.min(hurry, 1.25) : hurry);
+    showBusy();
+    waiting.showing = true;
+    // The next update is always planned, also after an error. Otherwise the game would stand still until the server sends something.
+    try { handleMessage(next); } finally {
+      waiting.showing = false;
+      if (waiting.updates.length && !waiting.timer) waiting.timer = setTimeout(showNextUpdate, waiting.until - performance.now());
+      showBusy();
+    }
+  }
+  showBusy();
+}
+
+function showBusy() {
+  $("game").classList.toggle("catching-up", waiting.updates.length > 0);
+  window.feel?.showMain();
+}
+
+/** Goes on to the next thing at once, for a player who has seen enough of this one. */
+window.painted.skip = () => {
+  if (!waiting.updates.length) return;
+  waiting.until = 0;
+  showNextUpdate();
+};
+
+/** The clock is always the newest one, also while older updates are shown. */
+window.painted.clock = clock => {
+  const newest = waiting.updates.at(-1);
+  if (!newest) return;
+  newest.payload.view.clock = clock;
+  newest.receivedAt = performance.now();
+};
+
+/** While older updates are shown, the choices on the screen are no longer the ones the server asks for. */
+window.painted.busy = () => waiting.updates.length > 0;
+
+window.painted.forget = () => {
+  clearTimeout(waiting.timer);
+  Object.assign(waiting, { updates: [], timer: null, until: 0 });
+  showBusy();
+};
+
+/** Called before the table is drawn again: remembers where everything was. */
+window.painted.before = () => {
+  motion.planned = [];
+  motion.before.clear();
+  motion.stacked.clear();
+  if (!document.documentElement.dataset.table || $("game").hidden) return;
+  for (const [id, element] of state.cards) {
+    if (!element.isConnected) continue;
+    const row = element.closest("[data-stack-id]");
+    motion.before.set(id, { ...middleOf(element), width: element.offsetWidth, turn: getComputedStyle(element).transform, onStack: Boolean(row), element });
+  }
+  const held = window.feel?.heldPlace();
+  if (held) motion.before.set(held.id, held.place);
+  for (const [id, { element, card, spell }] of motion.pile) {
+    const now = middleOf(element);
+    motion.stacked.set(id, now);
+    if (spell) motion.before.set(card, { ...now, width: element.getBoundingClientRect().width / zoomOfPage(), turn: "none", onStack: true, element });
+  }
+};
+
+/** Called after the table is drawn. Returns false when the plain table should use its own movement. */
+window.painted.play = (events, view, previous) => {
+  if (!document.documentElement.dataset.table) { $("target-lines").replaceChildren(); return false; }
+  for (const element of state.cards.values()) for (const animation of element.getAnimations()) if (animation.id !== "striking") animation.cancel();
+  const still = motionOff() || !previous || previous.gameId !== view.gameId || previous.subgame !== view.subgame;
+  // The rest of the pile stays where it is until a countered spell and the one that countered it are gone.
+  layPile(view, !still, events.some(event => event.type === "SPELL_COUNTERED") ? pace(800) : 0);
+  drawLines(view);
+  if (still) return true;
+
+  // Combat first: each creature strikes what it damages. Everything that follows from it waits for the hit.
+  const fighters = new Set(events.filter(event => event.type === "COMBAT_DAMAGE_DEALT").map(event => event.cardId));
+  const strikes = events.filter(event => event.type === "DAMAGE_DEALT" && fighters.has(event.cardId) && event.targetId && event.amount);
+  const hit = strikes.length ? pace(210) : 0, gone = strikes.length ? pace(420) : 0;
+  if (strikes.length) motion.struckUntil = performance.now() + gone;
+  // A countered spell is struck and leaves first, and then the one that countered it.
+  const countered = new Set(events.filter(event => event.type === "SPELL_COUNTERED" && motion.before.get(event.cardId)?.onStack).map(event => event.cardId));
+  const counter = events.find(event => ["SPELL_RESOLVED", "ABILITY_RESOLVED"].includes(event.type) && !countered.has(event.cardId))?.cardId;
+  const ghosts = new Map();
+  for (const event of events) {
+    const old = event.type === "CARD_MOVED" && motion.before.get(event.cardId);
+    if (!old || state.cards.get(event.cardId)?.isConnected || ghosts.has(event.cardId)) continue;
+    const ghost = ghostOf(old), owner = event.playerId === view.you ? "own" : "opponent";
+    const pile = placeOfZone(owner, event.to), end = pile ? middleOf(pile) : old;
+    ghosts.set(event.cardId, ghost);
+    // It leaves faster than something new arrives, and only what died in combat waits.
+    const from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`, resolves = old.onStack && events.some(other => other.type === "SPELL_RESOLVED" && other.cardId === event.cardId);
+    // A spell that does what it says flares up before it goes.
+    if (resolves && !countered.size) {
+      playOnce(ghost, [{ transform: from, opacity: 1, filter: "brightness(1)" }, { transform: `${from} scale(1.16)`, opacity: 1, filter: "brightness(1.5)", offset: .32, easing: "ease-in" },
+        { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.25)`, opacity: .3, filter: "brightness(1)" }], { duration: pace(430), easing: "ease-out" });
+      continue;
+    }
+    playOnce(ghost, [{ transform: from, opacity: 1 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.25)`, opacity: .3 }],
+      { duration: pace(260), delay: !old.onStack ? gone : countered.has(event.cardId) ? pace(500) : countered.size ? pace(780) : 0, easing: "ease-in" });
+  }
+
+  for (const [id, element] of state.cards) {
+    // The list of the stack only says what lies there. The cards themselves move over the table.
+    if (!element.isConnected || element.closest("[data-stack-id]")) continue;
+    const old = motion.before.get(id), now = middleOf(element), turn = getComputedStyle(element).transform;
+    if (old) {
+      const dx = old.x - now.x, dy = old.y - now.y, size = old.width / (element.offsetWidth || 1);
+      if (old.turn !== turn) element.animate([{ transform: old.turn }, { transform: turn }], { duration: pace(170), easing: "ease-out" });
+      if (Math.hypot(dx, dy) > 2) element.animate([{ translate: `${dx}px ${dy}px`, scale: String(size) }, { translate: "0px 0px", scale: "1" }],
+        { duration: pace(280), delay: element.classList.contains("fighting") ? 0 : gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)", composite: "add" });
+      continue;
+    }
+    // Something new on the table comes from where it was: a library, the opponent's hand, or nowhere for a token.
+    const move = events.find(event => event.type === "CARD_MOVED" && event.cardId === id), owner = move?.playerId === view.you ? "own" : "opponent";
+    const from = placeOfZone(owner, move?.from), start = from ? middleOf(from) : now, options = { duration: pace(340), delay: gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
+    element.animate([{ translate: `${start.x - now.x}px ${start.y - now.y}px`, scale: ".3" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
+    element.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
+  }
+  // The opponent draws a card, or takes one back.
+  const taken = events.filter(event => event.type === "CARD_MOVED" && event.to === "HAND" && event.playerId !== view.you), backs = [...$("opponent-fan").children].slice(-taken.length || Infinity);
+  backs.forEach((back, index) => {
+    const from = taken[index] && placeOfZone("opponent", taken[index].from), now = middleOf(back);
+    if (from) back.animate([{ translate: `${middleOf(from).x - now.x}px ${middleOf(from).y - now.y}px`, scale: ".4" }, { translate: "0px 0px", scale: "1" }], { duration: pace(340), easing: "cubic-bezier(.2,.8,.2,1)", composite: "add" });
+  });
+
+  const struck = new Set();
+  for (const event of strikes) {
+    const start = motion.before.get(event.cardId), end = motion.before.get(event.targetId) || placeOf(event.targetId, view);
+    if (!start || !end) continue;
+    const far = Math.hypot(end.x - start.x, end.y - start.y) || 1, reach = Math.min(far * .55, 150) / far, dx = (end.x - start.x) * reach, dy = (end.y - start.y) * reach;
+    if (!struck.has(event.cardId)) {
+      // A copy strikes, because the table is often drawn again before the blow is over. The card itself is hidden meanwhile.
+      const dying = ghosts.get(event.cardId), fighter = dying || ghostOf(start), turn = start.turn === "none" ? "" : start.turn;
+      const blow = [{ translate: "0px 0px", easing: "ease-in" }, { translate: `${-dx * .12}px ${-dy * .12}px`, offset: .2, easing: "ease-in" }, { translate: `${dx}px ${dy}px`, offset: .5, easing: "ease-out" }, { translate: "0px 0px" }];
+      if (dying) dying.animate(blow, { duration: hit * 2 });
+      else {
+        fighter.style.transform = `translate(-50%, -50%) ${turn}`;
+        playOnce(fighter, blow, { duration: hit * 2 });
+        state.cards.get(event.cardId)?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: hit * 2, id: "striking" });
+      }
+    }
+    struck.add(event.cardId);
+    if (!view.players.some(player => player.id === event.targetId)) showNumber(end, `−${event.amount}`, "loss", hit);
+  }
+  for (const event of events) {
+    if (event.type === "DAMAGE_DEALT" && event.amount && event.targetId && !fighters.has(event.cardId)) {
+      const start = event.cardId && (motion.before.get(event.cardId) || placeOf(event.cardId, view)), end = motion.before.get(event.targetId) || placeOf(event.targetId, view);
+      if (!end) continue;
+      if (start) throwBolt(start, end);
+      if (!view.players.some(player => player.id === event.targetId)) showNumber(end, `−${event.amount}`, "loss", pace(220));
+    }
+    if (event.type === "LIFE_CHANGED") {
+      const life = $(event.playerId === view.you ? "own-life" : "opponent-life"), place = middleOf(life), delay = hit || (events.some(other => other.type === "DAMAGE_DEALT") ? pace(220) : 0);
+      showNumber({ x: place.x, y: place.y + (event.playerId === view.you ? -34 : 52) }, event.amount > 0 ? `+${event.amount}` : `−${-event.amount}${events.some(other => other.type === "MANA_BURNED" && other.playerId === event.playerId) ? " mana burn" : ""}`, event.amount > 0 ? "gain" : "loss", delay);
+      life.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)", offset: .3 }, { transform: "scale(1)" }], { duration: pace(420), delay });
+    }
+    if (countered.has(event.cardId) && event.type === "SPELL_COUNTERED") {
+      const start = motion.before.get(counter), end = motion.before.get(event.cardId);
+      if (start) throwBolt(start, end);
+      showNumber(end, "Countered", "loss", pace(200));
+    }
+    if (["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type) && previous.phase === "PLAYING") showShuffle(event.playerId === view.you ? "own" : "opponent");
+    if (event.type === "SPELL_DID_NOT_RESOLVE" && motion.before.get(event.cardId)) showNumber(motion.before.get(event.cardId), "No effect", "loss", 0);
+  }
+  if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view);
+  return true;
+};
+
+/** Two halves of a library fall into each other, twice, and the library goes back to its place. Both players see it. */
+function showShuffle(owner) {
+  const board = $(`${owner}-board`).getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (board.left + board.width / 2) / zoom, y: (board.top + board.height / 2) / zoom }, end = middleOf($(`${owner}-library-count`));
+  for (let i = 0; i < 12; i++) {
+    const back = addEffect("card-back", place), left = i % 2 ? 1 : -1, lift = -i * 1.5;
+    const apart = `translate(calc(-50% + ${left * 46}px), calc(-50% + ${lift}px)) rotate(${left * 7}deg)`, together = `translate(-50%, calc(-50% + ${lift}px))`, late = i * .008;
+    playOnce(back, [{ transform: together, opacity: 0 }, { transform: together, opacity: 1, offset: .06 }, { transform: apart, offset: .22 }, { transform: together, offset: .34 + late }, { transform: apart, offset: .52 },
+      { transform: together, offset: .64 + late }, { transform: together, opacity: 1, offset: .8, easing: "ease-in" }, { transform: `translate(calc(-50% + ${end.x - place.x}px), calc(-50% + ${end.y - place.y}px)) scale(.2)`, opacity: .3 }], { duration: pace(900), easing: "ease-in-out" });
+  }
+}
+
+function throwBolt(start, end) {
+  const bolt = addEffect("bolt", start), angle = Math.atan2(end.y - start.y, end.x - start.x);
+  playOnce(bolt, [{ transform: `translate(-100%, -50%) rotate(${angle}rad)`, opacity: 1 }, { transform: `translate(calc(-100% + ${end.x - start.x}px), calc(-50% + ${end.y - start.y}px)) rotate(${angle}rad)`, opacity: 1 }], { duration: pace(220), easing: "ease-in" });
+}
+
+/**
+ * The stack lies as a pile over the middle of the table until the server says that something has left it, with the newest on top.
+ * What is new is first held up, so that both players see it before anything comes of it. A card in the pile can be chosen as a target.
+ */
+function layPile(view, move, delay = 0) {
+  const stack = view.stack || [], known = new Set(stack.map(item => item.id));
+  for (const [id, old] of motion.pile) {
+    if (known.has(id)) continue;
+    motion.pile.delete(id);
+    // A spell goes on as a card. An ability, or a copy of a spell, is just over.
+    if (move && !old.spell) playOnce(old.element, [{ opacity: 1, scale: "1", filter: "brightness(1)" }, { opacity: 1, scale: "1.12", filter: "brightness(1.5)", offset: .4 }, { opacity: 0, scale: ".8", filter: "brightness(1)" }], { duration: pace(320), easing: "ease-in" });
+    else old.element.remove();
+  }
+  const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage(), step = Math.min(56, line.width / zoom * .6 / Math.max(1, stack.length - 1));
+  stack.forEach((item, index) => {
+    const beside = index - (stack.length - 1) / 2, place = { x: (line.left + line.width / 2) / zoom + beside * step, y: (line.top + line.height / 2) / zoom + beside * 14 };
+    let piled = motion.pile.get(item.id), frames = null, options = null;
+    if (piled) {
+      const old = middleOf(piled.element);
+      if (piled.place.x === place.x && piled.place.y === place.y) return;
+      frames = [{ translate: `${old.x - place.x}px ${old.y - place.y}px` }, { translate: "0px 0px" }];
+      options = { duration: pace(240), delay, fill: "backwards", easing: "ease-out" };
+    } else {
+      const mine = item.controllerId === view.you, spell = item.kind === "SPELL", element = pileCard(item, mine);
+      piled = { element, spell, card: item.card?.id };
+      motion.pile.set(item.id, piled);
+      $("effects").append(element);
+      if (!motionOff()) element.animate([{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, calc(-50% - 6px))" }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
+      const old = motion.before.get(item.card?.id), start = old || middleOf(placeOfZone(mine ? "own" : "opponent", "HAND")), size = old ? Math.min(1.2, old.width / (element.offsetWidth || 1)) : .45;
+      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${-beside * step}px ${-beside * 14}px`;
+      frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: String(size), easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
+        { translate: center, scale: up, offset: fall, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
+      options = { duration: pace(time) };
+    }
+    piled.place = place;
+    piled.element.style.left = `${place.x}px`;
+    piled.element.style.top = `${place.y}px`;
+    piled.element.style.zIndex = 10 + index;
+    piled.glide?.cancel();
+    piled.glide = move ? piled.element.animate(frames, options) : null;
+  });
+  captionPile(view, move, delay);
+  placeNames();
+}
+
+/** The topmost spell in words, and a ring around what it aims at. The arrow shows the same, but not everybody sees where it ends. */
+function captionPile(view, move, wait) {
+  const stack = view.stack || [], top = stack.at(-1), former = $("pile-caption");
+  document.querySelectorAll(".aimed-at").forEach(element => element.classList.remove("aimed-at", "by-them"));
+  if (!top) { former?.remove(); return; }
+  const mine = top.controllerId === view.you, name = top.card?.name || "an ability", who = mine ? "You" : $("opponent-name").textContent;
+  const does = top.kind === "SPELL" ? mine ? "cast" : "casts" : top.kind === "SPELL_COPY" ? mine ? "copy" : "copies" : mine ? "use" : "uses";
+  for (const id of top.targets) for (const element of [state.cards.get(id), motion.pile.get(id)?.element]) {
+    element?.classList.add("aimed-at");
+    element?.classList.toggle("by-them", !mine);
+  }
+  const caption = former || addEffect("", { x: 0, y: 0 }), more = document.createElement("small"), aims = top.targets.map(describe);
+  caption.id = "pile-caption";
+  caption.textContent = `${who} ${does} ${name}${top.x ? `, X is ${top.x}` : ""}`;
+  more.textContent = [aims.length ? `Aims at ${aims.join(", ")}` : "", stack.length > 1 ? `Resolves first of ${stack.length}` : ""].filter(Boolean).join(". ");
+  if (more.textContent) caption.append(more);
+  const { place, element } = motion.pile.get(top.id), under = place.y + element.offsetHeight / 2 + 12;
+  caption.style.left = `${place.x}px`;
+  caption.style.top = `${under}px`;
+  if (move && caption.dataset.top !== top.id) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(200), delay: pace(120) + wait, fill: "backwards" });
+  caption.dataset.top = top.id;
+}
+
+/**
+ * The names of the players who can be chosen, in the middle of the table, so that nobody has to aim at the corner.
+ * They are always on the line across the table, right below the opponent's cards. The pile fades while they are there.
+ */
+function namePlayers(ids, choose) {
+  $("named-players")?.remove();
+  const named = document.documentElement.dataset.table && state.view ? state.view.players.filter(player => ids.includes(player.id)) : [];
+  if (!named.length) return;
+  const names = document.createElement("div");
+  names.id = "named-players";
+  for (const player of [...named].reverse()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = player.id === state.view.you ? "You" : player.name;
+    button.dataset.playerId = player.id;
+    button.className = player.id === state.view.you ? "you" : "";
+    if (choose) button.addEventListener("click", () => choose(player.id));
+    names.append(button);
+  }
+  document.querySelector(".app-shell").append(names);
+  placeNames();
+}
+
+function placeNames() {
+  const names = $("named-players");
+  if (!names) return;
+  const line = $("turn-steps").getBoundingClientRect(), zoom = zoomOfPage();
+  names.style.left = `${(line.left + line.width / 2) / zoom}px`;
+  names.style.top = `${(line.top + line.height / 2) / zoom}px`;
+}
+
+function pileCard(item, mine) {
+  const shown = item.card && state.cards.get(item.card.id), element = shown ? shown.cloneNode(true) : document.createElement("div");
+  if (!shown) element.append(Object.assign(document.createElement("div"), { className: "card-name", textContent: item.card?.name || "An ability" }));
+  element.removeAttribute("id");
+  element.removeAttribute("tabindex");
+  delete element.dataset.cardId;
+  element.dataset.stackId = item.id;
+  element.className = `game-card piled ${mine ? "mine" : "theirs"}${window.sounds?.isLegendary(item.card) && item.kind === "SPELL" ? " legendary" : ""}`;
+  if (item.kind !== "SPELL") element.append(Object.assign(document.createElement("div"), { className: "pile-label", textContent: item.kind === "SPELL_COPY" ? "Copy" : "Ability" }));
+  element.addEventListener("click", () => {
+    if (state.pendingAction?.action?.targets?.includes(item.id)) submitTarget(item.id);
+    else if (!state.pendingAction && item.card) inspectCard(item.card, "stack");
+  });
+  return element;
+}
+
+/** Each player's first turn has a banner over the table. After that a small mark at the left edge, on the side of the player, is enough. */
+const firstRound = view => view.turn <= 2;
+
+function announceTurn(view) {
+  document.querySelector("#effects :is(.turn-banner, .turn-mark)")?.remove();
+  const zoom = zoomOfPage(), yours = view.activePlayer === view.you, whose = yours ? "own" : "opponent", text = $("turn-whose").textContent, delay = Math.max(0, motion.struckUntil - performance.now());
+  if (firstRound(view)) {
+    const line = $("turn-steps").getBoundingClientRect(), banner = addEffect(`turn-banner ${whose}`, { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, text);
+    playOnce(banner, [{ opacity: 0, transform: "translate(-50%, -50%) scaleX(.6)" }, { opacity: 1, transform: "translate(-50%, -50%) scaleX(1)", offset: .2 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .75 }, { opacity: 0, transform: "translate(-50%, -50%)" }],
+      { duration: pace(1100), delay, easing: "ease-out" });
+    return;
+  }
+  const bar = $(`${whose}-name`).closest(".player-bar").getBoundingClientRect(), mark = addEffect(`turn-mark ${whose}`, { x: 0, y: (yours ? bar.top - 30 * zoom : bar.bottom + 30 * zoom) / zoom }, text);
+  playOnce(mark, [{ transform: "translate(-100%, -50%)", easing: "cubic-bezier(.2,.8,.2,1)" }, { transform: "translate(0, -50%)", offset: .2 }, { transform: "translate(0, -50%)", offset: .82, easing: "ease-in" }, { transform: "translate(-100%, -50%)" }],
+    { duration: pace(1300), delay });
+}
+
+(() => {
+  const line = document.createElement("div");
+  line.className = "turn-line";
+  line.innerHTML = '<strong id="turn-whose"></strong><span id="turn-number"></span><span id="turn-waiting"></span>';
+  document.querySelector(".middle-rail").prepend(line);
+
+  // The line between the two sides of the table shows the turn. The marks above it are stops in the opponent's turn, and those below it in yours.
+  const steps = document.createElement("ol");
+  steps.id = "turn-steps";
+  steps.setAttribute("aria-label", "The steps of the turn");
+  for (const [name, step] of turnSteps) {
+    const item = document.createElement("li"), label = document.createElement("span");
+    label.textContent = name;
+    const [theirs, own] = [["opponentTurnStops", "the opponent's"], ["ownTurnStops", "your own"]].map(([which, whose]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.stops = which;
+      button.title = `Always stop here in ${whose} turn: ${name.toLowerCase()}`;
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", () => toggleStop(which, step));
+      return button;
+    });
+    item.append(theirs, label, own);
+    steps.append(item);
+  }
+  const glow = document.createElement("i");
+  glow.className = "step-light";
+  glow.setAttribute("aria-hidden", "true");
+  steps.append(glow);
+  document.querySelector(".middle-rail").before(steps);
+
+  const fan = document.createElement("div");
+  fan.id = "opponent-fan";
+  fan.setAttribute("aria-hidden", "true");
+  document.querySelector(".opponent-zone .player-bar").append(fan);
+
+  const effects = document.createElement("div");
+  effects.id = "effects";
+  effects.setAttribute("aria-hidden", "true");
+  effects.innerHTML = `<svg><defs>${["block", "mine", "theirs"].map(kind => `<marker id="tip-${kind}" class="${kind}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z"/></marker>`).join("")}</defs><g id="target-lines"></g></svg>`;
+  document.querySelector(".app-shell").append(effects);
+  document.addEventListener("visibilitychange", showNextUpdate);
+  addEventListener("resize", () => { if (state.view && document.documentElement.dataset.table && !$("game").hidden) { layPile(state.view, false); drawLines(state.view); } });
+
+  const moving = document.createElement("select");
+  moving.id = "motion-picker";
+  moving.setAttribute("aria-label", "Speed of the game");
+  moving.append(new Option("Calm", "calm"), new Option("Quick", "quick"), new Option("No animations", "off"));
+  let speed = null;
+  try { speed = localStorage.getItem("motion"); } catch { }
+  moving.value = ["quick", "off"].includes(speed) ? speed : "calm";
+  document.documentElement.dataset.motion = moving.value;
+  moving.addEventListener("change", () => {
+    document.documentElement.dataset.motion = moving.value;
+    showNextUpdate();
+    try { localStorage.setItem("motion", moving.value); } catch { }
+  });
+  document.querySelector(".top-actions").prepend(moving);
+
+  const picker = document.createElement("select");
+  picker.id = "table-picker";
+  picker.setAttribute("aria-label", "Table");
+  picker.append(new Option("Plain table", "plain"), ...Object.entries(paintedTables).map(([value, name]) => new Option(name, value)));
+  const show = table => {
+    if (paintedTables[table]) document.documentElement.dataset.table = table; else delete document.documentElement.dataset.table;
+  };
+  let chosen = null;
+  // A browser that refuses to store anything can still change the table until the page is closed.
+  try { chosen = localStorage.getItem("table"); } catch { }
+  picker.value = chosen === "plain" || paintedTables[chosen] ? chosen : "bayou";
+  show(picker.value);
+  picker.addEventListener("change", () => {
+    show(picker.value);
+    if (state.view && !$("game").hidden) renderGame(state.view);
+    try { localStorage.setItem("table", picker.value); } catch { }
+  });
+  document.querySelector(".top-actions").prepend(picker);
+})();

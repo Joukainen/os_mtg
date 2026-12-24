@@ -1,0 +1,7 @@
+# Overrides the main configuration, so that tests never touch the real account file.
+os-swe:
+  accounts-file: ":memory:"
+  reports-folder: target/test-reports-from-players
+  games:
+    # Not a secret: 32 zero bytes, so that tests do not create a key file.
+    key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

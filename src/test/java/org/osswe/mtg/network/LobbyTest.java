@@ -1,0 +1,318 @@
+package org.osswe.mtg.network;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.osswe.mtg.engine.GameRuleViolation;
+import org.osswe.mtg.card.CardCatalog;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.StreamSupport;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Players who find each other in the list. They know nothing but the JSON messages. */
+class LobbyTest {
+    private static final CardCatalog CATALOG = CardCatalog.load();
+    private static final Map<String, Object> RED = Map.of("deck", Map.of("Mountain", 60)), GREEN = Map.of("deck", Map.of("Forest", 60));
+
+    private static final GameStore NO_STORE = new GameStore() {
+        @Override public void save(UUID gameId, byte[] game) { }
+        @Override public void delete(UUID gameId) { }
+        @Override public Map<UUID, byte[]> load() { return Map.of(); }
+    };
+
+    private final JsonMapper json = JsonMapper.builder().build();
+    private Instant now = Instant.EPOCH;
+    private final GameLobby players = new GameLobby(CATALOG, NO_STORE, new MemoryProfiles(), () -> now,
+            new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(10)));
+    private final GameCommandDispatcher dispatcher = new GameCommandDispatcher(players, json);
+    /** The latest message of each type, by player. */
+    private final Map<String, Map<String, JsonNode>> latest = new HashMap<>();
+    private final List<String> sent = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() { for (String player : List.of("anna", "Bo", "cilla")) connect(player, true); }
+
+    private void push(String player, ServerMessage message) {
+        String text = json.writeValueAsString(message);
+        sent.add(player + " " + text);
+        latest.computeIfAbsent(player, any -> new HashMap<>()).put(message.type(), json.readTree(text));
+    }
+
+    private void connect(String player, boolean connected) { dispatcher.connectionChanged(player, () -> connected, this::push); }
+
+    private JsonNode send(String player, String type, Object payload) {
+        return dispatcher.dispatch(player, new ClientCommand(type, UUID.randomUUID(), null, null, payload == null ? null : json.valueToTree(payload)), this::push)
+                .map(answer -> json.<JsonNode>valueToTree(answer)).orElse(null);
+    }
+
+    private void accepted(String player, String type, Object payload) { assertNull(send(player, type, payload)); }
+
+    private void refused(String player, String type, Object payload) {
+        List<Map<String, JsonNode>> before = List.of("anna", "Bo", "cilla").stream().map(this::lobby).map(view -> Map.of("lobby", view)).toList();
+        assertEquals("ILLEGAL_ACTION", send(player, type, payload).get("code").asString());
+        assertEquals(before, List.of("anna", "Bo", "cilla").stream().map(this::lobby).map(view -> Map.of("lobby", view)).toList());
+    }
+
+    private static Map<String, String> to(String player) { return Map.of("player", player); }
+
+    private JsonNode lobby(String player) { return latest.get(player).get("LOBBY").get("payload"); }
+
+    /** For example {@code Bo FREE}, or only the names where there is no status. */
+    private List<String> names(String player, String list) {
+        return StreamSupport.stream(lobby(player).get(list).spliterator(), false)
+                .map(other -> other.get("name").asString() + (other.has("status") ? " " + other.get("status").asString() : "")).toList();
+    }
+
+    private String phase(String player) { return latest.get(player).get("GAME_UPDATE").get("payload").get("view").get("phase").asString(); }
+
+    /** Anna and Bo agree to play. */
+    private void agree() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        accepted("Bo", "ACCEPT_CHALLENGE", to("anna"));
+    }
+
+    @Test
+    void everybodySeesWhoIsOnline() {
+        assertEquals(List.of("anna FREE", "cilla FREE"), names("Bo", "players"));
+        assertEquals("Bo", lobby("Bo").get("you").get("name").asString());
+        connect("cilla", false);
+        assertEquals(List.of("anna FREE"), names("Bo", "players"));
+        connect("cilla", true);
+        assertEquals(List.of("anna FREE", "Bo FREE"), names("cilla", "players"));
+    }
+
+    @Test
+    void aPlayerWhoDeletesTheAccountIsForgottenButNotInTheMiddleOfAGame() {
+        List<String> deleted = new ArrayList<>();
+        agree();
+        assertThrows(GameRuleViolation.class, () -> players.forget("anna", () -> deleted.add("anna")));
+        accepted("anna", "LEAVE_MATCH", null);
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", true));
+        assertThrows(GameRuleViolation.class, () -> players.forget("anna", () -> deleted.add("anna")));
+        accepted("anna", "LEAVE_DRAFT", null);
+        assertEquals(List.of(), deleted);
+
+        accepted("anna", "CHALLENGE", to("Bo"));
+        assertEquals(List.of("anna"), names("Bo", "incoming"));
+        players.forget("anna", () -> deleted.add("anna"));
+        dispatcher.tellNews(this::push);
+        assertEquals(List.of("anna"), deleted);
+        assertEquals(List.of(), names("Bo", "incoming"));
+        assertEquals(List.of("cilla FREE"), names("Bo", "players"));
+        connect("anna", false);
+        connect("anna", true);
+        assertEquals(List.of("anna FREE", "cilla FREE"), names("Bo", "players"), "Somebody else can use the name");
+    }
+
+    @Test
+    void messagesAreOnlySentWhenSomethingIsDifferentAndAreNumbered() {
+        sent.clear();
+        dispatcher.tellNews(this::push);
+        accepted("anna", "WITHDRAW_CHALLENGE", null);
+        assertEquals(List.of(), sent);
+        long number = latest.get("Bo").get("LOBBY").get("revision").asLong();
+        send("Bo", "SYNC", null);
+        assertEquals(1, sent.size());
+        assertTrue(latest.get("Bo").get("LOBBY").get("revision").asLong() > number);
+    }
+
+    @Test
+    void theDecksAreChosenAfterTheChallengeIsAccepted() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        assertEquals("Bo", lobby("anna").get("outgoing").get("name").asString());
+        assertEquals(List.of("anna"), names("Bo", "incoming"));
+        assertEquals(List.of(), names("cilla", "incoming"));
+        accepted("Bo", "ACCEPT_CHALLENGE", to("anna"));
+        assertTrue(lobby("anna").get("outgoing").isNull());
+        assertEquals("Bo", lobby("anna").get("match").get("opponent").get("name").asString());
+        assertEquals("anna", lobby("Bo").get("match").get("opponent").get("name").asString());
+        assertTrue(lobby("cilla").get("match").isNull());
+        assertEquals(List.of("anna PLAYING", "Bo PLAYING"), names("cilla", "players"));
+        assertEquals("NO_GAME", send("anna", "SYNC", null).get("type").asString());
+
+        sent.clear();
+        accepted("anna", "CHOOSE_DECK", RED);
+        assertTrue(lobby("anna").get("match").get("ready").asBoolean());
+        assertTrue(lobby("Bo").get("match").get("opponentReady").asBoolean());
+        assertTrue(sent.stream().noneMatch(text -> text.contains("Mountain") || text.contains("deck")), "Nobody is told what was chosen");
+        assertNull(latest.get("anna").get("GAME_UPDATE"));
+
+        accepted("Bo", "CHOOSE_DECK", GREEN);
+        for (String player : List.of("anna", "Bo")) {
+            assertEquals("OPENING_HANDS", phase(player));
+            assertTrue(lobby(player).get("match").isNull());
+            JsonNode hand = latest.get(player).get("GAME_UPDATE").get("payload").get("view").get("hand");
+            hand.forEach(card -> assertEquals(player.equals("anna") ? "Mountain" : "Forest", card.get("name").asString()));
+        }
+        assertEquals(List.of("anna PLAYING", "Bo PLAYING"), names("cilla", "players"));
+        assertTrue(sent.stream().noneMatch(text -> text.startsWith("cilla") && !text.contains("LOBBY")));
+    }
+
+    @Test
+    void playersAreFreeAgainAfterTheGame() {
+        agree();
+        accepted("anna", "CHOOSE_DECK", RED);
+        accepted("Bo", "CHOOSE_DECK", GREEN);
+        refused("cilla", "CHALLENGE", to("Bo"));
+        refused("anna", "CHALLENGE", to("cilla"));
+        UUID game = UUID.fromString(latest.get("anna").get("GAME_UPDATE").get("gameId").asString());
+        dispatcher.dispatch("anna", new ClientCommand("CONCEDE", UUID.randomUUID(), game, null, null), this::push);
+        assertEquals("FINISHED", phase("Bo"));
+        assertEquals(List.of("anna FREE", "Bo FREE"), names("cilla", "players"));
+        accepted("cilla", "CHALLENGE", to("Bo"));
+        accepted("Bo", "ACCEPT_CHALLENGE", to("cilla"));
+        assertEquals("NO_GAME", send("Bo", "SYNC", null).get("type").asString(), "The new game matters more than the finished one");
+    }
+
+    @Test
+    void aWrongDeckCanBeChosenAgain() {
+        agree();
+        assertEquals("INVALID_PAYLOAD", send("anna", "CHOOSE_DECK", Map.of("deck", Map.of("Mountain", 59))).get("code").asString());
+        assertFalse(lobby("anna").get("match").get("ready").asBoolean());
+        accepted("anna", "CHOOSE_DECK", GREEN);
+        accepted("anna", "CHOOSE_DECK", RED);
+        accepted("Bo", "CHOOSE_DECK", GREEN);
+        assertEquals("Mountain", latest.get("anna").get("GAME_UPDATE").get("payload").get("view").get("hand").get(0).get("name").asString());
+    }
+
+    @Test
+    void aRefusedPlayerMustWaitBeforeAskingAgain() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        accepted("Bo", "DECLINE_CHALLENGE", to("anna"));
+        assertEquals(List.of(), names("Bo", "incoming"));
+        assertTrue(lobby("anna").get("outgoing").isNull());
+        refused("anna", "CHALLENGE", to("Bo"));
+        refused("Bo", "ACCEPT_CHALLENGE", to("anna"));
+        accepted("Bo", "CHALLENGE", to("anna"));
+        accepted("anna", "DECLINE_CHALLENGE", to("Bo"));
+        now = now.plus(Challenges.QUIET);
+        accepted("anna", "CHALLENGE", to("Bo"));
+    }
+
+    @Test
+    void aPlayerHasOnlyOneOpenChallenge() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        accepted("anna", "CHALLENGE", to("cilla"));
+        assertEquals(List.of(), names("Bo", "incoming"));
+        assertEquals(List.of("anna"), names("cilla", "incoming"));
+        accepted("anna", "WITHDRAW_CHALLENGE", null);
+        assertEquals(List.of(), names("cilla", "incoming"));
+        refused("cilla", "ACCEPT_CHALLENGE", to("anna"));
+    }
+
+    @Test
+    void challengingEachOtherIsAnAgreement() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        accepted("cilla", "CHALLENGE", to("Bo"));
+        accepted("Bo", "CHALLENGE", to("anna"));
+        assertEquals("Bo", lobby("anna").get("match").get("opponent").get("name").asString());
+        assertTrue(lobby("cilla").get("outgoing").isNull(), "Bo is no longer free");
+    }
+
+    @Test
+    void challengesAndAgreementsRunOut() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        now = now.plus(Challenges.OPEN);
+        dispatcher.tellNews(this::push);
+        assertEquals(List.of(), names("Bo", "incoming"));
+        agree();
+        now = now.plus(Challenges.CHOOSING);
+        dispatcher.tellNews(this::push);
+        assertTrue(lobby("anna").get("match").isNull());
+        refused("anna", "CHOOSE_DECK", RED);
+    }
+
+    @Test
+    void aChallengeEndsWhenEitherPlayerLeaves() {
+        accepted("anna", "CHALLENGE", to("Bo"));
+        connect("anna", false);
+        assertEquals(List.of(), names("Bo", "incoming"));
+        connect("anna", true);
+        accepted("anna", "CHALLENGE", to("Bo"));
+        connect("Bo", false);
+        assertTrue(lobby("anna").get("outgoing").isNull());
+        refused("anna", "CHALLENGE", to("Bo"));
+    }
+
+    @Test
+    void reloadingThePageKeepsTheAgreementAndEitherPlayerCanCancelIt() {
+        agree();
+        connect("Bo", false);
+        assertFalse(lobby("anna").get("match").get("opponentConnected").asBoolean());
+        connect("Bo", true);
+        assertEquals("anna", lobby("Bo").get("match").get("opponent").get("name").asString());
+        accepted("Bo", "LEAVE_MATCH", null);
+        assertTrue(lobby("anna").get("match").isNull());
+        assertEquals(List.of("anna FREE", "Bo FREE"), names("cilla", "players"));
+    }
+
+    @Test
+    void anAgreementAndAGameCodeCannotBeMixed() {
+        String code = send("anna", "CREATE_GAME", RED).get("gameId").asString();
+        agree();
+        assertEquals("ILLEGAL_ACTION", dispatcher.dispatch("cilla", new ClientCommand("JOIN_GAME", UUID.randomUUID(), UUID.fromString(code), null,
+                json.valueToTree(GREEN)), this::push).orElseThrow().code());
+        refused("anna", "CREATE_GAME", RED);
+    }
+
+    @Test
+    void aHiddenPlayerCannotBeFoundOrChallenged() {
+        accepted("Bo", "SET_PROFILE", Map.of("hidden", true));
+        assertTrue(lobby("Bo").get("hidden").asBoolean());
+        assertEquals(List.of("cilla FREE"), names("anna", "players"));
+        String hidden = send("anna", "CHALLENGE", to("Bo")).get("message").asString();
+        assertEquals(send("anna", "CHALLENGE", to("Nobody")).get("message").asString(), hidden);
+        connect("Bo", false);
+        assertEquals(hidden, send("anna", "CHALLENGE", to("Bo")).get("message").asString());
+        connect("Bo", true);
+
+        accepted("Bo", "CHALLENGE", to("anna"));
+        accepted("anna", "CHALLENGE", to("Bo"));
+        assertEquals("anna", lobby("Bo").get("match").get("opponent").get("name").asString());
+    }
+
+    @Test
+    void theAffiliationIsShownInTheListAndInTheGame() {
+        Map<String, Object> profile = new HashMap<>(Map.of("hidden", false, "affiliation", "WAK"));
+        accepted("anna", "SET_PROFILE", profile);
+        assertEquals("WAK", lobby("Bo").get("players").get(0).get("affiliation").asString());
+        assertEquals("WAK", lobby("anna").get("you").get("affiliation").asString());
+        profile.put("avatar", "undertow");
+        accepted("anna", "SET_PROFILE", profile);
+        profile.remove("avatar");
+        accepted("anna", "SET_PROFILE", profile);
+        assertEquals("undertow", lobby("Bo").get("players").get(0).get("avatar").asString(), "It stays when it is left out");
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", "nobody")).get("code").asString());
+        profile.put("affiliation", "[admin]");
+        JsonNode refused = send("anna", "SET_PROFILE", profile);
+        assertEquals("INVALID_PAYLOAD", refused.get("code").asString());
+        assertTrue(refused.get("message").asString().contains("clan"));
+
+        accepted("anna", "CHALLENGE", to("Bo"));
+        assertEquals("WAK", lobby("Bo").get("incoming").get(0).get("affiliation").asString());
+        accepted("Bo", "ACCEPT_CHALLENGE", to("anna"));
+        accepted("anna", "CHOOSE_DECK", RED);
+        accepted("Bo", "CHOOSE_DECK", GREEN);
+        JsonNode players = latest.get("Bo").get("GAME_UPDATE").get("payload").get("view").get("players");
+        assertTrue(players.get(0).get("affiliation").isNull());
+        assertEquals("WAK", players.get(1).get("affiliation").asString());
+        assertEquals("undertow", players.get(1).get("avatar").asString());
+        assertTrue(players.get(0).get("avatar").isNull());
+        assertEquals("anna", players.get(1).get("name").asString());
+    }
+
+    @Test
+    void wrongPayloadsAreRefused() {
+        assertEquals("INVALID_PAYLOAD", send("anna", "CHALLENGE", null).get("code").asString());
+        assertEquals("INVALID_PAYLOAD", send("anna", "CHALLENGE", Map.of()).get("code").asString());
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("affiliation", "WAK")).get("code").asString());
+        refused("anna", "CHALLENGE", to("anna"));
+        refused("anna", "ACCEPT_CHALLENGE", to("Bo"));
+        refused("anna", "CHOOSE_DECK", RED);
+    }
+}

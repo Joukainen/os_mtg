@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: os_swe_mtg
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  sql:
+    init:
+      mode: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+os-swe:
+  # Ignored by Git. Back it up: it holds all player accounts.
+  accounts-file: ${OS_SWE_DATA_DIR:./data/local}/accounts.db
+  games:
+    # Games in progress are encrypted in the accounts file. Without a key here, one is created in the key file, which Git ignores.
+    key: ${OS_SWE_GAME_KEY:}
+    key-file: ${OS_SWE_DATA_DIR:./data/local}/games.key
+  # What players have reported, each with the game it is about.
+  reports-folder: ${OS_SWE_DATA_DIR:./data/local}/reports
+  # The games of these players are kept for a training robot: what they saw and what they decided. Names with commas between; nobody without it.
+  training:
+    players: ${OS_SWE_TRAINING_PLAYERS:}
+    folder: ${OS_SWE_DATA_DIR:./data/local}/training
+  # How many robots anyone can play against, "Robot 1" and so on. Each plays one game at a time.
+  robots: ${OS_SWE_ROBOTS:3}
+  # House rules: when a player has no time left, the opponent may claim the win.
+  clock:
+    # Without a connection.
+    away: 3m
+    # For each decision, before the time the player has saved is used.
+    free: 30s
+    # But not more than this in one turn, so that nobody can wait forever by doing small things.
+    turn: 3m
+    # What each player has saved at the start.
+    start: 5m
+    # What a player saves by finishing a turn without having used saved time since their previous turn.
+    reward: 30s
+    most: 10m
+  # A draft: every player opens this many packs. The time for a pick is "pick" and "per-card" for each card in the pack.
+  draft:
+    packs: 3
+    pack-size: 15
+    pick: 10s
+    per-card: 3s
+  websocket:
+    allowed-origins: ${OS_SWE_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
+
+server:
+  servlet:
+    session:
+      # A game uses no ordinary requests, so a short timeout would end the login in the middle of a game.
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
+  shutdown: graceful

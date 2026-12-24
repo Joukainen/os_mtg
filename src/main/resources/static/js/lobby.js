@@ -1,0 +1,103 @@
+// The players who are online, challenges, and choosing decks for a game that is agreed. Uses $, state, send, showError,
+// clearError, deckPayload and resetForNewGame from app.js, which calls initializeLobby.
+
+let lobbyNumber = -1;
+
+const shownName = player => player.affiliation ? `[${player.affiliation}]${player.name}` : player.name;
+
+/** 1 for a single game, or 3. */
+const chosenBestOf = () => Number(document.querySelector("#length-choice input:checked").value);
+const lengthText = bestOf => bestOf === 3 ? "best of three" : "one game";
+
+function lobbyCommand(type, payload) {
+  clearError();
+  send(type, payload ? { payload } : {});
+}
+
+function lobbyButton(text, action, secondary = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `decision-button${secondary ? " secondary" : ""}`;
+  button.textContent = text;
+  button.addEventListener("click", action);
+  return button;
+}
+
+/** Older news can arrive last. After a reconnection the server may have started counting again. */
+function handleLobby(message) {
+  if (message.revision < lobbyNumber) return;
+  lobbyNumber = message.revision;
+  const lobby = message.payload;
+  // The game that is agreed takes the place of a finished game or an open game code.
+  if (lobby.match && state.gameId) resetForNewGame();
+  renderChallenges(lobby);
+  renderPlayers(lobby);
+  renderMatch(lobby.match);
+  const agreed = state.lobby?.match?.ruleset;
+  if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
+  $("hide-me").checked = lobby.hidden;
+  showOwnAvatar(lobby.you);
+  state.lobby = lobby;
+  if (lobby.match?.ruleset !== agreed) window.rulesets.agreed();
+  window.draft.lobby(lobby);
+}
+
+function renderChallenges({ incoming }) {
+  $("challenges").hidden = !incoming.length;
+  $("challenges").replaceChildren(...incoming.map(player => {
+    const row = document.createElement("div"), text = document.createElement("strong");
+    row.className = "challenge";
+    text.textContent = `${shownName(player)} challenges you to ${lengthText(player.bestOf)}${window.rulesets.byRules(player.ruleset)}`;
+    row.append(...avatarOf(player), text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
+      lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true),
+      ...player.ruleset === "SWEDISH" ? [] : [lobbyButton("See the rules", () => window.rulesets.explain(player.ruleset), true)]);
+    return row;
+  }));
+  state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : "";
+  window.draft.showTitle();
+}
+
+function renderPlayers({ players, outgoing }) {
+  $("player-list").replaceChildren(...players.map(player => {
+    const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
+    name.textContent = shownName(player);
+    const asked = outgoing?.name === player.name;
+    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Free");
+    status.dataset.status = player.status;
+    row.append(...avatarOf(player), name, status);
+    if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
+    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() })));
+    return row;
+  }));
+  $("nobody-online").textContent = `Nobody else is online right now.${players.length ? " You can play against a robot." : ""}`;
+  $("nobody-online").hidden = players.some(player => !player.robot);
+}
+
+function renderMatch(match) {
+  $("match-panel").hidden = !match;
+  $("players-online").hidden = $("open-drafts").hidden = $("lobby-actions").hidden = $("length-choice").hidden = $("ruleset-choice").hidden = Boolean(match);
+  if (!match) return;
+  const name = shownName(match.opponent);
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${window.rulesets.byRules(match.ruleset)}. Choose your deck above.`;
+  $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
+    : match.ready ? `Your deck is ready. Waiting for ${name}…`
+    : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";
+  $("match-ready").textContent = match.ready ? "Change to this deck" : "Play with this deck";
+}
+
+function saveProfile() {
+  lobbyCommand("SET_PROFILE", { affiliation: $("affiliation").value, hidden: $("hide-me").checked });
+}
+
+function initializeLobby() {
+  try { if (localStorage.getItem("best-of") === "3") document.querySelector("#length-choice [value='3']").checked = true; } catch { }
+  $("length-choice").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
+  $("affiliation").addEventListener("change", saveProfile);
+  $("choose-avatar").addEventListener("click", chooseAvatar);
+  $("hide-me").addEventListener("change", saveProfile);
+  $("match-ready").addEventListener("click", () => {
+    try { lobbyCommand("CHOOSE_DECK", deckPayload()); }
+    catch (error) { showError(error.message); }
+  });
+  $("match-leave").addEventListener("click", () => lobbyCommand("LEAVE_MATCH"));
+}

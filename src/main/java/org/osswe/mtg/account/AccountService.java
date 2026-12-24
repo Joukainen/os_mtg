@@ -1,0 +1,132 @@
+package org.osswe.mtg.account;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.text.Normalizer;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Player accounts. Only a salted hash of each password is stored. */
+@Service
+public class AccountService implements UserDetailsService {
+    static final int MINIMUM_PASSWORD_LENGTH = 10;
+    /** BCrypt cannot use more than this. */
+    private static final int MAXIMUM_PASSWORD_BYTES = 72;
+    /** Latin letters only, so that nobody can copy a name with similar letters from another alphabet. */
+    private static final Pattern NAME = Pattern.compile("[\\p{IsLatin}0-9_-]{2,20}");
+
+    /** The account cannot be created; the message can be shown to the player. */
+    public static final class InvalidAccount extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final String code;
+
+        public InvalidAccount(String code, String message) {
+            super(message);
+            this.code = code;
+        }
+
+        public String code() { return code; }
+    }
+
+    private final JdbcClient database;
+    private final PasswordEncoder encoder;
+
+    public AccountService(JdbcClient database, PasswordEncoder encoder) {
+        this.database = database;
+        this.encoder = encoder;
+    }
+
+    /** Creates an account and returns the name as it is shown to others. */
+    public String register(String name, String password) {
+        String shown = name == null ? "" : Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
+        if (!NAME.matcher(shown).matches()) {
+            throw new InvalidAccount("INVALID_NAME", "Use 2 to 20 letters, digits, - or _ in the name");
+        }
+        requireGoodPassword(shown, password);
+        int added = database.sql("INSERT INTO account (name_key, name, password_hash) VALUES (?, ?, ?) ON CONFLICT (name_key) DO NOTHING")
+                .params(key(shown), shown, encoder.encode(password)).update();
+        if (added == 0) throw new InvalidAccount("NAME_TAKEN", "This name is already taken");
+        return shown;
+    }
+
+    private static void requireGoodPassword(String shown, String password) {
+        if (password == null || password.length() < MINIMUM_PASSWORD_LENGTH) {
+            throw new InvalidAccount("INVALID_PASSWORD", "Use at least " + MINIMUM_PASSWORD_LENGTH + " characters in the password");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAXIMUM_PASSWORD_BYTES) {
+            throw new InvalidAccount("INVALID_PASSWORD", "The password is too long");
+        }
+        // Very short names occur in many good passwords.
+        if (shown.length() >= 4 && key(password).contains(key(shown))) {
+            throw new InvalidAccount("INVALID_PASSWORD", "The password cannot contain the name");
+        }
+    }
+
+    /**
+     * Gives an account a new password with a code from the owner of the server, who makes it with {@code deploy/osswe.sh}. Only a hash of
+     * the code is stored, and it can be used once. Returns the name exactly as it was registered.
+     */
+    @Transactional
+    public String reset(String name, String code, String password) {
+        InvalidAccount refused = new InvalidAccount("INVALID_CODE", "This code is wrong, used or too old");
+        if (name == null || code == null) throw refused;
+        String stored = database.sql("SELECT code_hash FROM password_reset WHERE name_key = ? AND valid_until > ?")
+                .params(key(name), Instant.now().getEpochSecond()).query(String.class).optional().orElseThrow(() -> refused);
+        if (!MessageDigest.isEqual(stored.getBytes(StandardCharsets.US_ASCII), sha256(code.strip()).getBytes(StandardCharsets.US_ASCII))) throw refused;
+        String shown = loadUserByUsername(name).getUsername();
+        requireGoodPassword(shown, password);
+        database.sql("UPDATE account SET password_hash = ? WHERE name_key = ?").params(encoder.encode(password), key(name)).update();
+        database.sql("DELETE FROM password_reset WHERE name_key = ?").param(key(name)).update();
+        return shown;
+    }
+
+    /** The codes are long and random, so nobody can find one by trying, and a slow hash is not needed. */
+    static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    /** Finds an account without regard to upper and lower case. The user gets the name exactly as it was registered. */
+    @Override
+    public UserDetails loadUserByUsername(String name) {
+        return database.sql("SELECT name, password_hash FROM account WHERE name_key = ?").param(key(name))
+                .query((row, number) -> User.withUsername(row.getString("name")).password(row.getString("password_hash"))
+                        .roles("PLAYER").build())
+                .optional().orElseThrow(() -> new UsernameNotFoundException("Unknown player"));
+    }
+
+    /** Refuses a wrong password for this account. */
+    public void requirePassword(String name, String password) {
+        if (password == null || !encoder.matches(password, loadUserByUsername(name).getPassword())) throw new InvalidAccount("WRONG_PASSWORD", "Wrong password");
+    }
+
+    /** Deletes the account, its profile and its decks. The name can be used by somebody else afterwards. */
+    @Transactional
+    public void delete(String name) {
+        database.sql("DELETE FROM deck WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM password_reset WHERE name_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM avatar WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM profile WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM account WHERE name_key = ?").param(key(name)).update();
+    }
+
+    /** The form of a name that is the same in upper and lower case. */
+    public static String key(String name) {
+        return Normalizer.normalize(name.strip(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+    }
+}

@@ -1,0 +1,61 @@
+CREATE TABLE IF NOT EXISTS account (
+    name_key      VARCHAR(40)  PRIMARY KEY,
+    name          VARCHAR(20)  NOT NULL,
+    password_hash VARCHAR(200) NOT NULL,
+    created_at    TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+-- Games in progress, encrypted. They are deleted when they are finished.
+CREATE TABLE IF NOT EXISTS saved_game (
+    game_id  VARCHAR(36) PRIMARY KEY,
+    data     BLOB        NOT NULL,
+    saved_at TIMESTAMP   DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+-- Main deck and sideboard are JSON objects with the number of copies by card name.
+CREATE TABLE IF NOT EXISTS deck (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    name_key  VARCHAR(120) NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    main      TEXT         NOT NULL,
+    sideboard TEXT         NOT NULL,
+    saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (owner_key, name_key)
+);
+
+-- What a player has chosen to show. A player who has never changed anything is missing.
+CREATE TABLE IF NOT EXISTS profile (
+    owner_key   VARCHAR(40) PRIMARY KEY,
+    affiliation VARCHAR(16),
+    hidden      BOOLEAN     NOT NULL
+);
+
+-- Codes for a new password, made by the owner of the server with deploy/osswe.sh. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS password_reset (
+    name_key    VARCHAR(40) PRIMARY KEY,
+    code_hash   CHAR(64)    NOT NULL,
+    valid_until BIGINT      NOT NULL
+);
+
+-- The picture a player has chosen. A table of its own, since the profile table was there first.
+CREATE TABLE IF NOT EXISTS avatar (
+    owner_key VARCHAR(40) PRIMARY KEY,
+    avatar    VARCHAR(20) NOT NULL
+);
+
+-- How much the server is used, for its owner. Only numbers, and never who played. usage_now has one row, and its time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS usage_now (
+    id         INTEGER PRIMARY KEY,
+    counted_at BIGINT  NOT NULL,
+    online     INTEGER NOT NULL,
+    games      INTEGER NOT NULL,
+    drafts     INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS usage_day (
+    day         CHAR(10) PRIMARY KEY,
+    players     INTEGER  NOT NULL,
+    most_online INTEGER  NOT NULL,
+    games       INTEGER  NOT NULL
+);

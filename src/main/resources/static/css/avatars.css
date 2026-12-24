@@ -1,0 +1,32 @@
+/* The pictures of the players, choosing one, and "Report a problem". */
+.avatar { width: 34px; height: 34px; flex: none; border: 2px solid #17120f; border-radius: 5px; object-fit: cover; vertical-align: middle; }
+.players-online li .avatar, .challenge .avatar { width: 40px; height: 40px; margin: -2px 0; }
+.player-bar > div:first-child[data-avatar]:not([data-avatar=""]) { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; justify-content: start; }
+.player-bar > div:first-child > .avatar { grid-row: span 2; }
+:root[data-table] .player-bar > div:first-child > .avatar { grid-row: auto; margin-block: -3px; }
+#choose-avatar { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#choose-avatar:not(:has(.avatar)) { padding-left: 10px; min-height: 34px; }
+/* So small, only the face can be made out. */
+:is(.player-bar, .players-online, .challenge, .draft-seats) .avatar {
+  object-view-box: inset(6% 19% 32% 19%);
+  &[src*="dawnfist"] { object-view-box: inset(0 27% 60% 33%); }
+  &[src*="undertow"] { object-view-box: inset(1% 7% 48% 42%); }
+  &[src*="gravehook"] { object-view-box: inset(3% 28% 54% 29%); }
+  &[src*="cinderheel"] { object-view-box: inset(0 18% 60% 42%); }
+  &[src*="bramblehorn"] { object-view-box: inset(0 20% 60% 40%); filter: brightness(1.35); }
+}
+.draft-seats .avatar { width: 26px; height: 26px; margin-right: 6px; }
+.question h2 { margin: 0 0 12px; font: 500 20px/1.2 var(--storybook, Georgia, serif); }
+.question.avatar-choice { max-width: 520px; }
+.question .avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.avatar-grid button { padding: 4px; border: 2px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.avatar-grid button:hover, .avatar-grid button[aria-pressed="true"] { border-color: #d5b66d; }
+.avatar-grid .avatar { display: block; width: 100%; height: auto; margin-bottom: 4px; }
+.question.report { width: min(440px, calc(100vw - 24px)); max-width: none; }
+.report label { display: block; margin-bottom: 6px; }
+.report textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #0e1712; color: var(--text); font: inherit; resize: vertical; }
+.report p { margin: 8px 0; font-size: 13px; }
+.report .report-answer { min-height: 1.5em; font-size: 14px; }
+.text-button { padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit; }
+@media (max-width: 760px) { #report-button span { display: none; } .avatar-grid button { font-size: 11px; } :root[data-table] .player-bar .avatar { width: 26px; height: 26px; } }
+@media (max-width: 480px) { #inspector-toggle span { display: none; } }

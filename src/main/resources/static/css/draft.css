@@ -1,0 +1,232 @@
+/* A draft lies over the lobby, on the same painting as the table. */
+.draft {
+  position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; gap: 10px; padding: 14px 20px;
+  background: linear-gradient(#17110ed0, #17110ee8), var(--painting, none) center / cover, #17110e; color: var(--bone); user-select: none;
+
+  & header { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; }
+  & h2 { margin: 0; font: 600 26px var(--storybook); }
+  & h3 { margin: 0; font: 600 16px var(--storybook); }
+  & header p { margin: 0; color: #c9bda3; font-size: 15px; }
+  & #draft-time { margin-left: auto; min-width: 130px; padding: 0 0 5px; font-size: 18px; font-variant-numeric: tabular-nums; text-align: right;
+    background: linear-gradient(var(--brass), var(--brass)) right bottom / calc(var(--left, 0) * 100%) 3px no-repeat; }
+  & #draft-time.soon { color: #f0906a; font-weight: 700; background-image: linear-gradient(var(--ember), var(--ember)); }
+  & footer { grid-row: 6; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+  & #draft-note { flex: 1; color: #c9bda3; font-size: 15px; text-align: right; }
+  & #draft-main { min-width: 260px; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
+  & #draft-main:disabled { opacity: .45; }
+  & #draft-leave.alone { order: 2; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
+}
+.draft-learning {
+  grid-row: 5; justify-self: center; display: flex; align-items: baseline; gap: 8px; max-width: 620px; font-size: 15px; cursor: pointer;
+  &[hidden] { display: none; }
+  & input { flex: none; accent-color: var(--brass); }
+  & small { display: block; color: #c9bda3; font-size: 13px; line-height: 1.4; }
+}
+/* The cards need the room, and the player has read it at the table. */
+.draft:not([data-phase="OPEN"]) .draft-learning { justify-self: start; & small { display: none; } }
+/* The table: who sits beside you, how many packs wait there, and which way they go. */
+.draft-seats {
+  display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0 0 7px; list-style: none; border-bottom: 3px solid #efe4cb26;
+  & li { flex: 0 1 150px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: 4px; font-size: 14px; color: #c9bda3; }
+  & li > span:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & li.you { color: var(--bone); font-weight: 700; }
+  & li:is(.robot, .empty) { opacity: .6; }
+  & li.ghost { opacity: .4; }
+  & li.offline { text-decoration: line-through; }
+  & .packs { order: -1; display: flex; height: 26px; align-items: end; }
+  & i { width: 17px; height: 24px; margin-left: -9px; border: 1px solid #17110e; border-radius: 2px; background: linear-gradient(135deg, var(--brass), #6d4f1f); box-shadow: 0 1px 2px #0009; }
+  & i:first-child { margin-left: 0; }
+  &[data-direction]:not([data-direction=""]) { position: relative; }
+  &[data-direction]:not([data-direction=""])::after { content: ""; position: absolute; bottom: -3px; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--brass), transparent) 0 0 / 22% 100% no-repeat; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .draft-seats[data-direction="left"]::after { animation: pass-on 3.2s linear infinite reverse; }
+  :root:not([data-motion="off"]) .draft-seats[data-direction="right"]::after { animation: pass-on 3.2s linear infinite; }
+}
+@keyframes pass-on { from { background-position: -30% 0; } to { background-position: 130% 0; } }
+.draft-pack { display: grid; grid-template-columns: repeat(var(--columns, 8), var(--card-width, 120px)); gap: 12px; place-content: center; min-height: 0; padding: 4px; }
+.draft-card {
+  position: relative; padding: 0; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: grab; touch-action: none; transition: translate .12s ease, opacity .12s;
+  & .game-card { width: 100%; min-width: 0; aspect-ratio: 5 / 7; height: auto; pointer-events: none; transform: none; }
+  &:hover { translate: 0 -4px; }
+  &[aria-pressed="true"] { translate: 0 -6px; }
+  &[aria-pressed="true"] .game-card { box-shadow: 0 0 0 4px var(--ember), 0 12px 22px #000b; }
+  &.lifted { opacity: .25; }
+}
+.draft-ghost.game-card { position: fixed; z-index: 3; min-width: 0; aspect-ratio: 5 / 7; height: auto; margin: 0; pointer-events: none; transform: none; transform-origin: 0 0; box-shadow: 0 16px 28px #000b; }
+.draft-picks { min-height: 0; height: 32dvh; padding: 10px 12px; border-radius: 4px; background: #17110ea6; outline: 2px solid transparent; outline-offset: -2px;
+  &.over { outline-color: var(--brass); background: #c99b4526; }
+}
+/* On a wide screen the pack lies beside what you have, so both get the whole height. */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .draft { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 18px; }
+  .draft > :is(header, footer, .draft-seats, .draft-rounds, .draft-learning) { grid-column: 1 / -1; }
+  .draft-pack { grid-area: 3 / 1; }
+  .draft-picks { grid-area: 3 / 2; height: auto; }
+}
+/* Drafted cards in a column for each cost, creatures above the other spells, and the lands with the colors they must pay for. */
+:is(.sideboarding.limited .sideboard-cards, .draft-picks).curve {
+  display: grid; align-content: stretch; gap: 0 7px; overflow: hidden auto; scrollbar-width: thin; scrollbar-gutter: stable; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(92px, 1.3fr);
+  /* A row has room for its longest column with 17 pixels of each card, and the whole of the last one. If there is not enough height for that, the pane scrolls. */
+  grid-template-rows: auto auto minmax(calc(var(--creature-strips, 0) * 17px + var(--card, 0px) + 8px), var(--creature-height, 1fr)) auto minmax(calc(var(--other-strips, 0) * 17px + var(--card, 0px) + 8px), var(--other-height, 1fr));
+
+  & h4 { margin: 0; padding: 5px 0 6px; color: var(--bone); font: 600 14px var(--storybook); }
+  & .cost { grid-row: 1; padding-bottom: 2px; border-bottom: 2px solid #efe4cb40; color: #c9bda3; font-size: 13px; text-align: center; }
+  & .creature-label { grid-area: 2 / 1 / auto / 7; } & .stack.creature { grid-row: 3; }
+  & .other-label { grid-area: 4 / 1 / auto / 7; } & .stack.other { grid-row: 5; }
+  &.empty .other-label, &.empty .land-label { visibility: hidden; }
+  & .stack { display: flex; flex-direction: column; min-height: 0; padding-bottom: 6px; }
+  & .stack > * { display: block; flex: 0 1 40px; min-height: 17px; width: 100%; }
+  & .stack > :last-child { flex: none; }
+  & .stack > :hover { z-index: 1; }
+  & .game-card { aspect-ratio: 1; }
+  & .card-rules { display: none; }
+  & .single .copies { display: none; }
+  & .copies { top: 0; right: 0; }
+  & .mana-cost { top: 21px; right: 3px; gap: 1px; max-width: none; flex-wrap: nowrap; }
+  & .mana-cost i:nth-last-child(n + 5) { display: none; }
+  & .mana-cost i { min-width: 14px; height: 14px; font-size: 10px; }
+}
+.curve-side { grid-area: 1 / 7 / -1 / auto; display: flex; flex-direction: column; min-height: 0; padding-left: 8px; border-left: 2px solid #efe4cb26; }
+.curve-side > * { flex: none; }
+/* A few lands lie as a pile, and the last one can be cut off at the bottom, since its name tells what it is. */
+@media (min-width: 761px) {
+  :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack.lands {
+    flex: 1 1 0; min-height: calc(var(--land-strips, 0) * 22px + 54px); overflow: clip;
+    & > * { min-height: 22px; }
+    & > :last-child { flex: 0 1 auto; min-height: 48px; }
+  }
+  /* Many lands are only names, beside each other when there is room, and the pie gets smaller, so that all of them can be seen. */
+  :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve.many-lands .curve-side .stack.lands {
+    flex: none; min-height: 0; padding-bottom: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 2px 5px;
+    & > :is(*, :last-child) { min-height: 0; height: 20px; overflow: clip; border-radius: 3px; }
+    & .copies { min-width: 18px; padding: 0 4px; font-size: 12px; line-height: 18px; }
+    & .mana-cost { display: none; }
+  }
+  .curve-side .color-share { flex: 0 1 min(156px, 17dvh); min-height: 58px; & svg { height: 100%; margin: 0 auto; } }
+}
+/* The colors are those of the mana signs, always in the same order. The gaps are the color of what lies behind. */
+.color-share {
+  & svg { display: block; width: 100%; max-width: min(150px, 16dvh); margin: 0 auto 6px; }
+  & :is(path, circle) { stroke: #1b1411; stroke-width: 2; }
+  & text { fill: #17110e; font-family: var(--plain-text); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  & .mana-W { fill: #f6eecb; } & .mana-U { fill: #a9d3ef; } & .mana-B { fill: #a99fb0; } & .mana-R { fill: #ef9d7e; } & .mana-G { fill: #9ccb95; }
+}
+/* What the lands of the deck make, beside what the costs need. */
+.mana-base {
+  width: 100%; margin-bottom: 4px; border-collapse: collapse; color: var(--bone); font: 13px var(--plain-text); font-variant-numeric: tabular-nums;
+  & :is(th, td) { padding: 2px 0 2px 5px; text-align: right; font-weight: 400; }
+  & :is(th, td):first-child { padding-left: 0; text-align: left; }
+  & tr:first-child th { color: #c9bda3; font-size: 11px; }
+  & :is(td:nth-child(2), td:nth-child(5)) { font-size: 15px; font-weight: 700; }
+  & :is(td:nth-child(3), td:nth-child(4), td:nth-child(6)) { color: #d9ceb6; }
+  & i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #cfc6b4; color: #17110e; font: 700 11px/1 var(--plain-text); }
+  & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
+  & .missing td:nth-child(5) { color: #ff9d83; }
+}
+.draft-picks .mana-base { display: none; }
+@media (min-width: 761px) { .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(190px, 1.3fr); } }
+/* Without room for all of it, the share goes first. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(162px, 1.3fr); }
+  .mana-base :is(th, td):nth-child(6) { display: none; }
+}
+.draft-rounds {
+  display: flex; grid-row: 3; flex-wrap: wrap; align-items: start; align-content: start; justify-content: center; gap: 30px 70px; padding-top: 24px; overflow-y: auto;
+  & table { border-collapse: collapse; font-size: 16px; }
+  & caption { padding-bottom: 8px; text-align: left; font: 600 18px var(--storybook); }
+  & th { padding: 4px 18px 6px 0; color: #c9bda3; font-size: 13px; font-weight: 400; text-align: left; }
+  & td { padding: 7px 18px 7px 0; border-top: 1px solid #efe4cb26; font-variant-numeric: tabular-nums; }
+  & tr.you td { color: #e3bb6a; font-weight: 700; }
+  & section h3 { font-size: 18px; }
+  & ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 16px; }
+  & li { padding: 7px 0; border-top: 1px solid #efe4cb26; }
+}
+/* The deck is shown under the standings, or beside them when there is room. */
+.draft:is([data-phase="PLAYING"], [data-phase="OVER"]) {
+  grid-template-rows: auto auto fit-content(42dvh) minmax(0, 1fr) auto auto;
+  & .draft-picks { grid-area: 4 / 1; height: auto; }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .draft:is([data-phase="PLAYING"], [data-phase="OVER"]) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    & .draft-picks { grid-area: 3 / 1; }
+    & .draft-rounds { grid-area: 3 / 2; }
+  }
+}
+/* What the server refuses, and a lost connection, must be seen above the draft. */
+.app-shell:has(#draft:not([hidden]), #sideboarding:not([hidden])) :is(.notice, .connection-banner:not([data-state="online"])) { position: fixed; top: 10px; left: 50%; translate: -50% 0; z-index: 20; margin: 0; max-width: min(90vw, 520px); }
+@media (min-width: 761px) { .sideboarding.limited { grid-template-columns: minmax(0, var(--deck-share, 1.45fr)) minmax(0, 1fr); } }
+.sideboard-tile.endless .copies { background: var(--brass); }
+
+.open-drafts {
+  margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2);
+  & ul { margin: 8px 0; padding: 0; list-style: none; }
+  & li, & .new-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  & li { min-height: 40px; border-bottom: 1px solid var(--line); }
+  & li strong { flex: 1 1 140px; overflow-wrap: anywhere; }
+  & small { color: var(--muted); font-size: 12px; }
+  & label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  & input { accent-color: var(--brass); }
+  & select { width: auto; padding: 5px 8px; }
+  & > small { display: block; margin-top: 8px; }
+}
+@media (max-width: 760px) {
+  .draft { padding: 10px; gap: 7px; }
+  .draft h2 { font-size: 20px; }
+  .draft #draft-time { min-width: 90px; }
+  .draft-seats { gap: 2px; }
+  .draft-seats li { padding: 2px; font-size: 11px; }
+  .draft-pack { gap: 7px; }
+  .draft-picks { height: 176px; padding: 8px; }
+  .draft #draft-main { flex: 1 1 100%; order: -1; }
+}
+:root:has(#draft:not([hidden]), #sideboarding:not([hidden])) { overflow: hidden; }
+/* After a draft there are many cards to choose from, so they are smaller. Point at a card to read it. */
+.sideboarding.limited {
+  background: linear-gradient(#17110ed0, #17110ee8), var(--painting, none) center / cover, #17110e;
+  & .sideboard-cards { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+  & .game-card { aspect-ratio: 1; }
+  & .card-rules { display: none; }
+  & .single .copies { display: none; }
+  & .mana-cost { top: 21%; }
+}
+/* While the table fills up, there is nothing else to look at than who sits there. */
+.draft[data-phase="OPEN"] .draft-seats {
+  grid-row: 3; place-self: center; flex-wrap: wrap; gap: 14px; max-width: 860px; border: 0;
+  & li { flex: 0 0 190px; padding: 26px 12px; border-radius: 4px; background: #efe4cb1f; color: var(--bone); font: 600 18px var(--storybook); }
+  & li.empty { background: none; outline: 2px dashed #efe4cb33; outline-offset: -2px; }
+  & li.you { background: #c99b4540; }
+  & .packs { display: none; }
+}
+@media (max-width: 760px) { .draft[data-phase="OPEN"] .draft-seats li { flex-basis: 150px; padding: 16px 8px; font-size: 16px; } }
+/* What a card costs. It lies on the picture, under the name. */
+.mana-cost { display: flex; flex-wrap: wrap; justify-content: end; gap: 2px; max-width: 88%;
+  & i { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 2px; border-radius: 9px; background: #cfc6b4; color: #17110e; font: 700 12px/1 var(--plain-text); box-shadow: 0 1px 2px #000b; }
+  & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
+}
+:is(.draft-card, .sideboard-tile) .mana-cost { position: absolute; top: 15%; right: 7%; }
+/* On a card in the hand it stands in a column to the left, because the next card covers the right side. */
+.game-card > .mana-cost { position: absolute; left: 7%; top: 19%; z-index: 1; flex-flow: column; align-items: start; justify-content: start; max-width: none; }
+:root[data-table] .game-card > .mana-cost { left: 7cqi; top: 18cqi; gap: 1cqi; flex-wrap: wrap; max-height: 58cqi; & i { min-width: max(12px, 13cqi); height: max(12px, 13cqi); font-size: max(9px, 9.5cqi); } }
+/* White letters cannot be read on the frame of a white card. */
+:root[data-table] .game-card[style*="--frame-a: var(--frame-W)"] :is(.card-name, .card-type) { color: var(--ink); text-shadow: 0 0 2px #fffaf0; }
+@media (max-width: 760px) { :is(.draft-card, .sideboard-tile) .mana-cost { gap: 1px; & i { min-width: 13px; height: 13px; font-size: 10px; } } }
+/* On a phone the cards keep a readable strip each, and the pile scrolls. The lands and the colors lie below. */
+@media (max-width: 760px) {
+  :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve {
+    overflow-y: auto; gap: 0 4px; align-content: start; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, max-content);
+    & .stack > * { flex: none; height: 20px; }
+    & .stack > :last-child { height: auto; }
+    & .mana-cost { display: none; }
+    & h4 { padding: 2px 0 3px; font-size: 13px; }
+    & .cost { font-size: 11px; }
+  }
+  .curve-side { grid-area: 6 / 1 / auto / -1; flex-direction: row; flex-wrap: wrap; align-items: start; gap: 4px 10px; padding: 4px 0 0; border: 0; }
+  .curve-side .land-label { flex: 1 1 60%; order: -1; }
+  .curve-side .color-share { flex: 0 0 104px; }
+  .curve-side .mana-base { flex: 1 1 150px; width: auto; }
+  .sideboarding .curve-side .land-label { flex-basis: 100%; order: 0; }
+  :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; & > * { height: auto; } }
+}
+@media (max-width: 1199px) { :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .mana-cost i:nth-last-child(n + 4) { display: none; } }
