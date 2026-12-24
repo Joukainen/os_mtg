@@ -3,7 +3,7 @@
 const whatsNew = {
   version: "2026-12-24",
   items: [
-    "Basalt Monolith with Power Artifact asks how much mana you want to make, up to 1000. Your opponent sees the number first, and can respond at once, let it all happen, or choose a round to stop in.",
+    "Untap Basalt Monolith with Power Artifact three times in a turn, and you are asked how much more mana you want to make, up to 1000. Your opponent sees the number first, and can respond at once, let it all happen, or choose a round to stop in.",
     "Z and Undo mana now work until the mana is used. Tap everything, cast a spell, and take back the lands you did not need, in the same step and until your opponent does something. Until you do anything else, you can also take back Black Lotus and City of Brass.",
     "The Rack, Black Vise and Cursed Rack stay on the player who was chosen when they came into play, also when somebody steals them.",
     "What enchants a card now lies halfway under it, so you can see what is enchanted. An edge in another color tells that the other player controls it.",

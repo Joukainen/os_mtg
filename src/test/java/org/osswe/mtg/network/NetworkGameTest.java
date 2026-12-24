@@ -436,6 +436,29 @@ class NetworkGameTest {
         assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
     }
 
+    /** Anna taps Basalt Monolith, and untaps it with its ability. */
+    private void playRound() {
+        String monolith = view("anna").get("players").get(0).get("battlefield").valueStream()
+                .filter(card -> card.get("name").asString().equals("Basalt Monolith")).findFirst().orElseThrow().get("id").asString();
+        accept("anna", Map.of("action", "ADD_MANA", "cardId", monolith, "mana", "CCC"));
+        JsonNode untap = view("anna").get("decision").get("actions").valueStream()
+                .filter(action -> action.get("kind").asString().equals("USE_ABILITY") && action.get("cardId").asString().equals(monolith)).findFirst().orElseThrow();
+        accept("anna", Map.of("action", "USE_ABILITY", "cardId", monolith, "ability", untap.get("ability").asString()));
+        if (asked("anna", "PRECOMBAT_MAIN", true) && !view("anna").get("stack").isEmpty()) accept("anna", Map.of("action", "PASS"));
+    }
+
+    /** The three rounds that are played one by one. */
+    private void playFirstRounds(boolean boIsAsked) {
+        for (int round = 1; round <= 3; round++) {
+            assertEquals(0, view("anna").get("decision").get("manaLoops").size(), "Round " + round);
+            playRound();
+            assertEquals(boIsAsked, !view("bo").get("decision").isNull(), "Round " + round);
+            if (boIsAsked) accept("bo", Map.of("action", "PASS"));
+        }
+        assertEquals(6, annasMana());
+        assertEquals(1, view("anna").get("decision").get("manaLoops").size());
+    }
+
     private Map<String, ?> repeat(int mana) { return Map.of("action", "REPEAT_FOR_MANA", "cardId", view("anna").get("decision").get("manaLoops").get(0).asString(), "x", mana); }
 
     private int annasMana() {
@@ -445,10 +468,11 @@ class NetworkGameTest {
     @Test
     void theOpponentSeesHowMuchManaIsMadeAndCanStopItInAnyRound() {
         beginWithMonolith(true);
+        playFirstRounds(true);
         accept("anna", repeat(999));
         JsonNode repeating = view("bo").get("decision").get("repeating");
         assertEquals(500, repeating.get("rounds").asInt());
-        assertEquals(1000, repeating.get("total").asInt());
+        assertEquals(1006, repeating.get("total").asInt());
         for (int round : List.of(0, 1, 501)) {
             assertEquals("ERROR", send("bo", "DECIDE", Map.of("action", "PASS", "x", round), view("bo").get("revision").asLong()).get("type").asString());
         }
@@ -457,25 +481,27 @@ class NetworkGameTest {
         assertEquals(1, view("bo").get("stack").size());
         accept("bo", castBolt("bo"));
         playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && view("anna").get("stack").isEmpty());
-        // Three rounds, and the one the Bolt was cast in.
-        assertEquals(8, annasMana());
+        // The first three rounds, three more, and the one the Bolt was cast in.
+        assertEquals(14, annasMana());
         assertEquals(1, view("anna").get("decision").get("manaLoops").size());
     }
 
     @Test
     void allTheManaIsMadeAtOnceWhenTheOpponentAllowsIt() {
         beginWithMonolith(true);
+        playFirstRounds(true);
         accept("anna", repeat(1000));
         accept("bo", Map.of("action", "PASS"));
-        assertEquals(1000, annasMana());
+        assertEquals(1006, annasMana());
         assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
     }
 
     @Test
     void anOpponentWhoCanDoNothingIsNotAskedAboutTheMana() {
         beginWithMonolith(false);
+        playFirstRounds(false);
         accept("anna", repeat(7));
-        assertEquals(8, annasMana());
+        assertEquals(14, annasMana());
         assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
         for (int mana : List.of(0, 1001)) {
             assertEquals("ERROR", send("anna", "DECIDE", repeat(mana), view("anna").get("revision").asLong()).get("type").asString());

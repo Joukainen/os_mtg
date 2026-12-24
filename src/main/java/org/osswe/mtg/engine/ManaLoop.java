@@ -47,6 +47,12 @@ public record ManaLoop(UUID cardId, AutoTap.Tap tap, String ability, ManaPool ga
         }
     }
 
+    /** How many times the permanent has been untapped this way this turn. */
+    public int played(GameState state) {
+        CardInstance card = state.cardInstances().get(cardId);
+        return (int) state.scheduled().facts("activated " + ability).stream().filter(fact -> card.matches(fact.card())).count();
+    }
+
     /** Taps the permanent, uses the ability that untaps it, and passes, so that the opponent can respond. */
     EngineResult round(RulesSequencer sequencer, GameState state, PlayerId actor) {
         EngineResult tapped = sequencer.tapForMana(state, actor, List.of(tap));

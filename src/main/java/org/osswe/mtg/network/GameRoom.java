@@ -358,6 +358,14 @@ final class GameRoom {
     /** As much as X can be. */
     private static final int MOST_REPEATED_MANA = 1000;
 
+    /** The rounds a player plays one by one each turn before the rest can be repeated, so that the opponent sees it coming and can respond. */
+    private static final int ROUNDS_FIRST = 3;
+
+    /** What this permanent of the player can repeat now. */
+    private Optional<ManaLoop> repeatable(PlayerId player, UUID permanent) {
+        return sequencer.manaLoop(state, player, permanent).filter(loop -> loop.played(state) >= ROUNDS_FIRST);
+    }
+
     /**
      * @param rounds how many are left, with the one that has begun
      * @param before the game before that round
@@ -483,7 +491,7 @@ final class GameRoom {
             }
             case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> pass(actor, decision.x());
             case REPEAT_FOR_MANA -> {
-                ManaLoop loop = sequencer.manaLoop(state, actor, decision.cardId()).orElseThrow(() -> new GameRuleViolation("This cannot be repeated for mana"));
+                ManaLoop loop = repeatable(actor, decision.cardId()).orElseThrow(() -> new GameRuleViolation("This cannot be repeated for mana"));
                 if (decision.x() == null || decision.x() < 1 || decision.x() > MOST_REPEATED_MANA) throw new GameRuleViolation("Choose from 1 to " + MOST_REPEATED_MANA + " mana");
                 yield beginRound(actor, loop, (decision.x() + loop.gain().total() - 1) / loop.gain().total(), state, List.of());
             }
@@ -605,7 +613,7 @@ final class GameRoom {
             return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(),
                     choices.attackersNext(state, viewer), choices.triggersNext(state, viewer),
                     sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoableMana.permanents(state, viewer),
-                    state.players().get(viewer).battlefield().stream().filter(id -> sequencer.manaLoop(state, viewer, id).isPresent()).toList(), repeating(viewer));
+                    state.players().get(viewer).battlefield().stream().filter(id -> repeatable(viewer, id).isPresent()).toList(), repeating(viewer));
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),

@@ -835,7 +835,7 @@ function addNumberQuestion(root, text, { value, min, max, button }, answer) {
 /** A permanent that can make as much mana as you like, or one the opponent uses like that. */
 function renderRepeating(root, decision) {
   for (const id of decision.manaLoops || []) {
-    addNumberQuestion(root, `${findVisibleCard(id)?.name || "This"} can make as much mana as you like. How much do you want to make?`, { value: 100, min: 1, max: 1000, button: "Make mana" },
+    addNumberQuestion(root, `${findVisibleCard(id)?.name || "This"} can make as much mana as you like. How much more do you want to make?`, { value: 100, min: 1, max: 1000, button: "Make mana" },
       x => decide({ action: "REPEAT_FOR_MANA", cardId: id, x }));
   }
   const repeating = decision.repeating;
