@@ -11,7 +11,8 @@ import java.util.UUID;
  *
  * @param cardId   the card or permanent to use. For {@code UNDO_MANA}, the only one to untap, or null for all of them
  * @param targetId the target of {@code CAST} or {@code USE_ABILITY}
- * @param x        the value of X for {@code CAST} and {@code USE_ABILITY}; not needed when the targets decide it
+ * @param x        the value of X for {@code CAST} and {@code USE_ABILITY}; not needed when the targets decide it. For {@code REPEAT_FOR_MANA},
+ *                 how much mana to make. For {@code PASS} while the opponent repeats something, the round to be asked again in, or null to allow all
  * @param mana     for {@code ADD_MANA} the mana to add; for {@code CAST} an optional exact payment
  * @param cards    the chosen objects for {@code CHOOSE} and {@code PUT_ON_BOTTOM}
  * @param blocks   for {@code BLOCK}, the attacker by blocker
@@ -30,7 +31,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
     public enum Action {
         KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
-        ADD_ALL_MANA, UNDO_MANA,
+        ADD_ALL_MANA, UNDO_MANA, REPEAT_FOR_MANA,
         CHOOSE, BLOCK, ASSIGN_DAMAGE
     }
 
@@ -52,7 +53,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
             throw new IllegalArgumentException("Lists and maps cannot contain null");
         }
         boolean needsCard = switch (action) {
-            case PLAY_LAND, CAST, ADD_MANA, USE_ABILITY -> true;
+            case PLAY_LAND, CAST, ADD_MANA, USE_ABILITY, REPEAT_FOR_MANA -> true;
             default -> false;
         };
         if (needsCard && cardId == null) throw new IllegalArgumentException("cardId is required for " + action);

@@ -8,7 +8,7 @@ import java.util.UUID;
  * Deterministic domain event; transport/persistence layers add wall-clock metadata.
  *
  * @param targetId the permanent, player or stack object the event is aimed at; null when there is none
- * @param amount   the amount of damage for {@code DAMAGE_DEALT}, and of life for {@code MANA_BURNED}; otherwise mostly zero
+ * @param amount   the amount of damage for {@code DAMAGE_DEALT}, of life for {@code MANA_BURNED}, and of mana for {@code MANA_REPEATED}; otherwise mostly zero
  * @param step     the step for {@code STEP_BEGAN}; otherwise null
  */
 public record EngineEvent(EventType type, UUID playerId, UUID cardInstanceId, UUID targetId, int amount, GameStep step) {
@@ -35,6 +35,8 @@ public record EngineEvent(EventType type, UUID playerId, UUID cardInstanceId, UU
         HAND_AND_GRAVEYARD_SHUFFLED,
         /** The amount is what the player lost for unspent mana, by rules that have mana burn. */
         MANA_BURNED,
+        /** A player has used a permanent again and again for mana, such as Basalt Monolith with Power Artifact. */
+        MANA_REPEATED,
         LIBRARY_SHUFFLED, CARD_REVEALED,
         /** The amount is 1 for heads, which is also winning the flip. */
         COIN_FLIPPED,

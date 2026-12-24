@@ -51,6 +51,8 @@ final class GameRoom {
     private ActedIn actedIn;
     /** Mana that can be taken back. Not saved. */
     private UndoableMana undoableMana = UndoableMana.NONE;
+    /** What a player repeats to make mana, or null. Not saved: after a restart it stops with the mana that has been made. */
+    private Repeating repeating;
     /** The game as it was when a player last took mana back, or null. Whoever does that is not done, so the server does not go on for them. Not saved. */
     private GameState tookBack;
     /** What the players have chosen to show about themselves. */
@@ -348,9 +350,53 @@ final class GameRoom {
 
     private EngineResult moveOn() {
         PlayerId player = deciding();
-        if (state.priority().isOpen()) return sequencer.pass(state, player);
+        if (state.priority().isOpen()) return pass(player, null);
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return sequencer.choose(state, player, choice.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS ? knownOrder(choice) : List.of());
+    }
+
+    /** As much as X can be. */
+    private static final int MOST_REPEATED_MANA = 1000;
+
+    /**
+     * @param rounds how many are left, with the one that has begun
+     * @param before the game before that round
+     * @param asked  the game when the opponent was asked. If it has become another one in any other way than by passing, nothing is repeated
+     */
+    private record Repeating(PlayerId player, ManaLoop loop, int rounds, GameState before, GameState asked) { }
+
+    /** @param told what has happened before the round, and is told together with it */
+    private EngineResult beginRound(PlayerId player, ManaLoop loop, int rounds, GameState before, List<EngineEvent> told) {
+        EngineResult begun = sequencer.beginRound(loop, before, player);
+        repeating = new Repeating(player, loop, rounds, before, begun.state());
+        List<EngineEvent> events = new ArrayList<>(told);
+        events.addAll(begun.events());
+        return new EngineResult(begun.state(), events);
+    }
+
+    /** @param stopAt while the opponent repeats something, the round in which to be asked again, counted from the one that waits; null to allow all of them */
+    private EngineResult pass(PlayerId player, Integer stopAt) {
+        Repeating now = repeating;
+        EngineResult passed = sequencer.pass(state, player);
+        if (now == null || now.asked() != state) return passed;
+        if (stopAt != null && (stopAt < 2 || stopAt > now.rounds())) throw new GameRuleViolation("There is no such round");
+        repeating = null;
+        int allowed = stopAt == null ? now.rounds() : stopAt - 1;
+        GameState after = sequencer.repeat(now.loop(), now.before(), passed.state(), now.player(), allowed - 1);
+        boolean all = allowed == 1 || after != passed.state();
+        List<EngineEvent> events = new ArrayList<>(passed.events());
+        events.add(new EngineEvent(EventType.MANA_REPEATED, now.player().value(), now.loop().cardId(), null, (all ? allowed : 1) * now.loop().gain().total(), null));
+        if (all && allowed < now.rounds() && sequencer.manaLoop(after, now.player(), now.loop().cardId()).isPresent()) {
+            return beginRound(now.player(), now.loop(), now.rounds() - allowed, after, events);
+        }
+        return new EngineResult(after, events);
+    }
+
+    private GameView.RepeatView repeating(PlayerId viewer) {
+        if (repeating == null || repeating.asked() != state || repeating.player().equals(viewer)) return null;
+        int gain = repeating.loop().gain().total();
+        return new GameView.RepeatView(repeating.loop().cardId(), repeating.rounds(), gain,
+                repeating.before().players().get(repeating.player()).manaPool().total() + repeating.rounds() * gain);
     }
 
     /** The order the player has asked for every time; empty if they have not. */
@@ -435,7 +481,12 @@ final class GameRoom {
                         : sequencer.pendingChoice(state).orElseThrow().labels().entrySet().stream()
                                 .filter(option -> option.getValue().equalsIgnoreCase(decision.action().name())).map(Map.Entry::getKey).toList());
             }
-            case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> sequencer.pass(state, actor);
+            case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> pass(actor, decision.x());
+            case REPEAT_FOR_MANA -> {
+                ManaLoop loop = sequencer.manaLoop(state, actor, decision.cardId()).orElseThrow(() -> new GameRuleViolation("This cannot be repeated for mana"));
+                if (decision.x() == null || decision.x() < 1 || decision.x() > MOST_REPEATED_MANA) throw new GameRuleViolation("Choose from 1 to " + MOST_REPEATED_MANA + " mana");
+                yield beginRound(actor, loop, (decision.x() + loop.gain().total() - 1) / loop.gain().total(), state, List.of());
+            }
             case PLAY_LAND -> sequencer.playLand(state, actor, decision.cardId());
             case CAST -> cast(actor, decision);
             case ADD_MANA -> sequencer.activateManaAbility(state, actor, decision.cardId(),
@@ -553,7 +604,8 @@ final class GameRoom {
         if (state.priority().isOpen()) {
             return new DecisionView("PRIORITY", choices.actionsWithAutoTap(state, viewer), List.of(), List.of(), 0, 0, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(),
                     choices.attackersNext(state, viewer), choices.triggersNext(state, viewer),
-                    sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoableMana.permanents(state, viewer));
+                    sequencer.allMana(state, viewer).stream().map(AutoTap.Tap::cardId).toList(), undoableMana.permanents(state, viewer),
+                    state.players().get(viewer).battlefield().stream().filter(id -> sequencer.manaLoop(state, viewer, id).isPresent()).toList(), repeating(viewer));
         }
         RulesSequencer.PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
         return new DecisionView(choice.kind().name(), List.of(), choice.options(),
@@ -563,7 +615,7 @@ final class GameRoom {
                 choice.kind() == RulesSequencer.ChoiceKind.ASSIGN_COMBAT_DAMAGE ? choices.divisions(state) : List.of(),
                 choice.labels(), prompt(choice), choice.kind() == RulesSequencer.ChoiceKind.DECLARE_ATTACKERS ? choices.mustAttack(state)
                         : choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.mustBlock(state) : List.of(),
-                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of(), List.of(), List.of(), List.of(), List.of());
+                choice.kind() == RulesSequencer.ChoiceKind.DECLARE_BLOCKERS ? choices.blocksEach(state) : Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
     }
 
     /** Cards in a library, or in the opponent's hand, are only shown to the player who may choose among them. */

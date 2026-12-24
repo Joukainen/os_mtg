@@ -278,6 +278,23 @@ public final class RulesSequencer {
         return new EngineResult(tapForMana(start, actor, kept).state().withRevision(state.revision() + 1), List.of());
     }
 
+    /** How this permanent can make as much mana as the player with priority likes, if it can. */
+    public Optional<ManaLoop> manaLoop(GameState state, PlayerId actor, UUID permanentId) { return ManaLoop.find(this, looked(state), actor, permanentId); }
+
+    /** Plays one round of the loop until the opponent can respond. */
+    public EngineResult beginRound(ManaLoop loop, GameState state, PlayerId actor) { return loop.round(this, state, actor); }
+
+    /**
+     * Repeats a round that has been played to its end.
+     *
+     * @param before the game before that round
+     * @param after  the game after it
+     * @param rounds how many more rounds to play. None are if anything but the amount of mana has changed
+     */
+    public GameState repeat(ManaLoop loop, GameState before, GameState after, PlayerId actor, int rounds) {
+        return rounds < 1 || !loop.isSame(looked(before), after, actor) ? after : loop.repeated(after, actor, rounds);
+    }
+
     /** What the player can take back after tapping these for mana. */
     public UndoableMana tapped(UndoableMana known, PlayerId actor, GameState before, List<AutoTap.Tap> taps, GameState after) {
         return known.tapped(actor, before, taps, after);

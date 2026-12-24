@@ -3,7 +3,9 @@ package org.osswe.mtg.engine;
 import org.osswe.mtg.game.*;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -91,8 +93,15 @@ public record UndoableMana(PlayerId player, List<Made> earlier, ManaPool unspent
 
     private UndoableMana without(Made made) {
         PlayerState owner = start.players().get(player);
-        GameState untapped = Zones.withPlayer(Zones.withCard(start, start.cardInstances().get(made.tap().cardId()).withTapped(false)),
-                owner.withManaPool(owner.manaPool().minus(made.mana())));
+        CardInstance card = start.cardInstances().get(made.tap().cardId()).withTapped(false);
+        GameState untapped = Zones.withPlayer(Zones.withCard(start, card), owner.withManaPool(owner.manaPool().minus(made.mana())));
+        // It is as if it had never been tapped, so nothing may trigger because it has become untapped.
+        Scheduled.Seen seen = start.scheduled().seen();
+        if (seen != null && seen.permanents().containsKey(card.instanceId())) {
+            Map<UUID, Scheduled.LastSeen> permanents = new HashMap<>(seen.permanents());
+            permanents.computeIfPresent(card.instanceId(), (id, last) -> new Scheduled.LastSeen(card, last.characteristics()));
+            untapped = untapped.withScheduled(untapped.scheduled().with(edit -> edit.seen = new Scheduled.Seen(permanents, seen.combat(), seen.gone())));
+        }
         if (made.restriction() != null) untapped = untapped.withScheduled(untapped.scheduled().with(edit -> edit.facts.remove(made.restriction())));
         return new UndoableMana(player, earlier.stream().filter(each -> each != made).toList(),
                 made.restriction() == null ? unspent.minus(made.mana()) : unspent, untapped, latest, now);

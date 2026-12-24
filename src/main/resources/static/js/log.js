@@ -53,6 +53,7 @@ window.gameLog = (() => {
       else if (type === "SUBGAME_BEGAN") add("A subgame began", playerId);
       else if (type === "SUBGAME_ENDED") add("The subgame ended", playerId);
       else if (type === "PLAYER_LOST") add(`${who(playerId)} lost the game`, playerId);
+      else if (type === "MANA_REPEATED") add(`${who(playerId)} made ${event.amount} mana with ${nameOf(cardId)}`, playerId);
       else if (type === "MANA_BURNED") {
         damage.set(playerId, (damage.get(playerId) || 0) + event.amount);
         add(`${who(playerId)} lost ${event.amount} life to mana burn`, playerId);

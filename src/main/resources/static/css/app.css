@@ -235,3 +235,5 @@ button.stack-item { display: block; width: 100%; background: none; color: inheri
 .life-for-mana { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .life-for-mana label { font-size: 11px; color: var(--muted); min-width: 92px; }
 .life-for-mana input[type=range] { writing-mode: vertical-lr; direction: rtl; height: 120px; width: 22px; accent-color: var(--gold); }
+.number-question{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.number-question input{width:6.5em;margin-left:8px;padding:6px 8px;font:inherit}

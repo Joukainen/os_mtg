@@ -2,8 +2,10 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.SpellEngine;
+import org.osswe.mtg.game.*;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -399,6 +401,85 @@ class NetworkGameTest {
         assertEquals(0, view("anna").get("decision").get("undoMana").size());
         JsonNode refused = send("anna", "DECIDE", Map.of("action", "UNDO_MANA"), view("anna").get("revision").asLong());
         assertEquals("ERROR", refused.get("type").asString());
+    }
+
+    /** Anna has Basalt Monolith with Power Artifact in her first main phase. Bo has a Bolt and a Mountain, or no cards in hand. */
+    private void beginWithMonolith(boolean boCanRespond) {
+        startAutomatic(BOLTS, BOLTS);
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && view("anna").get("players").get(0).get("battlefield").size() > 2
+                && view("bo").get("players").get(0).get("battlefield").size() > 0 && view("bo").get("hand").toString().contains("Lightning Bolt"));
+        SavedGame game = SavedGame.fromJson(saved.get(UUID.fromString(gameId)));
+        GameState state = game.state();
+        PlayerId anna = game.seats().stream().filter(seat -> seat.name().equals("anna")).findFirst().orElseThrow().id();
+        Map<UUID, CardDefinition> definitions = new HashMap<>(state.cardDefinitions());
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        List<UUID> lands = state.players().get(anna).battlefield();
+        for (int each = 0; each < 2; each++) {
+            CardDefinition definition = CATALOG.find(each == 0 ? "Basalt Monolith" : "Power Artifact").orElseThrow();
+            definitions.put(definition.oracleId(), definition);
+            CardInstance land = cards.get(lands.get(each));
+            cards.put(land.instanceId(), new CardInstance(land.instanceId(), definition.oracleId(), anna, anna, Zone.BATTLEFIELD, false, 0, Map.of(), land.zoneChangeCount(),
+                    each == 0 ? null : cards.get(lands.getFirst()).objectReference(), land.battlefieldTimestamp()));
+        }
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        if (!boCanRespond) players.replaceAll((id, player) -> id.equals(anna) ? player : player.withZones(
+                Stream.concat(player.library().stream(), player.hand().stream()).toList(), List.of(), player.battlefield(), player.graveyard(), player.exile(), player.landPlaysThisTurn()));
+        if (!boCanRespond) state.players().forEach((id, player) -> { if (!id.equals(anna)) player.hand().forEach(card -> cards.put(card, new CardInstance(card,
+                cards.get(card).cardDefinitionId(), id, id, Zone.LIBRARY, false, 0, Map.of(), cards.get(card).zoneChangeCount(), null, 0))); });
+        GameState changed = new GameState(state.gameId(), state.revision(), state.turnNumber(), state.activePlayerId(), state.step(), state.status(), players, definitions, cards,
+                state.stack(), state.priority(), state.normalDrawPerformedThisTurn(), state.turnStartRevisions(), state.combat(), state.untilEndOfTurn(),
+                state.scheduled().with(edit -> edit.seen = null));
+        saved.put(UUID.fromString(gameId), new SavedGame(game.format(), game.gameId(), game.seats(), game.opening(), changed, game.losers(), game.automation(),
+                game.passingTurn(), game.savedMillis(), game.ruleset(), game.match()).toJson());
+        dispatcher = startServer();
+        for (String player : List.of("anna", "bo")) latest.put(player, send(player, "SYNC", null, null));
+        assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
+    }
+
+    private Map<String, ?> repeat(int mana) { return Map.of("action", "REPEAT_FOR_MANA", "cardId", view("anna").get("decision").get("manaLoops").get(0).asString(), "x", mana); }
+
+    private int annasMana() {
+        return view("bo").get("players").get(1).get("mana").valueStream().mapToInt(JsonNode::asInt).sum();
+    }
+
+    @Test
+    void theOpponentSeesHowMuchManaIsMadeAndCanStopItInAnyRound() {
+        beginWithMonolith(true);
+        accept("anna", repeat(999));
+        JsonNode repeating = view("bo").get("decision").get("repeating");
+        assertEquals(500, repeating.get("rounds").asInt());
+        assertEquals(1000, repeating.get("total").asInt());
+        for (int round : List.of(0, 1, 501)) {
+            assertEquals("ERROR", send("bo", "DECIDE", Map.of("action", "PASS", "x", round), view("bo").get("revision").asLong()).get("type").asString());
+        }
+        accept("bo", Map.of("action", "PASS", "x", 4));
+        assertEquals(497, view("bo").get("decision").get("repeating").get("rounds").asInt());
+        assertEquals(1, view("bo").get("stack").size());
+        accept("bo", castBolt("bo"));
+        playUntil(() -> asked("anna", "PRECOMBAT_MAIN", true) && view("anna").get("stack").isEmpty());
+        // Three rounds, and the one the Bolt was cast in.
+        assertEquals(8, annasMana());
+        assertEquals(1, view("anna").get("decision").get("manaLoops").size());
+    }
+
+    @Test
+    void allTheManaIsMadeAtOnceWhenTheOpponentAllowsIt() {
+        beginWithMonolith(true);
+        accept("anna", repeat(1000));
+        accept("bo", Map.of("action", "PASS"));
+        assertEquals(1000, annasMana());
+        assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
+    }
+
+    @Test
+    void anOpponentWhoCanDoNothingIsNotAskedAboutTheMana() {
+        beginWithMonolith(false);
+        accept("anna", repeat(7));
+        assertEquals(8, annasMana());
+        assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
+        for (int mana : List.of(0, 1001)) {
+            assertEquals("ERROR", send("anna", "DECIDE", repeat(mana), view("anna").get("revision").asLong()).get("type").asString());
+        }
     }
 
     @Test

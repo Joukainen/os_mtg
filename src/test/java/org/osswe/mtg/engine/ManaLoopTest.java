@@ -1,0 +1,98 @@
+package org.osswe.mtg.engine;
+
+import org.junit.jupiter.api.Test;
+import org.osswe.mtg.game.*;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ManaLoopTest extends CardRulesTest {
+    /** The first main phase, after the first player has cast Power Artifact on each of these. */
+    private GameState enchanted(UUID... artifacts) {
+        List<UUID> powers = Arrays.stream(artifacts).map(artifact -> hand(t.one, "Power Artifact")).toList();
+        GameState state = main();
+        for (int each = 0; each < artifacts.length; each++) state = resolve(cast(state, t.one, powers.get(each), artifacts[each]));
+        return pools(state, ManaPool.empty(), null);
+    }
+
+    @Test
+    void basaltMonolithWithPowerArtifactMakesTwoManaEachRound() {
+        UUID monolith = mine("Basalt Monolith");
+        GameState state = enchanted(monolith);
+        ManaLoop loop = sequencer.manaLoop(state, t.one, monolith).orElseThrow();
+        assertEquals(ManaPool.of("CC"), loop.gain());
+        GameState asked = sequencer.beginRound(loop, state, t.one).state();
+        assertEquals(t.two, asked.priority().playerWithPriority().orElseThrow());
+        assertEquals(1, asked.stack().size());
+        GameState once = sequencer.pass(asked, t.two).state();
+        GameState all = sequencer.repeat(loop, state, once, t.one, 499);
+        assertEquals(1000, all.players().get(t.one).manaPool().total());
+        assertFalse(all.cardInstances().get(monolith).tapped());
+        assertTrue(all.revision() > once.revision());
+    }
+
+    @Test
+    void playingEveryRoundGivesTheSame() {
+        UUID monolith = mine("Basalt Monolith");
+        GameState start = enchanted(monolith), state = start;
+        ManaLoop loop = sequencer.manaLoop(state, t.one, monolith).orElseThrow();
+        for (int round = 0; round < 20; round++) state = sequencer.pass(sequencer.beginRound(loop, state, t.one).state(), t.two).state();
+        assertEquals(40, state.players().get(t.one).manaPool().total());
+        assertTrue(loop.isSame(start, state, t.one));
+    }
+
+    @Test
+    void otherwiseThereIsNoLoop() {
+        UUID alone = mine("Basalt Monolith"), vault = mine("Mana Vault"), ring = mine("Sol Ring"), mountain = mine("Mountain");
+        GameState state = enchanted(vault, ring);
+        for (UUID card : List.of(alone, vault, ring, mountain)) assertTrue(sequencer.manaLoop(state, t.one, card).isEmpty());
+    }
+
+    @Test
+    void onlyTheOneWithPriorityInTheirOwnTurnCanRepeat() {
+        UUID monolith = mine("Basalt Monolith");
+        GameState state = enchanted(monolith);
+        assertTrue(sequencer.manaLoop(state, t.two, monolith).isEmpty());
+        assertTrue(sequencer.manaLoop(sequencer.pass(state, t.one).state(), t.one, monolith).isEmpty());
+    }
+
+    @Test
+    void shatterInResponseEndsIt() {
+        UUID monolith = mine("Basalt Monolith"), shatter = hand(t.two, "Shatter");
+        GameState state = enchanted(monolith);
+        ManaLoop loop = sequencer.manaLoop(state, t.one, monolith).orElseThrow();
+        GameState asked = sequencer.beginRound(loop, state, t.one).state();
+        GameState answered = castOnly(asked, t.two, shatter, monolith);
+        answered = sequencer.pass(sequencer.pass(answered, t.two).state(), t.one).state();
+        assertFalse(answered.players().get(t.one).battlefield().contains(monolith));
+        assertEquals(2, answered.players().get(t.one).manaPool().total());
+        assertTrue(sequencer.manaLoop(answered, t.one, monolith).isEmpty());
+    }
+
+    /** All seven cards are drawn first. Then each trigger waits on the stack, and there is time for a Bolt before each of them. */
+    @Test
+    void underworldDreamsAfterWheelOfFortuneCanBeAnsweredBetweenTheTriggers() {
+        mine("Underworld Dreams");
+        UUID wheel = hand(t.one, "Wheel of Fortune");
+        for (int card = 0; card < 12; card++) for (PlayerId player : List.of(t.one, t.two)) add(player, Zone.LIBRARY, "Lightning Bolt");
+        GameState state = main();
+        state = castX(state, t.one, wheel, null, 0);
+        state = sequencer.pass(sequencer.pass(state, t.one).state(), t.two).state();
+        assertEquals(7, state.players().get(t.two).hand().size());
+        assertEquals(7, state.stack().size());
+        assertEquals(20, life(state, t.two));
+        state = sequencer.pass(sequencer.pass(state, t.one).state(), t.two).state();
+        assertEquals(19, life(state, t.two));
+        assertEquals(6, state.stack().size());
+        state = sequencer.pass(state, t.one).state();
+        UUID bolt = state.players().get(t.two).hand().getFirst();
+        state = castOnly(state, t.two, bolt, t.one.value());
+        state = sequencer.pass(sequencer.pass(state, t.two).state(), t.one).state();
+        assertEquals(17, life(state, t.one));
+        assertEquals(19, life(state, t.two));
+        assertEquals(6, state.stack().size());
+    }
+}

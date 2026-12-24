@@ -138,15 +138,25 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param triggersNext for {@code PRIORITY}, the opponent's cards that trigger at the beginning of the coming draw step or end step
      * @param allMana   for {@code PRIORITY}, what {@code ADD_ALL_MANA} would tap
      * @param undoMana  for {@code PRIORITY}, the permanents that {@code UNDO_MANA} can untap, because their mana has not been used
+     * @param manaLoops for {@code PRIORITY}, the permanents that {@code REPEAT_FOR_MANA} can use to make as much mana as you like
+     * @param repeating for {@code PRIORITY}, what the opponent repeats if you allow it; null otherwise
      */
     public record DecisionView(String kind, List<LegalAction> actions, List<UUID> options, List<CardView> cards, int minimum, int maximum,
                                Map<UUID, List<UUID>> blocks, List<DamageDivision> divisions, Map<UUID, String> labels,
                                String prompt, List<UUID> required, Map<UUID, Integer> blocksEach, List<UUID> attackers, List<UUID> triggersNext,
-                               List<UUID> allMana, List<UUID> undoMana) {
+                               List<UUID> allMana, List<UUID> undoMana, List<UUID> manaLoops, RepeatView repeating) {
         DecisionView(String kind, List<LegalAction> actions, List<UUID> options, int minimum, int maximum) {
-            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of());
+            this(kind, actions, options, List.of(), minimum, maximum, Map.of(), List.of(), Map.of(), null, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
         }
     }
+
+    /**
+     * @param cardId the permanent that makes the mana
+     * @param rounds how many rounds are left, with the one that waits on the stack
+     * @param gain   how much more mana each round gives
+     * @param total  how much mana the player has after all of them
+     */
+    public record RepeatView(UUID cardId, int rounds, int gain, int total) {}
 
     /**
      * The payload of {@code CONFIRM_PAYMENT}.

@@ -699,6 +699,7 @@ function renderDecision(decision, view) {
     if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
     const burn = window.rulesets.burning(view);
     if (burn) addHint(root, `You have ${burn} unused mana. You lose ${burn} life if the step ends now.`);
+    renderRepeating(root, decision);
     if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }), "same-as-main");
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary same-as-main");
     if (decision.allMana?.length > 1) {
@@ -817,6 +818,30 @@ function addHint(root, text) {
   const hint = document.createElement("p");
   hint.textContent = text;
   root.append(hint);
+}
+
+/** A question that is answered with a whole number. */
+function addNumberQuestion(root, text, { value, min, max, button }, answer) {
+  const form = document.createElement("form"), label = document.createElement("label"), input = document.createElement("input");
+  form.className = "number-question";
+  Object.assign(input, { type: "number", value, min, max, required: true, inputMode: "numeric" });
+  label.append(text, input);
+  form.append(label);
+  addActionButton(form, button, () => {}).type = "submit";
+  form.addEventListener("submit", event => { event.preventDefault(); answer(input.valueAsNumber); });
+  root.append(form);
+}
+
+/** A permanent that can make as much mana as you like, or one the opponent uses like that. */
+function renderRepeating(root, decision) {
+  for (const id of decision.manaLoops || []) {
+    addNumberQuestion(root, `${findVisibleCard(id)?.name || "This"} can make as much mana as you like. How much do you want to make?`, { value: 100, min: 1, max: 1000, button: "Make mana" },
+      x => decide({ action: "REPEAT_FOR_MANA", cardId: id, x }));
+  }
+  const repeating = decision.repeating;
+  if (!repeating) return;
+  addHint(root, `Your opponent uses ${findVisibleCard(repeating.cardId)?.name || "a card"} again and again, ${repeating.rounds} time${repeating.rounds === 1 ? "" : "s"}, and has ${repeating.total} mana afterwards. If you pass, all of it happens. You can also respond now.`);
+  if (repeating.rounds > 1) addNumberQuestion(root, "Or let some of it happen, and be asked again in round", { value: 2, min: 2, max: repeating.rounds, button: "Stop there" }, x => decide({ action: "PASS", x }));
 }
 
 /** What an option is: a text from the server, a player, or a card or an ability you may see. */
