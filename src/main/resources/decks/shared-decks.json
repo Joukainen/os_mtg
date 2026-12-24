@@ -232,5 +232,55 @@
       "Tormod's Crypt": 1,
       "Wrath of God": 1
     }
+  },
+  {
+    "name": "The Priest Brought a Rocketlauncher",
+    "creator": "Baronen",
+    "main": {
+      "Ancestral Recall": 1,
+      "Animate Dead": 1,
+      "Badlands": 3,
+      "Chaos Orb": 1,
+      "City of Brass": 2,
+      "Copper Tablet": 3,
+      "Demonic Tutor": 1,
+      "Drain Life": 3,
+      "Fireball": 1,
+      "Forcefield": 1,
+      "Gate to Phyrexia": 1,
+      "Guardian Beast": 1,
+      "Hellfire": 1,
+      "Icy Manipulator": 3,
+      "Library of Alexandria": 1,
+      "Lightning Bolt": 2,
+      "Mana Vault": 2,
+      "Mind Twist": 1,
+      "Mishra's Factory": 4,
+      "Mox Jet": 1,
+      "Mox Ruby": 1,
+      "Mox Sapphire": 1,
+      "Priest of Yawgmoth": 3,
+      "Rocket Launcher": 1,
+      "Sol Ring": 1,
+      "Sol'kanar the Swamp King": 1,
+      "Strip Mine": 1,
+      "Su-Chi": 4,
+      "Swamp": 5,
+      "Time Walk": 1,
+      "Underground Sea": 4,
+      "Volcanic Island": 1,
+      "Walking Dead": 1,
+      "Will-o'-the-Wisp": 1,
+      "Yawgmoth Demon": 1
+    },
+    "sideboard": {
+      "Blue Elemental Blast": 3,
+      "Earthquake": 1,
+      "Gloom": 2,
+      "Hurkyl's Recall": 1,
+      "Red Elemental Blast": 4,
+      "Shatter": 2,
+      "Tetravus": 2
+    }
   }
 ]

@@ -419,6 +419,13 @@ A player can change this:
 - Ignore event types you do not know. The other types are in `EngineEvent.EventType`.
 - Every update has its own events. Animate the updates one after another. Within one update, changes of life, tapping and zones are listed after the engine's own events, not between them.
 
+## The television channel
+
+`GET /api/tv` needs no login. It answers `{"frames": [...]}`: the frame that is shown now and the ones after it, or with `?after=<number>` those after the frame with that number. It answers 404 when the channel is turned off. Ask again every second or two, and show each frame for its `millis`.
+
+- A frame of a game has the `view` as above without what is about one player's decisions, the `hands` and `decks` of both players in the order of `view.players`, and the `events` since the last one.
+- A frame with `results` has `decks`, `wins` and `games`. `wins[a][b]` is how often deck `a` has beaten deck `b`.
+
 ## Trying it on one computer
 
 Start the server and create two accounts at `/login`. Use two different browsers, or open `http://localhost:8080`
