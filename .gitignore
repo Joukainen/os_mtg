@@ -38,6 +38,9 @@ desktop.ini
 application-local.yml
 application-secrets.yml
 
+# Pictures that are not for everybody, and the names of those who have them
+src/main/resources/private/
+
 # Scryfall raw downloads and cache
 data/scryfall/raw/
 data/scryfall/cache/

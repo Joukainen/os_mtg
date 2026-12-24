@@ -792,4 +792,12 @@ function announceTurn(view) {
     try { localStorage.setItem("table", picker.value); } catch { }
   });
   document.querySelector(".top-actions").prepend(picker);
+
+  // A few players own a playmat of the owner of the server, and can play on it here too. The others are not told.
+  fetch("/api/playmats").then(answer => answer.ok ? answer.json() : []).then(tables => {
+    if (!tables.includes("playmat")) return;
+    paintedTables.playmat = "My playmat";
+    picker.append(new Option(paintedTables.playmat, "playmat"));
+    if (chosen === "playmat") { picker.value = chosen; show(chosen); }
+  }).catch(() => { });
 })();

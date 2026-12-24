@@ -90,6 +90,8 @@ Anyone can play against a robot when nobody else is online. There are three, eac
 
 The players in `OS_SWE_DEVELOPERS`, names with commas between, have the mark of the game behind their names. Without it, that is Joukainen.
 
+A table can be for a few players only. `src/main/resources/private/playmat`, which Git ignores, has the picture (`playmat.jpg`) and their names, one on each line (`players.txt`). The server gives it to nobody else, and a server that is built without these files has no such table.
+
 `OS_SWE_TV=true` turns on a channel for a television at `/tv`: robots play each other with the shared decks, one game after the other, with both hands open. Nobody has to log in, and it can never show a game between people. The game waits when nobody watches. Now and then it shows which deck beats which. `OS_SWE_TV_MORE_GAMES=true` also plays games without a picture all the time, so that this table has more to tell; it uses about half of one processor core. Proxy13 plays one of the decks with advice from its owner (`GrixisTempoAdvice`), and is counted apart from the same deck without it. The results are in `robot-results.json` in the data folder.
 They see only what a player in the same seat sees, and are not counted as players.
 
