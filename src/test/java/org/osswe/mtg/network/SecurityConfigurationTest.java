@@ -27,7 +27,7 @@ class SecurityConfigurationTest {
     void setUp() { mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build(); }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/login.html", "/security", "/security.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/bayou.jpg", "/css/app.css", "/js/app.js", "/actuator/health"})
+    @ValueSource(strings = {"/login.html", "/security", "/security.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/bayou.jpg", "/img/os-logo.png", "/img/os-badge.png", "/css/app.css", "/js/app.js", "/actuator/health"})
     void clientFilesNeedNoLogin(String path) throws Exception {
         // The files belong to the client branch, so "not found" is fine here; being stopped is not.
         int status = mvc.perform(get(path)).andReturn().getResponse().getStatus();

@@ -52,6 +52,7 @@ public class GameLobby {
     private final Set<String> online = new HashSet<>();
     /** They are online too, but they are not counted as players. */
     private final Set<String> robots = new HashSet<>();
+    private List<String> developers = List.of();
     private final GameStore store;
     private final Profiles profiles;
     /** The profiles that have been used since the server started. */
@@ -77,9 +78,11 @@ public class GameLobby {
               @Value("${os-swe.clock.turn}") Duration turn,
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
-              @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training) {
+              @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
+              @Value("${os-swe.developers}") List<String> developers) {
         this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training);
+        developers(developers);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -409,13 +412,16 @@ public class GameLobby {
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
                         table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf())).toList(),
-                drafts.tableOf(player).map(DraftTable::id).orElse(null));
+                drafts.tableOf(player).map(DraftTable::id).orElse(null), developers);
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
         Terms terms = challenges.terms(from, to);
         return new LobbyView.Challenge(shown, profile(shown).affiliation(), profile(shown).avatar(), terms.bestOf(), terms.ruleset());
     }
+
+    /** Call it before anybody is online. */
+    void developers(List<String> names) { developers = List.copyOf(names); }
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar()); }
 

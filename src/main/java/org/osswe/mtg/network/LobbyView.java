@@ -15,9 +15,10 @@ import java.util.UUID;
  * @param match    the game you have agreed to play, while the decks are chosen; otherwise null
  * @param drafts   the tables where a draft has not started
  * @param draft    the draft you sit at, which may be over; null if there is none
+ * @param developers the players who build the game, whether they are online or not. The owner of the server has named them, so the mark behind their names can be trusted
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft) {
+                 List<OpenDraft> drafts, UUID draft, List<String> developers) {
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.

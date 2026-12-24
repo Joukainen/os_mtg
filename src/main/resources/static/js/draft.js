@@ -151,6 +151,7 @@ window.draft = (() => {
       item.classList.toggle("ghost", Boolean(seat.ghost));
       item.classList.toggle("offline", !seat.connected);
       name.replaceChildren(...avatarOf(seat), nameOf(seat));
+      markDeveloper(name, seat);
       if (!seat.connected) item.title = "Offline right now";
       packs.className = "packs";
       if (phase === "DRAFTING") {

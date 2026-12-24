@@ -28,6 +28,8 @@ function handleLobby(message) {
   if (message.revision < lobbyNumber) return;
   lobbyNumber = message.revision;
   const lobby = message.payload;
+  state.developers = lobby.developers;
+  if (state.view) ["own-name", "opponent-name"].forEach((name, index) => markDeveloper($(name), state.view.players[index]));
   // The game that is agreed takes the place of a finished game or an open game code.
   if (lobby.match && state.gameId) resetForNewGame();
   renderChallenges(lobby);
@@ -45,9 +47,10 @@ function handleLobby(message) {
 function renderChallenges({ incoming }) {
   $("challenges").hidden = !incoming.length;
   $("challenges").replaceChildren(...incoming.map(player => {
-    const row = document.createElement("div"), text = document.createElement("strong");
+    const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span");
     row.className = "challenge";
-    text.textContent = `${shownName(player)} challenges you to ${lengthText(player.bestOf)}${window.rulesets.byRules(player.ruleset)}`;
+    name.textContent = shownName(player);
+    text.append(markDeveloper(name, player), ` challenges you to ${lengthText(player.bestOf)}${window.rulesets.byRules(player.ruleset)}`);
     row.append(...avatarOf(player), text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
       lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true),
       ...player.ruleset === "SWEDISH" ? [] : [lobbyButton("See the rules", () => window.rulesets.explain(player.ruleset), true)]);
@@ -61,6 +64,7 @@ function renderPlayers({ players, outgoing }) {
   $("player-list").replaceChildren(...players.map(player => {
     const row = document.createElement("li"), name = document.createElement("strong"), status = document.createElement("small");
     name.textContent = shownName(player);
+    markDeveloper(name, player);
     const asked = outgoing?.name === player.name;
     status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Free");
     status.dataset.status = player.status;

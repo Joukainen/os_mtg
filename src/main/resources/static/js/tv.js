@@ -148,6 +148,7 @@
     const order = decks.map((deck, index) => index).sort((one, other) => rate(other) - rate(one));
     root.textContent = "";
     add(root, "h2", "", "Which deck beats which");
+    add(root, "img", "").src = "/img/os-logo.png";
     const table = add(root, "table"), head = add(add(table, "thead"), "tr"), body = add(table, "tbody");
     add(head, "th", "", "");
     order.forEach((index, place) => add(head, "th", "", "vs " + (place + 1)));

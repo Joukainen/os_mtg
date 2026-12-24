@@ -63,7 +63,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 {"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist"}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null}
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null, "developers": ["anna"]}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
@@ -78,6 +78,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
   "opponentReady": false}` for both. Each sends `CHOOSE_DECK`, and may change it until the other is ready too. The game then starts. The
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
+- `developers` are the players who build the game, also when they are offline. Show a mark behind their names. The owner of the server names them.
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
   `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the

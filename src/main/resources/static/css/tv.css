@@ -67,11 +67,14 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 #lines { margin-top: auto; }
 #lines li { padding: .35vh 0; color: #c9bda3; }
 #lines li.fresh { color: #fffaf0; font-weight: 700; }
-.brand { flex: none; padding: 1vh 0 0 2vh; color: #c9bda3; font: 2.3vh "Palatino Linotype", Palatino, Georgia, serif; }
+.brand { position: relative; flex: none; padding: 1vh 0 0 2vh; color: #c9bda3; font: 2.3vh "Palatino Linotype", Palatino, Georgia, serif; }
+
+.brand img { position: absolute; right: -1.5vh; bottom: -1.8vh; width: 9vh; height: 9vh; }
 
 #message { position: fixed; left: 0; right: 52vh; top: 43vh; margin: 0 auto; width: 90vh; max-width: 60vw; padding: 2.5vh 3vh; background: #d8602f; color: #1a0d07; font: 700 3.6vh/4.6vh "Palatino Linotype", Palatino, Georgia, serif; text-align: center; z-index: 100; }
 #message[hidden] { display: none; }
 #results { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 90; padding: 5vh 10vh; display: flex; flex-direction: column; justify-content: center; background: #17110ee8; }
+#results img { position: absolute; right: 9vh; top: 1vh; width: 14.5vh; height: 14.5vh; }
 #results[hidden] { display: none; }
 #results h2 { font: 600 6vh/8vh "Palatino Linotype", Palatino, Georgia, serif; margin-bottom: 3vh; }
 #results table { border-collapse: collapse; width: 100%; font-size: 3.2vh; }

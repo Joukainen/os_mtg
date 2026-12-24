@@ -6,6 +6,8 @@
 :root[data-table] .player-bar > div:first-child > .avatar { grid-row: auto; margin-block: -3px; }
 #choose-avatar { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 #choose-avatar:not(:has(.avatar)) { padding-left: 10px; min-height: 34px; }
+/* Behind the name of a player who builds the game. */
+.developer::after { content: ""; display: inline-block; width: 1.5em; height: 1.5em; min-width: 20px; min-height: 20px; margin: -.3em 0 -.3em .3em; vertical-align: middle; background: url("/img/os-badge.png") center / contain no-repeat; }
 /* So small, only the face can be made out. */
 :is(.player-bar, .players-online, .challenge, .draft-seats) .avatar {
   object-view-box: inset(6% 19% 32% 19%);

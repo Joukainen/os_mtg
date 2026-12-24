@@ -15,9 +15,19 @@ function avatarOf(player) {
   return [picture];
 }
 
+/** Puts the mark of the game behind the name in this element if the player builds the game. The server knows who does, so nobody can give it to themselves. */
+function markDeveloper(element, player) {
+  const builds = Boolean(state.developers?.includes(player?.name));
+  element.classList.toggle("developer", builds);
+  if (builds) element.title = "Builds Old School Table";
+  else if (element.title === "Builds Old School Table") element.removeAttribute("title");
+  return element;
+}
+
 /** Puts the avatar in front of the name at the table. Changes nothing when it is there already. */
 function showTableAvatar(name, player) {
   const bar = $(name).parentElement;
+  markDeveloper($(name), player);
   if ((bar.dataset.avatar ?? "") === (player.avatar ?? "")) return;
   bar.dataset.avatar = player.avatar ?? "";
   bar.querySelector(".avatar")?.remove();

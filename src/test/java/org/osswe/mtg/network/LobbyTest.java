@@ -277,6 +277,14 @@ class LobbyTest {
     }
 
     @Test
+    void everybodyLearnsWhoBuildsTheGameFromTheServer() {
+        assertTrue(lobby("anna").get("developers").isEmpty());
+        players.developers(List.of("cilla"));
+        accepted("anna", "SET_PROFILE", Map.of("affiliation", "cilla", "hidden", false));
+        assertEquals(List.of("cilla"), lobby("anna").get("developers").valueStream().map(name -> name.asString()).toList());
+    }
+
+    @Test
     void theAffiliationIsShownInTheListAndInTheGame() {
         Map<String, Object> profile = new HashMap<>(Map.of("hidden", false, "affiliation", "WAK"));
         accepted("anna", "SET_PROFILE", profile);
