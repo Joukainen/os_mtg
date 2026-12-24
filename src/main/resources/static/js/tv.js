@@ -13,7 +13,7 @@
   };
   const paintings = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
   const places = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
-  const SHOWN_LINES = 7;
+  const SHOWN_LINES = 5;
 
   let queue = [], last = null, asking = false, shown = null, game = null, lines = [];
   /** Every card that has been seen in this game, by id. */
@@ -161,7 +161,8 @@
       });
       add(line, "td", "all", percent(won[row], lost[row]));
     });
-    add(root, "p", "", results.games + (results.games === 1 ? " game" : " games") + " so far. Robots play by simple rules of thumb, so a deck that is hard to play does worse here than with its owner.");
+    add(root, "p", "", results.games + (results.games === 1 ? " game" : " games") + " so far. Robots play by simple rules of thumb, so a deck that is hard to play does worse here than with its owner."
+      + (decks.some(deck => deck.indexOf("Proxy13: ") === 0) ? " Proxy13 is a robot that has got advice from the owner of its deck." : ""));
     root.hidden = false;
     $("message").hidden = true;
   }
@@ -189,7 +190,7 @@
       drawRow($("lands-" + index), side.filter(card => card.row === "lands"), view);
       drawRow($("front-" + index), side.filter(card => card.row === "front"), view);
       panel.querySelector("h2").textContent = shortName(player.name);
-      panel.querySelector(".deck").textContent = frame.decks[index];
+      panel.querySelector(".deck").textContent = frame.decks[index].replace(/^Proxy13: /, "");
       panel.querySelector(".counts").textContent = player.librarySize + " in library, " + player.graveyard.length + " in graveyard" + (player.poison ? ", " + player.poison + " poison" : "");
       panel.classList.toggle("active", view.phase === "PLAYING" && view.activePlayer === player.id);
       life.textContent = player.life;

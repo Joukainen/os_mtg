@@ -1,7 +1,8 @@
-/* The channel at /tv. Everything is measured in the height of the screen, and nothing here is newer than the browsers of televisions from about 2018. */
+/* The channel at /tv. Everything is measured in the height of the screen, and nothing here is newer than the browsers of televisions from about 2018.
+   Many watch the channel as a stream on a phone, so no text is smaller than 2.3vh. */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #17110e; color: #efe4cb; cursor: none; }
-body { font-family: Candara, "Gill Sans", Optima, Calibri, "Trebuchet MS", sans-serif; font-size: 2.1vh; }
+body { font-family: Candara, "Gill Sans", Optima, Calibri, "Trebuchet MS", sans-serif; font-size: 2.6vh; }
 ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 
 #screen { display: flex; height: 100vh; background-color: #17110e; background-position: center; background-size: cover; }
@@ -17,9 +18,9 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 .hand { height: 14vh; }
 .lands { height: 13vh; }
 .front { height: 17vh; }
-.hand .card { width: 10vh; }
-.lands .card { width: 9.3vh; }
-.front .card { width: 12.1vh; }
+.hand .card { width: 14vh; }
+.lands .card { width: 13.4vh; }
+.front .card { width: 15.5vh; }
 
 .middle { height: 4vh; }
 #steps { display: flex; justify-content: center; }
@@ -27,10 +28,10 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 #steps li.current { background: #c99b45; color: #17110e; font-weight: 700; }
 
 .card { position: relative; flex: none; height: 100%; display: flex; flex-direction: column; padding: .5vh; border: 1px solid #0d0908; border-radius: .7vh; color: #fffaf0; box-shadow: 0 .3vh .8vh #000a; transition: transform .35s; }
-.card .name { height: 2.6vh; overflow: hidden; white-space: nowrap; font: 600 1.75vh/2.4vh "Palatino Linotype", Palatino, Georgia, serif; text-shadow: 0 1px 2px #000; }
+.card .name { flex: none; max-height: 5vh; margin-bottom: .3vh; overflow: hidden; font: 600 2.3vh/2.5vh "Palatino Linotype", Palatino, Georgia, serif; text-shadow: 0 1px 2px #000; }
 .card .art { flex: 1 1 0; min-height: 0; border: 1px solid #0d0908aa; background-size: 330% auto; }
-.card .stats { position: absolute; right: .4vh; bottom: .4vh; padding: 0 .7vh; border-radius: .4vh; background: #17110e; font: 700 2.7vh/3.3vh "Palatino Linotype", Palatino, Georgia, serif; }
-.card .counters { position: absolute; left: .4vh; right: .4vh; top: 3.4vh; background: #17110ee6; font-size: 1.5vh; text-align: center; }
+.card .stats { position: absolute; right: .4vh; bottom: .4vh; padding: 0 .7vh; border-radius: .4vh; background: #17110e; font: 700 3.4vh/3.8vh "Palatino Linotype", Palatino, Georgia, serif; }
+.card .counters { position: absolute; left: .4vh; right: .4vh; bottom: 4.4vh; background: #17110ee6; font-size: 2.3vh; text-align: center; }
 .card.tapped { transform: rotate(90deg) scale(.82); }
 .card.half-turn { transform: rotate(45deg) scale(.82); }
 #front-0 .fighting { transform: translateY(-2.5vh); }
@@ -47,8 +48,8 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 .player { position: relative; flex: none; padding: 1vh 11vh 1vh 1.5vh; border-left: .6vh solid transparent; }
 .player.active { border-left-color: #c99b45; }
 .player h2 { font: 600 3.6vh/4.2vh "Palatino Linotype", Palatino, Georgia, serif; }
-.player .deck { color: #e3bb6a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player .counts { color: #c9bda3; font-size: 1.8vh; }
+.player .deck { max-height: 6vh; overflow: hidden; color: #e3bb6a; line-height: 3vh; }
+.player .counts { color: #c9bda3; font-size: 2.3vh; }
 .player .life { position: absolute; right: 0; top: 0; font: 700 8vh/9vh "Palatino Linotype", Palatino, Georgia, serif; }
 .life.hit { animation: hit 1.6s; }
 .life.healed { animation: healed 1.6s; }
@@ -57,29 +58,29 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 
 .now { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 1vh 0 1vh 2vh; }
 #turn { font: 600 2.6vh/3.4vh "Palatino Linotype", Palatino, Georgia, serif; }
-#spotlight { flex: none; height: 35vh; margin: .5vh 0 1vh; }
-#spotlight .card { width: 25vh; padding: 1vh; animation: appear .4s; }
-#spotlight .name { height: 3.6vh; font-size: 2.4vh; line-height: 3.2vh; }
-#spotlight .type { font-size: 1.7vh; line-height: 2.8vh; white-space: nowrap; overflow: hidden; }
-#spotlight .rules { flex: none; height: 14vh; overflow: hidden; padding: .8vh; background: #efe4cb; color: #17110e; font-size: 1.75vh; line-height: 2.1vh; white-space: pre-line; }
+#spotlight { flex: none; height: 40vh; margin: .5vh 0 1vh; }
+#spotlight .card { width: 37vh; padding: 1vh; animation: appear .4s; }
+#spotlight .name { height: 3.8vh; font-size: 3.2vh; line-height: 3.6vh; white-space: nowrap; }
+#spotlight .type { font-size: 2.3vh; line-height: 2.8vh; white-space: nowrap; overflow: hidden; }
+#spotlight .rules { flex: none; height: 21.6vh; overflow: hidden; padding: .8vh; background: #efe4cb; color: #17110e; font-size: 2.3vh; line-height: 2.5vh; white-space: pre-line; }
 @keyframes appear { from { opacity: 0; transform: scale(.85); } }
 #lines { margin-top: auto; }
 #lines li { padding: .35vh 0; color: #c9bda3; }
 #lines li.fresh { color: #fffaf0; font-weight: 700; }
-.brand { flex: none; padding: 1vh 0 0 2vh; color: #c9bda3; font: 2vh "Palatino Linotype", Palatino, Georgia, serif; }
+.brand { flex: none; padding: 1vh 0 0 2vh; color: #c9bda3; font: 2.3vh "Palatino Linotype", Palatino, Georgia, serif; }
 
 #message { position: fixed; left: 0; right: 52vh; top: 43vh; margin: 0 auto; width: 90vh; max-width: 60vw; padding: 2.5vh 3vh; background: #d8602f; color: #1a0d07; font: 700 3.6vh/4.6vh "Palatino Linotype", Palatino, Georgia, serif; text-align: center; z-index: 100; }
 #message[hidden] { display: none; }
-#results { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 90; padding: 8vh 10vh; display: flex; flex-direction: column; justify-content: center; background: #17110ee8; }
+#results { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 90; padding: 5vh 10vh; display: flex; flex-direction: column; justify-content: center; background: #17110ee8; }
 #results[hidden] { display: none; }
 #results h2 { font: 600 6vh/8vh "Palatino Linotype", Palatino, Georgia, serif; margin-bottom: 3vh; }
 #results table { border-collapse: collapse; width: 100%; font-size: 3.2vh; }
-#results th { padding: 1.6vh 1.5vh; font-weight: 400; color: #c9bda3; }
+#results th { padding: 1.1vh 1.5vh; font-weight: 400; color: #c9bda3; }
 #results tbody th { text-align: left; color: #efe4cb; font: 600 3.2vh "Palatino Linotype", Palatino, Georgia, serif; }
-#results td { padding: 1.6vh 1.5vh; text-align: center; border-top: 1px solid #efe4cb2e; }
-#results td small { display: block; color: #c9bda3; font-size: 2vh; }
+#results td { padding: 1.1vh 1.5vh; text-align: center; border-top: 1px solid #efe4cb2e; }
+#results td small { display: block; color: #c9bda3; font-size: 2.6vh; }
 #results td.ahead { color: #e3bb6a; font-weight: 700; }
 #results td.same { background: #efe4cb14; }
 #results td.all { font-weight: 700; font-size: 3.8vh; }
-#results p { margin-top: 3.5vh; color: #c9bda3; font-size: 2.4vh; }
+#results p { margin-top: 2.5vh; color: #c9bda3; font-size: 2.6vh; }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .life.hit, .life.healed, #spotlight .card { animation: none; } }

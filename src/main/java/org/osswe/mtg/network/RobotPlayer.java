@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,15 +44,19 @@ final class RobotPlayer {
     private static final Pattern DRAWS = Pattern.compile("^[^:]*\\{t}[^:]*: draw (?:a|two|three) cards?");
     private static final Pattern MAKES_TOKEN = Pattern.compile(": create ");
 
-    private final GameView view;
-    private final PlayerInfo me;
-    private final PlayerInfo opponent;
+    final GameView view;
+    final PlayerInfo me;
+    final PlayerInfo opponent;
     private final RandomGenerator random;
+    private final DeckAdvice advice;
     private final Map<UUID, CardView> known = new HashMap<>();
 
-    RobotPlayer(GameView view, RandomGenerator random) {
+    RobotPlayer(GameView view, RandomGenerator random) { this(view, random, DeckAdvice.NONE); }
+
+    RobotPlayer(GameView view, RandomGenerator random, DeckAdvice advice) {
         this.view = view;
         this.random = random;
+        this.advice = advice;
         me = view.players().getFirst();
         opponent = view.players().getLast();
         for (PlayerInfo player : view.players()) {
@@ -92,17 +97,26 @@ final class RobotPlayer {
 
     /** What it wants to do now, the best first. */
     private Stream<PlayerDecision> actions(DecisionView asked) {
-        boolean myMain = view.activePlayer().equals(view.you()) && view.step().name().contains("MAIN") && view.stack().isEmpty();
+        boolean myMain = isMyMain();
         List<LegalAction> actions = asked.actions();
         Stream<PlayerDecision> lands = !myMain ? Stream.empty() : actions.stream().filter(action -> action.kind() == ActionKind.PLAY_LAND)
                 .sorted(Comparator.comparingInt((LegalAction action) -> landWorth(known.get(action.cardId()))).reversed())
-                .map(action -> new Move(Action.PLAY_LAND, action.cardId()).decision());
+                .flatMap(action -> advised(action, () -> Optional.of(new Move(Action.PLAY_LAND, action.cardId()).decision())));
         Stream<PlayerDecision> spells = actions.stream().filter(action -> action.kind() == ActionKind.CAST)
                 .sorted(Comparator.comparingInt((LegalAction action) -> castOrder(known.get(action.cardId()))).reversed())
-                .flatMap(action -> cast(action, myMain).stream());
-        Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY).flatMap(action -> use(action, myMain).stream());
+                .flatMap(action -> advised(action, () -> cast(action, myMain)));
+        Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY).flatMap(action -> advised(action, () -> use(action, myMain)));
         return Stream.of(lands, spells, abilities).flatMap(each -> each);
     }
+
+    private Stream<PlayerDecision> advised(LegalAction action, Supplier<Optional<PlayerDecision>> usual) {
+        CardView card = known.get(action.cardId());
+        return (card == null ? usual.get() : advice.choose(this, action, card, usual)).stream();
+    }
+
+    boolean isMyTurn() { return view.activePlayer().equals(view.you()); }
+
+    boolean isMyMain() { return isMyTurn() && view.step().name().contains("MAIN") && view.stack().isEmpty(); }
 
     /** Lands of a new color first, and those that do something else later. */
     private int landWorth(CardView land) {
@@ -113,7 +127,7 @@ final class RobotPlayer {
         return 3 * (int) colors.stream().filter(color -> !had.contains(color)).count() + (colors.isEmpty() ? 0 : 1);
     }
 
-    private static List<String> colorsOf(CardView land) {
+    static List<String> colorsOf(CardView land) {
         List<String> colors = new ArrayList<>();
         String text = land.typeLine() + " " + land.rulesText();
         Map.of("Plains", "{W}", "Island", "{U}", "Swamp", "{B}", "Mountain", "{R}", "Forest", "{G}").forEach((type, symbol) -> {
@@ -126,10 +140,10 @@ final class RobotPlayer {
     private int castOrder(CardView card) {
         if (card == null) return 0;
         int cost = manaValue(card);
-        return isManaArtifact(card) && cost <= 2 ? 100 - cost : cost;
+        return advice.castOrder(this, card, isManaArtifact(card) && cost <= 2 ? 100 - cost : cost);
     }
 
-    private static boolean isManaArtifact(CardView card) { return card.typeLine().contains("Artifact") && lower(card).contains("{t}: add"); }
+    static boolean isManaArtifact(CardView card) { return card.typeLine().contains("Artifact") && lower(card).contains("{t}: add"); }
 
     private Optional<PlayerDecision> cast(LegalAction action, boolean myMain) {
         CardView card = known.get(action.cardId());
@@ -233,9 +247,15 @@ final class RobotPlayer {
     /** Damage that is divided is aimed at one target as many times as there is damage. */
     private static List<UUID> repeated(LegalAction action, UUID target) { return Collections.nCopies(Math.max(1, action.divided()), target); }
 
-    private Stream<CardView> theirs(List<UUID> ids) { return ids.stream().map(known::get).filter(card -> card != null && card.controllerId().equals(opponent.id())); }
+    Stream<CardView> theirs(List<UUID> ids) { return ids.stream().map(known::get).filter(card -> card != null && card.controllerId().equals(opponent.id())); }
 
     private static boolean isHarmful(String text) { return HARMFUL.matcher(text).find(); }
+
+    static PlayerDecision plain(Action kind, LegalAction action) { return new Move(kind, action.cardId()).ability(action.ability()).x(action.maximumX()).decision(); }
+
+    static PlayerDecision aimedAt(LegalAction action, CardView target) {
+        return new Move(action.kind() == ActionKind.CAST ? Action.CAST : Action.USE_ABILITY, action.cardId()).ability(action.ability()).targets(List.of(target.id())).decision();
+    }
 
     // Everything else the server asks
 
@@ -419,14 +439,14 @@ final class RobotPlayer {
     // Cards
 
     /** A rough price for a card, a little more than its mana cost for a creature that is large or flies. */
-    private static int worth(CardView card) {
+    static int worth(CardView card) {
         int cost = manaValue(card);
         if (isCreature(card)) return Math.max(cost, power(card) + left(card) / 2 + (card.abilities().contains("flying") ? 1 : 0)) + 1;
         if (isLand(card)) return card.typeLine().startsWith("Basic") ? 1 : 2;
         return isManaArtifact(card) ? cost + 3 : cost + 1;
     }
 
-    private static int manaValue(CardView card) {
+    static int manaValue(CardView card) {
         if (card.manaCost() == null) return 0;
         int value = 0;
         Matcher symbols = Pattern.compile("\\{([^}]+)}").matcher(card.manaCost());
@@ -437,16 +457,16 @@ final class RobotPlayer {
         return value;
     }
 
-    private static boolean isCreature(CardView card) { return card.typeLine().contains("Creature"); }
+    static boolean isCreature(CardView card) { return card.typeLine().contains("Creature"); }
 
-    private static boolean isLand(CardView card) { return card.typeLine().contains("Land"); }
+    static boolean isLand(CardView card) { return card.typeLine().contains("Land"); }
 
-    private static String lower(CardView card) { return card.rulesText() == null ? "" : card.rulesText().toLowerCase(java.util.Locale.ROOT); }
+    static String lower(CardView card) { return card.rulesText() == null ? "" : card.rulesText().toLowerCase(java.util.Locale.ROOT); }
 
-    private static int power(CardView card) { return number(card.power()); }
+    static int power(CardView card) { return number(card.power()); }
 
     /** The toughness that is left. */
-    private static int left(CardView card) { return number(card.toughness()) - card.damage(); }
+    static int left(CardView card) { return number(card.toughness()) - card.damage(); }
 
     private static int number(String text) {
         try {

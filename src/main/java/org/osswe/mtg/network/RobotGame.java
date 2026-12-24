@@ -30,9 +30,12 @@ final class RobotGame {
         @Override public Map<UUID, byte[]> load() { return Map.of(); }
     };
 
+    /** @param name begins with {@link Robots#NAME} */
+    record Pilot(String name, SharedDeck deck, DeckAdvice advice) {}
+
     private final GameRoom room;
-    /** The deck of each robot, in the order they were given. */
-    private final Map<String, SharedDeck> decks = new LinkedHashMap<>();
+    /** In the order they were given. */
+    private final Map<String, Pilot> pilots = new LinkedHashMap<>();
     private final RandomGenerator random;
     private final BiConsumer<String, GameRoom.Update> publish;
     private final List<PlayerDecision> refused = new ArrayList<>();
@@ -42,22 +45,26 @@ final class RobotGame {
     private boolean stopped;
     private boolean failed;
 
-    RobotGame(String one, SharedDeck deckOne, String two, SharedDeck deckTwo, CardCatalog catalog, InstantSource time, RandomGenerator random, BiConsumer<String, GameRoom.Update> publish) {
-        decks.put(one, deckOne);
-        decks.put(two, deckTwo);
+    RobotGame(Pilot one, Pilot two, CardCatalog catalog, InstantSource time, RandomGenerator random, BiConsumer<String, GameRoom.Update> publish) {
+        pilots.put(one.name(), one);
+        pilots.put(two.name(), two);
         this.random = random;
         this.publish = publish;
-        room = new GameRoom(UUID.randomUUID(), one, listOf(deckOne, catalog), two, listOf(deckTwo, catalog), catalog, random,
+        room = new GameRoom(UUID.randomUUID(), one.name(), listOf(one.deck(), catalog), two.name(), listOf(two.deck(), catalog), catalog, random,
                 new GameClock(new GameClock.Limits(NEVER, NEVER, NEVER, NEVER, Duration.ZERO, NEVER), time), NOWHERE);
     }
 
     private static DeckList listOf(SharedDeck deck, CardCatalog catalog) { return DeckList.of(catalog, Ruleset.SWEDISH, deck.main(), deck.sideboard()); }
 
-    Set<String> robots() { return decks.keySet(); }
+    Set<String> robots() { return pilots.keySet(); }
 
-    SharedDeck deckOf(String robot) { return decks.get(robot); }
+    SharedDeck deckOf(String robot) { return pilots.get(robot).deck(); }
 
-    void begin() { room.begin(publish); }
+    void begin() {
+        room.begin(publish);
+        pilots.values().stream().filter(pilot -> pilot.advice() != DeckAdvice.NONE)
+                .forEach(pilot -> room.automate(pilot.name(), new GameView.Automation(pilot.advice().stops(), false, null), view -> { }));
+    }
 
     boolean isOver() { return stopped || room.isFinished(); }
 
@@ -65,10 +72,10 @@ final class RobotGame {
     boolean hasFailed() { return failed; }
 
     /** Empty for a draw, and for a game that took too long. */
-    Optional<SharedDeck> winner() { return stopped ? Optional.empty() : room.winner().map(decks::get); }
+    Optional<SharedDeck> winner() { return stopped ? Optional.empty() : room.winner().map(this::deckOf); }
 
     void decide() {
-        String robot = decks.keySet().stream().filter(room::waitsFor).findFirst().orElseThrow();
+        String robot = pilots.keySet().stream().filter(room::waitsFor).findFirst().orElseThrow();
         GameView view = room.view(robot);
         if (view.revision() != revision) refused.clear();
         if (view.turn() != turn) acted.clear();
@@ -83,7 +90,7 @@ final class RobotGame {
             stopped = failed = true;
             return;
         }
-        PlayerDecision decision = new RobotPlayer(view, random).decide(refused, acted.getOrDefault(robot, 0));
+        PlayerDecision decision = new RobotPlayer(view, random, pilots.get(robot).advice()).decide(refused, acted.getOrDefault(robot, 0));
         try {
             try {
                 room.decide(robot, view.revision(), decision, publish);

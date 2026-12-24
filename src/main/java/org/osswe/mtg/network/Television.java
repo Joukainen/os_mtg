@@ -59,6 +59,13 @@ class Television {
     private static final Duration WORK = Duration.ofMillis(200), REST = Duration.ofMillis(200);
     private static final List<String> NAMES = List.of("Ask", "Embla", "Frode", "Gyda", "Hauk", "Idunn", "Kark", "Liv", "Orm", "Ragna", "Skade", "Tora");
 
+    /** A robot that plays a shared deck with advice. It is counted apart from the same deck without it, so that everybody sees what the advice does. */
+    private record Advised(String robot, String deck, DeckAdvice advice) {
+        String title() { return robot + ": " + deck; }
+    }
+
+    private static final List<Advised> ADVISED = List.of(new Advised("Proxy13", "Grixis Tempo Flying", new GrixisTempoAdvice()));
+
     /** @param at when it is shown */
     private record Frame(long number, Instant at, String json) {}
 
@@ -92,6 +99,10 @@ class Television {
     /** @param file where the results are kept; null to keep nothing */
     Television(boolean on, List<SharedDeck> decks, JsonMapper json, Path file, InstantSource time, RandomGenerator random) {
         decks.stream().filter(deck -> deck.rulesets().contains(Ruleset.SWEDISH)).forEach(deck -> this.decks.put(deck.name(), deck));
+        for (Advised advised : ADVISED) {
+            SharedDeck deck = this.decks.get(advised.deck());
+            if (deck != null) this.decks.put(advised.title(), new SharedDeck(deck.id(), advised.title(), deck.creator(), deck.main(), deck.sideboard(), deck.rulesets()));
+        }
         this.on = on && this.decks.size() > 1;
         this.json = json;
         this.time = time;
@@ -196,7 +207,13 @@ class Television {
         java.util.Random shuffler = java.util.Random.from(random);
         List<String> met = results.nextPair(shuffler), names = new ArrayList<>(NAMES);
         Collections.shuffle(names, shuffler);
-        return new RobotGame(Robots.NAME + names.getFirst(), decks.get(met.getFirst()), Robots.NAME + names.getLast(), decks.get(met.getLast()), catalog, time, random, publish);
+        return new RobotGame(pilotOf(met.getFirst(), names.getFirst()), pilotOf(met.getLast(), names.getLast()), catalog, time, random, publish);
+    }
+
+    private RobotGame.Pilot pilotOf(String title, String name) {
+        return ADVISED.stream().filter(advised -> advised.title().equals(title)).findFirst()
+                .map(advised -> new RobotGame.Pilot(Robots.NAME + advised.robot(), decks.get(title), advised.advice()))
+                .orElseGet(() -> new RobotGame.Pilot(Robots.NAME + name, decks.get(title), DeckAdvice.NONE));
     }
 
     private void begin() {
