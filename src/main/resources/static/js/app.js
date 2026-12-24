@@ -803,7 +803,7 @@ function namePassButtons(canAttack) {
   const view = state.view;
   $("end-button").textContent = canAttack ? "Go to attack" : "Pass priority";
   // While something is on the stack, passing lets it happen. The step does not end.
-  const top = view?.stack?.at(-1), resolves = top && (top.kind === "SPELL" && top.card ? `Let ${top.card.name} resolve` : "Let it resolve");
+  const top = view?.stack?.at(-1), resolves = top && (view.decision?.repeating ? `Let all ${view.decision.repeating.total} mana happen` : top.kind === "SPELL" && top.card ? `Let ${top.card.name} resolve` : "Let it resolve");
   const burn = view?.decision ? window.rulesets.burning(view) : 0;
   $("pass-button").textContent = !view?.decision ? "Next" : resolves || (canAttack ? "Go to attack" : `Next: ${nextStepName(view)}`) + (burn ? ` (burn ${burn})` : "");
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
