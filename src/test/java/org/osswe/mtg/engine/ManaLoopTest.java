@@ -72,6 +72,23 @@ class ManaLoopTest extends CardRulesTest {
         assertTrue(sequencer.manaLoop(answered, t.one, monolith).isEmpty());
     }
 
+    /** The Monolith still untaps, since that was paid for, and the mana made so far is kept. But the next round costs as much as it gives. */
+    @Test
+    void disenchantOnPowerArtifactInResponseEndsItToo() {
+        UUID monolith = mine("Basalt Monolith"), power = hand(t.one, "Power Artifact"), disenchant = hand(t.two, "Disenchant");
+        GameState state = pools(resolve(cast(main(), t.one, power, monolith)), ManaPool.empty(), null);
+        ManaLoop loop = sequencer.manaLoop(state, t.one, monolith).orElseThrow();
+        GameState asked = sequencer.beginRound(loop, state, t.one).state();
+        GameState answered = castOnly(asked, t.two, disenchant, power);
+        answered = sequencer.pass(sequencer.pass(answered, t.two).state(), t.one).state();
+        assertFalse(answered.players().get(t.one).battlefield().contains(power));
+        assertEquals(1, answered.stack().size());
+        answered = sequencer.pass(sequencer.pass(answered, t.one).state(), t.two).state();
+        assertFalse(answered.cardInstances().get(monolith).tapped());
+        assertEquals(2, answered.players().get(t.one).manaPool().total());
+        assertTrue(sequencer.manaLoop(answered, t.one, monolith).isEmpty());
+    }
+
     /** All seven cards are drawn first. Then each trigger waits on the stack, and there is time for a Bolt before each of them. */
     @Test
     void underworldDreamsAfterWheelOfFortuneCanBeAnsweredBetweenTheTriggers() {
