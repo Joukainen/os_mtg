@@ -1,0 +1,21 @@
+/* The rank of a player in front of the name, and looking for a match. What it belongs to is in js/ratings.js. */
+[data-rank]::before { content: ""; display: inline-block; width: 1.5em; height: 1.7em; min-width: 24px; min-height: 28px; margin: -.5em .3em -.5em 0; vertical-align: middle; background: var(--rank) center / contain no-repeat; }
+[data-rank="THE_NINE_MOXEN"]::before { width: 2em; min-width: 36px; min-height: 34px; }
+[data-rank="BRONZE_APPRENTICE"] { --rank: url("/ranks/bronze-apprentice.webp"); } [data-rank="SILVER_DUELIST"] { --rank: url("/ranks/silver-duelist.webp"); } [data-rank="GOLD_VETERAN"] { --rank: url("/ranks/gold-veteran.webp"); }
+[data-rank="SAPPHIRE_ARCHMAGE"] { --rank: url("/ranks/sapphire-archmage.webp"); } [data-rank="RUBY_LEGEND"] { --rank: url("/ranks/ruby-legend.webp"); } [data-rank="THE_NINE_MOXEN"] { --rank: url("/ranks/the-nine-moxen.webp"); }
+
+.find-match { margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.find-match[hidden] { display: none; }
+.match-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; margin: 10px 0 4px; }
+.match-kind { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: center; align-content: start; }
+.match-kind .rank-picture { grid-row: span 3; width: 76px; height: 84px; object-fit: contain; }
+.match-kind:not(:has(.rank-picture)) > * { grid-column: 1 / -1; }
+.match-kind strong { font-size: 17px; }
+.match-kind small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.match-kind .decision-button { justify-self: start; margin-top: 6px; }
+#search-status { margin: 10px 0 0; font-size: 14px; }
+#search-status:empty { display: none; }
+.winner-banner .rating-change { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 2px; font: 600 17px/1.3 var(--plain-text, sans-serif); }
+.winner-banner .rating-change img { height: 64px; margin: -8px 0; }
+.match-rating { flex-basis: 100%; }
+@media (max-width: 620px) { .match-kinds { grid-template-columns: 1fr; } }

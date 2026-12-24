@@ -16,7 +16,8 @@
     menu.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8)) / zoom}px`;
   }
 
-  function open(card, event) {
+  /** @param event where it was clicked; without one, the menu lies beside the card. Then a card that can do nothing opens none. */
+  function open(card, event = null) {
     const { view } = state, decision = view.decision, mine = decision?.kind === "PRIORITY";
     const actions = mine ? (decision.actions || []).filter(action => action.cardId === card.id) : [];
     close();
@@ -31,14 +32,17 @@
     if (mine && decision.undoMana?.includes(card.id)) addActionButton(menu, "Untap", () => decide({ action: "UNDO_MANA", cardId: card.id }));
     for (const action of actions) renderLegalAction(menu, action);
     const buttons = menu.querySelectorAll(".decision-button");
+    if (!event && !buttons.length) { menu = null; return; }
     // The name stands at the top already.
     for (const button of buttons) button.textContent = button.textContent.replace(`Activate ${card.name}: `, "").replace(`Tap ${card.name} for`, "Tap for");
     if (!buttons.length) addHint(menu, "Cannot be used now.");
     menu.addEventListener("click", clicked => { if (clicked.target.closest("button")) close(); });
     document.querySelector(".app-shell").append(menu);
-    const spot = event.target.closest("[data-card-id]").getBoundingClientRect();
-    place(event.clientX || spot.left, event.clientY || spot.bottom);
-    if (!event.clientX) buttons[0]?.focus();
+    const spot = (event ? event.target.closest("[data-card-id]") : state.cards.get(card.id)).getBoundingClientRect();
+    if (event) place(event.clientX || spot.left, event.clientY || spot.bottom);
+    // Above the card, so that a double click still reaches it.
+    else place(spot.left + spot.width / 2 - menu.offsetWidth * (menu.currentCSSZoom || 1) / 2, spot.top - menu.offsetHeight * (menu.currentCSSZoom || 1) - 8);
+    if (event && !event.clientX) buttons[0]?.focus();
   }
 
   addEventListener("contextmenu", event => {
@@ -52,5 +56,5 @@
   });
   addEventListener("pointerdown", event => { if (menu && !menu.contains(event.target)) close(); }, true);
   addEventListener("keydown", event => { if (event.key === "Escape") close(); }, true);
-  window.cardMenu = { close };
+  window.cardMenu = { close, open };
 })();

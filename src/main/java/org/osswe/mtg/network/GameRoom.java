@@ -64,6 +64,8 @@ final class GameRoom {
     /** Null for a single game. */
     private final BestOfThree match;
     private final Ruleset ruleset;
+    /** Which rating the match counts for, or null. */
+    private volatile Rating.Kind counts;
     /** The finished game before this one in the match, which is kept until this one is saved; otherwise null. */
     private final UUID previousGame;
     /**
@@ -128,6 +130,7 @@ final class GameRoom {
     GameRoom(SavedGame saved, BestOfThree match, RandomGenerator random, GameClock clock, GameStore store) {
         gameId = saved.gameId();
         ruleset = saved.ruleset();
+        counts = saved.counts();
         saved.seats().forEach(seat -> seats.put(seat.name(), seat.id()));
         automation.putAll(saved.automation());
         passingTurn.putAll(saved.passingTurn());
@@ -148,6 +151,12 @@ final class GameRoom {
     }
 
     UUID gameId() { return gameId; }
+
+    /** Which rating the match counts for; null for none, or when it has been counted. */
+    Rating.Kind counts() { return counts; }
+
+    /** Call it before the game begins, so that it is saved, and with null when the match has been counted. */
+    void countsFor(Rating.Kind kind) { counts = kind; }
 
     /** The names of the players. */
     Set<String> players() { return seats.keySet(); }
@@ -318,7 +327,7 @@ final class GameRoom {
     private SavedGame saved() {
         return new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
                 opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
-                ruleset, match == null ? null : match.saved());
+                ruleset, match == null ? null : match.saved(), counts);
     }
 
     /** Everything about the game, also what is hidden, for whoever has to find a fault in it. It must never be sent to a player. */

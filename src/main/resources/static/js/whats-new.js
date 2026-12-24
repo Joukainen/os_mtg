@@ -1,8 +1,12 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-24 b",
+  version: "2026-12-25",
   items: [
+    "Find a match on the start page. The server finds an opponent near your own level, and after half a minute anybody who is looking.",
+    "You have two ratings, one for casual matches and one for ranked. Ranked is best of three by the Swedish rules, and gives you a rank after ten matches. The Nine Moxen are the nine best, and you can lose your place among them. Robots and drafts never count.",
+    "The box at the side of the painted table is gone on a large screen. Cards you can use shine. Click one to see what it can do, or drag it as before. What the game asks stands above the large button in the corner. Automatic passing, stops and Concede are behind More.",
+    "The ring around the avatar has more room, and the lands keep away from it.",
     "The painted tables are new. You and your opponent sit at the table with your avatars, among your lands. The ring around the avatar burns through the steps of the turn. Click it to choose where the game always stops, in your own turn and in your opponent's.",
     "The graveyard runs down from the library as on a real table, so you can read the name of every card in it. Exiled cards lie sideways beside it. Click a graveyard to see the cards larger, one below the other. When a spell such as Regrowth asks for a card there, the list opens, and you click the card.",
     "Your opening hand is shown large, and the game tells who plays first.",
@@ -31,7 +35,7 @@ const whatsNew = {
     "A permanent that is a copy, such as Copy Artifact or Clone, is marked \"copy\" on the table. The list of what has happened tells what it copied, or that it did not copy anything.",
     "Choose your fighter: eight avatars, on the start page or when you create an account. Your opponent sees the one you choose.",
     "Chaos Orb and Falling Star: you choose what to hit before the blackjack, by clicking it on the table. The blackjack is played in the middle of the screen, where both of you can follow it.",
-    "When a spell can aim at a player, the names are shown in the middle of the table. Click one, or drop the spell on it.",
+    "When a spell can aim at a player, the avatars shine. Click one, or drop the spell on it. On a small screen, the names are shown in the middle of the table instead.",
     "Report a problem with the flag at the top, or at the bottom of the start page. The game goes with it, so that the fault can be found.",
     "If you lose your password, the owner of the server can give you a code for a new one.",
     "The browser asks before you close the window in the middle of a game or a draft.",

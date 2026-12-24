@@ -29,6 +29,7 @@ function handleLobby(message) {
   lobbyNumber = message.revision;
   const lobby = message.payload;
   state.developers = lobby.developers;
+  window.ratings.lobby(lobby);
   if (state.view) ["own-name", "opponent-name"].forEach((name, index) => markDeveloper($(name), state.view.players[index]));
   // The game that is agreed takes the place of a finished game or an open game code.
   if (lobby.match && state.gameId) resetForNewGame();
@@ -40,6 +41,8 @@ function handleLobby(message) {
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
   state.lobby = lobby;
+  window.ratings.showSearch();
+  window.ratings.result();
   if (lobby.match?.ruleset !== agreed) window.rulesets.agreed();
   window.draft.lobby(lobby);
 }
@@ -94,6 +97,7 @@ function saveProfile() {
 }
 
 function initializeLobby() {
+  window.ratings.initialize();
   try { if (localStorage.getItem("best-of") === "3") document.querySelector("#length-choice [value='3']").checked = true; } catch { }
   $("length-choice").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
   $("affiliation").addEventListener("change", saveProfile);

@@ -33,12 +33,13 @@ import java.util.function.Function;
  * @param savedMillis the thinking time each player has saved; missing for one who has what everybody starts with
  * @param ruleset     what both decks followed; {@code SWEDISH} for drafted cards
  * @param match       null for a single game. Between two games, it is saved with the one that is finished
+ * @param counts      which rating the match counts for; null for none
  */
 record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening, GameState state, Set<UUID> losers,
                  Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
-                 Ruleset ruleset, BestOfThree.Saved match) {
+                 Ruleset ruleset, BestOfThree.Saved match, Rating.Kind counts) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 6;
+    static final int FORMAT = 7;
 
     record Seat(String name, PlayerId id) {}
 
@@ -96,6 +97,11 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
             // Everybody played by the Swedish rules.
             old.put("ruleset", "SWEDISH");
             for (JsonNode seat : old.path("match").path("seats")) ((ObjectNode) seat.get("cards")).put("ruleset", "SWEDISH");
+            old.put("format", 6);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 6) {
+            // There were no ratings when it began.
+            old.putNull("counts");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);

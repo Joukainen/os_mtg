@@ -16,20 +16,25 @@ import java.util.UUID;
  * @param drafts   the tables where a draft has not started
  * @param draft    the draft you sit at, which may be over; null if there is none
  * @param developers the players who build the game, whether they are online or not. The owner of the server has named them, so the mark behind their names can be trusted
+ * @param ratings  your own; the others only see your rank
+ * @param search   the match you are looking for; null if you are not
+ * @param looking  how many others are looking for a match
+ * @param result   what your last match did to your rating, until you play again; null if there is nothing
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<String> developers) {
+                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Result result) {
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.
-     *  @param avatar one of {@link Profiles#AVATARS}, or null */
-    record Player(String name, String affiliation, String avatar) {}
+     *  @param avatar one of {@link Profiles#AVATARS}, or null
+     *  @param rank in ranked; null before there is one */
+    record Player(String name, String affiliation, String avatar, Rating.Rank rank) {}
 
     /** @param bestOf 1 or 3 games */
     record Challenge(String name, String affiliation, String avatar, int bestOf, Ruleset ruleset) {}
 
     /** @param robot whether the server plays, and not a person */
-    record OnlinePlayer(String name, String affiliation, String avatar, Status status, boolean robot) {}
+    record OnlinePlayer(String name, String affiliation, String avatar, Rating.Rank rank, Status status, boolean robot) {}
 
     /**
      * @param players the first one opened the table and starts the draft
@@ -43,4 +48,20 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
      * @param ready  whether you have chosen a deck
      */
     record Match(Player opponent, int bestOf, Ruleset ruleset, boolean opponentConnected, boolean ready, boolean opponentReady) {}
+
+    /** @param rank only in ranked, and null until {@code placement} is 0
+     *  @param placement how many matches are left before the rating is no longer provisional */
+    record YourRating(int rating, int wins, int losses, int draws, int placement, Rating.Rank rank) {}
+
+    record Ratings(YourRating casual, YourRating ranked) {}
+
+    record Search(Rating.Kind kind, int bestOf, Ruleset ruleset) {}
+
+    record Looking(int casual, int ranked) {}
+
+    /** @param gameId the last game of the match
+     *  @param change how much the rating went up, or down if it is negative
+     *  @param rank as in {@link YourRating}
+     *  @param newRank whether the rank is higher than before the match */
+    record Result(UUID gameId, Rating.Kind kind, int rating, int change, Rating.Rank rank, boolean newRank) {}
 }

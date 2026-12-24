@@ -419,7 +419,8 @@ function renderCards(root, cards, zone, previousElements) {
     element.onclick = event => {
       if (state.pendingAction) { state.choseCardAt = event.timeStamp; chooseCardForAction(card.id); return; }
       state.pile = null;
-      inspectCard(card, zone);
+      // Without the panel, the card itself is read by pointing at it, and the inspector only follows when it is open.
+      if (!window.near?.isOn() || !$("inspector").hidden) inspectCard(card, zone);
       showActionsOf(card);
     };
     element.ondblclick = event => doubleClickCard(card, event);
@@ -475,6 +476,7 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
   $("game").hidden = false;
+  window.near?.arrange();
   window.draft?.refresh();
   window.rulesets.showAtTable(view);
   $("match-meta").textContent = `GAME ${view.gameId.slice(0, 8)} · REV ${view.revision}${view.subgame ? ` · SHAHRAZAD SUBGAME ${view.subgame}` : ""}`;
@@ -503,6 +505,7 @@ function renderGame(view, events = [], previous = null) {
   $("concede-button").hidden = view.phase === "FINISHED";
   $("winner-banner").hidden = view.phase !== "FINISHED";
   if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
+  window.ratings.result();
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);
@@ -664,13 +667,25 @@ const refusals = { PAY_COST: "Do not pay", COPY_ARTIFACT: "Do not copy", NEW_TAR
 /** Choices where the order of the chosen cards matters. */
 const orderedChoices = ["PUT_ON_BOTTOM", "ORDER_CARDS", "NEW_TARGETS", "ORDER_TRIGGERS"];
 
+/** Empties the place where the choices stand, for a question. */
+function startPanel() {
+  const root = $("decision-panel");
+  root.replaceChildren();
+  root.removeAttribute("data-rest");
+  root.classList.remove("waiting", "paying");
+  return root;
+}
+
 function renderDecision(decision, view) {
   window.feel?.redrawn();
   $("spread")?.remove();
   clearTargets();
   showTaps([]);
-  const root = $("decision-panel");
-  root.replaceChildren();
+  const root = startPanel();
+  // Nothing is asked: the player waits, or does what they like.
+  root.toggleAttribute("data-rest", !decision || decision.kind === "PRIORITY");
+  root.classList.toggle("waiting", !decision && view.phase !== "FINISHED");
+  window.near?.light(!decision ? [] : decision.kind === "PRIORITY" ? window.near.usable(decision) : [...decision.options || [], ...Object.keys(decision.blocks || {})]);
   state.pendingAction = null;
   state.selected.clear();
   if (view.activePlayer !== view.you || view.step === "POSTCOMBAT_MAIN") state.attackWith = null;
@@ -909,7 +924,10 @@ function renderChoice(root, decision, view) {
     root.append(field);
     addActionButton(root, "Choose", () => choose([select.value]));
   } else {
-    for (const ids of byName) addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
+    for (const ids of byName) {
+      const button = addActionButton(root, label(ids[0]) + (ids.length > 1 ? ` (${ids.length})` : ""), () => choose([ids[0]]), "secondary");
+      if (!decision.labels?.[ids[0]]) window.near?.onTable(button, ids[0]);
+    }
   }
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => choose([]), decision.kind === "COPY_ARTIFACT" ? "secondary refuse" : "");
 }
@@ -991,6 +1009,7 @@ function renderLegalAction(root, action) {
     if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);
   });
+  if (card && !(state.view.players[1].battlefield || []).includes(card)) window.near?.onTable(button, card.id);
   if (taps.length) button.title = `Taps ${taps.map(describe).join(", ")}`;
   for (const event of ["mouseenter", "focus"]) button.addEventListener(event, () => showTaps(taps, action.cardId));
   for (const event of ["mouseleave", "blur"]) button.addEventListener(event, () => showTaps([]));
@@ -1046,12 +1065,13 @@ function showTaps(ids, acting = null) {
 
 /** After a click on a card: only what this card can do. */
 function showActionsOf(card) {
-  const decision = state.view?.decision, root = $("decision-panel");
+  const decision = state.view?.decision;
   if (decision?.kind !== "PRIORITY") return;
+  if (window.near?.isOn()) { window.cardMenu.open(card); return; }
   const actions = (decision.actions || []).filter(action => action.cardId === card.id);
   const attacks = (decision.attackers || []).includes(card.id), untaps = (decision.undoMana || []).includes(card.id);
   if (!actions.length && !attacks && !untaps) { renderDecision(decision, state.view); return; }
-  root.replaceChildren();
+  const root = startPanel();
   showTaps([], card.id);
   const heading = document.createElement("h3");
   heading.textContent = card.name;
@@ -1075,9 +1095,9 @@ const paymentReasons = {
 
 /** The server suggests what to tap, and the player can change it by clicking the buttons or the cards on the table. */
 function renderPayment({ cost, taps, sources, reasons }) {
-  const payload = state.sentPayload, root = $("decision-panel"), chosen = new Map(taps.map(tap => [tap.cardId, tap.mana])), buttons = new Map();
+  const payload = state.sentPayload, root = startPanel(), chosen = new Map(taps.map(tap => [tap.cardId, tap.mana])), buttons = new Map();
   clearTargets();
-  root.replaceChildren();
+  root.classList.add("paying");
   const heading = document.createElement("h3");
   heading.textContent = `Pay ${cost} for ${findVisibleCard(payload.cardId)?.name || "this"}`;
   root.append(heading);
@@ -1097,7 +1117,10 @@ function renderPayment({ cost, taps, sources, reasons }) {
     if (next) chosen.set(id, next); else chosen.delete(id);
     show();
   };
-  for (const source of sources) buttons.set(source.cardId, addActionButton(root, "", () => change(source.cardId), "secondary"));
+  for (const source of sources) {
+    buttons.set(source.cardId, addActionButton(root, "", () => change(source.cardId), "secondary"));
+    window.near?.onTable(buttons.get(source.cardId), source.cardId);
+  }
   state.pendingAction = { payment: change };
   addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }), "lead");
   addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
@@ -1119,8 +1142,7 @@ function finishAction(action, label, targets) {
   if (action.mana) payload.mana = action.mana;
   if (action.maximumX == null) { decide(payload); return; }
   const highest = Math.max(0, action.maximumX - Math.max(0, targets.length - 1));
-  const root = $("decision-panel");
-  root.replaceChildren();
+  const root = startPanel();
   addHint(root, label);
   const field = document.createElement("label"), input = document.createElement("input");
   field.className = "damage-fields";
@@ -1151,8 +1173,7 @@ function chooseTarget(action, label, chosen = []) {
     const id = element.dataset.cardId || element.dataset.stackId;
     if (action.targets.includes(id)) element.classList.add("target-available");
   });
-  const root = $("decision-panel");
-  root.replaceChildren();
+  const root = startPanel();
   addHint(root, label);
   addHint(root, divided ? `Click a target once for each damage it gets, ${divided} in all.` : maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
     + (action.maximumX != null && action.kind === "CAST" ? " Each target after the first makes X one lower." : ""));
@@ -1256,7 +1277,10 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
   } else if (decision.kind === "ORDER_TRIGGERS") addHint(root, "These happen at the same time. Click the one that should happen first, or confirm the order as it is.");
   else addHint(root, `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`}, then confirm.${ordered ? " The order counts." : ""}${required.length ? " Some must attack." : ""}`);
   const buttons = new Map();
-  for (const id of options) buttons.set(id, addActionButton(root, "", () => toggleSelected(id), "secondary"));
+  for (const id of options) {
+    buttons.set(id, addActionButton(root, "", () => toggleSelected(id), "secondary"));
+    if (!decision.labels?.[id]) window.near?.onTable(buttons.get(id), id);
+  }
   state.pendingAction = { options, minimum, maximum, ordered, buttons };
   const bands = decision.kind === "DECLARE_ATTACKERS" ? addBandFields(root, options) : new Map();
   required.slice(0, maximum).forEach(id => state.selected.add(id));
@@ -1332,7 +1356,7 @@ function showSelected() {
 
 function renderBlockChoice(root, decision) {
   const fields = new Map(), required = decision.required || [];
-  addHint(root, "Drag your creature to the attacker, click first one and then the other, or choose here.");
+  addHint(root, `Drag your creature to the attacker${window.near?.isOn() ? ", or click first one and then the other." : ", click first one and then the other, or choose here."}`);
   for (const [blockerId, attackerIds] of Object.entries(decision.blocks || {})) {
     const several = (decision.blocksEach?.[blockerId] || 1) > 1, forced = required.includes(blockerId);
     const label = document.createElement("label");
@@ -1344,6 +1368,7 @@ function renderBlockChoice(root, decision) {
     for (const attackerId of attackerIds) select.add(new Option(describe(attackerId), attackerId, false, forced && several));
     label.append(select);
     root.append(label);
+    window.near?.onTable(label, blockerId);
     fields.set(blockerId, select);
   }
   const showBlocks = () => {

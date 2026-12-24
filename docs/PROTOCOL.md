@@ -27,6 +27,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `SYNC` | `gameId` of the game that is shown, if any | `LOBBY`, `DRAFT` if you are in one, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME`. A game that is over, with no match that goes on, is only sent when its `gameId` is given |
 | `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf` and `ruleset`. See "Players online" | `LOBBY` to everybody who sees a difference |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
+| `FIND_MATCH`, `STOP_SEARCH` | `FIND_MATCH` has a deck payload and `kind`, `CASUAL` or `RANKED`. Ranked is always `"bestOf": 3` and `SWEDISH`. See "Ratings" | the same, and `GAME_UPDATE` to both players when an opponent is found |
 | `CHOOSE_DECK` | a deck payload without `bestOf` and `ruleset`. The deck must follow the rules that were agreed | the same, and `GAME_UPDATE` to both players when both have chosen |
 | `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
@@ -60,10 +61,12 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 `LOBBY` has everything a player sees outside the games. It never says anything about the decks or games of others.
 
 ```json
-{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist"}, "hidden": false,
- "players": [{"name": "Bo", "affiliation": null, "avatar": null, "status": "FREE", "robot": false}],
+{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false,
+ "players": [{"name": "Bo", "affiliation": null, "avatar": null, "rank": "GOLD_VETERAN", "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null, "developers": ["anna"]}
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null, "developers": ["anna"],
+ "ratings": {"casual": {"rating": 1520, "wins": 1, "losses": 0, "draws": 0, "placement": 9, "rank": null}, "ranked": {"rating": 1500, "wins": 0, "losses": 0, "draws": 0, "placement": 10, "rank": null}},
+ "search": null, "looking": {"casual": 0, "ranked": 1}, "result": {"gameId": "...", "kind": "CASUAL", "rating": 1520, "change": 20, "rank": null, "newRank": false}}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
@@ -79,6 +82,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `developers` are the players who build the game, also when they are offline. Show a mark behind their names. The owner of the server names them.
+- `rank`, `ratings`, `search`, `looking` and `result`: see "Ratings".
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
   `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
@@ -86,6 +90,25 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
   Always send `name` alone. In a game it is in `players` of the view.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
+
+## Ratings
+
+Each player has one rating for casual matches and one for ranked. Both are Elo ratings that start at 1500.
+
+- A match counts once, when it is over, whatever the number of games. Giving up, losing on time and leaving count as losses. A match that
+  nobody won is a draw.
+- Matches by challenge, by game code and from `FIND_MATCH` with `CASUAL` count as casual. Only `FIND_MATCH` with `RANKED` counts as ranked.
+  Matches against robots and in drafts never count.
+- A rating moves up to 40 points in each of the first 10 matches, and then up to 24. `placement` is how many of the 10 are left.
+- `rank` belongs to ranked, and is null until `placement` is 0: `BRONZE_APPRENTICE` below 1450, `SILVER_DUELIST` from 1450, `GOLD_VETERAN`
+  from 1550, `SAPPHIRE_ARCHMAGE` from 1650 and `RUBY_LEGEND` from 1750. `THE_NINE_MOXEN` are the nine players with the highest rating
+  among those who have reached 1750, so it can be lost when somebody else climbs.
+- `ratings` are your own. The others only see your `rank`.
+- `search` is what you are looking for, `{"kind", "bestOf", "ruleset"}`, and null when you are not. Two players who look for the same are
+  put together at once if their ratings are at most 200 apart, and otherwise when one of them has waited for 30 seconds. The search ends
+  when you disconnect, start to play or sit down at a draft table. `looking` is how many others are looking.
+- `result` is what your last match did to your rating, until you play again. `gameId` is the last game of that match. `newRank` tells that
+  the rank is higher than before. It can come before or after the `GAME_UPDATE` that ends the game.
 
 ## Saved decks
 

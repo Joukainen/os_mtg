@@ -254,7 +254,7 @@ window.feel = (() => {
     ($("game").hidden ? document.body : $("effects")).append(element);
     reading = { element, source };
     // Beside the card, on the side with the most room, and never outside the window or over the choices.
-    const right = (document.querySelector(".middle-rail")?.getBoundingClientRect().left || innerWidth) / z, left = box.left / z, end = box.right / z;
+    const right = (!window.near?.isOn() && document.querySelector(".middle-rail")?.getBoundingClientRect().left || innerWidth) / z, left = box.left / z, end = box.right / z;
     const x = right - end > wide + 16 ? end + 12 : left > wide + 16 ? left - wide - 12 : Math.max(8, right - wide - 8);
     const y = Math.max(8, Math.min((box.top + box.height / 2) / z - tall / 2, innerHeight / z - Math.max(tall, element.offsetHeight) - 8));
     element.style.left = `${x}px`;
@@ -304,7 +304,7 @@ window.feel = (() => {
       if (!text && former.name && main.textContent !== former.name) main.textContent = former.name;
       main.disabled = Boolean(aiming);
     } else if (state.view.decision) {
-      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.view.phase === "OPENING_HANDS" ? "Click a card" : state.pendingAction?.onCard ? "Choose on the table" : "Choose above";
+      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.view.phase === "OPENING_HANDS" ? "Click a card" : window.near?.isOn() && panel.querySelector("[data-near]") ? "Choose a card" : state.pendingAction?.onCard ? "Choose on the table" : "Choose above";
       if (main.textContent !== where) main.textContent = where;
       main.disabled = true;
     }

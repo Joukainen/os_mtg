@@ -1,5 +1,6 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.account.AccountService;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
@@ -58,6 +59,14 @@ public class GameLobby {
     /** The profiles that have been used since the server started. */
     private final Map<String, Profile> known = new HashMap<>();
     private final Challenges challenges;
+    private final Matchmaker matchmaker;
+    private final Ratings ratings;
+    /** The ratings that have been used since the server started. */
+    private final Map<String, Map<Rating.Kind, Rating>> knownRatings = new HashMap<>();
+    /** The keys of the players who have The Nine Moxen. */
+    private Set<String> best;
+    /** What the last match did to the rating of each player, until they play again. */
+    private final Map<String, LobbyView.Result> results = new HashMap<>();
     private final Drafts drafts;
     private static final Profile ROBOT = new Profile(null, "brassjaw", false);
 
@@ -74,14 +83,14 @@ public class GameLobby {
     private final GameClock.Limits limits;
 
     @Autowired
-    GameLobby(GameStore store, Profiles profiles, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
+    GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
               @Value("${os-swe.clock.turn}") Duration turn,
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
               @Value("${os-swe.developers}") List<String> developers) {
         this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
-                new Draft.Settings(packs, packSize, pick, perCard), training);
+                new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
     }
 
@@ -94,12 +103,19 @@ public class GameLobby {
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits, Draft.Settings draft, TrainingGames training) {
+        this(catalog, store, profiles, time, limits, draft, training, Ratings.inMemory());
+    }
+
+    GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits, Draft.Settings draft, TrainingGames training, Ratings ratings) {
         this.catalog = catalog;
         this.store = store;
         this.profiles = profiles;
         this.time = time;
         this.limits = limits;
+        this.ratings = ratings;
+        best = Set.copyOf(ratings.best());
         challenges = new Challenges(time);
+        matchmaker = new Matchmaker(time);
         drafts = new Drafts(catalog, draft, store, time, training);
         List<GameRoom> loaded = new java.util.ArrayList<>();
         List<byte[]> savedDrafts = new java.util.ArrayList<>();
@@ -134,11 +150,13 @@ public class GameLobby {
 
     private void enter(GameRoom room) {
         for (String player : room.players()) {
+            // The result of the match before this one must not be lost, even if nobody has looked at it yet.
+            roomOf(player).ifPresent(this::count);
+            results.remove(player);
             room.connected(player, () -> isOnline(player), (other, clock) -> { });
             room.profile(player, profile(player));
             rooms.put(player, room);
-            invitations.remove(player);
-            challenges.forget(player);
+            stopLooking(player);
         }
     }
 
@@ -153,6 +171,7 @@ public class GameLobby {
             toldDraft.remove(player);
             // A pair who choose decks may come back, for example after reloading the page.
             challenges.forget(player);
+            matchmaker.stop(player);
         }
         drafts.connectionChanged(player, online.contains(player));
         return roomOf(player);
@@ -175,16 +194,18 @@ public class GameLobby {
         Invitation invitation = invitations.get(host);
         Ruleset agreed = invitation.terms().ruleset();
         if (agreed != ruleset) throw new GameRuleViolation("This game is played by the " + agreed.title() + " rules. Choose them to join it");
-        return start(gameId, invitation.terms().bestOf(), host, invitation.deck(), player, DeckList.of(catalog, agreed, deck, sideboard));
+        return start(gameId, Rating.Kind.CASUAL, invitation.terms().bestOf(), host, invitation.deck(), player, DeckList.of(catalog, agreed, deck, sideboard));
     }
 
-    private GameRoom start(UUID gameId, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
+    /** @param kind which rating it counts for, or null. A match with a robot never counts. */
+    private GameRoom start(UUID gameId, Rating.Kind kind, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
         SecureRandom random = new SecureRandom();
         GameClock clock = new GameClock(limits, time);
         drafts.leaveOld(one);
         drafts.leaveOld(two);
         GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, random, clock, store)
                 : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
+        if (room.players().stream().allMatch(this::isPerson)) room.countsFor(kind);
         if (room.players().stream().anyMatch(this::isPerson)) gamesStarted++;
         enter(room);
         return room;
@@ -206,6 +227,7 @@ public class GameLobby {
     private void stopLooking(String player) {
         invitations.remove(player);
         challenges.forget(player);
+        matchmaker.stop(player);
     }
 
     synchronized void leaveDraft(String player) { drafts.leave(player); }
@@ -234,7 +256,12 @@ public class GameLobby {
 
     /** Goes on with the drafts and the matches, and returns the games that start now. */
     synchronized List<GameRoom> startNextGames() {
+        List.copyOf(rooms.values()).forEach(this::count);
         List<GameRoom> started = new java.util.ArrayList<>(nextGamesOfMatches());
+        for (Matchmaker.Pair pair : matchmaker.pairs()) {
+            Matchmaker.Search one = pair.one(), two = pair.two();
+            started.add(start(UUID.randomUUID(), one.kind(), one.terms().bestOf(), one.player(), one.deck(), two.player(), two.deck()));
+        }
         for (DraftTable table : drafts.all()) {
             table.timePasses(drafts::isAbsent);
             for (DraftTable.Match match : table.currentRound()) {
@@ -243,7 +270,7 @@ public class GameLobby {
                 if (room.isOver()) table.ended(match, room.winner().orElse(null));
             }
             for (DraftTable.Match match : table.matchesToStart()) {
-                started.add(start(UUID.randomUUID(), table.options().bestOf(), match.one(), table.deck(match.one()), match.two(), table.deck(match.two())));
+                started.add(start(UUID.randomUUID(), null, table.options().bestOf(), match.one(), table.deck(match.one()), match.two(), table.deck(match.two())));
                 table.started(match);
             }
         }
@@ -265,6 +292,7 @@ public class GameLobby {
             BestOfThree match = room.readyForNextGame().orElseThrow();
             match.startNextGame();
             GameRoom next = new GameRoom(UUID.randomUUID(), match, room.gameId(), new SecureRandom(), new GameClock(limits, time), store);
+            next.countsFor(room.counts());
             if (next.players().stream().anyMatch(this::isPerson)) gamesStarted++;
             enter(next);
             return next;
@@ -332,8 +360,10 @@ public class GameLobby {
     /** A pair who have agreed must not be joined by somebody with a game code. */
     private void withdrawInvitations(String player) {
         challenges.matchOf(player).ifPresent(match -> {
-            invitations.remove(match.one());
-            invitations.remove(match.two());
+            for (String agreed : List.of(match.one(), match.two())) {
+                invitations.remove(agreed);
+                matchmaker.stop(agreed);
+            }
         });
     }
 
@@ -341,8 +371,63 @@ public class GameLobby {
     synchronized Optional<GameRoom> chooseDeck(String player, Map<String, Integer> deck, Map<String, Integer> sideboard) {
         challenges.removeOld();
         Ruleset ruleset = challenges.matchOf(player).map(match -> match.terms().ruleset()).orElse(Ruleset.SWEDISH);
-        return challenges.choose(player, DeckList.of(catalog, ruleset, deck, sideboard)).map(match -> start(UUID.randomUUID(), match.terms().bestOf(),
+        return challenges.choose(player, DeckList.of(catalog, ruleset, deck, sideboard)).map(match -> start(UUID.randomUUID(), Rating.Kind.CASUAL, match.terms().bestOf(),
                 match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two())));
+    }
+
+    /** Looks for somebody to play with. The game starts by itself, see {@link #startNextGames}. */
+    synchronized void findMatch(String player, Map<String, Integer> deck, Map<String, Integer> sideboard, Rating.Kind kind, Terms terms) {
+        requireFree(player);
+        // The game would start without a player who has just lost the connection.
+        if (!online.contains(player)) throw new GameRuleViolation("You are not connected");
+        matchmaker.look(player, DeckList.of(catalog, terms.ruleset(), deck, sideboard), kind, terms, rating(player, kind).rating());
+    }
+
+    synchronized void stopSearch(String player) { matchmaker.stop(player); }
+
+    /** Changes the ratings when a match is over, once. */
+    private void count(GameRoom room) {
+        Rating.Kind kind = room.counts();
+        if (kind == null || !room.isOver()) return;
+        room.countsFor(null);
+        List<String> players = List.copyOf(room.players());
+        String one = players.getFirst(), two = players.getLast(), winner = room.winner().orElse(null);
+        Rating oneBefore = rating(one, kind), twoBefore = rating(two, kind);
+        Rating.Rank rankOne = rank(one), rankTwo = rank(two);
+        double score = winner == null ? 0.5 : winner.equals(one) ? 1 : 0;
+        Rating oneAfter = oneBefore.after(score, twoBefore), twoAfter = twoBefore.after(1 - score, oneBefore);
+        try {
+            ratings.save(kind, one, oneAfter, two, twoAfter);
+        } catch (RuntimeException failure) {
+            LOG.error("The result of match {} could not be saved", room.gameId(), failure);
+            return;
+        }
+        knownRatings.get(one).put(kind, oneAfter);
+        knownRatings.get(two).put(kind, twoAfter);
+        if (kind == Rating.Kind.RANKED) best = Set.copyOf(ratings.best());
+        results.put(one, result(room, kind, one, oneBefore, oneAfter, rankOne));
+        results.put(two, result(room, kind, two, twoBefore, twoAfter, rankTwo));
+    }
+
+    private LobbyView.Result result(GameRoom room, Rating.Kind kind, String player, Rating before, Rating after, Rating.Rank rankBefore) {
+        Rating.Rank rank = kind == Rating.Kind.RANKED ? rank(player) : null;
+        return new LobbyView.Result(room.gameId(), kind, after.rating(), after.rating() - before.rating(), rank,
+                rank != null && (rankBefore == null || rank.compareTo(rankBefore) > 0));
+    }
+
+    private Rating rating(String player, Rating.Kind kind) {
+        return knownRatings.computeIfAbsent(player, any -> new HashMap<>()).computeIfAbsent(kind, any -> ratings.of(player, kind));
+    }
+
+    /** In ranked. Null for a robot, and for a player who has not played enough. */
+    private Rating.Rank rank(String player) {
+        return isRobot(player) ? null : rating(player, Rating.Kind.RANKED).rank(best.contains(AccountService.key(player)));
+    }
+
+    private LobbyView.YourRating yourRating(String player, Rating.Kind kind) {
+        Rating rating = rating(player, kind);
+        return new LobbyView.YourRating(rating.rating(), rating.wins(), rating.losses(), rating.draws(), Math.max(0, Rating.PLACEMENT - rating.matches()),
+                kind == Rating.Kind.RANKED ? rank(player) : null);
     }
 
     synchronized void leaveMatch(String player) { challenges.leave(player); }
@@ -387,6 +472,7 @@ public class GameLobby {
      */
     synchronized void forget(String player, Runnable delete) {
         requireFree(player);
+        roomOf(player).ifPresent(this::count);
         // Leaving can keep what the robots may learn, so it comes before everything is deleted.
         drafts.leaveOld(player);
         delete.run();
@@ -396,6 +482,9 @@ public class GameLobby {
         told.remove(player);
         toldDraft.remove(player);
         known.remove(player);
+        knownRatings.remove(player);
+        results.remove(player);
+        best = Set.copyOf(ratings.best());
     }
 
     private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, this::isOnline); }
@@ -403,7 +492,7 @@ public class GameLobby {
     private LobbyView viewOf(String player) {
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !profile(other).hidden())
                 .sorted(Comparator.comparing((String name) -> robots.contains(name)).thenComparing(name -> name, String.CASE_INSENSITIVE_ORDER))
-                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
+                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), rank(other), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
@@ -412,7 +501,10 @@ public class GameLobby {
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
                         table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf())).toList(),
-                drafts.tableOf(player).map(DraftTable::id).orElse(null), developers);
+                drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
+                new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
+                matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
+                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), results.get(player));
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
@@ -423,7 +515,7 @@ public class GameLobby {
     /** Call it before anybody is online. */
     void developers(List<String> names) { developers = List.copyOf(names); }
 
-    private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar()); }
+    private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar(), rank(player)); }
 
     private Profile profile(String player) { return isRobot(player) ? ROBOT : known.computeIfAbsent(player, profiles::of); }
 

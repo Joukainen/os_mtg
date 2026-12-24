@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS avatar (
     avatar    VARCHAR(20) NOT NULL
 );
 
+-- How well a player does, by kind: CASUAL or RANKED. A player without matches is missing.
+CREATE TABLE IF NOT EXISTS rating (
+    owner_key VARCHAR(40) NOT NULL,
+    kind      VARCHAR(10) NOT NULL,
+    rating    INTEGER     NOT NULL,
+    wins      INTEGER     NOT NULL,
+    losses    INTEGER     NOT NULL,
+    draws     INTEGER     NOT NULL,
+    PRIMARY KEY (owner_key, kind)
+);
+
 -- How much the server is used, for its owner. Only numbers, and never who played. usage_now has one row, and its time is in seconds since 1970.
 CREATE TABLE IF NOT EXISTS usage_now (
     id         INTEGER PRIMARY KEY,

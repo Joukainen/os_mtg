@@ -14,13 +14,17 @@
   <link rel="stylesheet" href="/css/blackjack.css">
   <link rel="stylesheet" href="/css/avatars.css">
   <link rel="stylesheet" href="/css/rulesets.css">
+  <link rel="stylesheet" href="/css/ratings.css">
+  <link rel="stylesheet" href="/css/near.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/avatars.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/rulesets.js" defer></script>
+  <script src="/js/ratings.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/painted.js" defer></script>
   <script src="/js/seats.js" defer></script>
+  <script src="/js/near.js" defer></script>
   <script src="/js/feel.js" defer></script>
   <script src="/js/sideboard.js" defer></script>
   <script src="/js/log.js" defer></script>
@@ -54,7 +58,7 @@
       <div class="lobby-intro">
         <span class="eyebrow">TWO-PLAYER GAMES</span>
         <h1>Start a game</h1>
-        <p>Challenge a player who is online, or paste a deck list and create a game or join using the other player's code.</p>
+        <p>Find a match, challenge a player who is online, or create a game and give the code to a friend.</p>
       </div>
       <fieldset class="length-choice" id="length-choice">
         <label><input type="radio" name="best-of" value="1" checked> One game</label>
@@ -65,6 +69,12 @@
         <div class="length-choice" id="ruleset-options"><label><input type="radio" name="ruleset" value="SWEDISH" checked> Swedish</label></div>
         <small id="ruleset-text"></small> <button type="button" class="login-link text-button" id="ruleset-help">Compare the rulesets</button>
       </fieldset>
+      <section class="find-match" id="find-match" aria-label="Find a match">
+        <div class="panel-heading">FIND A MATCH</div>
+        <div class="match-kinds" id="match-kinds"></div>
+        <p id="search-status" role="status"></p>
+        <small>You play with the deck below. Only matches between two players count, not robots and drafts.</small>
+      </section>
       <section class="players-online" id="players-online" aria-label="Players online">
         <div class="panel-heading">PLAYERS ONLINE</div>
         <ul id="player-list"></ul>

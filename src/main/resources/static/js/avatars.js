@@ -21,6 +21,7 @@ function markDeveloper(element, player) {
   element.classList.toggle("developer", builds);
   if (builds) element.title = "Builds Old School Table";
   else if (element.title === "Builds Old School Table") element.removeAttribute("title");
+  window.ratings.mark(element, player);
   return element;
 }
 

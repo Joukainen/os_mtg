@@ -67,6 +67,24 @@ public class GameCommandDispatcher {
         }
     }
 
+    /**
+     * The payload of {@code FIND_MATCH}. Ranked is always best of three by the Swedish rules, so that everybody has played the same game.
+     *
+     * @param bestOf  1 if it is left out, and 3 in ranked
+     * @param ruleset {@code SWEDISH} if it is left out
+     */
+    record FindPayload(Rating.Kind kind, Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset) {
+        FindPayload {
+            requireCards(deck, sideboard);
+            if (kind == null) throw new IllegalArgumentException("A kind is required");
+            if (ruleset == null) ruleset = Ruleset.SWEDISH;
+            bestOf = bestOf == null && kind == Rating.Kind.RANKED ? BestOfThree.GAMES : checkedBestOf(bestOf);
+            if (kind == Rating.Kind.RANKED && (bestOf != BestOfThree.GAMES || ruleset != Ruleset.SWEDISH)) {
+                throw new IllegalArgumentException("Ranked is best of three by the Swedish rules");
+            }
+        }
+    }
+
     /** The payload of commands about another player. */
     record PlayerPayload(String player) {
         PlayerPayload {
@@ -185,6 +203,15 @@ public class GameCommandDispatcher {
                 }
                 case "DECLINE_CHALLENGE" -> {
                     lobby.decline(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "FIND_MATCH" -> {
+                    FindPayload search = payload(command, FindPayload.class);
+                    lobby.findMatch(authenticatedPlayer, search.deck(), search.sideboard(), search.kind(), new Terms(search.bestOf(), search.ruleset()));
+                    yield Optional.empty();
+                }
+                case "STOP_SEARCH" -> {
+                    lobby.stopSearch(authenticatedPlayer);
                     yield Optional.empty();
                 }
                 case "CHOOSE_DECK" -> {
