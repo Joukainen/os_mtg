@@ -153,16 +153,19 @@ window.battlefield = (() => {
       // Lands that the opponent must not overlook lie further up.
       const above = notable.length ? room - TALL - .1 : room;
       for (const group of notable) { last -= size; placed.push({ ...lanesOf([[group]], asked, room)[0], x: last, size }); last -= gap; }
-      // The other lands lie side by side nearest their player: from the mana artifacts towards the portrait, and then on the other side of it. When the row is full, the next ones lie on the first.
+      // The other lands lie side by side nearest their player, gathered by the portrait: first outwards to the right of it, and then to the left. When the row is full, the next ones lie on the outermost.
       const step = 1.14 * size, seats = space => Math.floor((space + .14 * size) / step), row = [];
-      for (let seat = 0; seat < seats(end - hole.to); seat++) row.push({ x: end - size - seat * step, room: above, right: true });
-      for (let seat = 0; seat < seats(hole.from - start); seat++) row.push({ x: start + seat * step, room });
+      for (let seat = 0; seat < seats(end - hole.to); seat++) row.push({ x: hole.to + seat * step, room: above, right: true });
+      for (let seat = 0; seat < seats(hole.from - start); seat++) row.push({ x: hole.from - size - seat * step, room });
       if (!row.length) { row.push({ x: end - size, room: above, right: true }); fits &&= !lands.length; }
       row.forEach((seat, index) => {
-        const here = lands.filter((pile, number) => number % row.length === index);
+        const here = lands.filter((pile, number) => (Math.floor(number / row.length) % 2 ? row.length - 1 - number % row.length : number % row.length) === index);
         if (!here.length) return;
-        const lanes = lanesOf(here, asked, seat.room), lane = lanes.length > 1 ? lanesOf(here, asked, 99)[0] : lanes[0];
+        const lanes = lanesOf(here, asked, seat.room), whole = lanes.length > 1 ? lanesOf(here, asked, 99)[0] : lanes[0];
         if (lanes.length > 1) fits = false;
+        // A tall pile is pushed together a little, so that the creatures can stand in front of it.
+        const over = whole.height - TALL, close = over > 0 ? Math.max(.5, Math.min(1, ((height - wide * TALL) / size - TALL - .04) / over)) : 1;
+        const lane = { ...whole, height: TALL + over * close, cells: whole.cells.map(cell => ({ ...cell, down: cell.down * close })), piles: whole.piles.map(item => ({ ...item, end: TALL + (item.end - TALL) * close })) };
         placed.push({ ...lane, x: seat.x, size, near: true });
         if (lane.height * size + wide * TALL > height) if (seat.right) last = Math.min(last, seat.x - gap); else first = Math.max(first, seat.x + size + gap);
       });
