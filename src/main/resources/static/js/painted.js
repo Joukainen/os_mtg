@@ -67,6 +67,7 @@ window.painted = {
     for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
     const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
     $("turn-whose").textContent = view.phase === "FINISHED" ? "The game is over" : !playing ? "Opening hands" : yours ? "Your turn" : `${opponent}'s turn`;
+    if (playing) $("game").dataset.turn = yours ? "own" : "opponent"; else delete $("game").dataset.turn;
     $("turn-number").textContent = [playing && `Turn ${view.turn}, ${window.seats.stepName(view).toLowerCase()}`, window.match.label(view)].filter(Boolean).join(". ");
     $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
     window.seats.table(view);
@@ -569,6 +570,24 @@ function throwBolt(start, end) {
 }
 
 /**
+ * Where along the middle line the stack hides the least. It lies in the middle when nothing is there, and otherwise as near it as it can. It
+ * keeps its place until the stack is empty, so that nothing jumps.
+ */
+function placeOfPile(line, zoom, height) {
+  const middle = line.left + line.width / 2, y = line.top + line.height / 2;
+  if (!window.matchMedia("(min-width: 1001px) and (min-height: 560px)").matches) return middle;
+  const wide = height * zoom * 5 / 7 * 1.1, tall = height * zoom * 1.35, half = Math.max(0, line.width / 2 - wide);
+  const taken = [...document.querySelectorAll(".card-row .game-card, .piles > :not([hidden]), .seat")].map(element => element.getBoundingClientRect()).filter(box => box.width && box.bottom > y - tall / 2 && box.top < y + tall / 2);
+  const hides = x => taken.reduce((sum, box) => sum + Math.max(0, Math.min(box.right, x + wide / 2) - Math.max(box.left, x - wide / 2)) * Math.max(0, Math.min(box.bottom, y + tall / 2) - Math.max(box.top, y - tall / 2)), 0);
+  let best = { x: middle, cost: hides(middle) };
+  for (let away = wide / 4; away <= half; away += wide / 4) for (const x of [middle + away, middle - away]) {
+    const cost = hides(x) + away * wide * .08;
+    if (cost < best.cost) best = { x, cost };
+  }
+  return best.x;
+}
+
+/**
  * The stack lies as a pile over the middle of the table until the server says that something has left it, with the newest on top.
  * What is new is first held up, so that both players see it before anything comes of it. It waits until the cards that are drawn have come.
  * A card in the pile can be chosen as a target.
@@ -583,8 +602,10 @@ function layPile(view, move, delay = 0, cards = 0) {
     else old.element.remove();
   }
   const line = $("table-middle").getBoundingClientRect(), zoom = zoomOfPage(), step = Math.min(56, line.width / zoom * .6 / Math.max(1, stack.length - 1));
+  if (!stack.length) motion.pileAt = null;
+  else motion.pileAt ??= (placeOfPile(line, zoom, Math.min(140, innerHeight / zoom * .2) * 1.4) - line.left) / (line.width || 1);
   stack.forEach((item, index) => {
-    const beside = index - (stack.length - 1) / 2, place = { x: (line.left + line.width / 2) / zoom + beside * step, y: (line.top + line.height / 2) / zoom + beside * 14 };
+    const beside = index - (stack.length - 1) / 2, place = { x: (line.left + line.width * motion.pileAt) / zoom + beside * step, y: (line.top + line.height / 2) / zoom + beside * 14 };
     let piled = motion.pile.get(item.id), frames = null, options = null;
     if (piled) {
       const old = middleOf(piled.element);
@@ -686,8 +707,8 @@ function pileCard(item, mine) {
   return element;
 }
 
-/** Each player's first turn has a banner over the table. After that a small mark at the left edge, on the side of the player, is enough. */
-const firstRound = view => view.turn <= 2;
+/** Each player's first turn has a banner over the table, and so has every turn of your own. When the opponent begins, a mark at the left edge, on their side, is enough. */
+const firstRound = view => view.turn <= 2 || view.activePlayer === view.you;
 
 function announceTurn(view) {
   document.querySelector("#effects :is(.turn-banner, .turn-mark)")?.remove();

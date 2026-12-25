@@ -63,8 +63,8 @@
   @media (min-width: 1001px) and (min-height: 560px) {
     :root[data-table] .app-shell:has(#game:not([hidden])) {
       --seat: clamp(88px, 16.5dvh / var(--zoom), 165px); --pile: clamp(56px, 9.8dvh / var(--zoom), 108px); --column: calc(var(--pile) + 34px);
-      /* A real mat is about ten cards wide. On a wider screen it lies in the middle, with everything on it close together. */
-      --inset: max(0px, (100vw / var(--zoom) - 14.4 * var(--pile)) / 2);
+      /* On a very wide screen it lies in the middle, with everything on it close together. */
+      --inset: max(0px, (100vw / var(--zoom) - 18 * var(--pile)) / 2);
       & .game-view:not([data-opening]) { grid-template: "their-cards side" minmax(0, 1fr) "steps choices" 0 "my-cards choices" minmax(0, 1fr) "hand choices" clamp(118px, 20dvh / var(--zoom), 230px) / minmax(0, 1fr) 316px; }
       & .player-bar, & .player-stats { display: contents; }
 
@@ -119,6 +119,13 @@
 
       /* js/battlefield.js keeps the cards away from the piles. */
       & #opponent-board, & #own-board { padding-inline: var(--column); }
+      /* Whose turn it is can be seen without looking for it: their half of the table lies in the light, and the other half in the shade. */
+      & :is(#own-board, #opponent-board)::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; transition: background-color .45s ease, opacity .45s ease; }
+      & .game-view[data-turn="own"] #opponent-board::before, & .game-view[data-turn="opponent"] #own-board::before { background-color: #0c0908b8; }
+      & #own-board::before { bottom: calc(-1 * clamp(118px, 20dvh / var(--zoom), 230px)); }
+      & .game-view[data-turn="own"] #own-board::before { background: radial-gradient(60% 90% at 50% 100%, #ffb05038, transparent); }
+      & .game-view[data-turn="opponent"] #opponent-board::before { background: radial-gradient(60% 90% at 50% 0, #6fd0bd38, transparent); }
+      & .game-view[data-turn="own"] #own-seat, & .game-view[data-turn="opponent"] #opponent-seat { filter: drop-shadow(0 0 14px var(--glow, #f0702f)) drop-shadow(0 0 34px var(--glow, #f0702f)); }
       & .hand-dock { background: none; }
       & .hand-row { padding-inline: calc(var(--pile) * 2.12 + 34px) var(--column); }
     }

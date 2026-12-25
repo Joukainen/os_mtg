@@ -2,10 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-25 l",
+  version: "2026-12-25 m",
   /** A few words in bold, and a short paragraph. */
   items: [
-    ["A tidy battlefield", "It is laid like a real table. Your lands lie in a row nearest you, the Moxen in lanes to the right, other artifacts and enchantments in lanes to the left, and the creatures have the open space in front. Equal creatures stand together, also when they attack. Maze of Ith lies further up, where your opponent sees it, and a Relic Barrier lies on your own Howling Mine or Winter Orb. You always see the name and the picture of each card. Point at equal lands to see how many there are, and how many are untapped."],
+    ["A tidier table", "Artifacts lie to the left, creatures in the middle and enchantments to the right. All your lands lie in one row beside your portrait, with the Moxen on its other side. The cards are larger on both sides, and a number shows how many equal cards lie in a pile."],
     ["Move your cards", "Drag any of your cards in play to where you want it, or lay it on another card as a reminder, such as a Relic Barrier on your Winter Orb. It is never used by being moved, and it stays there until it leaves play. \"Tidy my side\" behind More puts everything back. Only you see it for now."],
     ["Double click", "It always uses the card: a land or a Mox makes mana, and a Relic Barrier lets you choose what to tap."],
     ["The graveyard", "It runs down from the library, with the newest card nearest you. A label says what it is and how many cards it has. It gets a second lane when the first is full. Exiled cards lie sideways on the outside."],
@@ -13,8 +13,8 @@ const whatsNew = {
     ["Your own table", "The start page is the same for everybody. The table you choose at the top is for your games."],
     ["Find a match", "The server finds an opponent near your level, and after half a minute anybody who is looking."],
     ["Two ratings", "One for casual matches and one for ranked, with a rank after ten ranked matches. \"How rating works\" shows the maths, and when a match starts you see what it is worth."],
-    ["Whose turn it is", "A small emerald shines above the player in turn."],
-    ["Mishra's Factory", "The game stops at the beginning of combat when it could attack. Double-click it there to do so. In your main phase, a double click taps it for mana. When it blocks, a double click makes it 3/3."]
+    ["Whose turn it is", "The half of the table that belongs to the player in turn is lit, and the other half lies in the shade."],
+    ["Mishra's Factory", "\"Attack with Mishra's Factory\" above the large button wakes it and attacks, with one click. In your main phase, a double click taps it for mana. When it blocks, a double click makes it 3/3."],
   ],
   earlier: [
     ["The table", [

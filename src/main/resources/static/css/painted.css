@@ -133,10 +133,11 @@
       &[data-by="them"] { border: 2px solid var(--verdigris); }
       &[data-by="you"] { border: 2px solid var(--bone); }
     }
-    /* How many equal lands lie in a pile. It is seen when you point at them, and always where there is nothing to point with. */
-    & .pile-count { position: absolute; z-index: 4; translate: -50% -50%; padding: 3px 11px; border-radius: 99px; background: #17110ef0; color: var(--bone); font: 600 14px/1.35 var(--plain-text); white-space: nowrap; box-shadow: 0 0 0 1px #e0b04f80, 0 4px 10px #000a; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
-    & .pile-count.shown { opacity: 1; }
-    @media (hover: none) { & .pile-count { padding: 0 7px; font-size: 0; opacity: 1; &::before { content: "×" attr(data-count); font-size: 13px; } } }
+    /* How many equal cards lie in a pile. */
+    & .pile-count { position: absolute; z-index: 4; translate: -50% -50%; padding: 3px 11px; border-radius: 99px; background: #17110ef0; color: var(--bone); font: 600 14px/1.35 var(--plain-text); white-space: nowrap; box-shadow: 0 0 0 1px #e0b04f80, 0 4px 10px #000a; pointer-events: none; }
+    /* The number can always be seen. The name comes when the pointer is there. */
+    & .pile-count:not(.shown) { padding: 1px 9px; font-size: 0; &::before { content: "×" attr(data-count); font-size: 17px; }
+      @media (max-width: 1000px) { padding: 0 6px; &::before { font-size: 12px; } } }
 
     & .hand-dock { grid-area: hand; z-index: 2; min-height: 0; padding: 0; background: linear-gradient(#17110eb8, #17110e66); }
     /* The hand is held like a fan. With many cards they lie closer. The card you point at is turned upright and is large enough to read. */

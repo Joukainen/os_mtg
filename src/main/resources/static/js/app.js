@@ -731,7 +731,14 @@ function renderDecision(decision, view) {
     renderRepeating(root, decision);
     if (decision.attackers?.length) addActionButton(root, "Go to attack", () => decide({ action: "PASS" }), "same-as-main");
     else addActionButton(root, "Pass priority", () => decide({ action: "PASS" }), "secondary same-as-main");
-    if (decision.allMana?.length > 1) {
+    // A land that can become a creature attacks with one click: it wakes, and the game goes on to the attack.
+    if (view.activePlayer === view.you && !view.stack.length && ["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) {
+      const wakes = [...new Set((decision.actions || []).filter(action => action.ability?.includes("::become_creature:") && !action.targets?.length).map(action => action.cardId))].map(findVisibleCard);
+      const awake = (decision.attackers || []).map(findVisibleCard).filter(card => /\bLand\b/.test(card?.typeLine || "")), ready = [...awake, ...wakes].find(card => card && !card.summoningSick && !card.tapped);
+      if (ready) addActionButton(root, `Attack with ${ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
+      else if (wakes[0]?.summoningSick) addHint(root, `${wakes[0].name} came this turn, and can attack from your next turn.`);
+    }
+    if (decision.allMana?.length) {
       addActionButton(root, "Tap all mana", () => decide({ action: "ADD_ALL_MANA" }), "secondary tap-all").title = "Then double-click what you want to untap again.";
     }
     if (decision.undoMana?.length) {
