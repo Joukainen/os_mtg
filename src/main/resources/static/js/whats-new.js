@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-25 e",
+  version: "2026-12-25 f",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["A tidy battlefield", "Lands lie nearest you, with equal ones in a pile. Point at a pile to see how many there are, and how many are untapped. Moxen and other artifacts lie to the right, creatures in the middle, and enchantments to the left, over your library."],
     ["A new start page", "Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar leads to your clan and account."],
     ["Your own table", "The start page is the same for everybody. The table you choose at the top is for your games."],
     ["Find a match", "The server finds an opponent near your level, and after half a minute anybody who is looking."],
@@ -14,7 +15,7 @@ const whatsNew = {
   ],
   earlier: [
     ["The table", [
-      "You and your opponent sit among your lands. The ring around each avatar burns through the steps of the turn. Click it to choose where the game always stops.",
+      "The ring around each avatar burns through the steps of the turn. Click it to choose where the game always stops.",
       "The graveyard runs down from the library, with exiled cards sideways beside it. Click it to see the cards larger. When a spell asks for a card there, the list opens by itself.",
       "What enchants a card lies halfway under it. An edge in another color means that the other player controls it. A copy is marked \"copy\".",
       "Point at a card to read it in full size.",

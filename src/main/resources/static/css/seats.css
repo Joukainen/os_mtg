@@ -104,34 +104,14 @@
       & .exiled .game-card { position: absolute; left: calc(var(--pile) * .2); top: calc(var(--pile) * -.2); width: var(--pile); height: calc(var(--pile) * 1.4); min-width: 0; rotate: -90deg; & .card-rules { display: none; } & + .game-card { translate: 5px 4px; } }
       & .shown-panel.only-exiled, & #shown-panel.only-exiled, & #shown-cards .is-exiled { display: none; }
 
-      /* The cards keep away from the piles, and the lands from the portrait. */
+      /* The cards keep away from the piles. The library makes room for the enchantments that lie over it. */
       & #opponent-board, & #own-board { padding-inline: var(--column); }
-      & .card-row > .seat-room, & .card-row[data-less]::after {
-        --room: var(--room-seat); --count: var(--count-seat); --space: calc(100cqi - var(--seat) - 12px);
-        --wide: clamp(62px, min(48cqh * 5 / 7 - 6px, (var(--space) - 10px) / var(--room) - 9px), 138px);
-        --lap: min(0px, (var(--space) - 4px - var(--room) * (var(--wide) + var(--gap))) / (var(--count) * 2));
-        --unit: calc(var(--wide) + var(--gap) + 2 * var(--lap));
-        display: block; flex: none; width: calc(var(--seat) - 4px); height: var(--seat);
-      }
-      /* Where fewer lands lie, the empty room is at the outer end. */
-      & .card-row[data-less]::after { content: ""; width: calc(var(--less) * var(--unit)); height: 0; margin-left: calc(var(--gap) * -1); }
-      & .card-row [data-lane="back"] { --room: var(--room-seat); --count: var(--count-seat); }
-      & .card-row .game-card[data-lane="back"] {
-        --space: calc(100cqi - var(--seat) - 12px);
-        --wide: clamp(62px, min(48cqh * 5 / 7 - 6px, (var(--space) - 10px) / var(--room) - 9px), 138px);
-        --lap: min(0px, (var(--space) - 4px - var(--room) * (var(--wide) + var(--gap))) / (var(--count) * 2));
-      }
-      & #opponent-board { align-items: flex-start; } & #own-board { align-items: flex-end; }
-      & #opponent-board [data-half="left"] { order: -3; } & #opponent-board .seat-room { order: -2; } & #opponent-board [data-half="right"] { order: -1; }
-      & #opponent-board[data-less="left"]::after { order: -4; } & #opponent-board[data-less="right"]::after { order: 0; } & #own-board[data-less="left"]::after { order: 2; } & #own-board[data-less="right"]::after { order: 6; }
-      & #own-board [data-half="left"] { order: 3; } & #own-board .seat-room { order: 4; } & #own-board [data-half="right"] { order: 5; }
-
+      & .own-zone .piles { transition: margin-top .3s ease; }
       & .hand-dock { background: none; }
       & .hand-row { padding-inline: var(--column); }
     }
     :root[data-table] .app-shell:has(#game:not([hidden])) .game-view:not([data-opening]) { @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr) 250px; } }
   }
-  .seat-room { display: none; }
 
   /* The opening hand: nothing but the cards and the choice, with the table dark behind them. */
   :root[data-table] .app-shell:has(#game:not([hidden])) .game-view[data-opening] {

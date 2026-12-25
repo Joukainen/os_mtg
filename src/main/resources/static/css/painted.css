@@ -115,36 +115,28 @@
     & .mana.white { background: var(--frame-W); color: var(--ink); } & .mana.blue { background: var(--frame-U); } & .mana.black { background: #5d5267; }
     & .mana.red { background: var(--frame-R); } & .mana.green { background: var(--frame-G); } & .mana.colorless { background: var(--frame-artifact); }
 
-    /* Two rows for each player. Lands stay at the player's own edge, and what fights stands in front. */
+    /* js/battlefield.js gives each card its place, so that a row never needs to be scrolled. */
     & .card-row, & .hand-row { container-type: size; width: auto; height: auto; min-height: 0; margin: 0; overflow: visible; justify-content: center; }
-    & #opponent-board, & #own-board { flex-wrap: wrap; padding: 8px 14px; }
-    & #opponent-board { grid-area: their-cards; align-content: flex-start; }
-    & #own-board { grid-area: my-cards; align-content: flex-end; }
-    & .card-row::before { content: ""; order: 2; flex: 0 0 100%; height: 0; }
-    & #opponent-board [data-lane="back"], & #own-board [data-lane="front"] { order: 1; }
-    & #opponent-board [data-lane="front"], & #own-board [data-lane="back"] { order: 3; }
-    & .card-row .game-card, & .hand-row .game-card { flex: 0 0 var(--wide); width: var(--wide); min-width: 0; }
-    & .card-row .game-card { --wide: clamp(46px, min(48cqh * 5 / 7 - 6px, (100cqi - 10px) / var(--room) - 9px), 138px); }
-    & .card-row [data-lane="back"] { --room: var(--room-back); --count: var(--count-back); }
-    & .card-row [data-lane="front"] { --room: var(--room-front); --count: var(--count-front); }
-    /* When there are more cards than room, they overlap a little instead of taking another row. */
-    & .card-row { --gap: 8px; gap: var(--gap); }
-    & .card-row .game-card { --lap: min(0px, (100cqi - 4px - var(--room) * (var(--wide) + var(--gap))) / (var(--count) * 2)); margin: 0 calc(var(--lap)); }
+    & #opponent-board { grid-area: their-cards; position: relative; padding: 8px 14px; }
+    & #own-board { grid-area: my-cards; position: relative; padding: 8px 14px; }
+    & .hand-row .game-card { flex: 0 0 var(--wide); width: var(--wide); min-width: 0; }
+    & .card-row .game-card { --wide: var(--size); position: absolute; left: var(--from-left); top: var(--from-top); width: var(--wide); min-width: 0; margin: 0; }
     & .card-row .card-rules { display: none; }
     & .card-row .card-type { padding-bottom: 4cqi; }
-    & .game-card.tapped { margin: 0 calc(var(--lap) + var(--wide) * .12); transform: rotate(90deg) scale(.88); }
-    & .game-card.half-turn.tapped { margin: 0 calc(var(--lap) + var(--wide) * .24); transform: rotate(45deg) scale(.84); }
+    & .game-card.tapped { transform: rotate(90deg) scale(.88); }
+    & .game-card.half-turn.tapped { transform: rotate(45deg) scale(.84); }
     & .card-row .game-card.raised { z-index: 2; }
     /* What enchants a card lies halfway under it. Its name and sign stand in the part that can be seen. */
     & .card-row .game-card.attached {
-      margin: 0 calc(var(--wide) * (var(--peek) - 1) - var(--gap)) 0 var(--lap);
       & .card-name { width: calc(var(--peek) * 100%); padding-inline: 4cqi 0; white-space: normal; text-overflow: clip; font-size: max(8px, 8.4cqi); }
       & .card-art::after { inset: 14% calc(100% - var(--peek) * 100%) 14% 4%; }
       &[data-by="them"] { border: 2px solid var(--verdigris); }
       &[data-by="you"] { border: 2px solid var(--bone); }
     }
-    & .card-row .attached + .game-card { margin-left: 0; }
-    & .card-row .attached + .game-card.tapped { margin-left: calc(var(--wide) * .12); }
+    /* How many equal lands lie in a pile. It is seen when you point at them, and always where there is nothing to point with. */
+    & .pile-count { position: absolute; z-index: 4; translate: -50% -50%; padding: 3px 11px; border-radius: 99px; background: #17110ef0; color: var(--bone); font: 600 14px/1.35 var(--plain-text); white-space: nowrap; box-shadow: 0 0 0 1px #e0b04f80, 0 4px 10px #000a; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
+    & .pile-count.shown { opacity: 1; }
+    @media (hover: none) { & .pile-count { padding: 0 7px; font-size: 0; opacity: 1; &::before { content: "×" attr(data-count); font-size: 13px; } } }
 
     & .hand-dock { grid-area: hand; z-index: 2; min-height: 0; padding: 0; background: linear-gradient(#17110eb8, #17110e66); }
     /* The hand is held like a fan. With many cards they lie closer. The card you point at is turned upright and is large enough to read. */
@@ -218,7 +210,7 @@
   & [data-choice="ORB_AIM"] .game-card.selected { outline: 4px solid var(--bone); outline-offset: 1px; translate: 0 -14%; z-index: 2; }
   & [data-choice="ORB_AIM"] #opponent-board .game-card.selected { translate: 0 14%; }
   /* A land that has become a creature is lifted all the time. While cards are chosen, only the chosen ones are. */
-  & :is([data-choice="DECLARE_ATTACKERS"], [data-choice="ORB_AIM"]) :is(#own-board, #opponent-board) .game-card.raised:not(.selected, .fighting) { translate: none; }
+  & :is(#own-board, #opponent-board) .game-card.raised:not(.selected, .fighting) { translate: none; }
   & #own-board .game-card.raised:is(.selected, .fighting) { translate: 0 -1cm; }
   & #opponent-board .game-card.raised:is(.selected, .fighting) { translate: 0 1cm; }
 
@@ -265,8 +257,6 @@
     & .topbar :is(select, .icon-button) { padding: 3px 8px; }
     & .player-bar { padding-block: 0; }
     & .player-stats .life b { font-size: 24px; }
-    & .card-row { --gap: 4px; padding-block: 3px; }
-    & .card-row .game-card { --wide: clamp(24px, min(48cqh * 5 / 7 - 5px, (100cqi - 6px) / var(--room) - 5px), 100px); }
     & .game-view { grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto 72px; }
     & .hand-row .card-rules { display: none; }
     & .hand-row { padding-block: 5px 0; }
@@ -302,9 +292,7 @@
     & .player-stats small { font-size: 11px; }
     & .mana-row { grid-area: hand; place-self: start end; margin: 2px 6px; gap: 3px; z-index: 2; }
     & .mana { padding: 1px 8px; font-size: 12px; }
-    & .card-row { --gap: 4px; }
     & #opponent-board, & #own-board { padding: 4px 6px; }
-    & .card-row .game-card { --wide: clamp(30px, min(48cqh * 5 / 7 - 5px, (100cqi - 6px) / var(--room) - 5px), 100px); }
     & .hand-dock { z-index: 1; }
     & .hand-row { padding: 10px 6px 0; }
     & #opponent-fan { display: none; }

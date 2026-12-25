@@ -1,20 +1,6 @@
 /* The painted table without a panel at the side. js/near.js decides when. */
 .near-button { display: none; }
 
-:root[data-table] .app-shell:has(#game:not([hidden])) .card-row { --air: 0px; }
-@media screen and (min-width: 1001px) and (min-height: 560px) {
-  /* The ring of fire needs room to burn: the lands keep away from it, and the front row stands a little further off. */
-  :root[data-table] .app-shell:has(#game:not([hidden])) {
-    & .card-row { --air: calc(var(--seat) * .2); row-gap: calc(8px + 1.1dvh / var(--zoom)); }
-    & .card-row > .seat-room { width: calc(var(--seat) + 2 * var(--air) - 4px); }
-    & .card-row > .seat-room, & .card-row[data-less]::after, & .card-row .game-card[data-lane="back"] {
-      --space: calc(100cqi - var(--seat) - 2 * var(--air) - 12px);
-      --wide: clamp(62px, min(45cqh * 5 / 7 - 6px, (var(--space) - 10px) / var(--room) - 9px), 138px);
-    }
-    & .card-row .game-card[data-lane="front"] { --wide: clamp(46px, min(45cqh * 5 / 7 - 6px, (100cqi - 10px) / var(--room) - 9px), 138px); }
-  }
-}
-
 :root[data-table][data-near] .app-shell:has(#game:not([hidden])) {
   --hand: clamp(118px, 20dvh / var(--zoom), 230px); --side: 232px;
   & .game-view:not([data-opening]) { position: relative; grid-template: "their-cards" minmax(0, 1fr) "steps" 0 "my-cards" minmax(0, 1fr) "hand" var(--hand) / minmax(0, 1fr); &::before { display: none; } }

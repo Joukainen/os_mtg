@@ -37,8 +37,6 @@ window.painted = {
   card(element, card) {
     const type = card.typeLine || cardData(card).typeLine || "", [first, last] = paintedFrame(card, type);
     element.dataset.kind = paintedKind(type).toLowerCase();
-    // The back row: lands, and artifacts that make mana.
-    element.dataset.lane = /\bLand\b/.test(type) || isManaSource(card) ? "back" : "front";
     element.style.setProperty("--frame-a", `var(--frame-${first})`);
     element.style.setProperty("--frame-b", `var(--frame-${last})`);
     const number = paintedNumber(card.name), choices = paintedColors[(card.colors || [])[0] || ""];
@@ -49,17 +47,6 @@ window.painted = {
 
   /** Called when the whole game has been drawn. */
   table(view) {
-    // The cards of a row get smaller when there are many, so that a row never needs to be scrolled. Many lands do not make the creatures smaller.
-    // Of a card that lies under another one, only a part needs room.
-    const has = (element, name) => element.classList.contains(name);
-    const room = cards => cards.reduce((sum, card) => sum + (has(card, "attached") ? Number(card.style.getPropertyValue("--peek")) : !has(card, "tapped") ? 1 : has(card, "half-turn") ? 1.5 : 1.25), 0);
-    for (const id of ["own-board", "opponent-board"]) {
-      for (const lane of ["back", "front"]) {
-        const cards = [...$(id).children].filter(element => element.dataset.lane === lane);
-        $(id).style.setProperty(`--room-${lane}`, Math.max(1, room(cards)));
-        $(id).style.setProperty(`--count-${lane}`, Math.max(1, cards.filter(element => !has(element, "attached")).length));
-      }
-    }
     layFan(view);
     for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
     const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
@@ -67,6 +54,7 @@ window.painted = {
     $("turn-number").textContent = [playing && `Turn ${view.turn}, ${window.seats.stepName(view).toLowerCase()}`, window.match.label(view)].filter(Boolean).join(". ");
     $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
     window.seats.table(view);
+    window.battlefield.lay(view);
     if (document.documentElement.dataset.table) paintStack(view);
     // Creatures that fight stand in front of the others.
     const fighting = new Set((view.attacks || []).flatMap(attack => [attack.attackerId, ...attack.blockers]));

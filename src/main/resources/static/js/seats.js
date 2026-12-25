@@ -207,32 +207,6 @@ window.seats = (() => {
     if (index >= 0) open(index, "graveyard");
   }
 
-  /* ---- The rows of the table make room for the portrait ---- */
-
-  const roomFor = {};
-
-  /** Lands lie on both sides of the portrait. Where there are fewer, as much room is kept, so that the portrait stays in the middle. */
-  function makeRoom(id) {
-    const board = $(id), groups = [];
-    let group = [], wide = 0;
-    for (const element of board.querySelectorAll(":scope > .game-card")) {
-      delete element.dataset.half;
-      if (element.dataset.lane !== "back") continue;
-      const has = name => element.classList.contains(name);
-      group.push(element);
-      wide += has("attached") ? Number(element.style.getPropertyValue("--peek")) : !has("tapped") ? 1 : has("half-turn") ? 1.5 : 1.25;
-      // What enchants a land lies under it, and is not parted from it.
-      if (!has("attached")) { groups.push({ group, wide }); group = []; wide = 0; }
-    }
-    const half = Math.ceil(groups.length / 2), sum = list => list.reduce((total, item) => total + item.wide, 0), left = sum(groups.slice(0, half)), right = sum(groups.slice(half));
-    groups.forEach((item, index) => item.group.forEach(element => { element.dataset.half = index < half ? "left" : "right"; }));
-    board.style.setProperty("--room-seat", Math.max(1, 2 * Math.max(left, right)));
-    board.style.setProperty("--count-seat", Math.max(1, groups.length + Math.abs(left - right)));
-    board.style.setProperty("--less", Math.abs(left - right));
-    if (left === right) delete board.dataset.less; else board.dataset.less = left < right ? "left" : "right";
-    board.append(roomFor[id] ??= Object.assign(document.createElement("i"), { className: "seat-room" }));
-  }
-
   /* ---- The opening hand ---- */
 
   const opening = document.createElement("header"), openingTitle = document.createElement("h2"), openingText = document.createElement("p"), openingStake = document.createElement("p");
@@ -337,7 +311,6 @@ window.seats = (() => {
       for (const side of sides) {
         paintSeat(view, side);
         paintPiles(view, side);
-        makeRoom(`${side}-board`);
       }
       $("game").classList.toggle("has-exile", view.players.some(player => player.exile?.length));
       paintOpening(view);

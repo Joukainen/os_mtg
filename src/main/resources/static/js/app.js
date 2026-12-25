@@ -384,7 +384,6 @@ function layAttached(cards) {
     if (!attached) { host = card; under = []; continue; }
     under.push(element);
     element.dataset.on = host.id;
-    element.dataset.lane = state.cards.get(host.id).dataset.lane;
     element.classList.toggle("raised", isAnimatedLand(host));
     if (card.controllerId !== host.controllerId) element.dataset.by = card.controllerId === state.view.you ? "you" : "them";
     // One or two are half visible. More of them share the width of one card.
