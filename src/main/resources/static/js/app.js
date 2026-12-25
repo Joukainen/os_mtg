@@ -726,7 +726,7 @@ function renderDecision(decision, view) {
       root.removeAttribute("data-rest");
       heading.textContent = `Attack with ${waits.name}?`;
       addHint(root, "Double-click it, and it becomes a creature and attacks.");
-      $("pass-button").textContent = "No attack";
+      $("pass-button").textContent = "No attack: second main";
     }
     const burn = window.rulesets.burning(view);
     if (burn) addHint(root, `You have ${burn} unused mana. You lose ${burn} life if the step ends now.`);
@@ -767,9 +767,10 @@ function renderDecision(decision, view) {
   payLifeForMana();
 }
 
-/** In the turn of the opponent: which moment this is, for what is best done just then. What is on the stack says so itself. */
+/** Which moment this is, for what is best done just then: in the turn of the opponent, and in your own second main phase. What is on the stack says so itself. */
 function momentToAct(view) {
-  if (view.activePlayer === view.you || view.stack.length) return "";
+  if (view.stack.length) return "";
+  if (view.activePlayer === view.you) return view.step === "POSTCOMBAT_MAIN" ? "Your second main phase. After this your turn ends." : "";
   const name = $("opponent-name").textContent, attackers = (view.attacks || []).map(attack => findVisibleCard(attack.attackerId)?.name).filter(Boolean);
   if (view.step === "DECLARE_ATTACKERS" && attackers.length) return `${name} attacks with ${attackers.join(", ")}. Do something now, or go on to block.`;
   return { UPKEEP: `${name}'s upkeep.`, DRAW: `${name}'s draw step.`, BEGIN_COMBAT: `Before ${name} attacks.`, END_STEP: `${name}'s turn is ending. The last moment before you untap.` }[view.step] || "";

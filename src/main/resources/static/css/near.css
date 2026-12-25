@@ -42,8 +42,9 @@
     border-radius: 14px; background: #17110ef0; box-shadow: 0 0 0 1.5px #e0b04f99, 0 10px 30px #000c; font-size: 14.5px; line-height: 1.35;
     & h3 { margin: 0; font-size: 18px; line-height: 1.2; }
   }
-  /* The portraits shine and can be clicked, so the names are not needed in the middle. */
-  & #named-players { display: none; }
+  /* The portraits shine and can be clicked. The names stand in the middle too when only a player can be chosen, as for Ancestral Recall. */
+  & #named-players:not([data-only]) { display: none; }
+  & #named-players button.you, & #named-players button.you:not(:only-child) { position: static; padding: 7px 24px 9px; font-size: 24px; }
 
   /* The free part of the left side: whose turn it is, and the last that happened. */
   & .middle-rail { grid-area: their-cards; place-self: end start; z-index: 2; width: calc(max(var(--column) + 34px, min(var(--inset) - 8px, 300px))); max-height: calc(100% - 128px); padding: 0 0 6px 16px; gap: 8px; overflow: visible; text-shadow: 0 1px 3px #000, 0 0 9px #000; }

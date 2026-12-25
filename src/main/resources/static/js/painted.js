@@ -670,6 +670,7 @@ function namePlayers(ids, choose) {
   if (!named.length) return;
   const names = document.createElement("div");
   names.id = "named-players";
+  names.toggleAttribute("data-only", ids.length === named.length);
   for (const player of [...named].reverse()) {
     const button = document.createElement("button");
     button.type = "button";

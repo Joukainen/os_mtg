@@ -123,11 +123,12 @@ window.feel = (() => {
     current.source.classList.remove("lifted");
   }
 
-  /** While a target is chosen, the card lies at the edge, halfway between the players, where it hides nothing to aim at. */
+  /** While a target is chosen, the card lies halfway between the players, where it can be seen and hides as little as possible. */
   function putAside() {
     if (!held) return;
-    const line = $("table-middle").getBoundingClientRect(), z = zoom(), { ghost } = held, from = ghost.style.transform;
-    ghost.style.transform = `translate(${line.right / z - ghost.offsetWidth * .5 - 16}px, ${(line.top + line.height / 2) / z}px) translate(-50%, -50%) scale(.85)`;
+    const line = $("table-middle").getBoundingClientRect(), z = zoom(), { ghost } = held, from = ghost.style.transform, names = $("named-players")?.getBoundingClientRect();
+    const x = names?.width ? names.left / z - ghost.offsetWidth * .5 : placeOfPile(line, z, ghost.offsetHeight) / z;
+    ghost.style.transform = `translate(${x}px, ${(line.top + line.height / 2) / z}px) translate(-50%, -50%) scale(.85)`;
     ghost.animate([{ transform: from }, { transform: ghost.style.transform }], { duration: 220, easing: "cubic-bezier(.3,.9,.3,1)" });
   }
 
