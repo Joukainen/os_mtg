@@ -126,7 +126,7 @@ window.seats = (() => {
     return picture;
   }
 
-  /** The library with the graveyard beside it. The names in the graveyard can be read, with the newest card whole at the bottom. */
+  /** The library with the graveyard in line with it. The names in the graveyard can be read, with the newest card whole at the bottom. */
   function paintPiles(view, side) {
     const { library, count, stair, list, number, exiled } = piles[side], player = view.players[side === "own" ? 0 : 1], cards = player.graveyard || [], out = player.exile || [];
     const whose = side === "own" ? "Your" : `${nameOf(side)}'s`, many = (amount, zone) => `${whose} ${zone}, ${amount} card${amount === 1 ? "" : "s"}`;
@@ -140,6 +140,8 @@ window.seats = (() => {
     if (list.dataset.key !== key) {
       const before = new Set([...list.children].map(item => item.dataset.pileId)), known = list.dataset.key?.startsWith(`${view.gameId} ${view.subgame} `);
       list.dataset.key = key;
+      // A second lane is begun only when the first is full, and the order never changes.
+      list.style.setProperty("--rows", Math.max(1, Math.min(cards.length, side === "own" ? 8 : 5), Math.ceil(cards.length / 2)) - 1);
       list.replaceChildren(...cards.map(card => {
         const item = document.createElement("li"), chance = paintedNumber(card.id);
         item.dataset.pileId = card.id;
