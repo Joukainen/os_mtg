@@ -240,10 +240,14 @@ window.painted.actions = root => {
   root.append(fold);
 };
 
+/** Where the player was in the fan of cards. */
+let leafing = {};
+
 /**
  * Cards that are not on the table, such as a library that is searched, are held up as a fan to leaf through. The cards
  * near the pointer lie further apart, so that a whole library fits. The first click picks a card, and the second takes it.
  * Only the player who chooses gets these cards from the server. A library lies as it is, with its top card to the left, and is shuffled afterwards.
+ * The fan can be laid aside to look at the battlefield and the graveyards, and is as it was when it comes back.
  */
 window.painted.spread = (root, decision, choose) => {
   const known = new Map((decision.cards || []).map(card => [card.id, card])), cards = decision.options.map(id => known.get(id));
@@ -261,7 +265,9 @@ window.painted.spread = (root, decision, choose) => {
   find.setAttribute("aria-label", "Find a card");
   caption.setAttribute("aria-live", "polite");
   strip.append(...cards.map(card => { const element = drawnCard(card); showCost(element, card); return element; }));
-  let focus = (cards.length - 1) / 2, picked = null;
+  // The table can be drawn again while the player thinks, such as after a lost connection.
+  const question = `${state.gameId} ${state.revision}`, former = leafing.question === question ? leafing : {};
+  let focus = former.focus ?? (cards.length - 1) / 2, picked = former.picked ?? null;
   const take = addActionButton(root, "", () => { if (picked !== null) { area.remove(); choose([cards[picked].id]); } });
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => { area.remove(); choose([]); }, "secondary");
 
@@ -279,6 +285,7 @@ window.painted.spread = (root, decision, choose) => {
     caption.textContent = `${cards[nearest].name} (${nearest + 1} of ${cards.length})`;
     strip.setAttribute("aria-valuenow", nearest + 1);
     strip.setAttribute("aria-valuetext", cards[nearest].name);
+    leafing = { question, focus, picked, aside: area.classList.contains("aside") };
     take.disabled = picked === null;
     take.textContent = picked === null ? "Pick a card first" : `Take ${cards[picked].name}`;
   }
@@ -291,7 +298,7 @@ window.painted.spread = (root, decision, choose) => {
   strip.addEventListener("pointermove", follow);
   strip.addEventListener("pointerdown", follow);
   // The clicks that cast the spell must not choose a card that nobody has seen yet.
-  const openFrom = performance.now() + 700;
+  let openFrom = performance.now() + 700;
   strip.addEventListener("click", () => { if (performance.now() >= openFrom) pick(); });
   strip.addEventListener("keydown", event => {
     const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -5, PageDown: 5, Home: -cards.length, End: cards.length }[event.key];
@@ -306,12 +313,23 @@ window.painted.spread = (root, decision, choose) => {
   find.addEventListener("keydown", event => { if (event.key === "Enter") pick(); });
   const top = document.createElement("div");
   top.className = "spread-top";
-  top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }), find);
+  top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }));
+  const aside = addActionButton(top, "See battlefield", () => {
+    area.classList.toggle("aside");
+    nameAside();
+    // The fan comes back under the pointer.
+    openFrom = performance.now() + 700;
+    lay();
+  }, "secondary");
+  const nameAside = () => { aside.textContent = area.classList.contains("aside") ? "Back to the cards" : "See battlefield"; };
+  area.classList.toggle("aside", Boolean(former.aside));
+  nameAside();
+  top.append(find);
   area.append(top, strip, caption);
   $("game").append(area);
   lay();
   new ResizeObserver(() => requestAnimationFrame(() => { if (strip.isConnected) lay(); })).observe(strip);
-  if (!motionOff()) area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(160) });
+  if (!motionOff() && !former.question) area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(160) });
   return true;
 };
 

@@ -39,7 +39,7 @@
   & .game-card.aimed-at { box-shadow: 0 0 0 3px var(--ember), 0 0 22px 4px #d8602f99; }
   & .game-card.aimed-at.by-them { box-shadow: 0 0 0 3px var(--verdigris), 0 0 22px 4px #6fa39a99; }
   & #effects .piled { pointer-events: auto; cursor: default; }
-  &:has(.card-row :is(.target-available, .selected)) #effects .piled:not(.target-available), &:has(#spread) #effects .piled { pointer-events: none; }
+  &:has(.card-row :is(.target-available, .selected)) #effects .piled:not(.target-available), &:has(#spread:not(.aside)) #effects .piled { pointer-events: none; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
   :root[data-table] #pass-button { min-height: 40px; }
