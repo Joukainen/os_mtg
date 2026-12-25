@@ -63,7 +63,6 @@
   @media (min-width: 1001px) and (min-height: 560px) {
     :root[data-table] .app-shell:has(#game:not([hidden])) {
       --seat: clamp(88px, 16.5dvh / var(--zoom), 165px); --pile: clamp(56px, 9.8dvh / var(--zoom), 108px); --column: calc(var(--pile) + 34px);
-      & .has-exile { --column: calc(var(--pile) * 1.55 + 30px); }
       & .game-view:not([data-opening]) { grid-template: "their-cards side" minmax(0, 1fr) "steps choices" 0 "my-cards choices" minmax(0, 1fr) "hand choices" clamp(118px, 20dvh / var(--zoom), 230px) / minmax(0, 1fr) 316px; }
       & .player-bar, & .player-stats { display: contents; }
 
@@ -84,14 +83,16 @@
       & .own-zone .player-bar > div:first-child { grid-area: hand; place-self: end; margin: 0 14px 10px 0; z-index: 3; }
       & .mana-row { grid-area: hand; place-self: start end; justify-content: flex-end; flex-wrap: wrap; width: var(--column); margin: 8px 12px 0 0; z-index: 3; }
 
-      /* The library, and the graveyard running down from it. With many cards they lie closer, so that it never leaves the table. */
-      & .piles { --pile: inherit; grid-area: my-cards-start / my-cards-start / hand-end / my-cards-end; place-self: stretch start; z-index: 3; position: relative; flex-direction: column; align-items: flex-end; gap: calc(var(--pile) * .16); width: var(--column); min-height: 0; padding: 6px 14px 10px 0; pointer-events: none; }
-      & .opponent-zone .piles { grid-area: their-cards-start / their-cards-start / my-cards-end / their-cards-end; place-self: stretch end; padding-top: 14px; }
+      /* The library in the corner with the graveyard close beside it: yours at the lower left, the opponent's at the upper right. The names of a
+         graveyard run down to the newest card. With many cards they lie closer, so that it never leaves its place. */
+      & .piles { --pile: inherit; grid-area: my-cards-start / my-cards-start / hand-end / my-cards-end; place-self: stretch start; z-index: 3; position: relative; flex-direction: row; align-items: flex-end; gap: calc(var(--pile) * .2); box-sizing: border-box; min-height: 0; padding: 0 0 20px 24px; pointer-events: none; }
+      & .opponent-zone .piles { grid-area: their-cards; place-self: stretch end; flex-direction: row-reverse; align-items: flex-start; padding: 22px 24px 0 0; }
       & .piles > * { pointer-events: auto; }
-      & .library { width: calc(var(--pile) * 1.16); height: calc(var(--pile) * .84); margin: 0 calc(var(--pile) * -.06) 0 0; rotate: -8deg; }
+      & .library { width: var(--pile); height: calc(var(--pile) * 1.4); rotate: -2deg; }
       & .library .card-back { border-radius: 5px; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 8px 16px #000a; }
-      & .stair { flex: 0 1 auto; min-height: 0; width: var(--pile); height: auto; }
-      & .stair ol { display: flex; flex-direction: column; height: 100%; }
+      & .stair { display: flex; flex: none; width: var(--pile); min-height: calc(var(--pile) * 1.4); height: auto; max-height: 66%; }
+      & .opponent-zone .stair { max-height: 100%; }
+      & .stair ol { display: flex; flex-direction: column; flex: 1; min-height: 0; }
       & .stair li { flex: 0 1 calc(var(--pile) * .26); min-height: 3px; position: relative; }
       & .stair li:last-child { flex: 0 0 calc(var(--pile) * 1.4); }
       & .stair .game-card { position: absolute; width: var(--pile); height: auto; aspect-ratio: 5 / 7; rotate: var(--tilt); left: var(--aside); box-shadow: 0 -2px 6px #0008; }
@@ -100,13 +101,13 @@
       & .stair .mana-cost { display: none; }
       & .stair > b { display: none; }
       & .stair:hover:not(:disabled) .game-card { box-shadow: 0 0 0 1px var(--brass), 0 -2px 6px #0008; }
-      & .exiled:not([hidden]) { display: block; position: absolute; z-index: -1; right: calc(14px + var(--pile) * .16); top: calc(var(--pile) * 1.75); width: calc(var(--pile) * 1.4); height: var(--pile); }
+      & .exiled:not([hidden]) { display: block; position: absolute; z-index: -1; left: 14px; bottom: calc(var(--pile) * 1.4 + 34px); width: calc(var(--pile) * 1.4); height: var(--pile); }
+      & .opponent-zone .exiled { left: auto; right: 14px; bottom: auto; top: calc(var(--pile) * 1.4 + 38px); }
       & .exiled .game-card { position: absolute; left: calc(var(--pile) * .2); top: calc(var(--pile) * -.2); width: var(--pile); height: calc(var(--pile) * 1.4); min-width: 0; rotate: -90deg; & .card-rules { display: none; } & + .game-card { translate: 5px 4px; } }
       & .shown-panel.only-exiled, & #shown-panel.only-exiled, & #shown-cards .is-exiled { display: none; }
 
-      /* The cards keep away from the piles. The library makes room for the enchantments that lie over it. */
+      /* js/battlefield.js keeps the cards away from the piles. */
       & #opponent-board, & #own-board { padding-inline: var(--column); }
-      & .own-zone .piles { transition: margin-top .3s ease; }
       & .hand-dock { background: none; }
       & .hand-row { padding-inline: var(--column); }
     }

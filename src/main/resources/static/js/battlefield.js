@@ -109,19 +109,17 @@ window.battlefield = (() => {
   function laySide(view, side) {
     const own = side === "own", board = $(`${side}-board`), seat = $(`${side}-seat`), width = board.clientWidth, height = board.clientHeight;
     for (const label of board.querySelectorAll(".pile-count")) label.remove();
-    const deck = document.querySelector(`.${side}-zone .piles`);
-    if (!painted() || !width || !height) { if (deck) deck.style.marginTop = ""; return; }
+    if (!painted() || !width || !height) return;
     const cards = new Map(view.players.flatMap(player => player.battlefield || []).map(card => [card.id, card])), groups = groupsOn(board, cards);
     const zones = Object.groupBy(groups, group => group.zone), { lands = [], enchantments = [], creatures = [], artifacts = [], mana = [] } = zones, piles = pilesOf(lands);
     const seated = large.matches, column = parseFloat(getComputedStyle(board).paddingLeft), wide = Math.max(30, Math.min(138, (height - 2 * EDGE) * (seated ? .44 : .47) * 5 / 7 - 7));
     // The corners belong to the library, the name and hand of the opponent, what has happened, and your own large button with what you pay above it.
-    const dock = document.querySelector(".decision-dock"), corner = own ? window.near?.isOn() ? dock.offsetWidth + 30 : column : column + 24, tall = wide * 7 / 5;
-    const above = seated && own && enchantments.length > 0;
-    if (deck) deck.style.marginTop = above ? `${Math.round(tall + 2 * EDGE)}px` : "";
+    const dock = document.querySelector(".decision-dock"), corner = own ? window.near?.isOn() ? dock.offsetWidth + 30 : column : column + 24;
+    const deck = seated ? document.querySelector(`.${side}-zone .piles`).offsetWidth + 14 : column;
     const air = seat.offsetWidth * .28, hole = seated && { from: (width - seat.offsetWidth) / 2 - air, to: (width + seat.offsetWidth) / 2 + air };
     const asked = new Set(view.decision?.kind === "PRIORITY" ? [] : view.decision?.options || []);
-    const back = layLands(piles, asked, wide, column, width - (seated ? corner : column), hole).placed;
-    const front = layFront({ enchantments, creatures, artifacts, mana }, wide, above ? 14 : column, width - (seated ? own ? corner : column + 44 : column)).placed;
+    const back = layLands(piles, asked, wide, deck, width - (seated ? corner : column), hole).placed;
+    const front = layFront({ enchantments, creatures, artifacts, mana }, wide, seated && own ? 24 : deck, width - (seated ? own ? corner : column + 44 : column)).placed;
     const order = [];
     for (const [row, blocks] of [["back", back], ["front", front]]) for (const { cells, groups: pile, x, width: units, size } of blocks) {
       const start = own ? x : width - x - units * size, top = own === (row === "back") ? height - EDGE - size * 7 / 5 : EDGE;

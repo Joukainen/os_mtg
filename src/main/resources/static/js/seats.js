@@ -126,7 +126,7 @@ window.seats = (() => {
     return picture;
   }
 
-  /** The library lies at the top. The graveyard runs down from it, so that the names can be read, with the newest card whole at the bottom. */
+  /** The library with the graveyard beside it. The names in the graveyard can be read, with the newest card whole at the bottom. */
   function paintPiles(view, side) {
     const { library, count, stair, list, number, exiled } = piles[side], player = view.players[side === "own" ? 0 : 1], cards = player.graveyard || [], out = player.exile || [];
     const whose = side === "own" ? "Your" : `${nameOf(side)}'s`, many = (amount, zone) => `${whose} ${zone}, ${amount} card${amount === 1 ? "" : "s"}`;
@@ -312,7 +312,6 @@ window.seats = (() => {
         paintSeat(view, side);
         paintPiles(view, side);
       }
-      $("game").classList.toggle("has-exile", view.players.some(player => player.exile?.length));
       paintOpening(view);
       paintWheel();
       paintViewer();

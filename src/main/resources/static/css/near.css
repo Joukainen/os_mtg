@@ -54,6 +54,7 @@
   & .game-log { margin: 0; padding: 0; border: 0; font-size: 12.5px; }
   & .game-log li { color: #dccfb3; }
   & .game-log li:nth-child(n + 3) { display: none; }
+  @media (max-height: 720px) { & .game-view:not([data-log]) .game-log li { display: none; } }
   & .game-view[data-log] .game-log { position: absolute; z-index: 9; left: 14px; top: 10px; bottom: 14px; width: 330px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 10px; background: #17110ef5; box-shadow: 0 12px 34px #000c; font-size: 14px; text-shadow: none;
     & ol { max-height: none; flex: 1; align-content: start; } & li { display: block; } }
 
