@@ -22,16 +22,21 @@ import java.util.List;
 @RestController
 class PlaymatController {
     private final List<String> players;
-    private final Resource picture;
+    private final Resource picture, startPicture;
 
     @Autowired
-    PlaymatController() throws IOException { this(new ClassPathResource("private/playmat/players.txt"), new ClassPathResource("private/playmat/playmat.jpg")); }
+    PlaymatController() throws IOException { this(new ClassPathResource("private/playmat/players.txt"), new ClassPathResource("private/playmat/playmat.jpg"),
+            new ClassPathResource("private/playmat/playmat-start.jpg")); }
 
-    /** @param players a text file with the name of one player on each line */
-    PlaymatController(Resource players, Resource picture) throws IOException {
+    /**
+     * @param players a text file with the name of one player on each line
+     * @param startPicture the same photo for the start page, with the greeting to the opponent turned towards the reader. It can be missing.
+     */
+    PlaymatController(Resource players, Resource picture, Resource startPicture) throws IOException {
         this.players = players.exists() && picture.exists()
                 ? players.getContentAsString(StandardCharsets.UTF_8).lines().map(String::strip).filter(name -> !name.isEmpty()).toList() : List.of();
         this.picture = picture;
+        this.startPicture = startPicture.exists() ? startPicture : picture;
     }
 
     /** The names of the tables that only this player can choose, besides those everybody has. */
@@ -40,7 +45,12 @@ class PlaymatController {
 
     /** To everybody else it looks as if there is no picture. */
     @GetMapping("/api/playmats/playmat")
-    ResponseEntity<Resource> picture(Principal player) {
+    ResponseEntity<Resource> picture(Principal player) { return toOwner(player, picture); }
+
+    @GetMapping("/api/playmats/playmat/start")
+    ResponseEntity<Resource> startPicture(Principal player) { return toOwner(player, startPicture); }
+
+    private ResponseEntity<Resource> toOwner(Principal player, Resource picture) {
         if (!owns(player)) return ResponseEntity.notFound().build();
         return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate()).body(picture);
     }

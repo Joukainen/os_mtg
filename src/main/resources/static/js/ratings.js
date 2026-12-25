@@ -15,6 +15,29 @@ window.ratings = (() => {
     return picture;
   }
 
+  /** Flames as thin as hair round the badge of ranked matches. They all lean upwards, and are longest at the top. Every visit draws the same ones. */
+  function makeFlames() {
+    const draw = (name, attributes, parent) => {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      parent?.append(element);
+      return element;
+    };
+    let seed = 11;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, at = (x, y) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+    const flames = draw("svg", { class: "hair-flames", viewBox: "-50 -50 100 100", "aria-hidden": "true" });
+    const heat = draw("radialGradient", { id: "hair-heat", gradientUnits: "userSpaceOnUse", cx: 0, cy: 4, r: 52 }, flames);
+    for (const [offset, color, opacity] of [[.5, "#ffe9a8", 1], [.64, "#ffb52e", 1], [.8, "#ff6a12", .9], [1, "#c81e05", .1]]) draw("stop", { offset, "stop-color": color, "stop-opacity": opacity }, heat);
+    const groups = [0, 1, 2].map(() => draw("g", { fill: "url(#hair-heat)" }, flames)), count = 171;
+    for (let i = 0; i < count; i++) {
+      const angle = (i + random() * .8) / count * 2 * Math.PI, x = Math.cos(angle), y = Math.sin(angle), up = (1 - y) / 2;
+      const length = (5 + 15 * up ** 1.4) * (.5 + random() * .75), sway = (random() - .5) * 7, half = .3 + random() * .34;
+      const middle = [x * (27 + length * .55) + sway * .8, y * (27 + length * .45) - length * .2], tip = [x * (27 + length * .6) - sway * .6, y * (27 + length * .35) - length * .75];
+      draw("path", { d: `M${at(x * 26 - y * half, y * 26 + x * half)}Q${at(middle[0] - y * half, middle[1] + x * half)} ${at(...tip)}Q${at(middle[0] + y * half, middle[1] - x * half)} ${at(x * 26 + y * half, y * 26 - x * half)}Z` }, groups[i % 3]);
+    }
+    return flames;
+  }
+
   /** Puts the rank in front of the name in this element. */
   function mark(element, player) {
     const rank = player && (player.rank ?? state.ranks?.get(player.name));
@@ -50,8 +73,8 @@ window.ratings = (() => {
     $("find-match").hidden = Boolean(news.match);
     for (const kind of Object.keys(kindNames)) {
       const { root, text, button } = kinds[kind], rating = news.ratings[kind.toLowerCase()];
-      root.querySelector(".rank-picture")?.remove();
-      root.prepend(pictureOf(rating.rank));
+      root.querySelector(".rank-badge").querySelector(".rank-picture")?.remove();
+      root.querySelector(".rank-badge").append(pictureOf(rating.rank));
       const looking = news.looking[kind.toLowerCase()];
       text.textContent = describe(rating, kind) + (looking && !news.search ? ` ${looking === 1 ? "Somebody is" : `${looking} players are`} looking for a match now.` : "");
       button.hidden = Boolean(news.search);
@@ -88,7 +111,10 @@ window.ratings = (() => {
       words.append(name, terms, " ", text);
       const button = lobbyButton("Find", () => look(kind));
       button.setAttribute("aria-label", `Find a ${kindNames[kind].toLowerCase()} match`);
-      root.append(words, button);
+      const badge = document.createElement("span");
+      badge.className = "rank-badge";
+      if (kind === "RANKED") badge.append(makeFlames());
+      root.append(badge, words, button);
       kinds[kind] = { root, text, button };
       $("match-kinds").append(root);
     }

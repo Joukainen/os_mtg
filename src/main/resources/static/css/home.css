@@ -6,7 +6,7 @@
   color: var(--bone); font-family: var(--plain-text);
 
   & body { background: linear-gradient(#17110e8c, #17110e1f 26%, #17110e40), var(--painting, none) center / cover fixed, var(--ink); }
-  &[data-table="playmat"] body { background: linear-gradient(transparent 62%, #17110e 97%) fixed, url("/api/playmats/playmat") 50% 46px / max(100vw, 150vh) auto no-repeat fixed, var(--ink); }
+  &[data-table="playmat"] body { background: linear-gradient(transparent 62%, #17110e 97%) fixed, url("/api/playmats/playmat/start") 50% 46px / max(100vw, 150vh) auto no-repeat fixed, var(--ink); }
   & .app-shell { max-width: none; padding: 0; }
 
   & .topbar { height: auto; min-height: 50px; padding: 0 28px; gap: 26px; border: 0; background: linear-gradient(#17110e 62%, #17110ecc 78%, transparent); border-image: none; }
@@ -86,7 +86,7 @@
   & .match-kinds { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0; }
   & .players-online ul { display: grid; gap: 14px; max-height: none; margin: 0; overflow: visible; }
   & .match-kind, & .players-online li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; min-height: 58px; border: 0; }
-  & .match-kind > *, & .match-kind .rank-picture { grid-column: auto; grid-row: auto; }
+  & .match-kind > * { grid-column: auto; grid-row: auto; }
   & .match-kind .rank-picture { width: 58px; height: 58px; }
   & .match-kind .decision-button { margin: 0; }
   & :is(.match-kind, .players-online li, .open-drafts li) strong { display: block; font: 600 18px/1.25 var(--storybook); overflow-wrap: anywhere; }
@@ -110,13 +110,20 @@
   & .game-code-panel { margin: 0; padding: 0; border: 0; & strong { font: 600 17px var(--storybook); } & code { font-size: 14px; } }
   & .game-code-panel[hidden] { display: none; }
 
-  & .whats-new { margin: 16px 0 0; padding: 0; border: 0; background: none; }
+  & .whats-new { position: relative; isolation: isolate; grid-column: 1 / -1; justify-self: center; margin: 0; padding: 0; border: 0; background: none; text-align: center; text-shadow: 0 1px 3px #000c; }
+  & .whats-new:not([data-open])::before { content: ""; position: absolute; z-index: -1; inset: -12px -20px; background: #17110eb8; border-radius: 50px; filter: blur(20px); }
+  /* On a large screen it lies between the two columns, below the figure on the painting. */
+  @media (min-width: 1200px) {
+    & .play-page { grid-template-columns: minmax(0, 390px) minmax(0, 1fr) minmax(0, 370px); }
+    & .play-page .your-game { grid-column: 3; }
+    & .play-page .whats-new:not([data-open]) { grid-area: 1 / 2; align-self: end; }
+  }
   & .whats-new[hidden] { display: none; }
   & .whats-new h2 { margin-bottom: 8px; font-size: 17px; }
   & .whats-new ul { display: none; }
   & .whats-new .decision-button { padding: 6px 15px; font-size: 14px; }
   & .whats-new[data-open] {
-    position: fixed; z-index: 8; inset: calc(6vh / var(--zoom)) max(16px, calc(50vw / var(--zoom) - 380px)); margin: 0; padding: 24px 30px; display: grid; grid-template: auto minmax(0, 1fr) auto / auto auto 1fr; gap: 0 10px; justify-items: start; border-radius: 26px; background: #17110ef7; box-shadow: 0 0 60px 30px #17110ecc;
+    justify-self: stretch; align-self: stretch; text-align: left; position: fixed; z-index: 8; inset: calc(6vh / var(--zoom)) max(16px, calc(50vw / var(--zoom) - 380px)); margin: 0; padding: 24px 30px; display: grid; grid-template: auto minmax(0, 1fr) auto / auto auto 1fr; gap: 0 10px; justify-items: start; border-radius: 26px; background: #17110ef7; box-shadow: 0 0 60px 30px #17110ecc;
     & h2, & ul { grid-column: 1 / -1; }
     & ul { display: block; margin: 14px 0 18px; padding: 0 14px 0 20px; overflow-y: auto; font-size: 15px; & li { margin-bottom: 10px; } }
   }
@@ -164,7 +171,7 @@
 @media (max-width: 900px) {
   :root:has(#lobby:not([hidden])) {
     & body, &[data-table="playmat"] body { background: linear-gradient(#17110ecc 50px, transparent 110px, transparent 190px, var(--ink) 296px) 0 0 / 100% 380px no-repeat, var(--painting, none) 50% 0 / max(100vw, 560px) auto no-repeat, var(--ink); }
-    &[data-table="playmat"] body { background: linear-gradient(#17110e 44px, transparent 74px, transparent calc(44px + 42vw), var(--ink) calc(44px + 60vw)) 0 0 / 100% calc(60px + 80vw) no-repeat, url("/api/playmats/playmat") 50% 44px / 100% auto no-repeat, var(--ink); }
+    &[data-table="playmat"] body { background: linear-gradient(#17110e 44px, transparent 74px, transparent calc(44px + 42vw), var(--ink) calc(44px + 60vw)) 0 0 / 100% calc(60px + 80vw) no-repeat, url("/api/playmats/playmat/start") 50% 44px / 100% auto no-repeat, var(--ink); }
     & .app-shell > .topbar { flex-wrap: nowrap; height: 50px; gap: 0 8px; padding: 0 12px; }
     & .app-shell .top-actions { width: auto; gap: 2px; flex-wrap: nowrap; }
     & #table-picker { width: 88px; padding-inline: 4px; text-overflow: ellipsis; }
@@ -190,11 +197,21 @@
   :root[data-table="playmat"] #lobby .home-page { padding-top: calc(50vw + 24px); }
 }
 
+/* The browser marks chosen text and a tap in blue. Here it is amber, and so is a search that is going on. */
+:root[data-table] { accent-color: #d9952f; -webkit-tap-highlight-color: #e9a53a55; }
+:root[data-table] ::selection { background: #b87318; color: #fff6e0; }
+:root[data-table] #lobby #search-status { color: #f6c65b; & .decision-button { margin-left: 4px; color: #17110e; background: #e9a53a; } & .decision-button:hover { background: #f3b752; } }
+
+/* On the playmat it begins below the chin of the demon, which moves with the width of the window, as long as all of it still fits. */
+@media (min-width: 901px) and (min-height: 700px) {
+  :root[data-table="playmat"] #lobby .your-game { margin-top: min(6px + .262 * max(100vw, 150vh) / var(--zoom) - 15vh / var(--zoom), 85vh / var(--zoom) - 385px); }
+}
+
 /* A phone lying down is so low that the painting would fill it. There it lies behind the page instead. */
 @media (max-width: 900px) and (max-height: 520px) {
   :root:has(#lobby:not([hidden])) {
     & body, &[data-table="playmat"] body { background: linear-gradient(#17110eb8, #17110ed9) fixed, var(--painting, none) 50% 0 / cover no-repeat fixed, var(--ink); }
-    &[data-table="playmat"] body { background: linear-gradient(#17110ea6, #17110ed9) fixed, url("/api/playmats/playmat") 50% 30% / cover no-repeat fixed, var(--ink); }
+    &[data-table="playmat"] body { background: linear-gradient(#17110ea6, #17110ed9) fixed, url("/api/playmats/playmat/start") 50% 30% / cover no-repeat fixed, var(--ink); }
     & .home-nav { padding-top: 14px; }
     & .home-nav button { flex-direction: row; justify-content: center; gap: 8px; }
     & .home-nav button[aria-current]::before { height: 36px; }

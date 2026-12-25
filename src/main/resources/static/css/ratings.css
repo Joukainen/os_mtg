@@ -8,8 +8,15 @@
 .find-match[hidden] { display: none; }
 .match-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; margin: 10px 0 4px; }
 .match-kind { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: center; align-content: start; }
-.match-kind .rank-picture { grid-row: span 3; width: 76px; height: 84px; object-fit: contain; }
-.match-kind:not(:has(.rank-picture)) > * { grid-column: 1 / -1; }
+.rank-badge { position: relative; display: grid; place-items: center; grid-row: span 3; }
+.rank-badge .rank-picture { position: relative; width: 76px; height: 84px; object-fit: contain; }
+.hair-flames { position: absolute; inset: 50% auto auto 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; overflow: visible; pointer-events: none; }
+.hair-flames g { transform-origin: 0 20px; animation: hair-flames 1.9s ease-in-out infinite alternate; }
+.hair-flames g:nth-of-type(2) { animation-duration: 1.3s; animation-delay: -.7s; }
+.hair-flames g:nth-of-type(3) { animation-duration: 2.6s; animation-delay: -1.6s; }
+@keyframes hair-flames { from { transform: scale(.985, .96); opacity: .7; } 45% { transform: scale(1.01, 1.03) skewX(-1.2deg); opacity: 1; } to { transform: scale(1, 1.07) skewX(1.4deg); opacity: .82; } }
+:root[data-motion="off"] .hair-flames g { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hair-flames g { animation: none; } }
 .match-kind strong { font-size: 17px; }
 .match-kind small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .match-kind .decision-button { justify-self: start; margin-top: 6px; }

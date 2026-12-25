@@ -43,7 +43,7 @@ class SecurityConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/index.html", "/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json", "/api/playmats", "/api/playmats/playmat", "/private/playmat/playmat.jpg"})
+    @ValueSource(strings = {"/", "/index.html", "/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json", "/api/playmats", "/api/playmats/playmat", "/api/playmats/playmat/start", "/private/playmat/playmat.jpg"})
     void everythingElseNeedsALogin(String path) throws Exception {
         assertEquals(401, mvc.perform(get(path)).andReturn().getResponse().getStatus());
     }
