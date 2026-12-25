@@ -92,7 +92,7 @@ window.feel = (() => {
     if (!onTable || !card) { giveBack(current); return; }
     if (!current.legal.length) {
       giveBack(current);
-      showError(window.painted?.busy() || !state.view.decision ? "Wait until it is your turn to act." : `${card.name} cannot be played now.`);
+      showError(window.painted?.busy() || !state.view.decision ? "Wait until it is your turn to act." : whyNot(card));
       return;
     }
     // It stays where it was let go until the server has answered, or until the player changes their mind.

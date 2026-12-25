@@ -1192,6 +1192,14 @@ function renderPayment({ cost, taps, sources, reasons }) {
   show();
 }
 
+/** Why a card cannot be played, when that is easy to miss: a spell that counters spells cannot stop an ability. */
+function whyNot(card, otherwise = `${card.name} cannot be played now.`) {
+  const { stack = [] } = state.view, inHand = (state.view.hand || []).some(other => other.id === card.id);
+  const counters = inHand && /^Counter target (?!activated ability).*\bspell\b/.test(card.rulesText || cardData(card).oracleText || "");
+  if (!counters || stack.some(item => /^SPELL/.test(item.kind))) return otherwise;
+  return stack.length ? `${card.name} can only stop a spell, and this is an ability.` : `There is no spell for ${card.name} to stop now.`;
+}
+
 /** Only needed when the permanent has several abilities. */
 function abilityText(action, card) {
   const same = (state.view.decision.actions || []).filter(other => other.kind === "USE_ABILITY" && other.cardId === action.cardId);

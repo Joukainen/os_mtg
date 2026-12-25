@@ -36,7 +36,7 @@
     if (!event && !buttons.length) { menu = null; return; }
     // The name stands at the top already.
     for (const button of buttons) button.textContent = button.textContent.replace(`Activate ${card.name}: `, "").replace(`Tap ${card.name} for`, "Tap for");
-    if (!buttons.length) addHint(menu, "Cannot be used now.");
+    if (!buttons.length) addHint(menu, whyNot(card, "Cannot be used now."));
     menu.addEventListener("click", clicked => { if (clicked.target.closest("button")) close(); });
     document.querySelector(".app-shell").append(menu);
     const spot = (event ? event.target.closest("[data-card-id]") : state.cards.get(card.id)).getBoundingClientRect();
