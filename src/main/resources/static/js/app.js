@@ -776,7 +776,17 @@ function doubleClickCard(card, event) {
   // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
   if (decision?.kind === "PRIORITY" && (state.pendingAction || event.timeStamp - (state.choseCardAt ?? -Infinity) < 1000)) return;
   if (decision?.kind === "PRIORITY" && decision.undoMana?.includes(card.id)) decide({ action: "UNDO_MANA", cardId: card.id });
-  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY" && !makeBigger(card)) tapForMana(card);
+  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY" && !makeBigger(card)) activate(card);
+}
+
+/** A double click always uses the card: for mana if it makes any, and otherwise for its ability. With several abilities, the first click has already shown them. */
+function activate(card) {
+  const uses = (state.view.decision.actions || []).filter(action => action.cardId === card.id && ["ADD_MANA", "USE_ABILITY"].includes(action.kind)), [only] = uses;
+  if (uses.some(action => action.kind === "ADD_MANA")) { tapForMana(card); return; }
+  if (uses.length !== 1 || isLifeForMana(only)) return;
+  const label = `Activate ${card.name}${abilityText(only, card)}`;
+  window.cardMenu.close();
+  if (only.targets?.length) chooseTarget(only, label); else finishAction(only, label, []);
 }
 
 /** An ability such as that of Mishra's Factory, which taps to give a creature +1/+1. */

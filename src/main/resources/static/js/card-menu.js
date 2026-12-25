@@ -31,6 +31,7 @@
     if (mine && decision.attackers?.includes(card.id)) addActionButton(menu, "Attack", () => attackWithCard(card));
     if (mine && decision.undoMana?.includes(card.id)) addActionButton(menu, "Untap", () => decide({ action: "UNDO_MANA", cardId: card.id }));
     for (const action of actions) renderLegalAction(menu, action);
+    if (event && window.battlefield.isMoved(card.id)) addActionButton(menu, "Put it back in line", () => window.battlefield.putBack(card.id));
     const buttons = menu.querySelectorAll(".decision-button");
     if (!event && !buttons.length) { menu = null; return; }
     // The name stands at the top already.

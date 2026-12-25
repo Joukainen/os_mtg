@@ -86,3 +86,15 @@
   & strong { font-size: 15px; } & p { margin: 0; font-size: 14px; }
   & .decision-button { width: 100%; margin: 0; min-height: 38px; text-align: left; }
 }
+
+/* A newer version of the page is on the server. */
+#new-version {
+  position: fixed; z-index: 14; top: 7px; left: 36%; translate: -50% 0; width: auto; margin: 0; padding: 7px 18px; border: 0; border-radius: 99px;
+  background: #e9a53a; color: #17110e; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px #000a;
+}
+@media (max-width: 1000px) { #new-version { top: 52px; left: 50%; } }
+
+/* A card in play can be laid somewhere else on the player's own side. */
+#tidy-button { display: none; }
+[data-near] #own-board .game-card { touch-action: none; user-select: none; -webkit-user-drag: none; }
+[data-near] #own-board .game-card.lifted { opacity: .2; }

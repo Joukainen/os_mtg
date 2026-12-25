@@ -2,11 +2,13 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-25 h",
+  version: "2026-12-25 j",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["A tidy battlefield", "It is laid like a real table. Your lands lie in a row nearest you, the Moxen in lanes to the right, other artifacts and enchantments in lanes to the left, and the creatures have the open space in front. Equal creatures stand together, also when they attack. Maze of Ith lies further up, where your opponent sees it, and a Relic Barrier lies on your own Howling Mine or Winter Orb. You always see the name and the picture of each card. Point at equal lands to see how many there are, and how many are untapped."],
-    ["The graveyard", "It runs down from the library, with the newest card nearest you, and gets a second lane when the first is full. Exiled cards lie sideways on the outside."],
+    ["Move your cards", "Drag any of your cards in play to where you want it, or lay it on another card as a reminder, such as a Relic Barrier on your Winter Orb. It is never used by being moved, and it stays there until it leaves play. \"Tidy my side\" behind More puts everything back. Only you see it for now."],
+    ["Double click", "It always uses the card: a land or a Mox makes mana, and a Relic Barrier lets you choose what to tap."],
+    ["The graveyard", "It runs down from the library, with the newest card nearest you. A label says what it is and how many cards it has. It gets a second lane when the first is full. Exiled cards lie sideways on the outside."],
     ["A new start page", "Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar leads to your clan and account."],
     ["Your own table", "The start page is the same for everybody. The table you choose at the top is for your games."],
     ["Find a match", "The server finds an opponent near your level, and after half a minute anybody who is looking."],
@@ -87,4 +89,23 @@ function showWhatsNew() {
   box.hidden = false;
 }
 
+/** A page that has been open for a while can be older than the game on the server. Then a button says so. The player chooses when, since the clock keeps running while the page loads. */
+function watchVersion() {
+  const button = Object.assign(document.createElement("button"), { id: "new-version", type: "button", className: "decision-button", textContent: "The table has been improved. Click to load it.", hidden: true });
+  button.addEventListener("click", () => location.reload());
+  document.querySelector(".app-shell").append(button);
+  let asked = 0;
+  const ask = async () => {
+    if (document.hidden || !button.hidden || Date.now() - asked < 60000) return;
+    asked = Date.now();
+    try {
+      const answer = await fetch("/js/whats-new.js", { cache: "no-store" }), version = answer.ok && (await answer.text()).match(/version: "([^"]+)"/)?.[1];
+      if (version && version !== whatsNew.version) button.hidden = false;
+    } catch { /* The server is away. It is asked again later. */ }
+  };
+  setInterval(ask, 120000);
+  document.addEventListener("visibilitychange", ask);
+}
+
 showWhatsNew();
+watchVersion();

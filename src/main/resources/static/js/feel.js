@@ -112,6 +112,17 @@ window.feel = (() => {
     } else finishAction(action, label, []);
   }
 
+  /** A card that is already in play gets another place on the player's own side. */
+  function layDown(event) {
+    const current = drag;
+    putDown();
+    drag = null;
+    noClickUntil = performance.now() + 350;
+    if (!window.battlefield.drop(current.id, event)) { giveBack(current); return; }
+    current.ghost.remove();
+    current.source.classList.remove("lifted");
+  }
+
   /** While a target is chosen, the card lies at the edge, halfway between the players, where it hides nothing to aim at. */
   function putAside() {
     if (!held) return;
@@ -132,7 +143,8 @@ window.feel = (() => {
     if (!drag) return;
     if (!drag.ghost) {
       const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
-      if (Math.hypot(dx, dy) < 6 || drag.touch && Math.abs(dx) > Math.abs(dy)) return;
+      // A card in play needs a longer pull, so that a double click with an unsteady hand still uses it.
+      if (Math.hypot(dx, dy) < (drag.onMat ? 12 : 6) || drag.touch && Math.abs(dx) > Math.abs(dy)) return;
       if (!drag.source.isConnected) { drag = null; return; }
       hideReader();
       lift(drag.source, event);
@@ -143,7 +155,8 @@ window.feel = (() => {
   });
 
   addEventListener("pointerup", event => {
-    if (drag?.ghost) drop(event);
+    if (drag?.ghost && drag.onMat) layDown(event);
+    else if (drag?.ghost) drop(event);
     drag = null;
     dropArrow(event);
   });
@@ -210,6 +223,8 @@ window.feel = (() => {
     const blocks = decision?.kind === "DECLARE_BLOCKERS" ? decision.blocks?.[id] : null;
     const attacks = !state.pendingAction?.payment && (decision?.kind === "PRIORITY" && !state.pendingAction && (decision.attackers || []).includes(id) || decision?.kind === "DECLARE_ATTACKERS" && decision.options.includes(id));
     if (blocks || attacks) pull = { id, source, blocks, startX: event.clientX, startY: event.clientY };
+    // Any other card is picked up and laid somewhere else on the player's own side. That never uses it.
+    else if (window.near?.isOn() && !held && !state.pendingAction?.action) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
   });
 
   function dropArrow(event) {
@@ -220,7 +235,7 @@ window.feel = (() => {
     drawAim(null);
     if (!pulled.moved) return;
     noClickUntil = performance.now() + 350;
-    if (!found) return;
+    if (!found) { if (!pulled.blocks) window.battlefield.drop(pulled.id, event); return; }
     if (pulled.blocks) {
       if (!pulled.source.classList.contains("selected")) state.pendingAction?.onCard?.(pulled.id);
       state.pendingAction?.onCard?.(found);

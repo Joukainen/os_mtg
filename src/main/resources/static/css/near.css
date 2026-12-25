@@ -33,7 +33,7 @@
   & #pass-turn-button:disabled { opacity: .45; }
   & #undo-button { display: none; }
   & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button) { display: none; }
-  & .game-view[data-more] .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button) { display: block; flex: 0 0 100%; order: -1; padding: 9px 14px; border-radius: 99px; background: #17110ef2; font-size: 14px; }
+  & .game-view[data-more] .game-controls > :is(#auto-pass-button, #stop-mode-button, #tidy-button:not([hidden]), #concede-button) { display: block; flex: 0 0 100%; order: -1; padding: 9px 14px; border-radius: 99px; background: #17110ef2; font-size: 14px; }
 
   /* What the game asks stands right above the button that answers it, so the cards it is about are free to be clicked. */
   & #decision-panel:not([data-rest]) {
@@ -45,7 +45,7 @@
   & #named-players { display: none; }
 
   /* The free part of the left side: whose turn it is, and the last that happened. */
-  & .middle-rail { grid-area: their-cards; place-self: end start; z-index: 2; width: calc(var(--column) + 34px); max-height: calc(100% - 128px); padding: 0 0 6px 16px; gap: 8px; overflow: visible; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+  & .middle-rail { grid-area: their-cards; place-self: end start; z-index: 2; width: calc(max(var(--column) + 34px, min(var(--inset) - 8px, 300px))); max-height: calc(100% - 128px); padding: 0 0 6px 16px; gap: 8px; overflow: visible; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
   & .game-view[data-log] .middle-rail { z-index: 9; }
   & .turn-line { display: block; font-size: max(13px, clamp(14px, 2.2dvh / var(--zoom), 24px) * var(--fit, 1)); line-height: 1.25; color: #efe4cb; & > * { display: block; } }
   & #turn-whose { font-size: max(18px, clamp(20px, 3.4dvh / var(--zoom), 38px) * var(--fit, 1)); line-height: 1.1; }

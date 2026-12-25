@@ -63,6 +63,8 @@
   @media (min-width: 1001px) and (min-height: 560px) {
     :root[data-table] .app-shell:has(#game:not([hidden])) {
       --seat: clamp(88px, 16.5dvh / var(--zoom), 165px); --pile: clamp(56px, 9.8dvh / var(--zoom), 108px); --column: calc(var(--pile) + 34px);
+      /* A real mat is about ten cards wide. On a wider screen it lies in the middle, with everything on it close together. */
+      --inset: max(0px, (100vw / var(--zoom) - 14.4 * var(--pile)) / 2);
       & .game-view:not([data-opening]) { grid-template: "their-cards side" minmax(0, 1fr) "steps choices" 0 "my-cards choices" minmax(0, 1fr) "hand choices" clamp(118px, 20dvh / var(--zoom), 230px) / minmax(0, 1fr) 316px; }
       & .player-bar, & .player-stats { display: contents; }
 
@@ -85,8 +87,8 @@
 
       /* The library with the graveyard under it, at the lower left for you and at the upper right for the opponent, whose library lies nearest the
          middle. The names of a graveyard run down to the newest card, in two lanes when there are many. */
-      & .piles { --pile: inherit; grid-area: my-cards-start / my-cards-start / hand-end / my-cards-end; place-self: stretch start; z-index: 3; position: relative; flex-direction: column; align-items: flex-start; gap: calc(var(--pile) * .16); box-sizing: border-box; min-height: 0; padding: 14px 0 calc(var(--pile) + 26px) 24px; pointer-events: none; }
-      & .opponent-zone .piles { grid-area: their-cards; place-self: stretch end; flex-direction: column-reverse; justify-content: space-between; align-items: flex-end; padding: 16px 24px 14px 0; }
+      & .piles { --pile: inherit; grid-area: my-cards-start / my-cards-start / hand-end / my-cards-end; place-self: stretch start; z-index: 3; position: relative; flex-direction: column; align-items: flex-start; gap: calc(var(--pile) * .16); box-sizing: border-box; min-height: 0; margin-left: var(--inset); padding: 14px 0 calc(var(--pile) * 1.24 + 34px) 24px; pointer-events: none; }
+      & .opponent-zone .piles { grid-area: their-cards; place-self: stretch end; flex-direction: column-reverse; justify-content: space-between; align-items: flex-end; margin: 0 var(--inset) 0 0; padding: 16px 24px 14px 0; }
       & .piles > * { pointer-events: auto; }
       & .library { width: var(--pile); height: calc(var(--pile) * 1.4); rotate: -2deg; }
       & .library .card-back { border-radius: 5px; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 8px 16px #000a; }
@@ -100,8 +102,15 @@
       & .stair .card-name { font-size: max(9px, 10.4cqi); padding-inline: 5cqi 0; white-space: nowrap; text-overflow: clip; }
       & .stair .mana-cost { display: none; }
       & .stair > b { display: none; }
+      /* What the pile is, also before the first card lies there. */
+      & :is(.stair, .exiled)::before { content: attr(data-label); color: #efe4cb; font: 600 max(12px, calc(var(--pile) * .19))/1.25 var(--storybook); text-align: left; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+      & .stair::before { flex: 0 0 auto; margin-bottom: calc(var(--pile) * .06); }
+      & .opponent-zone .stair::before { text-align: right; }
+      & .stair:disabled::after { content: ""; box-sizing: border-box; width: var(--pile); height: calc(var(--pile) * 1.4); border: 1.5px dashed #efe4cb55; border-radius: 5px; background: #17110e44; }
+      & .stair:disabled ol { display: none; }
+      & .exiled::before { position: absolute; left: calc(var(--pile) * .04); bottom: 100%; }
       & .stair:hover:not(:disabled) .game-card { box-shadow: 0 0 0 1px var(--brass), 0 -2px 6px #0008; }
-      & .exiled:not([hidden]) { display: block; position: absolute; z-index: -1; left: 22px; bottom: 12px; width: calc(var(--pile) * 1.4); height: var(--pile); }
+      & .exiled:not([hidden]) { display: block; position: absolute; z-index: -1; left: calc(22px - min(var(--inset), var(--pile) * 1.6)); bottom: 12px; width: calc(var(--pile) * 1.4); height: var(--pile); }
       /* The exiled cards lie on the outside, away from the fight: yours in the corner, and those of the opponent under the outer edge of their library. */
       & .opponent-zone .exiled { left: auto; right: 10px; bottom: calc(14px + var(--pile) * .2); }
       & .opponent-zone .piles:has(.exiled:not([hidden])) .library { margin-right: calc(var(--pile) * .5); }
