@@ -1,9 +1,9 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-25 c",
+  version: "2026-12-25 d",
   items: [
-    "The start page is new. Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar at the top leads to your clan and your account. The game remembers which deck you played last.",
+    "The start page is new. Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar at the top leads to your clan and your account. The picture is the same for everybody, and the table you choose at the top is for your games. The game remembers which deck you played last.",
     "Ranked matches have a badge with flames of their own, and everything you mark or search for is amber.",
     "A small emerald shines right above the player whose turn it is.",
     "The game stops at the beginning of your combat when Mishra's Factory could still become a creature and attack. Double-click it there, and it does. In your main phase, a double click still taps it for mana.",

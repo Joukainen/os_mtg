@@ -1,4 +1,8 @@
-/* The start page. The painting is the surface, and the words lie on soft shade instead of in boxes. What it belongs to is in js/home.js. */
+/*
+ * The start page. The painting is the surface, and the words lie on soft shade instead of in boxes. What it belongs to is in js/home.js.
+ * Everybody who is logged in sees the same picture here. The table each player chooses is for the games. A server without the picture shows the painting of the table.
+ */
+.table-choice > span { display: none; }
 .brand-logo, .home-nav, .home-me { display: none; }
 
 :root:has(#lobby:not([hidden])) {
@@ -6,7 +10,7 @@
   color: var(--bone); font-family: var(--plain-text);
 
   & body { background: linear-gradient(#17110e8c, #17110e1f 26%, #17110e40), var(--painting, none) center / cover fixed, var(--ink); }
-  &[data-table="playmat"] body { background: linear-gradient(transparent 62%, #17110e 97%) fixed, url("/api/playmats/playmat/start") 50% 46px / max(100vw, 150vh) auto no-repeat fixed, var(--ink); }
+  &[data-start] body { background: linear-gradient(transparent 62%, #17110e 97%) fixed, url("/api/start-picture") 50% 46px / max(100vw, 150vh) auto no-repeat fixed, var(--ink); }
   & .app-shell { max-width: none; padding: 0; }
 
   & .topbar { height: auto; min-height: 50px; padding: 0 28px; gap: 26px; border: 0; background: linear-gradient(#17110e 62%, #17110ecc 78%, transparent); border-image: none; }
@@ -16,6 +20,7 @@
   & .brand-logo { display: block; width: 50px; height: 50px; margin-block: -2px; }
   & .top-actions { margin-left: auto; }
   & :is(#table-picker, #sound-menu, #music-button, .top-actions .icon-button) { border: 0; background: none; color: var(--soft); font: 14px var(--plain-text); box-shadow: none; }
+  @media (min-width: 901px) { & .table-choice { display: flex; align-items: center; color: var(--soft); font: 14px var(--plain-text); & > span { display: inline; } } }
   & #table-picker option { background: var(--ink); color: var(--bone); }
   & #report-button span { display: none; }
 
@@ -170,8 +175,8 @@
 
 @media (max-width: 900px) {
   :root:has(#lobby:not([hidden])) {
-    & body, &[data-table="playmat"] body { background: linear-gradient(#17110ecc 50px, transparent 110px, transparent 190px, var(--ink) 296px) 0 0 / 100% 380px no-repeat, var(--painting, none) 50% 0 / max(100vw, 560px) auto no-repeat, var(--ink); }
-    &[data-table="playmat"] body { background: linear-gradient(#17110e 44px, transparent 74px, transparent calc(44px + 42vw), var(--ink) calc(44px + 60vw)) 0 0 / 100% calc(60px + 80vw) no-repeat, url("/api/playmats/playmat/start") 50% 44px / 100% auto no-repeat, var(--ink); }
+    & body, &[data-start] body { background: linear-gradient(#17110ecc 50px, transparent 110px, transparent 190px, var(--ink) 296px) 0 0 / 100% 380px no-repeat, var(--painting, none) 50% 0 / max(100vw, 560px) auto no-repeat, var(--ink); }
+    &[data-start] body { background: linear-gradient(#17110e 44px, transparent 74px, transparent calc(44px + 42vw), var(--ink) calc(44px + 60vw)) 0 0 / 100% calc(60px + 80vw) no-repeat, url("/api/start-picture") 50% 44px / 100% auto no-repeat, var(--ink); }
     & .app-shell > .topbar { flex-wrap: nowrap; height: 50px; gap: 0 8px; padding: 0 12px; }
     & .app-shell .top-actions { width: auto; gap: 2px; flex-wrap: nowrap; }
     & #table-picker { width: 88px; padding-inline: 4px; text-overflow: ellipsis; }
@@ -194,28 +199,28 @@
     & .match-kind, & .players-online li { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 0 12px; }
     & .home-foot { margin-top: 34px; }
   }
-  :root[data-table="playmat"] #lobby .home-page { padding-top: calc(50vw + 24px); }
+  :root[data-start] #lobby .home-page { padding-top: calc(50vw + 24px); }
 }
 
 /* The browser marks chosen text and a tap in blue. Here it is amber, and so is a search that is going on. */
 :root[data-table] { accent-color: #d9952f; -webkit-tap-highlight-color: #e9a53a55; }
 :root[data-table] ::selection { background: #b87318; color: #fff6e0; }
-:root[data-table] #lobby #search-status { color: #f6c65b; & .decision-button { margin-left: 4px; color: #17110e; background: #e9a53a; } & .decision-button:hover { background: #f3b752; } }
+:root #lobby #search-status { color: #f6c65b; & .decision-button { margin-left: 4px; color: #17110e; background: #e9a53a; } & .decision-button:hover { background: #f3b752; } }
 
-/* On the playmat it begins below the chin of the demon, which moves with the width of the window, as long as all of it still fits. */
+/* On the picture of the start page it begins below the chin of the demon, which moves with the width of the window, as long as all of it still fits. */
 @media (min-width: 901px) and (min-height: 700px) {
-  :root[data-table="playmat"] #lobby .your-game { margin-top: min(6px + .262 * max(100vw, 150vh) / var(--zoom) - 15vh / var(--zoom), 85vh / var(--zoom) - 385px); }
+  :root[data-start] #lobby .your-game { margin-top: min(6px + .262 * max(100vw, 150vh) / var(--zoom) - 15vh / var(--zoom), 85vh / var(--zoom) - 385px); }
 }
 
 /* A phone lying down is so low that the painting would fill it. There it lies behind the page instead. */
 @media (max-width: 900px) and (max-height: 520px) {
   :root:has(#lobby:not([hidden])) {
-    & body, &[data-table="playmat"] body { background: linear-gradient(#17110eb8, #17110ed9) fixed, var(--painting, none) 50% 0 / cover no-repeat fixed, var(--ink); }
-    &[data-table="playmat"] body { background: linear-gradient(#17110ea6, #17110ed9) fixed, url("/api/playmats/playmat/start") 50% 30% / cover no-repeat fixed, var(--ink); }
+    & body, &[data-start] body { background: linear-gradient(#17110eb8, #17110ed9) fixed, var(--painting, none) 50% 0 / cover no-repeat fixed, var(--ink); }
+    &[data-start] body { background: linear-gradient(#17110ea6, #17110ed9) fixed, url("/api/start-picture") 50% 30% / cover no-repeat fixed, var(--ink); }
     & .home-nav { padding-top: 14px; }
     & .home-nav button { flex-direction: row; justify-content: center; gap: 8px; }
     & .home-nav button[aria-current]::before { height: 36px; }
   }
-  :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .me-page), :root[data-table="playmat"] #lobby .home-page { padding-top: 76px; }
+  :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .me-page), :root[data-start] #lobby .home-page { padding-top: 76px; }
   :root #lobby { padding-bottom: 76px; }
 }

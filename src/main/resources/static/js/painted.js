@@ -721,13 +721,9 @@ function announceTurn(view) {
     if (state.view && !$("game").hidden) renderGame(state.view);
     try { localStorage.setItem("table", picker.value); } catch { }
   });
-  document.querySelector(".top-actions").prepend(picker);
-
-  // A few players own a playmat of the owner of the server, and can play on it here too. The others are not told.
-  fetch("/api/playmats").then(answer => answer.ok ? answer.json() : []).then(tables => {
-    if (!tables.includes("playmat")) return;
-    paintedTables.playmat = "My playmat";
-    picker.append(new Option(paintedTables.playmat, "playmat"));
-    if (chosen === "playmat") { picker.value = chosen; show(chosen); }
-  }).catch(() => { });
+  const choice = document.createElement("label"), word = document.createElement("span");
+  choice.className = "table-choice";
+  word.textContent = "Table";
+  choice.append(word, picker);
+  document.querySelector(".top-actions").prepend(choice);
 })();

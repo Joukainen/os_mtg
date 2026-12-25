@@ -30,8 +30,6 @@
   & .player-bar:has(h2.target-available) .seat { cursor: crosshair; }
   & .player-bar:has(h2.target-available) .face { box-shadow: 0 0 0 4px var(--ember), 0 0 24px var(--ember); }
   & .player-bar:has(h2.target-available.selected) .face { box-shadow: 0 0 0 5px var(--bone), 0 0 24px var(--ember); }
-  /* The owner of the playmat plays with yellow sleeves. */
-  &[data-table="playmat"] .own-zone .library { & .card-back { background: linear-gradient(110deg, #e9b80a, #ffd83a 45%, #d9a406); border-color: #6e5104; } & b { color: #2a1c02; text-shadow: none; } }
 
   /* When the game is over, nothing hides who won. */
   &:has(#winner-banner:not([hidden])) #effects :is(.piled, #pile-caption) { opacity: 0; }

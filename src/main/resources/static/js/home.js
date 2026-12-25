@@ -2,6 +2,11 @@
 // Uses $, state and updateDeckField from app.js, avatarOf from avatars.js and knownList from saved-decks.js. What is on the pages belongs to the other files.
 
 window.home = (() => {
+  // A server that is built without the picture of the start page shows the painting of the chosen table there.
+  const picture = new Image();
+  picture.addEventListener("error", () => { delete document.documentElement.dataset.start; });
+  picture.src = "/api/start-picture";
+
   const pages = () => document.querySelectorAll("#lobby > .home-page");
 
   function show(name) {

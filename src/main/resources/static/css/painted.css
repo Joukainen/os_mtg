@@ -22,15 +22,12 @@
 :root[data-table="savannah"] { --painting: url("/img/battlefields/savannah.jpg"); }
 :root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-island.jpg"); }
 :root[data-table="badlands"] { --painting: url("/img/battlefields/badlands.jpg"); }
-/* A photo of a real playmat with much going on in it, so it lies darker under the cards. The server only sends it to those who own one. */
-:root[data-table="playmat"] { --painting: linear-gradient(#17110e4d, #17110e4d), url("/api/playmats/playmat"); }
 
 :root[data-table] {
   font-family: var(--plain-text);
   --text: var(--bone); --muted: #c9bda3; --gold: #e3bb6a; --line: #efe4cb2e; --panel2: #17110e99;
 
   & body { background: linear-gradient(#17110e40, #17110e26), var(--painting) center / cover fixed, var(--ink); }
-  &:has(#game:not([hidden]))[data-table="playmat"] body { background: linear-gradient(#17110e73, #17110e73), var(--painting) center / cover fixed, var(--ink); }
   & button, & select, & input { font-family: inherit; }
   & :focus-visible { outline: 3px solid var(--verdigris); outline-offset: 2px; }
   & .lobby-panel { background: #17110ee0; border: 0; border-radius: 4px; }
