@@ -66,7 +66,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
  "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null, "developers": ["anna"],
  "ratings": {"casual": {"rating": 1520, "wins": 1, "losses": 0, "draws": 0, "placement": 9, "rank": null}, "ranked": {"rating": 1500, "wins": 0, "losses": 0, "draws": 0, "placement": 10, "rank": null}},
- "search": null, "looking": {"casual": 0, "ranked": 1}, "result": {"gameId": "...", "kind": "CASUAL", "rating": 1520, "change": 20, "rank": null, "newRank": false}}
+ "search": null, "looking": {"casual": 0, "ranked": 1}, "stake": null, "result": {"gameId": "...", "kind": "CASUAL", "rating": 1520, "change": 20, "rank": null, "newRank": false}}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
@@ -82,7 +82,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `developers` are the players who build the game, also when they are offline. Show a mark behind their names. The owner of the server names them.
-- `rank`, `ratings`, `search`, `looking` and `result`: see "Ratings".
+- `rank`, `ratings`, `search`, `looking`, `stake` and `result`: see "Ratings".
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
   `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
@@ -103,7 +103,10 @@ Each player has one rating for casual matches and one for ranked. Both are Elo r
 - `rank` belongs to ranked, and is null until `placement` is 0: `BRONZE_APPRENTICE` below 1450, `SILVER_DUELIST` from 1450, `GOLD_VETERAN`
   from 1550, `SAPPHIRE_ARCHMAGE` from 1650 and `RUBY_LEGEND` from 1750. `THE_NINE_MOXEN` are the nine players with the highest rating
   among those who have reached 1750, so it can be lost when somebody else climbs.
-- `ratings` are your own. The others only see your `rank`.
+- `ratings` are your own. The others only see your `rank`. During a match, `stake` lets both players work out about how far apart they are.
+- `stake` is what the match you are playing is worth, `{"kind", "win", "draw", "loss"}`: how much your rating moves, negative when it goes
+  down. It is null when the match does not count, and when you are not playing.
+- `GET /api/rating-rules` has the numbers above, the lowest rating of each rank, and examples of what a win and a loss are worth.
 - `search` is what you are looking for, `{"kind", "bestOf", "ruleset"}`, and null when you are not. Two players who look for the same are
   put together at once if their ratings are at most 200 apart, and otherwise when one of them has waited for 30 seconds. The search ends
   when you disconnect, start to play or sit down at a draft table. `looking` is how many others are looking.

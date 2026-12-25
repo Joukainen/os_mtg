@@ -141,6 +141,7 @@
     & #opening { grid-area: title; display: block; padding: 0 16px; text-align: center; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
     & #opening h2 { margin: 0; color: var(--bone); font: 600 44px/1.1 var(--storybook); }
     & #opening p { min-height: 1.4em; margin: 6px 0 0; color: #d9ccb0; font-size: 18px; }
+    & #opening .stake { min-height: 0; color: #f0c25e; &:empty { display: none; } }
     & .hand-dock { grid-area: hand; height: min(48dvh / var(--zoom), 400px); background: none; }
     & .hand-row { padding: 14px 20px; }
     & .hand-row .game-card { --wide: clamp(60px, min(84cqh * 5 / 7, (100cqi - 90px) / (1 + .9 * (var(--room) - 1))), 260px); --step: calc(var(--wide) * .9); &:is(:hover, :focus-visible) { scale: 1.08; } }

@@ -430,6 +430,15 @@ public class GameLobby {
                 kind == Rating.Kind.RANKED ? rank(player) : null);
     }
 
+    /** What the match they are playing is worth, or null. */
+    private LobbyView.Stake stake(String player) {
+        GameRoom room = rooms.get(player);
+        Rating.Kind kind = room == null ? null : room.counts();
+        if (kind == null) return null;
+        Rating own = rating(player, kind), opponent = rating(room.players().stream().filter(other -> !other.equals(player)).findFirst().orElseThrow(), kind);
+        return new LobbyView.Stake(kind, own.change(1, opponent), own.change(0.5, opponent), own.change(0, opponent));
+    }
+
     synchronized void leaveMatch(String player) { challenges.leave(player); }
 
     synchronized boolean isChoosingDeck(String player) { return challenges.matchOf(player).isPresent(); }
@@ -504,7 +513,7 @@ public class GameLobby {
                 drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
-                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), results.get(player));
+                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player));
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {

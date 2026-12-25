@@ -19,10 +19,11 @@ import java.util.UUID;
  * @param ratings  your own; the others only see your rank
  * @param search   the match you are looking for; null if you are not
  * @param looking  how many others are looking for a match
+ * @param stake    what the match you are playing is worth for your rating; null if it does not count, or if you are not playing
  * @param result   what your last match did to your rating, until you play again; null if there is nothing
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Result result) {
+                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result) {
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.
@@ -58,6 +59,9 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
     record Search(Rating.Kind kind, int bestOf, Ruleset ruleset) {}
 
     record Looking(int casual, int ranked) {}
+
+    /** How much the rating moves by a win, a draw and a loss, negative when it goes down. */
+    record Stake(Rating.Kind kind, int win, int draw, int loss) {}
 
     /** @param gameId the last game of the match
      *  @param change how much the rating went up, or down if it is negative

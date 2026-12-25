@@ -99,6 +99,33 @@ class RatingTest {
     }
 
     @Test
+    void theExplanationUsesTheNumbersOfTheRatings() {
+        RatingController.Rules rules = new RatingController().rules();
+        assertEquals(List.of(1500, 10, 40, 24, 9), List.of(rules.start(), rules.placement(), rules.fast(), rules.normal(), rules.moxen()));
+        assertEquals(new RatingController.Example(200, 24, 18, -6), rules.examples().getFirst());
+        assertEquals(new RatingController.Example(100, 36, 15, -9), rules.examples().get(1));
+        assertEquals(new RatingController.Example(0, 50, 12, -12), rules.examples().get(2));
+        for (RatingController.Step step : rules.ranks()) assertEquals(step.rank(), new Rating(step.from(), 5, 5, 0).rank(step.rank() == Rank.THE_NINE_MOXEN));
+    }
+
+    @Test
+    void thePlayersSeeWhatTheMatchIsWorthUntilItIsOver() {
+        rate("Bo", Kind.CASUAL, 1600, 10);
+        startServer();
+        assertTrue(view("anna").get("stake").isNull());
+        look("anna", "CASUAL");
+        look("Bo", "CASUAL");
+        JsonNode anna = view("anna").get("stake"), bo = view("Bo").get("stake");
+        assertEquals("CASUAL", anna.get("kind").asString());
+        assertEquals(List.of(26, 6, -14), List.of(anna.get("win").asInt(), anna.get("draw").asInt(), anna.get("loss").asInt()), "Anna plays placement matches");
+        assertEquals(List.of(9, -3, -15), List.of(bo.get("win").asInt(), bo.get("draw").asInt(), bo.get("loss").asInt()));
+        accepted("Bo", "CONCEDE", null);
+        assertTrue(view("anna").get("stake").isNull());
+        assertEquals(26, view("anna").get("result").get("change").asInt());
+        assertEquals(-15, view("Bo").get("result").get("change").asInt());
+    }
+
+    @Test
     void theRanksBeginAfterTenMatches() {
         assertNull(new Rating(1900, 9, 0, 0).rank(true));
         assertEquals(List.of(Rank.BRONZE_APPRENTICE, Rank.SILVER_DUELIST, Rank.SILVER_DUELIST, Rank.GOLD_VETERAN, Rank.SAPPHIRE_ARCHMAGE, Rank.RUBY_LEGEND),

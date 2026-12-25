@@ -843,7 +843,8 @@ function namePassButtons(canAttack) {
 
 /** Said while the opening hands are chosen, when nothing else on the table shows it. */
 function whoStarts(view) {
-  return view.phase !== "OPENING_HANDS" ? "" : view.activePlayer === view.you ? "You start. " : "Your opponent starts. ";
+  const worth = window.ratings.stakeText() && `${window.ratings.stakeText()} `;
+  return view.phase !== "OPENING_HANDS" ? "" : view.activePlayer === view.you ? `You start. ${worth}` : `Your opponent starts. ${worth}`;
 }
 
 function addHint(root, text) {

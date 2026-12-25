@@ -176,7 +176,6 @@ body { min-height: 100%; }
 .challenge strong { flex: 1 1 160px; }
 .whats-new h2 { margin: 0; font: 500 20px Georgia, serif; }
 .whats-new h2 small { color: var(--muted); font-size: 11px; }
-.whats-new ul { margin: 10px 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 .players-online[hidden], .match-panel[hidden], .lobby-actions[hidden], .challenges[hidden], .whats-new[hidden] { display: none; }
 
 /* The lobby is as high as it needs to be, so that nothing is cut off below a long deck list. The list scrolls by itself when it is very long. */

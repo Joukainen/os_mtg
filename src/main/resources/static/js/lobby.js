@@ -36,7 +36,7 @@ function handleLobby(message) {
   renderChallenges(lobby);
   renderPlayers(lobby);
   renderMatch(lobby.match);
-  const agreed = state.lobby?.match?.ruleset;
+  const agreed = state.lobby?.match?.ruleset, stake = window.ratings.stakeText();
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
@@ -44,6 +44,8 @@ function handleLobby(message) {
   state.lobby = lobby;
   window.ratings.showSearch();
   window.ratings.result();
+  // The news about what the match is worth can come after its first hand.
+  if (state.view?.phase === "OPENING_HANDS" && window.ratings.stakeText() !== stake) renderGame(state.view);
   if (lobby.match?.ruleset !== agreed) window.rulesets.agreed();
   window.draft.lobby(lobby);
 }

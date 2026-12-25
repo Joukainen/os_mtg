@@ -125,12 +125,19 @@
   }
   & .whats-new[hidden] { display: none; }
   & .whats-new h2 { margin-bottom: 8px; font-size: 17px; }
-  & .whats-new ul { display: none; }
+  & .whats-new:not([data-open]) .whats-new-text { display: none; }
+  /* Read already: only a quiet button is left. */
+  & .whats-new[data-seen] :is(#whats-new-close, #whats-new-never), & .whats-new[data-seen]:not([data-open]) > h2 { display: none; }
   & .whats-new .decision-button { padding: 6px 15px; font-size: 14px; }
   & .whats-new[data-open] {
     justify-self: stretch; align-self: stretch; text-align: left; position: fixed; z-index: 8; inset: calc(6vh / var(--zoom)) max(16px, calc(50vw / var(--zoom) - 380px)); margin: 0; padding: 24px 30px; display: grid; grid-template: auto minmax(0, 1fr) auto / auto auto 1fr; gap: 0 10px; justify-items: start; border-radius: 26px; background: #17110ef7; box-shadow: 0 0 60px 30px #17110ecc;
-    & h2, & ul { grid-column: 1 / -1; }
-    & ul { display: block; margin: 14px 0 18px; padding: 0 14px 0 20px; overflow-y: auto; font-size: 15px; & li { margin-bottom: 10px; } }
+    & > h2, & .whats-new-text { grid-column: 1 / -1; }
+    & .whats-new-text { width: 100%; box-sizing: border-box; margin: 10px 0 18px; padding-right: 14px; overflow-y: auto; font-size: 16px; line-height: 1.5; outline: none; }
+    & h3 { margin: 16px 0 2px; font: 600 18px/1.3 var(--storybook); color: #e8bb62; }
+    & p { max-width: 62ch; margin: 0 0 10px; }
+    & .whats-new-text h2 { margin: 28px 0 6px; font-size: 20px; }
+    & summary { padding: 7px 0; font: 600 17px/1.3 var(--storybook); cursor: pointer; &:hover { color: #f6cf74; } }
+    & details p { margin-left: 18px; }
   }
 
   & .home-page:is(.decks-page, .draft-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }

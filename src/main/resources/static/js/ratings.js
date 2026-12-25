@@ -1,5 +1,5 @@
 // Ratings and ranks, and looking for a match. The server decides all of it, and this only shows what the lobby says.
-// Uses $, state, showError and deckPayload from app.js, and lobbyCommand, lobbyButton, chosenBestOf and lengthText from lobby.js.
+// Uses $, state, showError, addActionButton and deckPayload from app.js, and lobbyCommand, lobbyButton, chosenBestOf and lengthText from lobby.js.
 
 window.ratings = (() => {
   const rankNames = { BRONZE_APPRENTICE: "Bronze Apprentice", SILVER_DUELIST: "Silver Duelist", GOLD_VETERAN: "Gold Veteran", SAPPHIRE_ARCHMAGE: "Sapphire Archmage", RUBY_LEGEND: "Ruby Legend", THE_NINE_MOXEN: "The Nine Moxen" };
@@ -97,11 +97,65 @@ window.ratings = (() => {
     const line = document.createElement("div");
     line.className = "rating-change";
     if (news.rank) line.append(pictureOf(news.rank));
-    line.append(`${news.newRank ? `You are now ${news.rank === "THE_NINE_MOXEN" ? "among The Nine Moxen" : `a ${rankNames[news.rank]}`}. ` : ""}${kindNames[news.kind]} rating ${news.rating} (${news.change > 0 ? "+" : news.change < 0 ? "−" : "±"}${Math.abs(news.change)})`);
+    line.append(`${news.newRank ? `You are now ${news.rank === "THE_NINE_MOXEN" ? "among The Nine Moxen" : `a ${rankNames[news.rank]}`}. ` : ""}${kindNames[news.kind]} rating ${news.rating} (${signed(news.change)})`);
     banner.append(line);
   }
 
+  const signed = number => `${number > 0 ? "+" : number < 0 ? "−" : "±"}${Math.abs(number)}`;
+
+  /** What the match at the table is worth, or nothing when it does not count. */
+  function stakeText() {
+    const stake = state.lobby?.stake;
+    return stake ? `${kindNames[stake.kind]}: a win gives ${signed(stake.win)}, and a loss ${signed(stake.loss)}.` : "";
+  }
+
+  /* ---- The explanation ---- */
+
+  async function explain() {
+    let rules;
+    try {
+      const answer = await fetch("/api/rating-rules");
+      if (!answer.ok) throw new Error();
+      rules = await answer.json();
+    } catch { return showError("The explanation could not be fetched. Try again."); }
+    const make = (name, text = "", className = "") => Object.assign(document.createElement(name), { textContent: text, className });
+    const dialog = make("dialog", "", "question rating-help"), formula = make("p", "", "formula"), table = make("table"), head = make("tr"), ranks = make("ul"), buttons = make("div", "", "rating-buttons");
+    formula.append(make("span", "chance = 1 / (1 + 10^((opponent − you) / 400))"), make("span", `change = ${rules.normal} × (result − chance)`));
+    head.append(...["Your opponent", "Your chance", "Win", "Loss"].map(text => make("th", text)));
+    table.append(head, ...rules.examples.map(({ opponent, chance, win, loss }) => {
+      const row = make("tr");
+      row.append(...[opponent ? `${Math.abs(opponent)} ${opponent > 0 ? "better" : "weaker"}` : "Just as good", `${chance} %`, signed(win), signed(loss)].map(text => make("td", text)));
+      return row;
+    }));
+    ranks.append(...rules.ranks.map(({ rank, from }, index) => {
+      const row = make("li"), words = make("span");
+      words.append(make("strong", rankNames[rank]), make("small", rank === "THE_NINE_MOXEN" ? `The ${rules.moxen} best from ${from}` : index ? `From ${from}` : `Below ${rules.ranks[1].from}`));
+      row.append(pictureOf(rank), words);
+      return row;
+    }));
+    addActionButton(buttons, "Close", () => dialog.close(), "secondary");
+    dialog.append(make("h2", "How rating works"),
+      make("p", `Everybody starts at ${rules.start}. You have one rating for casual matches and one for ranked.`),
+      make("p", "A match counts once, whether it is one game or best of three. Matches against robots and in drafts never count."),
+      make("h3", "What a match is worth"),
+      make("p", "Your chance to win comes from the two ratings. The better your opponent, the more you gain by a win, and the less you lose."),
+      table,
+      make("p", `In your first ${rules.placement} matches the rating moves faster, by up to ${rules.fast}, so that you soon find your level.`),
+      make("h3", "The maths"), formula,
+      make("p", `This is Elo, as in chess. The result is 1 for a win, ½ for a draw and 0 for a loss. In the first ${rules.placement} matches, ${rules.fast} takes the place of ${rules.normal}.`),
+      make("h3", "The ranks"),
+      make("p", `You get a rank after ${rules.placement} ranked matches. Others see your rank, but not your number. When a match starts, you both see what it is worth.`),
+      ranks,
+      make("p", "You lose your place among The Nine Moxen when somebody passes you."), buttons);
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+
   function initialize() {
+    $("rating-help").addEventListener("click", explain);
     for (const [kind, title, about] of [["CASUAL", "A casual match", "Your rules and length"], ["RANKED", "A ranked match", "Best of three, Swedish rules"]]) {
       const root = document.createElement("div"), name = document.createElement("strong"), text = document.createElement("small"), terms = document.createElement("small");
       root.className = "match-kind";
@@ -121,5 +175,5 @@ window.ratings = (() => {
     setInterval(showSearch, 1000);
   }
 
-  return { lobby, showSearch, result, mark, initialize };
+  return { lobby, showSearch, result, stakeText, mark, initialize };
 })();

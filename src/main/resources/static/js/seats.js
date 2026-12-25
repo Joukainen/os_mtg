@@ -235,7 +235,7 @@ window.seats = (() => {
 
   /* ---- The opening hand ---- */
 
-  const opening = document.createElement("header"), openingTitle = document.createElement("h2"), openingText = document.createElement("p");
+  const opening = document.createElement("header"), openingTitle = document.createElement("h2"), openingText = document.createElement("p"), openingStake = document.createElement("p");
 
   function paintOpening(view) {
     const open = view.phase === "OPENING_HANDS";
@@ -243,6 +243,7 @@ window.seats = (() => {
     if (!open) return;
     openingTitle.textContent = view.activePlayer === view.you ? "You play first" : `${nameOf("opponent")} plays first`;
     openingText.textContent = view.decision?.kind === "KEEP_OR_MULLIGAN" ? "Do you want to keep these cards?" : "";
+    openingStake.textContent = window.ratings.stakeText();
   }
 
   /* ---- The fuse only burns when a player is about to lose on time ---- */
@@ -300,7 +301,8 @@ window.seats = (() => {
   document.querySelector(".middle-rail").before(middle);
 
   opening.id = "opening";
-  opening.append(openingTitle, openingText);
+  openingStake.className = "stake";
+  opening.append(openingTitle, openingStake, openingText);
   $("game").prepend(opening);
 
   const closeOutside = dialog => dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
