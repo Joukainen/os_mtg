@@ -776,7 +776,22 @@ function doubleClickCard(card, event) {
   // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
   if (decision?.kind === "PRIORITY" && (state.pendingAction || event.timeStamp - (state.choseCardAt ?? -Infinity) < 1000)) return;
   if (decision?.kind === "PRIORITY" && decision.undoMana?.includes(card.id)) decide({ action: "UNDO_MANA", cardId: card.id });
-  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY") tapForMana(card);
+  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY" && !makeBigger(card)) tapForMana(card);
+}
+
+/** An ability such as that of Mishra's Factory, which taps to give a creature +1/+1. */
+const givesBonus = action => action.kind === "USE_ABILITY" && /^activated:tap::until_end_of_turn:\+/.test(action.ability || "") && action.targets?.length > 0;
+
+/** After attackers are declared, Mishra's Factory is tapped to make a creature bigger, and not for mana. One that blocks makes itself bigger. Returns whether it did. */
+function makeBigger(card) {
+  const { view } = state, action = (view.decision.actions || []).find(item => item.cardId === card.id && givesBonus(item));
+  if (!action || !["DECLARE_ATTACKERS", "DECLARE_BLOCKERS"].includes(view.step)) return false;
+  const fighting = (view.attacks || []).flatMap(attack => [attack.attackerId, ...attack.blockers]);
+  const own = action.targets.filter(id => fighting.includes(id) && view.players[0].battlefield.some(other => other.id === id));
+  const target = own.includes(card.id) ? card.id : own.length === 1 ? own[0] : null;
+  if (target) finishAction(action, `Activate ${card.name}`, [target]);
+  else chooseTarget(action, `Activate ${card.name}${abilityText(action, card)}`);
+  return true;
 }
 
 /** With several kinds of mana, or when the card is sacrificed for it, the first click has already shown the buttons to choose from. */
@@ -1019,7 +1034,9 @@ function renderLegalAction(root, action) {
   const cost = action.changedCost ? ` · now costs ${action.changedCost}` : "";
   const button = addActionButton(root, label + cost + (taps.length ? ` · taps ${taps.length}` : "") + (tooNew ? " · came this turn, cannot attack" : ""), () => {
     showTaps([]);
-    if (action.targets?.length) chooseTarget(action, label);
+    // Mishra's Factory that can only choose itself needs no more clicks.
+    if (givesBonus(action) && action.targets.length === 1 && action.targets[0] === action.cardId) finishAction(action, label, action.targets);
+    else if (action.targets?.length) chooseTarget(action, label);
     else finishAction(action, label, []);
   });
   if (card && !(state.view.players[1].battlefield || []).includes(card)) window.near?.onTable(button, card.id);

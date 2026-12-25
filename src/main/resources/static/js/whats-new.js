@@ -12,7 +12,7 @@ const whatsNew = {
     ["Find a match", "The server finds an opponent near your level, and after half a minute anybody who is looking."],
     ["Two ratings", "One for casual matches and one for ranked, with a rank after ten ranked matches. \"How rating works\" shows the maths, and when a match starts you see what it is worth."],
     ["Whose turn it is", "A small emerald shines above the player in turn."],
-    ["Mishra's Factory", "The game stops at the beginning of combat when it could attack. Double-click it there to do so. In your main phase, a double click taps it for mana."]
+    ["Mishra's Factory", "The game stops at the beginning of combat when it could attack. Double-click it there to do so. In your main phase, a double click taps it for mana. When it blocks, a double click makes it 3/3."]
   ],
   earlier: [
     ["The table", [
