@@ -55,7 +55,7 @@
     & .card-art { position: relative; margin: 0 5cqi; border: 1px solid #0d0908aa; background: var(--art) var(--art-place) / 330% auto; font-size: 0; min-height: 0; }
     & .card-type { padding: 2cqi 6cqi; border: 0; background: none; color: #fffaf0; font: max(8px, 6.8cqi)/1.2 var(--storybook); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000c; }
     & .card-rules { flex: 0 0 34%; min-height: 0; margin: 0 5cqi 5cqi; padding: 3cqi 4cqi; border: 0; background: #efe4cb; white-space: pre-line; font: max(8px, 6.9cqi)/1.2 var(--storybook); }
-    &.a-copy::after { content: "copy"; position: absolute; left: 5cqi; top: 17cqi; padding: 0 5cqi; border: 1px solid #0d0908; border-radius: 3px; background: #8fd3e8; color: #0d0908; font: 700 max(10px, 11cqi)/1.4 var(--storybook); }
+    &[data-note]::after { content: attr(data-note); position: absolute; left: 18cqi; width: 64cqi; box-sizing: border-box; top: 27cqi; padding: 3cqi 2cqi 4cqi; rotate: -16deg; border-radius: 1px; background: linear-gradient(#b9e4f2, #8fcfe4); color: #0d0908; font: 700 max(9px, 12.5cqi)/1.05 var(--storybook); text-align: center; box-shadow: 0 1px 2px #000b, 0 4px 8px #0008; }
     /* How much of the damage that is being divided this card gets. */
     &[data-share]::before { content: attr(data-share); position: absolute; z-index: 1; inset: 30% auto auto 50%; translate: -50%; padding: 0 8cqi; border: 2px solid #0d0908; border-radius: 99px; background: #e8a33d; color: #0d0908; font: 700 max(18px, 30cqi)/1.3 var(--storybook); }
     & .card-stats { right: 3cqi; bottom: 3cqi; padding: 0 5cqi; border: 1px solid #0d0908; border-radius: 3px; background: var(--ink); color: #fffaf0; font: 700 max(12px, 14cqi)/1.3 var(--storybook); }

@@ -30,6 +30,16 @@ function paintedFrame(card, type) {
   return [made[0], made.at(-1)];
 }
 
+/** What a card has become that is not printed on it: a creature, or another kind of land. Otherwise nothing. */
+function changedForm(card) {
+  const split = line => { const [types, kinds = ""] = line.split(" — "); return { types: types.split(" "), kinds: kinds.split(" ").filter(Boolean) }; };
+  const printed = cardData(card).typeLine;
+  if (!printed || !card.typeLine || card.typeLine === printed) return "";
+  const was = split(printed), now = split(card.typeLine);
+  if (now.types.includes("Creature") && !was.types.includes("Creature")) return "Creature";
+  return (now.kinds.filter(kind => !was.kinds.includes(kind)).join(" ") || now.types.filter(type => !was.types.includes(type)).join(" "));
+}
+
 window.painted = {
   namePlayers,
 
@@ -43,6 +53,11 @@ window.painted = {
     const [painting, place] = paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
+    // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
+    // So does a card that has changed its form, such as a land that is a creature now.
+    const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
+    if (itself) element.querySelector(".card-name").textContent = itself;
+    if (note) element.dataset.note = note; else delete element.dataset.note;
   },
 
   /** Called when the whole game has been drawn. */

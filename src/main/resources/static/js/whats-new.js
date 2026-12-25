@@ -5,7 +5,7 @@ const whatsNew = {
   version: "2026-12-25 h",
   /** A few words in bold, and a short paragraph. */
   items: [
-    ["A tidy battlefield", "It is laid like a real table. Lands and Moxen lie in lanes to the right, other artifacts and enchantments in lanes to the left, and the creatures have the open space in the middle. You always see the name and the picture of each card. Point at equal lands to see how many there are, and how many are untapped."],
+    ["A tidy battlefield", "It is laid like a real table. Your lands lie in a row nearest you, the Moxen in lanes to the right, other artifacts and enchantments in lanes to the left, and the creatures have the open space in front. Maze of Ith lies further up, where your opponent sees it, and a Relic Barrier lies on your own Howling Mine or Winter Orb. You always see the name and the picture of each card. Point at equal lands to see how many there are, and how many are untapped."],
     ["The graveyard", "It runs down from the library, with the newest card nearest you, and gets a second lane when the first is full. Exiled cards lie sideways on the outside."],
     ["A new start page", "Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar leads to your clan and account."],
     ["Your own table", "The start page is the same for everybody. The table you choose at the top is for your games."],
@@ -18,7 +18,7 @@ const whatsNew = {
     ["The table", [
       "The ring around each avatar burns through the steps of the turn. Click it to choose where the game always stops.",
       "Click a graveyard to see the cards larger. When a spell asks for a card there, the list opens by itself.",
-      "What enchants a card lies halfway under it. An edge in another color means that the other player controls it. A copy is marked \"copy\".",
+      "What enchants a card lies halfway under it. An edge in another color means that the other player controls it. A copy has a blue note that says what it is, and so has a card that has changed its form, such as a land that is a creature.",
       "Point at a card to read it in full size.",
       "At the top you choose a painted table or the plain one, the sound, and Calm, Quick or No animations."
     ]],
