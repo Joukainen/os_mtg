@@ -136,6 +136,27 @@ class MishrasFactoryTest extends CardRulesTest {
         assertFalse(sequencer.project(state).characteristics(factory).isCreature());
     }
 
+    /** Otherwise the attack would be skipped, because nothing can attack yet. */
+    @Test
+    void thePlayerIsAskedInTheBeginningOfTheirCombatWhileItCouldStillAttack() {
+        UUID factory = mine("Mishra's Factory");
+        mine("Forest");
+        GameState combat = dry(passUntil(main(), GameStep.BEGIN_COMBAT));
+        for (StopMode mode : StopMode.values()) assertFalse(passes(combat, t.one, mode));
+        GameState animated = animate(combat, t.one, factory);
+        assertEquals(GameStep.BEGIN_COMBAT, animated.step());
+        for (StopMode mode : StopMode.values()) assertTrue(passes(animated, t.one, mode), "It is ready, and the attack is next");
+        assertTrue(passes(Zones.withCard(combat, combat.cardInstances().get(factory).withTapped(true)), t.one, StopMode.ARENA_STYLE));
+    }
+
+    @Test
+    void theBeginningOfCombatIsPassedWhenNothingElsePaysForIt() {
+        mine("Mishra's Factory");
+        assertTrue(passes(dry(passUntil(main(), GameStep.BEGIN_COMBAT)), t.one, StopMode.ARENA_STYLE));
+    }
+
+    private boolean passes(GameState state, PlayerId player, StopMode mode) { return new AutoPass(new LegalChoices(sequencer)).passes(state, player, PlayerStopPreferences.none(), mode, false); }
+
     /** It would have to tap itself. */
     @Test
     void aLoneFactoryDoesNotStopTheGame() {

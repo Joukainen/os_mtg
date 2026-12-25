@@ -56,7 +56,7 @@ window.draft = (() => {
 
   /** The name of the tab tells players who look at another page what the draft waits for. */
   function showTitle() {
-    let title = state.lobbyTitle || "OS SWE Arena";
+    let title = state.lobbyTitle || "Old School Table";
     const passed = performance.now() - at, seconds = left => Math.max(0, Math.ceil((left - passed) / 1000));
     if (view && !inGame()) {
       if (view.picking?.millisLeft != null) title = `${seconds(view.picking.millisLeft)} s to pick a card`;
@@ -327,11 +327,11 @@ window.draft = (() => {
 
   function initialize() {
     const panel = $("draft"), pack = $("draft-pack");
-    try { $("draft-power").checked = localStorage.getItem("draft-power") !== "no"; $("draft-size").value = localStorage.getItem("draft-size") || "8"; $("draft-packs").value = localStorage.getItem("draft-packs") || "standard"; } catch { }
+    try { $("draft-power").value = localStorage.getItem("draft-power") === "no" ? "no" : "yes"; $("draft-best-of").value = localStorage.getItem("draft-best-of") === "3" ? "3" : "1"; $("draft-size").value = localStorage.getItem("draft-size") || "8"; $("draft-packs").value = localStorage.getItem("draft-packs") || "standard"; } catch { }
     $("open-draft").addEventListener("click", () => {
-      const seats = Number($("draft-size").value), withPower = $("draft-power").checked, strong = $("draft-packs").value === "strong";
-      try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", seats); localStorage.setItem("draft-packs", $("draft-packs").value); } catch { }
-      lobbyCommand("OPEN_DRAFT", { seats, withPower, strong, bestOf: chosenBestOf() });
+      const seats = Number($("draft-size").value), withPower = $("draft-power").value === "yes", strong = $("draft-packs").value === "strong", bestOf = Number($("draft-best-of").value);
+      try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", seats); localStorage.setItem("draft-best-of", bestOf); localStorage.setItem("draft-packs", $("draft-packs").value); } catch { }
+      lobbyCommand("OPEN_DRAFT", { seats, withPower, strong, bestOf });
     });
     pack.addEventListener("pointerdown", event => {
       const tile = event.target.closest(".draft-card");

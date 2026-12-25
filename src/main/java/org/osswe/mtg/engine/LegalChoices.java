@@ -123,6 +123,14 @@ public final class LegalChoices {
                 || !ActivatedAbility.parse(action.ability()).makesCreature() || isTimeToMakeCreature(state, derived, actor, action));
     }
 
+    /** Whether the player has something that is no creature yet, such as Mishra's Factory, and could make it one and attack with it this turn. */
+    boolean canMakeAttacker(GameState state, PlayerId actor) {
+        if (!actor.equals(state.activePlayerId())) return false;
+        DerivedGameState derived = sequencer.project(state);
+        return canAct(state, actor, action -> action.ability() != null && ActivatedAbility.isKey(action.ability())
+                && ActivatedAbility.parse(action.ability()).makesCreature() && isTimeToMakeCreature(state, derived, actor, action));
+    }
+
     /** A land becomes a creature to attack or to block. It must be able to, and something else must pay for it. */
     private boolean isTimeToMakeCreature(GameState state, DerivedGameState derived, PlayerId actor, LegalAction action) {
         CardInstance permanent = state.cardInstances().get(action.cardId());

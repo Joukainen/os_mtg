@@ -26,6 +26,7 @@ const deckLabel = deck => deck.name + (deck.creator ? ` by ${deck.creator}` : ""
 /** Which decks cannot be played depends on the rules that are chosen. */
 window.savedDeckNotes = () => {
   for (const option of $("saved-decks").options) if (findDeck(option.value)) option.textContent = deckLabel(findDeck(option.value));
+  window.home.decks();
 };
 
 async function refreshDecks(selected = "") {
@@ -44,6 +45,7 @@ async function refreshDecks(selected = "") {
     ...[["Your decks", savedDecks], ["Decks for everyone", sharedDecks]].filter(([, decks]) => decks.size).map(([label, decks]) => group(label, decks)));
   $("saved-decks").value = selected;
   $("delete-deck").disabled = !savedDecks.has(selected);
+  window.home.decks();
 }
 
 function putInField(text) {
@@ -58,11 +60,13 @@ async function mayReplaceList() {
 
 async function chooseDeck() {
   const deck = findDeck($("saved-decks").value);
-  if (deck && !await mayReplaceList()) { $("saved-decks").value = ""; $("delete-deck").disabled = true; return; }
+  if (deck && !await mayReplaceList()) { $("saved-decks").value = ""; $("delete-deck").disabled = true; window.home.decks(); return; }
   $("delete-deck").disabled = !savedDecks.has(deck?.id);
   if (!deck) return;
   $("deck-name").value = deck.name;
   putInField(deckText(deck));
+  window.home.decks();
+  try { localStorage.setItem("deck", deck.id); } catch { /* Then it is chosen again next time. */ }
 }
 
 async function saveDeck() {
@@ -97,6 +101,7 @@ async function importDeck() {
   $("deck-name").value = readDeck(text, state.catalog.keys(), true).name ?? file.name.replace(/\.[^.]+$/, "");
   $("saved-decks").value = "";
   $("delete-deck").disabled = true;
+  window.home.decks();
 }
 
 const guarded = action => async () => {
@@ -110,4 +115,12 @@ $("save-deck").addEventListener("click", guarded(saveDeck));
 $("delete-deck").addEventListener("click", guarded(deleteDeck));
 $("import-deck").addEventListener("click", () => $("deck-file").click());
 $("deck-file").addEventListener("change", guarded(importDeck));
-guarded(refreshDecks)();
+guarded(async () => {
+  await refreshDecks();
+  // The deck from the last time, unless the player has begun to write one.
+  let last = null;
+  try { last = localStorage.getItem("deck"); } catch { }
+  if (!findDeck(last) || $("saved-decks").value || $("deck-list").value !== defaultDeck) return;
+  $("saved-decks").value = last;
+  await chooseDeck();
+})();

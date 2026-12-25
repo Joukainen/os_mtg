@@ -221,3 +221,16 @@
 @media (max-width: 760px) and (orientation: portrait) { #step-wheel { & .wheel { --size: 60vw; } & .step { font-size: 17px; white-space: normal; } & .step.long { width: min-content; } } }
 @media (max-width: 760px) { #pile-viewer h2 { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .arc, #pile-viewer li { transition: none; } }
+
+/* The emerald above the player whose turn it is. */
+.emerald {
+  position: absolute; left: 50%; bottom: 96%; width: 21%; min-width: 15px; translate: -50% 0; overflow: visible; opacity: 0; scale: .4; transition: opacity .3s, scale .3s; pointer-events: none;
+  filter: drop-shadow(0 0 5px #36e08a) drop-shadow(0 0 13px #1fae66b3) drop-shadow(0 1px 2px #000);
+  & .edge { fill: #12a35c; stroke: #d9b45c; stroke-width: 2.4; }
+  & .cut { fill: none; stroke: #7ff0b4a6; stroke-width: 1.2; }
+  & .table { fill: #2fd486; }
+  & .shine { fill: #d6ffe9b3; }
+}
+.seat.turn .emerald { opacity: 1; scale: 1; }
+@media (prefers-reduced-motion: reduce) { .emerald { transition: none; } }
+:root[data-motion="off"] .emerald { transition: none; }

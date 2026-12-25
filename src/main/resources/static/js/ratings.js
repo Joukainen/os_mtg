@@ -10,7 +10,7 @@ window.ratings = (() => {
   function pictureOf(rank) {
     const picture = document.createElement("img");
     picture.className = "rank-picture";
-    picture.src = `/ranks/${rank.toLowerCase().replaceAll("_", "-")}.webp`;
+    picture.src = rank ? `/ranks/${rank.toLowerCase().replaceAll("_", "-")}.webp` : "/img/os-badge.png";
     picture.alt = "";
     return picture;
   }
@@ -24,7 +24,7 @@ window.ratings = (() => {
 
   function describe({ rating, wins, losses, draws, placement, rank }, kind) {
     const played = `${wins} won, ${losses} lost${draws ? `, ${draws} drawn` : ""}`;
-    if (!wins && !losses && !draws) return `You start at ${rating}. ${kind === "RANKED" ? "Your rank comes after 10 matches." : "It settles after 10 matches."}`;
+    if (!wins && !losses && !draws) return `You start at ${rating}${kind === "RANKED" ? ", and get a rank after 10 matches" : ""}.`;
     const left = `${placement} match${placement === 1 ? "" : "es"} left before ${kind === "RANKED" ? "you get a rank" : "it settles"}`;
     return `${rank ? `${rankNames[rank]}. ` : ""}Rating ${rating}, ${played}.${placement ? ` ${left}.` : ""}`;
   }
@@ -51,7 +51,7 @@ window.ratings = (() => {
     for (const kind of Object.keys(kindNames)) {
       const { root, text, button } = kinds[kind], rating = news.ratings[kind.toLowerCase()];
       root.querySelector(".rank-picture")?.remove();
-      if (rating.rank) root.prepend(pictureOf(rating.rank));
+      root.prepend(pictureOf(rating.rank));
       const looking = news.looking[kind.toLowerCase()];
       text.textContent = describe(rating, kind) + (looking && !news.search ? ` ${looking === 1 ? "Somebody is" : `${looking} players are`} looking for a match now.` : "");
       button.hidden = Boolean(news.search);
@@ -79,15 +79,16 @@ window.ratings = (() => {
   }
 
   function initialize() {
-    for (const [kind, about] of [["CASUAL", "The length and the rules you chose above"], ["RANKED", "Best of three, Swedish rules"]]) {
+    for (const [kind, title, about] of [["CASUAL", "A casual match", "Your rules and length"], ["RANKED", "A ranked match", "Best of three, Swedish rules"]]) {
       const root = document.createElement("div"), name = document.createElement("strong"), text = document.createElement("small"), terms = document.createElement("small");
       root.className = "match-kind";
-      name.textContent = kindNames[kind];
+      name.textContent = title;
       terms.textContent = `${about}.`;
       const words = document.createElement("div");
-      words.append(terms, document.createElement("br"), text);
-      const button = lobbyButton(`Find a ${kindNames[kind].toLowerCase()} match`, () => look(kind));
-      root.append(name, words, button);
+      words.append(name, terms, " ", text);
+      const button = lobbyButton("Find", () => look(kind));
+      button.setAttribute("aria-label", `Find a ${kindNames[kind].toLowerCase()} match`);
+      root.append(words, button);
       kinds[kind] = { root, text, button };
       $("match-kinds").append(root);
     }

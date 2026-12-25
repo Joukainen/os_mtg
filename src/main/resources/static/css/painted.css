@@ -40,8 +40,7 @@
   & .card-detail p { font-size: 14px; white-space: pre-line; }
   & .topbar { border: 0; }
   & .topbar small, & #match-meta { display: none; }
-  & .brand strong { font: 600 17px var(--storybook); letter-spacing: 0; text-transform: lowercase; }
-  & .brand strong::first-letter { text-transform: uppercase; }
+  & .brand strong { font: 600 17px var(--storybook); letter-spacing: 0; }
   & .brand-mark { width: 30px; height: 30px; font-size: 13px; }
 
   /* Buttons: one strong colour for what moves the game on, quiet ones for the rest. */

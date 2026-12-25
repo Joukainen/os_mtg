@@ -186,11 +186,11 @@ function updateDeckField() {
     const { main, sideboard } = readDeck(field.value, state.catalog.keys());
     const total = count(main), side = count(sideboard);
     const rules = window.rulesets.aboutDeck(main, sideboard);
-    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok ? " Ready to play." : ""}`;
-    if (side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard.`;
+    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok && side <= 15 ? " Ready to play." : ""}`;
+    if (side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard${side > 15 ? ", and at most 15 are allowed" : ""}.`;
     if (rules.text) status += ` ${rules.text}`;
   } catch (error) { status = error.message; }
-  $("deck-status").textContent = status;
+  $("deck-status").textContent = $("play-deck-note").textContent = status;
 }
 
 function deckPayload() {
@@ -238,7 +238,7 @@ function joinGame() {
 function renderNoGame() {
   $("lobby").hidden = false;
   $("game").hidden = true;
-  $("lobby-status").textContent = "Connected. Create a game or join with a code.";
+  $("lobby-status").textContent = "";
   window.draft?.refresh();
 }
 
@@ -717,6 +717,15 @@ function renderDecision(decision, view) {
   } else if (decision.kind === "PRIORITY") {
     const coming = (decision.triggersNext || []).map(id => findVisibleCard(id)?.name).filter(Boolean);
     if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
+    // The game stops here only because a land could still become a creature and attack.
+    const waits = view.step === "BEGIN_COMBAT" && view.activePlayer === view.you && !decision.attackers?.length && !view.stack.length
+      && (decision.actions || []).filter(action => action.ability?.includes("::become_creature:")).map(action => findVisibleCard(action.cardId)).find(card => card && !card.summoningSick && !card.tapped);
+    if (waits) {
+      root.removeAttribute("data-rest");
+      heading.textContent = `Attack with ${waits.name}?`;
+      addHint(root, "Double-click it, and it becomes a creature and attacks.");
+      $("pass-button").textContent = "No attack";
+    }
     const burn = window.rulesets.burning(view);
     if (burn) addHint(root, `You have ${burn} unused mana. You lose ${burn} life if the step ends now.`);
     renderRepeating(root, decision);
@@ -758,13 +767,16 @@ function nextStepName(view) {
     || (yours ? "opponent's turn" : "your turn");
 }
 
-/** A double click attacks with a creature that can attack now, and taps any other source of mana, also Mishra's Factory, or untaps it if the mana has not been used. */
+/**
+ * A double click attacks with a creature that can attack now, and taps any other source of mana, also Mishra's Factory, or untaps it if the mana has not been used.
+ * In the beginning of your combat, Mishra's Factory becomes a creature and attacks instead.
+ */
 function doubleClickCard(card, event) {
   const decision = state.view?.decision;
   // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
   if (decision?.kind === "PRIORITY" && (state.pendingAction || event.timeStamp - (state.choseCardAt ?? -Infinity) < 1000)) return;
   if (decision?.kind === "PRIORITY" && decision.undoMana?.includes(card.id)) decide({ action: "UNDO_MANA", cardId: card.id });
-  else if (!attackWithCard(card) && decision?.kind === "PRIORITY") tapForMana(card);
+  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY") tapForMana(card);
 }
 
 /** With several kinds of mana, or when the card is sacrificed for it, the first click has already shown the buttons to choose from. */

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101714">
-  <title>OS SWE Arena</title>
+  <title>Old School Table</title>
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/painted.css">
   <link rel="stylesheet" href="/css/feel.css">
@@ -16,8 +16,10 @@
   <link rel="stylesheet" href="/css/rulesets.css">
   <link rel="stylesheet" href="/css/ratings.css">
   <link rel="stylesheet" href="/css/near.css">
+  <link rel="stylesheet" href="/css/home.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/avatars.js" defer></script>
+  <script src="/js/home.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/rulesets.js" defer></script>
   <script src="/js/ratings.js" defer></script>
@@ -40,89 +42,116 @@
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">OS</span><div><strong>OLD SCHOOL ARENA</strong><small>ALPHA — THE DARK</small></div></div>
+      <div class="brand"><img class="brand-logo" src="/img/os-logo.png" alt=""><span class="brand-mark">OS</span><div><strong>Old School Table</strong><small>ALPHA — THE DARK</small></div></div>
+      <nav class="home-nav" id="home-nav" aria-label="Start page">
+        <button type="button" data-to="play" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M14 5h5v5M5 14v5h5"/></svg>Play</button>
+        <button type="button" data-to="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l9-2 3 14-9 2zM8 9l-5 2 5 11 5-2"/></svg>Decks</button>
+        <button type="button" data-to="draft"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>Draft</button>
+      </nav>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
-      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button></div>
+      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
     </header>
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>
     <div class="challenges" id="challenges" role="status" hidden></div>
 
     <section class="lobby-panel" id="lobby">
-      <section class="whats-new" id="whats-new" aria-labelledby="whats-new-title" hidden>
-        <h2 id="whats-new-title">New in this version <small id="whats-new-version"></small></h2>
-        <ul id="whats-new-list"></ul>
-        <button class="decision-button" id="whats-new-close">Got it</button>
-        <button class="decision-button" id="whats-new-never">Don't show again</button>
-      </section>
-      <div class="lobby-intro">
-        <span class="eyebrow">TWO-PLAYER GAMES</span>
-        <h1>Start a game</h1>
-        <p>Find a match, challenge a player who is online, or create a game and give the code to a friend.</p>
-      </div>
-      <fieldset class="length-choice" id="length-choice">
-        <label><input type="radio" name="best-of" value="1" checked> One game</label>
-        <label><input type="radio" name="best-of" value="3"> Best of three, with sideboards</label>
-      </fieldset>
-      <fieldset class="ruleset-choice" id="ruleset-choice">
-        <legend>Rules</legend>
-        <div class="length-choice" id="ruleset-options"><label><input type="radio" name="ruleset" value="SWEDISH" checked> Swedish</label></div>
-        <small id="ruleset-text"></small> <button type="button" class="login-link text-button" id="ruleset-help">Compare the rulesets</button>
-      </fieldset>
-      <section class="find-match" id="find-match" aria-label="Find a match">
-        <div class="panel-heading">FIND A MATCH</div>
-        <div class="match-kinds" id="match-kinds"></div>
-        <p id="search-status" role="status"></p>
-        <small>You play with the deck below. Only matches between two players count, not robots and drafts.</small>
-      </section>
-      <section class="players-online" id="players-online" aria-label="Players online">
-        <div class="panel-heading">PLAYERS ONLINE</div>
-        <ul id="player-list"></ul>
-        <small id="nobody-online">Nobody else is online right now.</small>
-        <div class="own-profile">
-          <button type="button" id="choose-avatar">Choose your fighter</button>
-          <label>Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
-          <label><input type="checkbox" id="hide-me"> Hide me from this list</label>
+      <section class="home-page play-page" data-page="play">
+        <div class="home-column">
+          <h1 id="play-title">Who do you want to play?</h1>
+          <div id="play-match">
+            <div class="match-panel" id="match-panel" hidden>
+              <strong id="match-title"></strong>
+              <small id="match-status" role="status"></small>
+              <button class="decision-button" id="match-ready">Play with this deck</button>
+              <button class="decision-button secondary" id="match-leave">Cancel</button>
+            </div>
+          </div>
+          <section class="find-match" id="find-match" aria-label="Find a match">
+            <div class="match-kinds" id="match-kinds"></div>
+            <p id="search-status" role="status"></p>
+          </section>
+          <section class="players-online" id="players-online" aria-label="Players online">
+            <ul id="player-list"></ul>
+            <small id="nobody-online">Nobody else is online right now.</small>
+          </section>
+        </div>
+        <div class="home-column your-game">
+          <h2>Your game</h2>
+          <p class="say">I play <select id="play-deck" aria-label="Deck"><option value="">the list under Decks</option></select><span id="ruleset-choice"> by <select id="ruleset" aria-label="Rules"><option value="SWEDISH">Swedish</option></select> rules</span><span id="length-choice">, <select id="best-of" aria-label="Length"><option value="1">one game</option><option value="3">best of three</option></select></span>.</p>
+          <small id="play-deck-note"></small>
+          <small id="ruleset-text"></small>
+          <button type="button" class="login-link text-button" id="ruleset-help">Compare the rulesets</button>
+          <div class="lobby-actions" id="lobby-actions">
+            <button class="decision-button secondary" id="create-game" disabled>Make a game code</button>
+            <button class="decision-button secondary" id="have-code" aria-expanded="false" aria-controls="join-box">I have a code</button>
+            <div class="join-box" id="join-box" hidden><label for="join-code">The code you were given</label><input id="join-code" autocomplete="off"><button class="decision-button" id="join-game" disabled>Join</button></div>
+          </div>
+          <div class="game-code-panel" id="game-code-panel" hidden><strong>Share this game code</strong><code id="game-code"></code><button class="decision-button secondary" id="copy-code">Copy code</button></div>
+          <p class="lobby-status" id="lobby-status">Waiting for server connection…</p>
+          <section class="whats-new" id="whats-new" aria-labelledby="whats-new-title" hidden>
+            <h2 id="whats-new-title">New in this version <small id="whats-new-version"></small></h2>
+            <ul id="whats-new-list"></ul>
+            <button class="decision-button secondary" id="whats-new-read">Read</button>
+            <button class="decision-button secondary" id="whats-new-close">Got it</button>
+            <button class="decision-button secondary" id="whats-new-never">Don't show again</button>
+          </section>
         </div>
       </section>
-      <section class="open-drafts" id="open-drafts" aria-label="Drafts">
-        <div class="panel-heading">DRAFT</div>
-        <ul id="draft-list"></ul>
-        <div class="new-draft">
-          <label>Seats <select id="draft-size"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label>
-          <label>Packs <select id="draft-packs"><option value="standard">Standard</option><option value="strong">Strong cards</option></select></label>
-          <label><input type="checkbox" id="draft-power" checked> Power in the cube</label>
-          <button class="decision-button" id="open-draft">Open a draft table</button>
+
+      <section class="home-page decks-page" data-page="decks" hidden>
+        <div class="home-column">
+          <h1>Decks</h1>
+          <div id="deck-names"></div>
         </div>
-        <small>Three packs of 15, then a deck of 40 and matches between those who sit there. Standard packs have two rares and a land. Strong packs have four of the cards that good Old School decks are made of, and a strong land as long as there are any. Robots take the empty seats, build decks and play the matches, so you can also draft alone. Eight packs always go around the table: with fewer than eight seats, ghosts draft between you, and play no matches.</small>
+        <div class="home-column deck-editor">
+          <div id="decks-match"></div>
+          <div class="saved-decks">
+            <select id="saved-decks" aria-label="Saved decks" hidden><option value="">Loading saved decks…</option></select>
+            <input id="deck-name" maxlength="60" autocomplete="off" placeholder="Name of the deck" aria-label="Name of the deck">
+          </div>
+          <textarea id="deck-list" spellcheck="false" rows="14" aria-label="Deck list"></textarea>
+          <small id="deck-status" role="status"></small>
+          <div class="deck-actions">
+            <button class="decision-button" id="save-deck">Save deck</button>
+            <button class="decision-button secondary" id="import-deck">Import a file</button>
+            <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
+            <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
+          </div>
+          <small>One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
+        </div>
       </section>
-      <div class="deck-editor">
-        <div class="saved-decks">
-          <select id="saved-decks" aria-label="Saved decks"><option value="">Loading saved decks…</option></select>
-          <input id="deck-name" maxlength="60" autocomplete="off" placeholder="Deck name" aria-label="Deck name">
-          <button class="decision-button" id="save-deck">Save deck</button>
-          <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
-          <button class="decision-button secondary" id="import-deck">Import file</button>
-          <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
+
+      <section class="home-page draft-page" data-page="draft" hidden>
+        <div class="home-column">
+          <h1>Draft</h1>
+          <p id="draft-wait" hidden>You have agreed to play a match. Play it or cancel it first.</p>
+          <div id="draft-choices">
+            <section class="open-drafts" id="open-drafts" aria-label="Drafts">
+              <ul id="draft-list"></ul>
+              <p class="say">A table for <select id="draft-size" aria-label="Seats"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select> with <select id="draft-packs" aria-label="Packs"><option value="standard">standard</option><option value="strong">strong</option></select> packs, <select id="draft-power" aria-label="Power"><option value="yes">with power</option><option value="no">without power</option></select>, and <select id="draft-best-of" aria-label="Length of the matches"><option value="1">one game</option><option value="3">best of three</option></select> in each round.</p>
+              <button class="decision-button" id="open-draft">Open a draft table</button>
+            </section>
+          </div>
         </div>
-        <label for="deck-list">Deck list · one card per line, such as 4 Lightning Bolt</label>
-        <textarea id="deck-list" spellcheck="false" rows="14"></textarea>
-        <small id="deck-status" role="status"></small>
-        <small>At least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
-      </div>
-      <div class="match-panel" id="match-panel" hidden>
-        <strong id="match-title"></strong>
-        <button class="decision-button" id="match-ready">Play with this deck</button>
-        <button class="decision-button secondary" id="match-leave">Cancel</button>
-        <small id="match-status" role="status"></small>
-      </div>
-      <div class="lobby-actions" id="lobby-actions">
-        <button class="decision-button" id="create-game" disabled>Create game</button>
-        <div class="join-box"><label for="join-code">Join with game code</label><input id="join-code" autocomplete="off" placeholder="Paste game UUID"><button class="decision-button" id="join-game" disabled>Join game</button></div>
-      </div>
-      <div class="game-code-panel" id="game-code-panel" hidden><strong>Share this game code</strong><code id="game-code"></code><button class="decision-button secondary" id="copy-code">Copy code</button></div>
-      <p class="lobby-status" id="lobby-status">Waiting for server connection…</p>
-      <p><a class="login-link" href="/security">Safety and your data</a> · <button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
+        <div class="home-column about-draft">
+          <h2>How it works</h2>
+          <p>Three packs of 15, then a deck of 40 and matches between those who sit there.</p>
+          <p>Standard packs have two rares and a land. Strong packs have four of the cards that good Old School decks are made of, and a strong land as long as there are any.</p>
+          <p>Robots take the empty seats, build decks and play the matches, so you can also draft alone. Eight packs always go around the table: with fewer than eight seats, ghosts draft between you, and play no matches.</p>
+        </div>
+      </section>
+
+      <section class="home-page me-page" data-page="me" hidden>
+        <div class="home-column">
+          <div class="me-top"><span id="me-face"></span><div><h1 id="me-name"></h1><button type="button" class="decision-button secondary" id="choose-avatar">Choose your fighter</button></div></div>
+          <label class="me-line">Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
+          <label class="me-line"><input type="checkbox" id="hide-me"> Hide me from the list of players</label>
+          <p><a class="login-link" href="/login">Password, log out or switch player</a></p>
+        </div>
+      </section>
+
+      <p class="home-foot"><a class="login-link" href="/security">Safety and your data</a><button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
     </section>
 
     <section class="game-view" id="game" hidden>

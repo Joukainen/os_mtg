@@ -17,7 +17,7 @@ window.rulesets = (() => {
   const titleOf = id => find(id)?.title ?? "Swedish";
   /** The rules of the game that is agreed, or else the ones that are chosen for the next game. */
   const current = () => state.lobby?.match?.ruleset ?? chosen();
-  const chosen = () => document.querySelector("#ruleset-choice input:checked")?.value ?? "SWEDISH";
+  const chosen = () => $("ruleset").value || "SWEDISH";
   const total = cards => Object.values(cards).reduce((sum, count) => sum + count, 0);
   /** " by the Atlantic rules". Nothing for the Swedish, which are the usual ones here. */
   const byRules = id => id && id !== "SWEDISH" ? ` by the ${titleOf(id)} rules` : "";
@@ -196,17 +196,9 @@ window.rulesets = (() => {
     all = await deckRequest("GET", "/rulesets");
     let kept = null;
     try { kept = localStorage.getItem(CHOICE); } catch { }
-    const choices = $("ruleset-options");
-    choices.replaceChildren(...all.map(ruleset => {
-      const label = document.createElement("label"), input = document.createElement("input");
-      input.type = "radio";
-      input.name = "ruleset";
-      input.value = ruleset.id;
-      input.checked = ruleset.id === (find(kept) ? kept : "SWEDISH");
-      label.append(input, ` ${ruleset.title}`);
-      return label;
-    }));
-    $("ruleset-choice").addEventListener("change", () => {
+    $("ruleset").replaceChildren(...all.map(ruleset => new Option(ruleset.title, ruleset.id)));
+    $("ruleset").value = find(kept) ? kept : "SWEDISH";
+    $("ruleset").addEventListener("change", () => {
       try { localStorage.setItem(CHOICE, chosen()); } catch { }
       showChoice();
     });

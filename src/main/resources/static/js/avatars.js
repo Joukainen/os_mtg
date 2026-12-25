@@ -37,7 +37,7 @@ function showTableAvatar(name, player) {
 
 function showOwnAvatar(you) {
   const button = $("choose-avatar");
-  button.replaceChildren(...avatarOf(you), you.avatar ? "Change fighter" : "Choose your fighter");
+  button.textContent = you.avatar ? "Change fighter" : "Choose your fighter";
 }
 
 function chooseAvatar() {

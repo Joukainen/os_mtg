@@ -1,0 +1,82 @@
+// The start page: Play, Decks, Draft and the player's own page, and the choices of a game as words in a sentence.
+// Uses $, state and updateDeckField from app.js, avatarOf from avatars.js and knownList from saved-decks.js. What is on the pages belongs to the other files.
+
+window.home = (() => {
+  const pages = () => document.querySelectorAll("#lobby > .home-page");
+
+  function show(name) {
+    for (const page of pages()) page.hidden = page.dataset.page !== name;
+    for (const button of document.querySelectorAll("[data-to]")) {
+      if (button.dataset.to === name) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    }
+    // The match that is agreed is seen on the pages where a deck is chosen.
+    document.querySelector(name === "decks" ? "#decks-match" : "#play-match").append($("match-panel"));
+    // The height of the list can only be measured when it is seen.
+    if (name === "decks") updateDeckField(); else decks();
+    scrollTo(0, 0);
+  }
+
+  /** The avatar in a round frame, or the first letter of the name. */
+  function faceOf(player) {
+    const [picture] = avatarOf(player);
+    if (picture) return picture;
+    const letter = document.createElement("span");
+    letter.className = "avatar letter";
+    letter.setAttribute("aria-hidden", "true");
+    letter.textContent = [...player.name][0].toUpperCase();
+    return letter;
+  }
+
+  /** Called with everything the lobby says, before it is kept as the latest. */
+  function lobby(news) {
+    $("home-me").replaceChildren(faceOf(news.you));
+    $("me-face").replaceChildren(faceOf(news.you));
+    $("me-name").textContent = news.you.name;
+    markDeveloper($("me-name"), news.you);
+    $("play-title").textContent = news.match ? "Your match" : "Who do you want to play?";
+    $("draft-wait").hidden = !news.match;
+    $("draft-choices").hidden = Boolean(news.match);
+    if (news.match && !state.lobby?.match) show("play");
+  }
+
+  /** Called when the saved decks, or which of them is chosen, have changed. */
+  function decks() {
+    const source = $("saved-decks"), short = $("play-deck"), chosen = source.value;
+    short.replaceChildren(...[...source.children].map(child => child.cloneNode(true)));
+    if (short.options.length && !short.options[0].value) short.options[0].textContent = "the list under Decks";
+    short.value = chosen;
+    // The list can have been changed since the deck was chosen, and what is played is the list.
+    if (chosen && $("deck-list").value !== knownList) short.selectedOptions[0].textContent += ", changed";
+    $("deck-names").replaceChildren(...[...source.querySelectorAll("optgroup")].flatMap(group => {
+      const title = document.createElement("h2"), list = document.createElement("ul");
+      title.textContent = group.label;
+      list.append(...[...group.children].map(option => {
+        const row = document.createElement("li"), button = document.createElement("button");
+        button.type = "button";
+        button.textContent = option.textContent;
+        button.setAttribute("aria-pressed", String(option.value === chosen));
+        button.addEventListener("click", () => pick(option.value));
+        row.append(button);
+        return row;
+      }));
+      return [title, list];
+    }));
+  }
+
+  function pick(id) {
+    if (!id) return decks();
+    $("saved-decks").value = id;
+    $("saved-decks").dispatchEvent(new Event("change"));
+  }
+
+  for (const button of document.querySelectorAll("[data-to]")) button.addEventListener("click", () => show(button.dataset.to));
+  document.getElementById("play-deck").addEventListener("change", event => pick(event.target.value));
+  document.getElementById("have-code").addEventListener("click", event => {
+    const box = document.getElementById("join-box");
+    box.hidden = !box.hidden;
+    event.target.setAttribute("aria-expanded", String(!box.hidden));
+    if (!box.hidden) document.getElementById("join-code").focus();
+  });
+
+  return { show, lobby, decks, faceOf };
+})();

@@ -6,7 +6,7 @@ let lobbyNumber = -1;
 const shownName = player => player.affiliation ? `[${player.affiliation}]${player.name}` : player.name;
 
 /** 1 for a single game, or 3. */
-const chosenBestOf = () => Number(document.querySelector("#length-choice input:checked").value);
+const chosenBestOf = () => Number($("best-of").value);
 const lengthText = bestOf => bestOf === 3 ? "best of three" : "one game";
 
 function lobbyCommand(type, payload) {
@@ -40,6 +40,7 @@ function handleLobby(message) {
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
+  window.home.lobby(lobby);
   state.lobby = lobby;
   window.ratings.showSearch();
   window.ratings.result();
@@ -69,9 +70,11 @@ function renderPlayers({ players, outgoing }) {
     name.textContent = shownName(player);
     markDeveloper(name, player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Free");
-    status.dataset.status = player.status;
-    row.append(...avatarOf(player), name, status);
+    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Ready to play");
+    row.dataset.status = player.robot ? "ROBOT" : player.status;
+    const words = document.createElement("span");
+    words.append(name, status);
+    row.append(window.home.faceOf(player), words);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
     else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() })));
     return row;
@@ -82,10 +85,10 @@ function renderPlayers({ players, outgoing }) {
 
 function renderMatch(match) {
   $("match-panel").hidden = !match;
-  $("players-online").hidden = $("open-drafts").hidden = $("lobby-actions").hidden = $("length-choice").hidden = $("ruleset-choice").hidden = Boolean(match);
+  $("players-online").hidden = $("lobby-actions").hidden = $("length-choice").hidden = $("ruleset-choice").hidden = Boolean(match);
   if (!match) return;
   const name = shownName(match.opponent);
-  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${window.rulesets.byRules(match.ruleset)}. Choose your deck above.`;
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
   $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
     : match.ready ? `Your deck is ready. Waiting for ${name}…`
     : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";
@@ -98,8 +101,8 @@ function saveProfile() {
 
 function initializeLobby() {
   window.ratings.initialize();
-  try { if (localStorage.getItem("best-of") === "3") document.querySelector("#length-choice [value='3']").checked = true; } catch { }
-  $("length-choice").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
+  try { if (localStorage.getItem("best-of") === "3") $("best-of").value = "3"; } catch { }
+  $("best-of").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
   $("affiliation").addEventListener("change", saveProfile);
   $("choose-avatar").addEventListener("click", chooseAvatar);
   $("hide-me").addEventListener("change", saveProfile);

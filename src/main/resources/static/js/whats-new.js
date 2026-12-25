@@ -1,8 +1,11 @@
 // Tells each player once what is new. Change the version and the text together when a new version is published.
 
 const whatsNew = {
-  version: "2026-12-25",
+  version: "2026-12-25 b",
   items: [
+    "The start page is new. Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar at the top leads to your clan and your account. The game remembers which deck you played last.",
+    "A small emerald shines right above the player whose turn it is.",
+    "The game stops at the beginning of your combat when Mishra's Factory could still become a creature and attack. Double-click it there, and it does. In your main phase, a double click still taps it for mana.",
     "Find a match on the start page. The server finds an opponent near your own level, and after half a minute anybody who is looking.",
     "You have two ratings, one for casual matches and one for ranked. Ranked is best of three by the Swedish rules, and gives you a rank after ten matches. The Nine Moxen are the nine best, and you can lose your place among them. Robots and drafts never count.",
     "The box at the side of the painted table is gone on a large screen. Cards you can use shine. Click one to see what it can do, or drag it as before. What the game asks stands above the large button in the corner. Automatic passing, stops and Concede are behind More.",
@@ -89,6 +92,10 @@ function showWhatsNew() {
     return item;
   }));
   document.getElementById("whats-new").hidden = false;
+  document.getElementById("whats-new-read").addEventListener("click", event => {
+    const open = document.getElementById("whats-new").toggleAttribute("data-open");
+    event.target.textContent = open ? "Close" : "Read";
+  });
   // "Got it" hides the news until the next version. "Don't show again" also hides the news of later versions.
   for (const [id, value] of [["whats-new-close", whatsNew.version], ["whats-new-never", "never"]]) {
     document.getElementById(id).addEventListener("click", () => {

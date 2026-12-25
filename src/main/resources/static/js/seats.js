@@ -34,6 +34,13 @@ window.seats = (() => {
     [...ring.querySelectorAll(".ember")].forEach((ember, index) => ember.classList.toggle("set", stops.includes(turnSteps[index][1])));
   }
 
+  /** A small emerald right above the player whose turn it is, whatever the ring shows. */
+  function makeEmerald() {
+    const holder = document.createElement("template");
+    holder.innerHTML = `<svg class="emerald" viewBox="0 0 40 48" aria-hidden="true"><path class="edge" d="M11 1H29L39 11V37L29 47H11L1 37V11Z"/><path class="cut" d="M11 1 14 13H26L29 1M39 11 26 13V35L39 37M29 47 26 35H14L11 47M1 37 14 35V13L1 11"/><path class="table" d="M14 13H26V35H14Z"/><path class="shine" d="M12 4H27L25 11H15Z"/></svg>`;
+    return holder.content.firstChild;
+  }
+
   const nameOf = side => $(`${side}-name`).textContent;
   const stepOf = view => view.phase === "PLAYING" ? turnSteps.findIndex(names => names.includes(view.step)) : -1;
   const activeSide = view => view.activePlayer === view.you ? "own" : "opponent";
@@ -52,8 +59,10 @@ window.seats = (() => {
     shown[side] = step;
     paintFace(face, player);
     button.classList.toggle("active", step >= 0);
+    const turn = view.phase === "PLAYING" && activeSide(view) === side;
+    button.classList.toggle("turn", turn);
     button.title = side === "own" ? "Choose where the game stops in your turn" : `Choose where the game stops in ${nameOf(side)}'s turn`;
-    button.setAttribute("aria-label", `${nameOf(side)}${step >= 0 ? `, in the step ${turnSteps[step][0]}` : ""}. ${button.title}`);
+    button.setAttribute("aria-label", `${nameOf(side)}${turn ? ", whose turn it is" : ""}${step >= 0 ? `, in the step ${turnSteps[step][0]}` : ""}. ${button.title}`);
   }
 
   /** The server always stops at a step that is marked here, also when it would have passed for you. */
@@ -260,7 +269,7 @@ window.seats = (() => {
     const seat = button("", "seat", () => pressSeat(side)), ring = makeRing(84, 5), face = document.createElement("span");
     seat.id = `${side}-seat`;
     face.className = "face";
-    seat.append(ring, face);
+    seat.append(ring, face, makeEmerald());
     const area = document.createElement("div"), library = document.createElement("div"), count = document.createElement("b"), list = document.createElement("ol"), number = document.createElement("b");
     const index = side === "own" ? 0 : 1, stair = button("", "stair", () => open(index, "graveyard")), exiled = button("", "exiled", () => open(index, "exile"));
     area.className = "piles";
