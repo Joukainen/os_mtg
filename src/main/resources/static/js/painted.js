@@ -306,10 +306,21 @@ const atOnce = () => motionOff() || document.hidden;
 const timeToSee = { SPELL_CAST: [1300, 1000], ABILITY_ACTIVATED: [700, 300], ABILITY_TRIGGERED: [600, 600], SPELL_RESOLVED: [500, 500], ABILITY_RESOLVED: [400, 400], SPELL_DID_NOT_RESOLVE: [700, 700], SPELL_COUNTERED: [1100, 1100],
   LAND_PLAYED: [600, 250], ATTACKER_DECLARED: [800, 300], BLOCKER_DECLARED: [800, 400], DAMAGE_DEALT: [750, 750], MANA_BURNED: [1000, 1000], LIFE_CHANGED: [500, 500], CARD_DRAWN: [350, 350], CARD_DISCARDED: [500, 300], LIBRARY_SHUFFLED: [900, 900], HAND_AND_GRAVEYARD_SHUFFLED: [900, 900], TAPPED: [200, 100] };
 
+/** Several cards drawn at once come one by one, after a hand that is thrown away. What triggers from them waits until the last one is there. */
+function dealing(events) {
+  const turns = new Map(), drawn = {};
+  for (const event of events) if (event.type === "CARD_MOVED" && event.from === "LIBRARY" && event.to === "HAND") {
+    drawn[event.playerId] = (drawn[event.playerId] || 0) + 1;
+    turns.set(event, drawn[event.playerId] - 1);
+  }
+  const most = Math.max(0, ...Object.values(drawn)), start = events.some(event => event.type === "CARD_MOVED" && event.from === "HAND") ? 200 : 0;
+  return most < 2 ? { wait: () => 0, time: 0 } : { wait: event => turns.has(event) ? start + turns.get(event) * 110 : 0, time: start + (most - 1) * 110 + 340 };
+}
+
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
   const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : 450 : 0;
-  return pace(Math.max(turn, ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
+  return pace(dealing(events).time + Math.max(turn, ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
 }
 
 /** Keeps an update until the one before it has been seen. Returns false when it should be shown at once. */
@@ -412,7 +423,8 @@ window.painted.play = (events, view, previous) => {
   for (const element of state.cards.values()) for (const animation of element.getAnimations()) if (animation.id !== "striking") animation.cancel();
   const still = motionOff() || !previous || previous.gameId !== view.gameId || previous.subgame !== view.subgame;
   // The rest of the pile stays where it is until a countered spell and the one that countered it are gone.
-  layPile(view, !still, events.some(event => event.type === "SPELL_COUNTERED") ? pace(800) : 0);
+  const dealt = dealing(events);
+  layPile(view, !still, events.some(event => event.type === "SPELL_COUNTERED") ? pace(800) : 0, pace(dealt.time));
   drawLines(view);
   if (still) return true;
 
@@ -456,7 +468,7 @@ window.painted.play = (events, view, previous) => {
     }
     // Something new on the table comes from where it was: a library, the opponent's hand, or nowhere for a token.
     const move = events.find(event => event.type === "CARD_MOVED" && event.cardId === id), owner = move?.playerId === view.you ? "own" : "opponent";
-    const from = placeOfZone(owner, move?.from), start = from ? middleOf(from) : now, options = { duration: pace(340), delay: gone, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
+    const from = placeOfZone(owner, move?.from), start = from ? middleOf(from) : now, options = { duration: pace(340), delay: gone + pace(dealt.wait(move)), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
     element.animate([{ translate: `${start.x - now.x}px ${start.y - now.y}px`, scale: ".3" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
     element.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
   }
@@ -464,7 +476,10 @@ window.painted.play = (events, view, previous) => {
   const taken = events.filter(event => event.type === "CARD_MOVED" && event.to === "HAND" && event.playerId !== view.you), backs = [...$("opponent-fan").children].slice(-taken.length || Infinity);
   backs.forEach((back, index) => {
     const from = taken[index] && placeOfZone("opponent", taken[index].from), now = middleOf(back);
-    if (from) back.animate([{ translate: `${middleOf(from).x - now.x}px ${middleOf(from).y - now.y}px`, scale: ".4" }, { translate: "0px 0px", scale: "1" }], { duration: pace(340), easing: "cubic-bezier(.2,.8,.2,1)", composite: "add" });
+    if (!from) return;
+    const options = { duration: pace(340), delay: pace(dealt.wait(taken[index])), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
+    back.animate([{ translate: `${middleOf(from).x - now.x}px ${middleOf(from).y - now.y}px`, scale: ".4" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
+    back.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
   });
 
   const struck = new Set();
@@ -528,9 +543,10 @@ function throwBolt(start, end) {
 
 /**
  * The stack lies as a pile over the middle of the table until the server says that something has left it, with the newest on top.
- * What is new is first held up, so that both players see it before anything comes of it. A card in the pile can be chosen as a target.
+ * What is new is first held up, so that both players see it before anything comes of it. It waits until the cards that are drawn have come.
+ * A card in the pile can be chosen as a target.
  */
-function layPile(view, move, delay = 0) {
+function layPile(view, move, delay = 0, cards = 0) {
   const stack = view.stack || [], known = new Set(stack.map(item => item.id));
   for (const [id, old] of motion.pile) {
     if (known.has(id)) continue;
@@ -545,6 +561,7 @@ function layPile(view, move, delay = 0) {
     let piled = motion.pile.get(item.id), frames = null, options = null;
     if (piled) {
       const old = middleOf(piled.element);
+      piled.unseen?.cancel();
       if (piled.place.x === place.x && piled.place.y === place.y) return;
       frames = [{ translate: `${old.x - place.x}px ${old.y - place.y}px` }, { translate: "0px 0px" }];
       options = { duration: pace(240), delay, fill: "backwards", easing: "ease-out" };
@@ -558,7 +575,8 @@ function layPile(view, move, delay = 0) {
       const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${-beside * step}px ${-beside * 14}px`;
       frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: String(size), easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
         { translate: center, scale: up, offset: fall, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
-      options = { duration: pace(time) };
+      options = { duration: pace(time), delay: cards, fill: "backwards" };
+      if (move && cards) piled.unseen = element.animate([{ opacity: 0 }, { opacity: 0 }], { duration: cards });
     }
     piled.place = place;
     piled.element.style.left = `${place.x}px`;
@@ -567,7 +585,7 @@ function layPile(view, move, delay = 0) {
     piled.glide?.cancel();
     piled.glide = move ? piled.element.animate(frames, options) : null;
   });
-  captionPile(view, move, delay);
+  captionPile(view, move, delay + cards);
   placeNames();
 }
 

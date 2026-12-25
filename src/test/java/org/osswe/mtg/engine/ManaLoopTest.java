@@ -4,7 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.osswe.mtg.game.*;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -111,5 +113,40 @@ class ManaLoopTest extends CardRulesTest {
         assertEquals(17, life(state, t.one));
         assertEquals(19, life(state, t.two));
         assertEquals(6, state.stack().size());
+    }
+
+    /** The owner's example: with six life against three, four of the seven triggers are taken, and then the Bolt wins with two life left. */
+    @Test
+    void aBoltBetweenTheTriggersOfUnderworldDreamsWinsTheGame() {
+        mine("Underworld Dreams");
+        add(t.two, Zone.BATTLEFIELD, "Mountain");
+        UUID wheel = hand(t.one, "Wheel of Fortune");
+        for (int card = 0; card < 12; card++) for (PlayerId player : List.of(t.one, t.two)) add(player, Zone.LIBRARY, "Lightning Bolt");
+        GameState state = withLife(withLife(main(), t.one, 3), t.two, 6);
+        state = castX(state, t.one, wheel, null, 0);
+        state = pools(sequencer.pass(sequencer.pass(state, t.one).state(), t.two).state(), ManaPool.empty(), null);
+        AutoPass autoPass = new AutoPass(new LegalChoices(sequencer));
+        for (int left = 7; left > 3; left--) {
+            assertEquals(left, state.stack().size());
+            state = sequencer.pass(state, t.one).state();
+            // With a Mountain and a Bolt, the player is asked before each trigger, in both modes.
+            for (StopMode mode : StopMode.values()) assertFalse(autoPass.passes(state, t.two, PlayerStopPreferences.none(), mode, false));
+            state = sequencer.pass(state, t.two).state();
+        }
+        assertEquals(2, life(state, t.two));
+        assertEquals(GameStatus.ACTIVE, state.status());
+        state = sequencer.pass(state, t.one).state();
+        state = castOnly(state, t.two, state.players().get(t.two).hand().getFirst(), t.one.value());
+        assertEquals(4, state.stack().size());
+        state = sequencer.pass(sequencer.pass(state, t.two).state(), t.one).state();
+        assertEquals(0, life(state, t.one));
+        assertEquals(2, life(state, t.two));
+        assertNotEquals(GameStatus.ACTIVE, state.status());
+    }
+
+    private static GameState withLife(GameState state, PlayerId player, int life) {
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        players.put(player, players.get(player).withLifeTotal(life));
+        return state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
     }
 }
