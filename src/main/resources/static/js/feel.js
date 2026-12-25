@@ -328,7 +328,8 @@ window.feel = (() => {
 
   /** Returns false when the button should do what it always did: pass. */
   function press() {
-    if (window.painted?.busy()) { window.painted.skip(); return true; }
+    // A press that ends a movement must not be followed by one that passes before the player has seen what came.
+    if (window.painted?.busy()) { window.painted.skip(); openFrom = performance.now() + tooSoon; return true; }
     if (performance.now() < openFrom) return true;
     pressedAt = performance.now();
     const button = leading();
@@ -339,9 +340,11 @@ window.feel = (() => {
 
   /** Called when the choices have been drawn from what the server sent. */
   function asked(view) {
-    const top = view.stack?.at(-1), now = { name: main.textContent, kind: view.decision?.kind, top: top?.id, game: view.gameId, player: view.activePlayer };
+    const top = view.stack?.at(-1), now = { name: main.textContent, kind: view.decision?.kind, top: top?.id, game: view.gameId, player: view.activePlayer, step: view.step };
     const surprise = former.game === now.game && now.kind && (top && top.controllerId !== view.you && former.top !== top.id
-      || (former.kind !== now.kind || former.player !== now.player) && performance.now() - pressedAt < tooSoon);
+      // A double press must not go past a step either, and a stop in the opponent's turn comes when nobody expects it.
+      || former.step !== now.step && view.activePlayer !== view.you
+      || (former.kind !== now.kind || former.player !== now.player || former.step !== now.step) && performance.now() - pressedAt < tooSoon);
     if (surprise) {
       hideReader();
       openFrom = performance.now() + tooSoon;

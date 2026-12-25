@@ -103,15 +103,20 @@ class RobotsTest {
         return lobby.roomOf("anna").orElseThrow();
     }
 
-    /** Anna decides like a robot, too. */
+    private int annasTurn, annaActed;
+
+    /** Anna decides like a robot, too, and like them she does not go on forever in one turn. */
     private void annaActs(GameRoom room, List<PlayerDecision> refused) {
         GameView view = room.view("anna");
-        PlayerDecision decision = new RobotPlayer(view, random).decide(refused, 0);
+        if (view.turn() != annasTurn) annaActed = 0;
+        annasTurn = view.turn();
+        PlayerDecision decision = new RobotPlayer(view, random).decide(refused, annaActed);
         Optional<ServerMessage> answer = send("DECIDE", view.gameId(), view.revision(), decision);
         if (answer.isPresent() && answer.get().type().equals("CONFIRM_PAYMENT")) {
             answer = send("DECIDE", view.gameId(), view.revision(), decision.paidWith(json.treeToValue(answer.get().payload(), GameView.PaymentView.class).taps()));
         }
         if (answer.isEmpty()) {
+            if (decision.action() != PlayerDecision.Action.PASS) annaActed++;
             refused.clear();
             return;
         }
