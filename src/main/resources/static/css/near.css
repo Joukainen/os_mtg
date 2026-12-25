@@ -16,6 +16,7 @@
   & #decision-panel[data-rest] { flex: 0 1 auto; justify-content: flex-end; padding: 0; gap: 6px; text-align: right; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
   & #decision-panel[data-rest] h3 { display: none; }
   & #decision-panel p { margin: 0; color: #e6dabf; }
+  & #decision-panel .moment { padding: 9px 15px; border-radius: 12px; background: #10302bf2; box-shadow: 0 0 0 1.5px #6fd0bd, 0 6px 18px #000a; color: #dff7f1; font: 600 16px/1.35 var(--storybook); text-align: left; text-shadow: none; }
   & #decision-panel .decision-button { border-radius: 99px; padding: 8px 17px; font-size: 14px; text-shadow: none; }
   & #decision-panel[data-rest] .decision-button.secondary { background: #17110ed9; border-color: #efe4cb66; }
   & #decision-panel.waiting { display: none; }

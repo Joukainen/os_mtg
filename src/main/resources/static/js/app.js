@@ -715,6 +715,8 @@ function renderDecision(decision, view) {
     // In a low window the hand is below the table, and it is what the choice is about.
     document.querySelector(".hand-dock").scrollIntoView({ block: "start" });
   } else if (decision.kind === "PRIORITY") {
+    const moment = momentToAct(view);
+    if (moment) addHint(root, moment).className = "moment";
     const coming = (decision.triggersNext || []).map(id => findVisibleCard(id)?.name).filter(Boolean);
     if (coming.length) addHint(root, `Next, in the ${view.step === "UPKEEP" ? "draw step" : "end step"}: ${[...new Set(coming)].join(", ")}.`);
     // The game stops here only because a land could still become a creature and attack.
@@ -763,6 +765,14 @@ function renderDecision(decision, view) {
   }
   continueAttack(decision, view);
   payLifeForMana();
+}
+
+/** In the turn of the opponent: which moment this is, for what is best done just then. What is on the stack says so itself. */
+function momentToAct(view) {
+  if (view.activePlayer === view.you || view.stack.length) return "";
+  const name = $("opponent-name").textContent, attackers = (view.attacks || []).map(attack => findVisibleCard(attack.attackerId)?.name).filter(Boolean);
+  if (view.step === "DECLARE_ATTACKERS" && attackers.length) return `${name} attacks with ${attackers.join(", ")}. Do something now, or go on to block.`;
+  return { UPKEEP: `${name}'s upkeep.`, DRAW: `${name}'s draw step.`, BEGIN_COMBAT: `Before ${name} attacks.`, END_STEP: `${name}'s turn is ending. The last moment before you untap.` }[view.step] || "";
 }
 
 /** What comes after this step. The server goes past the steps in which nobody can do anything. */
@@ -883,6 +893,7 @@ function addHint(root, text) {
   const hint = document.createElement("p");
   hint.textContent = text;
   root.append(hint);
+  return hint;
 }
 
 /** A question that is answered with a whole number. */
