@@ -304,8 +304,9 @@ function inspectCard(card, zone) {
   const detail = $("card-detail"), pile = state.pile;
   state.pile = null;
   detail.replaceChildren();
-  const title = document.createElement("h3");
+  const title = document.createElement("h3"), cost = card.manaCost ?? cardData(card).manaCost;
   title.textContent = card.name;
+  if (cost) title.append(" ", manaSigns(cost));
   const meta = document.createElement("div");
   meta.className = "detail-meta";
   meta.textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");

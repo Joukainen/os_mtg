@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-25 r",
+  version: "2026-12-25 s",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["A tidier table", "Artifacts lie to the left, creatures in the middle and enchantments to the right. All your lands lie in one row beside your portrait, with the Moxen on its other side. The cards are larger on both sides, and a number shows how many equal cards lie in a pile."],
