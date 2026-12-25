@@ -104,6 +104,28 @@ window.battlefield = (() => {
     return lanes;
   }
 
+  /** The creatures side by side. Equal ones stand together, so that the picture of each can be seen, and they stay together when they attack. Those that stay at home are a group of their own. */
+  function ranksOf(creatures, step) {
+    const alike = ({ card, under }) => under.length ? card.id : JSON.stringify([card.name, card.power, card.toughness, card.counters || {}, card.damage || 0, card.tapped]);
+    const cells = [], piles = [];
+    let at = 0, width = 0;
+    for (const pile of Map.groupBy(creatures, alike).values()) {
+      const { tapped } = pile[0].card, out = tapped ? FULL_TURN : 0, close = (tapped ? .62 : .5) * Math.min(1, step), first = at + out, last = first + close * (pile.length - 1);
+      at = first;
+      // A copy lies on top, so that its note can be read.
+      pile.sort((one, two) => Boolean(copiedBy(one.card)) - Boolean(copiedBy(two.card))).forEach(({ element, under }, index) => {
+        if (index) at += close;
+        for (const each of under) { cells.push({ element: each, at }); at += Number(each.style.getPropertyValue("--peek")); }
+        // The name of a tapped card is to the right, so there the next one lies to the left of it.
+        cells.push({ element, at: tapped && pile.length > 1 ? first + last - at : at });
+      });
+      width = at + 1 + out;
+      piles.push({ pile, middle: (first + at + 1) / 2, end: TALL });
+      at += step + out;
+    }
+    return { cells, piles, width };
+  }
+
   /** Cards with the same name lie together, and so does a card that has become a copy of them. */
   const byName = groups => [...Map.groupBy(groups, ({ card }) => card.name).values()];
 
@@ -146,10 +168,10 @@ window.battlefield = (() => {
       });
       // The creatures have the open space for themselves, so they are as large as it allows, and lie over each other only when they must.
       const free = Math.max(1, last - first), fight = squeeze(close => {
-        const fighters = block(creatures, 1.1 - .6 * Math.min(1, close / .6)), large = wide - (wide - size) * Math.max(0, close - .6) / .4;
+        const fighters = ranksOf(creatures, 1.1 - .6 * Math.min(1, close / .6)), large = wide - (wide - size) * Math.max(0, close - .6) / .4;
         return { fighters, large, fits: fighters.width * large <= free };
       }), { fighters, large: tall } = fight, needs = fighters.width * tall, narrow = Math.min(1, free / Math.max(1, needs));
-      if (creatures.length) placed.push({ cells: fighters.cells.map(cell => ({ ...cell, at: cell.at * narrow, down: 0 })), piles: [], height: TALL, width: fighters.width * narrow, size: tall,
+      if (creatures.length) placed.push({ cells: fighters.cells.map(cell => ({ ...cell, at: cell.at * narrow, down: 0 })), piles: fighters.piles.map(item => ({ ...item, middle: item.middle * narrow })), height: TALL, width: fighters.width * narrow, size: tall,
         x: Math.max(first, Math.min(last - needs * narrow, (hole.from + hole.to - needs * narrow) / 2)) });
       return { fits: fits && fight.fits, placed };
     }).placed;
@@ -206,7 +228,7 @@ window.battlefield = (() => {
       for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, wide, height - 2 * EDGE, deck, width - corner, hole)) {
         const start = own ? x : width - x - units * size, top = own === Boolean(near) ? height - EDGE - size * tall : EDGE;
         for (const { element, at, down, tapped } of cells) place(element, size, start + (at + (tapped ? own ? lean : -lean : 0)) * size, top + down * size);
-        for (const { pile, end } of inLane) count(pile, start + units * size / 2, top + (end - TALL + .45) * size);
+        for (const { pile, end, middle = units / 2 } of inLane) count(pile, start + middle * size, top + (end - TALL + .45) * size);
       }
     } else {
       const back = layLands(pilesOf(lands), asked, wide, column, width - column).placed, front = layFront({ enchantments, creatures, artifacts, mana }, wide, column, width - column).placed;

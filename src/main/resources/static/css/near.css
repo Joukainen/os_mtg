@@ -47,13 +47,13 @@
   /* The free part of the left side: whose turn it is, and the last that happened. */
   & .middle-rail { grid-area: their-cards; place-self: end start; z-index: 2; width: calc(var(--column) + 34px); max-height: calc(100% - 128px); padding: 0 0 6px 16px; gap: 8px; overflow: visible; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
   & .game-view[data-log] .middle-rail { z-index: 9; }
-  & .turn-line { display: block; font-size: 13px; line-height: 1.35; color: #dccfb3; & > * { display: block; } }
-  & #turn-whose { font-size: 18px; line-height: 1.15; }
+  & .turn-line { display: block; font-size: max(13px, clamp(14px, 2.2dvh / var(--zoom), 24px) * var(--fit, 1)); line-height: 1.25; color: #efe4cb; & > * { display: block; } }
+  & #turn-whose { font-size: max(18px, clamp(20px, 3.4dvh / var(--zoom), 38px) * var(--fit, 1)); line-height: 1.1; }
   & .middle-rail .stack-panel:has(#stack-list), & #blackjack-panel { display: none; }
   & #shown-panel { text-shadow: none; }
-  & .game-log { margin: 0; padding: 0; border: 0; font-size: 12.5px; }
+  & .game-log { margin: 0; padding: 0; border: 0; font-size: max(12.5px, clamp(12.5px, 1.65dvh / var(--zoom), 18px) * var(--fit, 1)); }
   & .game-log li { color: #dccfb3; }
-  & .game-log li:nth-child(n + 3) { display: none; }
+  & .game-log li:nth-child(n + 3), & .one-line .game-log li:nth-child(n + 2) { display: none; }
   @media (max-height: 720px) { & .game-view:not([data-log]) .game-log li { display: none; } }
   & .game-view[data-log] .game-log { position: absolute; z-index: 9; left: 14px; top: 10px; bottom: 14px; width: 330px; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 10px; background: #17110ef5; box-shadow: 0 12px 34px #000c; font-size: 14px; text-shadow: none;
     & ol { max-height: none; flex: 1; align-content: start; } & li { display: block; } }

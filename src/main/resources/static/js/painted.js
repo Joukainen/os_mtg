@@ -42,6 +42,7 @@ function changedForm(card) {
 
 window.painted = {
   namePlayers,
+  fitWriting,
 
   /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
   card(element, card) {
@@ -80,6 +81,17 @@ window.painted = {
     if (heading && heading.textContent === view.decision?.kind.replaceAll("_", " ")) heading.textContent = { PRIORITY: "What will you do?", KEEP_OR_MULLIGAN: "Keep this hand?" }[view.decision.kind] || heading.textContent;
   }
 };
+
+/** The writing on the left is as large as there is room for. A long name takes the place of the older news first, and is written smaller only when that is not enough. */
+function fitWriting() {
+  const rail = document.querySelector(".middle-rail"), full = () => rail.scrollHeight > rail.clientHeight + 1;
+  rail.classList.remove("one-line");
+  rail.style.removeProperty("--fit");
+  if (!document.documentElement.dataset.table || $("game").dataset.log !== undefined) return;
+  if (full()) rail.classList.add("one-line");
+  for (let fit = .95; fit >= .6 && full(); fit -= .05) rail.style.setProperty("--fit", fit.toFixed(2));
+}
+addEventListener("resize", fitWriting);
 
 /** A hand is held like a fan: each card is turned a little more than the one before it, and the outer ones lie lower. */
 function layFan(view) {

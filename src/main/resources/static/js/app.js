@@ -510,6 +510,7 @@ function renderGame(view, events = [], previous = null) {
   window.painted?.table(view);
   if (previous?.gameId === view.gameId) window.sounds?.hear(events, view, previous);
   window.gameLog?.heard(events, view, previous);
+  window.painted?.fitWriting();
   if (!window.painted?.play(events, view, previous)) animateMoves(events, beforeRects);
   window.feel?.arrived(view);
   window.feel?.asked(view);

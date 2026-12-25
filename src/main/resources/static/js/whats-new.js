@@ -5,7 +5,7 @@ const whatsNew = {
   version: "2026-12-25 h",
   /** A few words in bold, and a short paragraph. */
   items: [
-    ["A tidy battlefield", "It is laid like a real table. Your lands lie in a row nearest you, the Moxen in lanes to the right, other artifacts and enchantments in lanes to the left, and the creatures have the open space in front. Maze of Ith lies further up, where your opponent sees it, and a Relic Barrier lies on your own Howling Mine or Winter Orb. You always see the name and the picture of each card. Point at equal lands to see how many there are, and how many are untapped."],
+    ["A tidy battlefield", "It is laid like a real table. Your lands lie in a row nearest you, the Moxen in lanes to the right, other artifacts and enchantments in lanes to the left, and the creatures have the open space in front. Equal creatures stand together, also when they attack. Maze of Ith lies further up, where your opponent sees it, and a Relic Barrier lies on your own Howling Mine or Winter Orb. You always see the name and the picture of each card. Point at equal lands to see how many there are, and how many are untapped."],
     ["The graveyard", "It runs down from the library, with the newest card nearest you, and gets a second lane when the first is full. Exiled cards lie sideways on the outside."],
     ["A new start page", "Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar leads to your clan and account."],
     ["Your own table", "The start page is the same for everybody. The table you choose at the top is for your games."],
