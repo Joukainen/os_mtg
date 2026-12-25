@@ -98,3 +98,7 @@
 #tidy-button { display: none; }
 [data-near] #own-board .game-card { touch-action: none; user-select: none; -webkit-user-drag: none; }
 [data-near] #own-board .game-card.lifted { opacity: .2; }
+
+/* What a cost still needs, while the player chooses what to tap. */
+.paying :is(h3, p) .mana-cost { display: inline-flex; max-width: none; vertical-align: -.15em; }
+.paying .still-missing { font-weight: 700; color: var(--ember, #e07a3f) !important; }

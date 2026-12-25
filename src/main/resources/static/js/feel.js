@@ -312,7 +312,7 @@ window.feel = (() => {
     if (window.painted?.busy()) { main.disabled = false; return; }
     if (button) {
       if (main.textContent !== button.textContent) main.textContent = button.textContent;
-      main.disabled = false;
+      main.disabled = button.disabled;
     } else if (priority) {
       const aiming = state.pendingAction?.action, text = aiming ? "Choose a target" : null;
       if (text && main.textContent !== text) main.textContent = text;
