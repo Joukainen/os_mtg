@@ -290,7 +290,9 @@ window.painted.spread = (root, decision, choose) => {
   };
   strip.addEventListener("pointermove", follow);
   strip.addEventListener("pointerdown", follow);
-  strip.addEventListener("click", pick);
+  // The clicks that cast the spell must not choose a card that nobody has seen yet.
+  const openFrom = performance.now() + 700;
+  strip.addEventListener("click", () => { if (performance.now() >= openFrom) pick(); });
   strip.addEventListener("keydown", event => {
     const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -5, PageDown: 5, Home: -cards.length, End: cards.length }[event.key];
     if (step) look(Math.round(focus) + step); else if (event.key === "Enter" || event.key === " ") pick(); else return;
