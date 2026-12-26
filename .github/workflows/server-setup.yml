@@ -3,7 +3,7 @@ name: Server setup # Runs deploy/install.sh on a clean Ubuntu, as on the real se
 on:
   push:
     branches: ["feat/**", "fix/**"]
-    paths: ["deploy/**", ".github/workflows/server-setup.yml", ".github/scripts/pretend_services.py"]
+    paths: ["deploy/**", ".github/workflows/server-setup.yml", ".github/scripts/pretend_services.py", ".github/scripts/tell-line.sh"]
 
 permissions:
   contents: read
@@ -17,6 +17,8 @@ jobs:
         system: [ubuntu-24.04, ubuntu-26.04]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 20
+    env:
+      BASH_ENV: .github/scripts/tell-line.sh
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -30,7 +32,7 @@ jobs:
         run: |
           mvn --batch-mode --no-transfer-progress -DskipTests package
           mkdir upload
-          cp deploy/*.* upload/
+          find deploy -maxdepth 1 -type f -exec cp -t upload {} +
           cp "$(ls target/*.jar | grep -v original | head -n 1)" upload/server.jar
       - name: Install
         # Caddy makes its own certificate for names that end in .localhost.
@@ -72,7 +74,7 @@ jobs:
       - name: Make an account with a code by email
         run: |
           set -x
-          python3 .github/scripts/pretend_services.py pretend &
+          python3 .github/scripts/pretend_services.py pretend > pretend.log 2>&1 &
           site=https://osswe.localhost
           curl="curl -sS --cacert ca.crt --resolve osswe.localhost:443:127.0.0.1 -b first -c first"
           post() { $curl -o answer -w '%{http_code}' -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' first)" -H 'Content-Type: application/json' "$@"; }
