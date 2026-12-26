@@ -129,7 +129,7 @@ window.myRobot = (() => {
       } else {
         addActionButton(buttons, "Change", () => { editing = note.id; $("robot-note-text")?.remove(); drawPage(); $("robot-note-text").focus(); }, "secondary");
         addActionButton(buttons, "Take away", () => send("CHANGE_NOTE", { payload: { note: note.id } }), "secondary");
-        row.append(make("p", "", note.text), make("small", "", note.changed ? `Changed ${day.format(new Date(note.changed))}` : day.format(new Date(note.at))),
+        row.append(make("p", "", note.text), make("small", "", `${note.changed ? `Changed ${day.format(new Date(note.changed))}` : day.format(new Date(note.at))}${note.deck ? `, about ${note.deck} in turn ${note.turn}` : note.turn ? `, in turn ${note.turn} of a game` : ""}`),
           make("p", "robot-built", note.built ? `Built in: ${note.built}` : "Not built in yet."), buttons);
       }
       list.append(row);
@@ -313,11 +313,88 @@ window.myRobot = (() => {
     retell();
   }
 
+  // The field at the table. It is there from the beginning of every game against the robot.
+
+  const IN_GAME = "robot-writing-game", AWAY = "robot-line-away";
+  const line = make("section", "teach-line"), field = make("textarea"), said = make("small"), keepIt = make("button", "decision-button", "Keep it"), away = make("button", "teach-away", "Hide");
+  /** The moment the owner began to write about; undefined until the server has told what it is. */
+  let about, waits = false, keeping = false;
+  const kept = key => { try { return localStorage.getItem(key) || ""; } catch { return ""; } };
+  const keep = (key, value) => { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* The browser does not keep anything. */ } };
+
+  Object.assign(line, { hidden: true });
+  Object.assign(field, { id: "teach-line-text", maxLength: 3000, rows: 2, value: kept(IN_GAME) });
+  field.setAttribute("aria-label", "Advice for your robot, in your own words");
+  said.setAttribute("role", "status");
+  keepIt.type = away.type = "button";
+  const lineButtons = make("div");
+  lineButtons.append(keepIt, said, away);
+  line.append(field, lineButtons);
+  $("game").append(line);
+
+  /** The robot waits while its owner writes. What it sees meanwhile is not shown. */
+  function wait(on) {
+    if (dialog || waits === on) return;
+    waits = on;
+    quiet = !on;
+    send("MY_ROBOT", { payload: { looking: on } });
+  }
+
+  function drawLine() {
+    const gone = Boolean(kept(AWAY));
+    line.classList.toggle("away", gone);
+    field.hidden = gone;
+    field.placeholder = `Tell ${robot()} something. It waits while you write.`;
+    keepIt.hidden = gone || !field.value.trim();
+    away.textContent = gone ? `Write to ${robot()}` : "Hide";
+  }
+
+  field.addEventListener("input", () => {
+    keep(IN_GAME, field.value);
+    said.textContent = "";
+    if (!field.value.trim()) about = undefined;
+    wait(Boolean(field.value.trim()));
+    drawLine();
+  });
+  field.addEventListener("blur", () => { if (!keeping) setTimeout(() => { if (!keeping && document.activeElement !== field) wait(false); }, 300); });
+  field.addEventListener("keydown", event => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); keepLine(); }
+    if (event.key === "Escape") field.blur();
+  });
+  function keepLine() {
+    if (!field.value.trim() || keeping) return;
+    keeping = true;
+    send("NOTE_ROBOT", { payload: { moment: about, text: field.value } });
+  }
+  keepIt.addEventListener("click", keepLine);
+  away.addEventListener("click", () => {
+    const shown = Boolean(kept(AWAY));
+    keep(AWAY, shown ? "" : "yes");
+    drawLine();
+    if (shown) field.focus();
+  });
+
+  /** After the server has answered. @param noted whether there is a new note */
+  function lineAnswered(noted) {
+    if (waits && about === undefined) about = school.moments[0]?.id;
+    if (!keeping || !noted) return;
+    keeping = false;
+    about = undefined;
+    field.value = "";
+    keep(IN_GAME, "");
+    said.textContent = "Kept.";
+    setTimeout(() => { said.textContent = ""; }, 4000);
+    // The first answer to a note still counts as looking.
+    wait(false);
+    drawLine();
+  }
+
   // From the server
 
   function received(message) {
     const before = school;
     school = message.payload;
+    lineAnswered(Boolean(before) && school.notes.length > before.notes.length);
     if (quiet) { quiet = false; return; }
     if (!$("robot-page").hidden) drawPage(advising && Boolean(before) && school.notes.length > before.notes.length);
     advising = false;
@@ -328,6 +405,12 @@ window.myRobot = (() => {
   }
 
   function refused(message) {
+    if (keeping) {
+      keeping = false;
+      // The moment can be too long ago. The words are kept anyway.
+      if (about) { about = undefined; waits = false; keepLine(); } else said.textContent = message.message || "It could not be kept.";
+      return;
+    }
     if (!dialog) return;
     const line = dialog.querySelector(".teach-told") || dialog.querySelector("p");
     if (line) line.textContent = message.message || "The server refused that.";
@@ -336,7 +419,13 @@ window.myRobot = (() => {
   /** Called with everything the lobby says. */
   function lobby(news) {
     $("robot-link").hidden = !news.ownRobot;
-    button.hidden = !isAgainstIt(state.view, news.ownRobot);
+    shown(state.view, news.ownRobot);
+  }
+
+  /** The result can also be written about. */
+  function shown(view, name) {
+    button.hidden = line.hidden = !isAgainstIt(view, name);
+    if (!line.hidden) drawLine();
   }
 
   const isAgainstIt = (view, name) => Boolean(name && view?.players[1].name === name);
@@ -346,5 +435,5 @@ window.myRobot = (() => {
   button.addEventListener("click", open);
   $("concede-button").before(button);
 
-  return { received, refused, lobby, drawn: view => { button.hidden = !isAgainstIt(view, robot()); }, ask: () => send("MY_ROBOT", { payload: { looking: false } }) };
+  return { received, refused, lobby, drawn: view => shown(view, robot()), ask: () => send("MY_ROBOT", { payload: { looking: false } }) };
 })();

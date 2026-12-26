@@ -30,6 +30,20 @@
 .robot-notes small { color: var(--muted); font-size: 14px; }
 .robot-note-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 
+/* At the table, in the free corner under your graveyard. */
+.teach-line { position: fixed; z-index: 7; left: 14px; bottom: 14px; width: min(300px, 19vw); }
+.teach-line textarea { display: block; box-sizing: border-box; width: 100%; height: 3.6em; padding: 8px 10px; border: 0; border-radius: 10px; background: #0b090899; color: var(--text); font: 15px/1.4 inherit; font-family: inherit; resize: none; }
+.teach-line textarea[hidden] { display: none; }
+.teach-line textarea:focus { height: 9em; background: #0b0908f0; outline: 1px solid #e6b45a80; }
+.teach-line > div { display: flex; align-items: center; gap: 10px; min-height: 30px; margin-top: 4px; }
+.teach-line small { color: #8fd08a; font-size: 14px; }
+.teach-line .decision-button { padding: 5px 14px; font-size: 14px; }
+.teach-line .teach-away { margin-left: auto; padding: 4px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-shadow: 0 1px 3px #000; cursor: pointer; }
+.teach-line .teach-away:hover { color: var(--text); }
+.teach-line.away .teach-away { margin-left: 0; color: var(--text); text-decoration: underline; }
+/* Without room for it, there is still "Teach your robot" beside the other buttons. */
+@media (max-width: 1100px), (max-height: 600px) { .teach-line { display: none; } }
+
 .question.teach { width: min(1020px, calc((100vw - 24px) / var(--zoom))); max-width: none; height: min(760px, calc((100dvh - 24px) / var(--zoom))); max-height: none; box-sizing: border-box; overflow: hidden; }
 .question.teach[open] { display: flex; flex-direction: column; }
 .teach .teach-top { justify-content: space-between; align-items: center; }

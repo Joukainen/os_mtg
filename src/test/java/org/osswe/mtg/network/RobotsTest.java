@@ -387,6 +387,9 @@ class RobotsTest {
         assertEquals(revision, room.view("anna").revision(), "It waits while its owner looks");
         school("NOTE_ROBOT", Map.of("moment", swamp.getKey().get("id"), "text", "Hold this one back"));
         assertTrue(Files.readString(lessons.resolve("Robot-Proxy13-notes.jsonl")).contains("Hold this one back"));
+        JsonNode about = school("MY_ROBOT", Map.of("looking", true)).get("notes").get(0);
+        assertEquals("Dimir Parfait", about.get("deck").asString());
+        assertTrue(about.get("turn").asInt() > 0);
         now = now.plus(RobotSchool.WAITS);
         for (int i = 0; i < 5; i++) robotActs();
         assertNotEquals(revision, room.view("anna").revision(), "But not forever");
@@ -418,6 +421,7 @@ class RobotsTest {
         notes = school("MY_ROBOT", Map.of("looking", false)).get("notes");
         assertEquals(1, notes.size());
         assertEquals(List.of(first, "Better words"), List.of(notes.get(0).get("id").asString(), notes.get(0).get("text").asString()));
+        assertTrue(notes.get(0).get("deck").isNull() && notes.get(0).get("turn").isNull());
         assertFalse(notes.get(0).get("changed").isNull());
     }
 

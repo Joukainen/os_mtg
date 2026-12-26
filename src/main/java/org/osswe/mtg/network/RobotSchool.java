@@ -80,8 +80,9 @@ class RobotSchool {
     /** What the robot knows about one of its decks, see {@link Concept}. */
     record Known(String id, String deck, String title, List<String> text, boolean on) {}
 
-    /** What the owner has written. @param changed null if it is as it was written first @param built what whoever builds the robot has made of it; null until then */
-    record Note(UUID id, Instant at, Instant changed, String text, String built) {}
+    /** What the owner has written. @param changed null if it is as it was written first @param built what whoever builds the robot has made of it; null until then
+     *  @param deck what the robot played when it was written during a game, in the turn {@code turn}; otherwise both are null */
+    record Note(UUID id, Instant at, Instant changed, String text, String built, String deck, Integer turn) {}
 
     /** The payload of {@code MY_ROBOT}. @param decks those it has concepts for @param savedDecks the others of its owner @param notes the newest first @param moments the newest first; empty unless the owner is looking during a game against it */
     record SchoolView(String robot, List<String> decks, List<String> savedDecks, String deck, List<Known> concepts, List<HabitView> habits,
@@ -208,6 +209,8 @@ class RobotSchool {
         ObjectNode seen = SavedGame.JSON.createObjectNode();
         seen.set("view", SavedGame.JSON.valueToTree(view));
         seen.set("decision", SavedGame.JSON.valueToTree(decision));
+        playedBy(pupil, view).ifPresent(known -> seen.put("deck", known.deck().name()));
+        seen.put("turn", view.turn());
         pupil.seen.put(moment.id(), seen);
         while (pupil.moments.size() > MOST_MOMENTS) pupil.seen.remove(pupil.moments.removeLast().id());
     }
@@ -409,7 +412,8 @@ class RobotSchool {
     private static Note noteOf(ObjectNode note) {
         String at = note.get("at").asString();
         return new Note(note.has("id") ? UUID.fromString(note.get("id").asString()) : UUID.nameUUIDFromBytes(at.getBytes(StandardCharsets.UTF_8)), Instant.parse(at),
-                note.has("changed") ? Instant.parse(note.get("changed").asString()) : null, note.get("text").asString(), note.has("built") ? note.get("built").asString() : null);
+                note.has("changed") ? Instant.parse(note.get("changed").asString()) : null, note.get("text").asString(), note.has("built") ? note.get("built").asString() : null,
+                note.has("deck") ? note.get("deck").asString() : null, note.has("turn") ? note.get("turn").asInt() : null);
     }
 
     private void keepNotes(Pupil pupil, List<ObjectNode> notes) {

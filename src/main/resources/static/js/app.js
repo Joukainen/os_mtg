@@ -1017,10 +1017,35 @@ function describe(id) {
   return card.name + (inPlay && card.power != null ? ` ${card.power}/${card.toughness}` : "") + (card.tapped ? ", tapped" : "") + (theirs ? " (opponent)" : "");
 }
 
+/**
+ * A copy with one target, such as the one of Chain Lightning. It says what the copy hits now, and when that is the player, the large button aims it
+ * at the opponent instead. Returns whether it could be asked this way.
+ */
+function renderCopyTarget(root, decision, view, choose) {
+  const copy = view.stack.at(-1), now = copy?.targets?.[0], opponent = view.players[1], mine = view.players[0];
+  if (!now) return false;
+  const others = decision.options.filter(id => id !== now), atMe = now === mine.id, at = atMe ? "you" : now === opponent.id ? opponent.name : describe(now);
+  const turned = atMe && others.includes(opponent.id);
+  root.querySelector("h3").textContent = "Where shall your copy go?";
+  addHint(root, `Your copy of ${copy.card.name} is aimed at ${at} now.`);
+  state.pendingAction = { onCard: id => { if (others.includes(id)) choose([id]); } };
+  document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", others.includes(element.dataset.cardId)));
+  window.painted?.namePlayers(others, id => choose([id]));
+  if (turned) addActionButton(root, `Aim it at ${opponent.name}`, () => choose([opponent.id]), "lead");
+  if (others.some(id => id !== opponent.id)) addHint(root, "You can also click another target on the table.");
+  for (const id of others.filter(id => id !== opponent.id || !turned)) {
+    const button = addActionButton(root, `Aim it at ${id === mine.id ? "yourself" : id === opponent.id ? opponent.name : describe(id)}`, () => choose([id]), "secondary");
+    if (id !== opponent.id) window.near?.onTable(button, id);
+  }
+  addActionButton(root, atMe ? "Let it hit you" : `Keep it on ${at}`, () => choose([]), turned ? "secondary refuse" : "");
+  return true;
+}
+
 /** Every choice that is answered with a list of the options. The server says which card asks and how many to choose. */
 function renderChoice(root, decision, view) {
   const options = decision.options || [];
   const choose = cards => decide({ action: decision.kind === "PUT_ON_BOTTOM" ? "PUT_ON_BOTTOM" : "CHOOSE", cards });
+  if (decision.kind === "NEW_TARGETS" && decision.maximum === 1 && renderCopyTarget(root, decision, view, choose)) return;
   if (decision.prompt) addHint(root, decision.prompt);
   if (decision.kind === "MAY") {
     addActionButton(root, "Yes", () => choose(options));
