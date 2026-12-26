@@ -876,9 +876,11 @@ class NetworkGameTest {
                         java.util.regex.Matcher id = UUIDS.matcher(seat.path(shown).toString());
                         while (id.find()) known.add(id.group());
                     }
-                    // Such as with Glasses of Urza, which lets one player look at the hand of the other.
+                    // Such as with Glasses of Urza, which lets one player look at the hand of the other. The text of a card on the stack has to say so.
                     JsonNode asked = message.path("payload").path("view").path("decision");
-                    if (asked.path("kind").asString("").equals("LOOK_AT_CARDS")) UUIDS.matcher(asked.toString()).results().forEach(id -> known.add(viewer + id.group()));
+                    boolean allowed = StreamSupport.stream(message.path("payload").path("view").path("stack").spliterator(), false)
+                            .anyMatch(object -> CATALOG.find(nameIn(object)).map(card -> card.oracleText().toLowerCase(Locale.ROOT)).filter(rules -> rules.contains("look at") || rules.contains("reveal")).isPresent());
+                    if (!asked.isMissingNode() && !asked.isNull() && allowed) UUIDS.matcher(asked.toString()).results().forEach(id -> known.add(viewer + id.group()));
                     String text = message.toString(), you = message.path("payload").path("view").path("you").asString("");
                     java.util.regex.Matcher id = UUIDS.matcher(text);
                     while (id.find()) {
@@ -935,7 +937,8 @@ class NetworkGameTest {
                     } else {
                         accepted++;
                     }
-                    for (PlayerId player : after.players().keySet()) {
+                    // Shahrazad: the cards that are not in the library wait outside the other game.
+                    if (org.osswe.mtg.engine.RulesSequencer.subgames(before) == org.osswe.mtg.engine.RulesSequencer.subgames(after)) for (PlayerId player : after.players().keySet()) {
                         long cards = after.cardInstances().values().stream().filter(card -> card.ownerId().equals(player) && !card.token()).count();
                         long first = before.cardInstances().values().stream().filter(card -> card.ownerId().equals(player) && !card.token()).count();
                         if (cards != first) wrong.merge("Cards went from " + first + " to " + cards + " by " + message.get("action"), 1, Integer::sum);
@@ -993,6 +996,12 @@ class NetworkGameTest {
             }
         }
         return message;
+    }
+
+    /** What the first card in an object on the stack is called. */
+    private static String nameIn(JsonNode object) {
+        List<String> names = object.findValuesAsString("name");
+        return names.isEmpty() ? "" : names.getFirst();
     }
 
     private JsonNode withoutClock(GameView view) {
