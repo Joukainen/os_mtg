@@ -34,7 +34,8 @@ final class GrixisTempoAdvice implements DeckAdvice {
                     "They take the only source of a color first. A Mishra's Factory is left alone while you have more than 10 life."),
                     Set.of("Sinkhole", "Strip Mine", "Boomerang")),
             new Concept("grixis-barrier", "Relic Barrier in their upkeep", List.of(
-                    "Each Relic Barrier taps another artifact in the opponent's upkeep: their mana artifacts while they have at most four lands, and later the creatures."),
+                    "Relic Barrier comes down early when the opponent has a mana artifact.",
+                    "Each one taps another artifact in the opponent's upkeep: their mana artifacts while they have at most four lands, and later the creatures."),
                     Set.of("Relic Barrier")),
             new Concept("grixis-ball", "Ball Lightning", List.of(
                     "It attacks when the opponent has at most one untapped source of mana, or at most 12 life.",

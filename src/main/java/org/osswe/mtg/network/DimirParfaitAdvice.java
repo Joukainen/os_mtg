@@ -63,13 +63,15 @@ final class DimirParfaitAdvice implements DeckAdvice {
                     Set.of("Counterspell", "Mana Drain")),
             new Concept("dimir-search", "What it looks for", List.of(
                     "Demonic Tutor, Copy Artifact and Recall take what is missing now: lands first with fewer than three, The Abyss against a large creature, then Relic Barrier, and Winter Orb when there is a Barrier.",
-                    "Balance when the opponent has clearly more, Wheel of Fortune and Timetwister with an empty hand or with Underworld Dreams out, and Underworld Dreams when there is none."),
+                    "Balance when the opponent has clearly more, Wheel of Fortune and Timetwister with an empty hand or with Underworld Dreams out, and Underworld Dreams when there is none.",
+                    "Recall is cast with at least three cards in the hand, when something that matters is in the graveyard. It takes one card back."),
                     Set.of("Demonic Tutor", "Copy Artifact", "Recall", Concept.SEARCH)),
             new Concept("dimir-rest", "The other cards", List.of(
                     "The Abyss when the opponent has a creature that matters and is not an artifact. Only one.",
                     "Black Vise early when the opponent holds at least five cards.",
                     "City in a Bottle when it hurts the opponent more than you.",
-                    "Chaos Orb when they have at most four sources of mana, or a permanent that matters."),
+                    "Chaos Orb when they have at most four sources of mana, or a permanent that matters.",
+                    "Time Walk after the lock, Underworld Dreams and Demonic Tutor."),
                     Set.of("The Abyss", "Black Vise", "City in a Bottle", "Chaos Orb", "Time Walk")));
 
     @Override
