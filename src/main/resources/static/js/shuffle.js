@@ -259,6 +259,18 @@ window.shuffle = (() => {
     fields[0].focus();
   }
 
+  /** A thought that comes from the numbers for three seconds, once in each match. */
+  let thoughtOf = null;
+  function think(start, lock) {
+    if (thoughtOf === lock) return;
+    thoughtOf = lock;
+    const thought = make("p", "shuffle-thought", "Take a screenshot, it's hard to remember by heart!");
+    thought.setAttribute("role", "status");
+    start.append(thought);
+    // Its first moments go to coming out, and the last to fading.
+    setTimeout(() => thought.remove(), 3600);
+  }
+
   /** The grid beside the opening hand, and the button in the panel when the match is over. */
   function drawn(view) {
     let start = $("shuffle-start");
@@ -270,8 +282,9 @@ window.shuffle = (() => {
       start = make("section", "shuffle-start");
       start.id = "shuffle-start";
       start.dataset.lock = view.shuffleLock;
-      start.append(make("h2", "", "The shuffle is locked"), drawGrid(view.shuffleLock), make("p", "", "You both see these numbers. Remember some of them if you want to check the shuffle after the match."));
+      start.append(make("h2", "", "The shuffle is locked"), drawGrid(view.shuffleLock), make("p", "", "You both see these numbers. With them you can check the shuffle after the match."));
       $("game").append(start);
+      think(start, view.shuffleLock);
     }
     if (view.shuffleLock && window.match.isOver(view) && canCheck && askedFor !== view.gameId) {
       askedFor = view.gameId;

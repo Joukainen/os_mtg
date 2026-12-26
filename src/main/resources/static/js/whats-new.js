@@ -2,12 +2,12 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-26 c",
+  version: "2026-12-26 d",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Underground Sea", "A new table: a stone goddess in a cave under the sea, with warm springs where life began. It has its own picture on the card, too. Steam rises there, and mist drifts over the water on Bayou. \"No animations\" at the top keeps both still."],
     ["Straight rows", "The cards lie in straight rows with the same space between them, and are equally large on both sides. A card that is tapped keeps its place, and so do all the others."],
-    ["Check the shuffle", "When a match begins, you and your opponent see the same nine numbers. They lock the shuffle before any card is dealt, and your browser adds a random number of its own. When the match is over, press \"Check the shuffle\": every shuffle is done again and compared with the cards you had, and you can type the line that lights up. Both decks can then be seen by both players."],
+    ["Check the shuffle", "When a match begins, you and your opponent see the same nine numbers. Take a screenshot of them. They lock the shuffle before any card is dealt, and your browser adds a random number of its own. When the match is over, press \"Check the shuffle\": every shuffle is done again and compared with the cards you had, and you can type the line that lights up. Both decks can then be seen by both players. Shuffle in the menu explains how it works."],
     ["See battlefield", "When you search your library, the button above the cards lays them aside, so that you can look at the table and both graveyards before you choose."],
     ["A tidier table", "Artifacts lie to the left, creatures in the middle and enchantments to the right. All your lands lie in one row beside your portrait, with the Moxen on its other side. The cards are larger on both sides, and a number shows how many equal cards lie in a pile."],
     ["Move your cards", "Drag any of your cards in play to where you want it, or lay it on another card as a reminder, such as a Relic Barrier on your Winter Orb. It is never used by being moved, and it stays there until it leaves play. \"Tidy my side\" behind More puts everything back. Only you see it for now."],

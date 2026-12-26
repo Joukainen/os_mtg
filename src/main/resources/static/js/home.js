@@ -1,4 +1,4 @@
-// The start page: Play, Decks, Draft and the player's own page, and the choices of a game as words in a sentence.
+// The start page: Play, Decks, Draft, how the shuffle is checked, and the player's own page, and the choices of a game as words in a sentence.
 // Uses $, state and updateDeckField from app.js, avatarOf from avatars.js and knownList from saved-decks.js. What is on the pages belongs to the other files.
 
 window.home = (() => {

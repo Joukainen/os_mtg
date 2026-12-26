@@ -2,19 +2,32 @@
 .shuffle-grid, .question .shuffle-grid { display: grid; grid-template-columns: repeat(3, 46px); justify-content: center; gap: 5px; margin: 10px auto 14px; }
 .shuffle-grid > * { display: grid; place-items: center; box-sizing: border-box; width: 46px; height: 42px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #0b0908b3; color: var(--text); font: 600 20px/1 var(--storybook, Georgia, serif); font-variant-numeric: lining-nums tabular-nums; }
 .shuffle-grid .aside { opacity: .35; }
-.shuffle-grid input { border-color: var(--brass); text-align: center; box-shadow: 0 0 14px #e6b45a73; animation: shuffle-line .9s ease-out; }
+.shuffle-grid :is(input, .lit) { border-color: var(--brass); text-align: center; box-shadow: 0 0 14px #e6b45a73; animation: shuffle-line .9s ease-out; }
 @keyframes shuffle-line { from { box-shadow: 0 0 0 #e6b45a00; } 40% { box-shadow: 0 0 30px #e6b45acc; } }
-:root[data-motion="off"] .shuffle-grid input { animation: none; }
-@media (prefers-reduced-motion: reduce) { .shuffle-grid input { animation: none; } }
+:root[data-motion="off"] .shuffle-grid :is(input, .lit) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .shuffle-grid :is(input, .lit) { animation: none; } }
 
 .shuffle-start { position: fixed; z-index: 6; left: 18px; bottom: 18px; box-sizing: border-box; width: 214px; padding: 12px 16px 14px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #17110ee6; color: var(--text); pointer-events: none; }
 .shuffle-start h2 { margin: 0; font: 500 18px/1.2 var(--storybook, Georgia, serif); text-align: center; }
 .shuffle-start p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .shuffle-start .shuffle-grid { margin: 8px auto 10px; }
+/* A thought from the numbers: a cloud, with two small ones that lead to it. */
+.shuffle-start .shuffle-thought { position: absolute; left: calc(100% + 40px); bottom: 74px; box-sizing: border-box; width: 208px; padding: 16px 20px; border-radius: 50% / 46%; background: #efe4cb; color: #17110e; font: 600 16px/1.3 var(--storybook, Georgia, serif); text-align: center; box-shadow: 0 6px 22px #000a; transform-origin: -30px 100%; animation: shuffle-thought 3.6s ease-out both; }
+.shuffle-thought::before, .shuffle-thought::after { content: ""; position: absolute; border-radius: 50%; background: #efe4cb; }
+.shuffle-thought::before { left: -8px; bottom: -4px; width: 18px; height: 18px; }
+.shuffle-thought::after { left: -27px; bottom: -14px; width: 10px; height: 10px; }
+@keyframes shuffle-thought { from { opacity: 0; scale: .3; } 8% { opacity: 1; scale: 1.04; } 11%, 92% { opacity: 1; scale: 1; } to { opacity: 0; scale: 1; } }
+:root[data-motion="off"] .shuffle-start .shuffle-thought { animation: none; }
+@media (prefers-reduced-motion: reduce) { .shuffle-start .shuffle-thought { animation: none; } }
+/* With less room it lies lower, so that it does not cover the button for keeping the hand. */
+@media (max-width: 1300px) { .shuffle-start .shuffle-thought { bottom: 0; } }
 @media (max-width: 700px) {
   .shuffle-start { left: 12px; right: 12px; bottom: 10px; width: auto; padding: 8px 10px; }
   .shuffle-start h2 { font-size: 15px; }
-  .shuffle-start p { display: none; }
+  .shuffle-start p:not(.shuffle-thought) { display: none; }
+  .shuffle-start .shuffle-thought { left: 44px; bottom: calc(100% + 22px); width: 230px; padding: 12px 18px; }
+  .shuffle-thought::before { left: 22px; bottom: -9px; }
+  .shuffle-thought::after { left: 12px; bottom: -22px; }
   .shuffle-start .shuffle-grid { grid-template-columns: repeat(9, 1fr); margin: 6px 0 0; }
   .shuffle-start .shuffle-grid > * { width: auto; height: 32px; font-size: 16px; }
 }

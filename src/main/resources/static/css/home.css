@@ -24,6 +24,9 @@
   & #table-picker option { background: var(--ink); color: var(--bone); }
   & #report-button span { display: none; }
 
+  /* With less room the logo is enough. */
+  @media (min-width: 901px) and (max-width: 1080px) { & .brand strong { display: none; } }
+
   & .home-nav { display: flex; gap: 6px; }
   & .home-nav button {
     position: relative; isolation: isolate; display: flex; align-items: center; gap: 7px; padding: 10px 14px; border: 0; background: none; color: var(--soft); font: 17px var(--storybook); cursor: pointer;
@@ -140,7 +143,7 @@
     & details p { margin-left: 18px; }
   }
 
-  & .home-page:is(.decks-page, .draft-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }
+  & .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }
   & .decks-page { grid-template-columns: minmax(0, 340px) minmax(0, 520px); justify-content: center; gap: 80px; }
   & #deck-names { & h2 { margin: 18px 0 6px; font-size: 18px; color: var(--soft); } & h2:first-child { margin-top: 0; } & ul { margin: 0; padding: 0; list-style: none; } }
   & #deck-names button {
@@ -162,6 +165,14 @@
   & .open-drafts li .decision-button { grid-area: 1 / 2 / 3 / 3; }
   & .open-drafts > .decision-button { margin-top: 14px; }
   & .about-draft p { margin: 0; }
+
+  & .shuffle-page { grid-template-columns: minmax(0, 480px) minmax(0, 370px); }
+  & .shuffle-page p { margin: 0; }
+  & .shuffle-page h2 { font-size: 19px; }
+  & .shuffle-page ol { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  & .shuffle-page li { position: relative; padding-left: 42px; counter-increment: step; }
+  & .shuffle-page li::before { content: counter(step); position: absolute; left: 0; top: -5px; color: #e8bb62; font: 600 30px/1.1 var(--storybook); }
+  & .shuffle-page .shuffle-grid { justify-content: start; margin: 0; }
 
   & .me-page { justify-content: start; grid-template-columns: minmax(0, 440px); }
   & .me-top { display: flex; align-items: center; gap: 26px; margin-bottom: 8px; & h1 { margin-bottom: 12px; overflow-wrap: anywhere; } }
@@ -199,7 +210,7 @@
   }
   :root #lobby {
     padding: 0 18px 112px;
-    & .home-page, & .home-page:is(.decks-page, .draft-page, .me-page) { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 128px; }
+    & .home-page, & .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page) { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 128px; }
     & .home-column::before { display: none; }
     & h1 { font-size: 26px; }
     & .say { font-size: 19px; }
@@ -228,6 +239,6 @@
     & .home-nav button { flex-direction: row; justify-content: center; gap: 8px; }
     & .home-nav button[aria-current]::before { height: 36px; }
   }
-  :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .me-page), :root[data-start] #lobby .home-page { padding-top: 76px; }
+  :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page), :root[data-start] #lobby .home-page { padding-top: 76px; }
   :root #lobby { padding-bottom: 76px; }
 }
