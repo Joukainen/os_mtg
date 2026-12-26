@@ -144,7 +144,9 @@ class UndoableManaTest extends CardRulesTest {
         UUID workshop = mine("Mishra's Workshop"), ring = hand(t.one, "Sol Ring");
         begin();
         tap(workshop, sequencer.manaAbilities(now, workshop).getFirst().mana());
+        assertEquals(List.of(new RulesSequencer.LimitedMana("CCC", "artifact")), RulesSequencer.limitedMana(now, t.one));
         cast(ring, "C", null);
+        assertEquals(List.of(new RulesSequencer.LimitedMana("CC", "artifact")), RulesSequencer.limitedMana(now, t.one));
         assertEquals(List.of(), possible());
     }
 

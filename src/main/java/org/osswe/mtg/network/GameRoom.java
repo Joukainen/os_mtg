@@ -932,6 +932,7 @@ final class GameRoom {
         PlayerState player = state.players().get(id);
         Profiles.Profile profile = profiles.getOrDefault(id, Profiles.Profile.NONE);
         return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+                RulesSequencer.limitedMana(state, id),
                 player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),
                 cards(player.hand().stream().filter(card -> state.cardInstances().get(card).counters("note:locked") > 0 || isInPlay("hands_revealed")).toList(), derived, viewer),

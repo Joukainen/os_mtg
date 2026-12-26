@@ -148,7 +148,7 @@ public final class SpellEngine {
         return pool;
     }
 
-    private static List<Fact> restricted(GameState state, PlayerId actor) {
+    static List<Fact> restricted(GameState state, PlayerId actor) {
         return state.scheduled().facts().stream().filter(fact -> fact.key().startsWith("restricted:") && fact.player().equals(actor)).toList();
     }
 

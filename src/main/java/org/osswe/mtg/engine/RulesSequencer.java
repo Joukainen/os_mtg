@@ -230,6 +230,14 @@ public final class RulesSequencer {
                 && (ActivatedAbility.parse(object.abilityKey()).makesMana() || object.abilityKey().endsWith("@granted_target"));
     }
 
+    /** Mana in the pool that can only be spent on some spells, such as {@code CCC} for {@code artifact}. */
+    public record LimitedMana(String mana, String use) {}
+
+    /** It is also part of the mana pool. */
+    public static List<LimitedMana> limitedMana(GameState state, PlayerId player) {
+        return SpellEngine.restricted(state, player).stream().map(fact -> fact.key().split(":", 3)).map(parts -> new LimitedMana(parts[1], parts[2])).toList();
+    }
+
     /** Mana abilities of a permanent, whether or not they can be activated right now. */
     public List<ManaAbility> manaAbilities(GameState state, UUID permanentId) {
         return spells.manaAbilities(state, project(state), permanentId);

@@ -588,11 +588,19 @@ function renderPlayer(player, prefix) {
   $(`${prefix}-library-count`).textContent = player.librarySize;
   $(`${prefix}-graveyard-count`).textContent = (player.graveyard || []).length;
   if (prefix === "own") {
-    const mana = player.mana || {};
+    const mana = { ...player.mana }, limited = player.limitedMana || [];
+    for (const letter of limited.flatMap(({ mana }) => [...mana])) mana[Object.keys(poolLetters).find(color => poolLetters[color] === letter)]--;
     for (const color of ["white", "blue", "black", "red", "green", "colorless"]) {
       const symbol = { white: "W", blue: "U", black: "B", red: "R", green: "G", colorless: "C" }[color];
       $(`mana-${color}`).textContent = `${symbol} ${mana[color] ?? 0}`;
     }
+    document.querySelectorAll(".mana.limited").forEach(old => old.remove());
+    $("mana-colorless").after(...limited.map(({ mana, use }) => {
+      const part = document.createElement("span"), kinds = new Set(mana);
+      part.className = `mana limited ${Object.keys(poolLetters).find(color => poolLetters[color] === mana[0])}`;
+      part.textContent = `${[...kinds].map(kind => `${kind} ${[...mana].filter(letter => letter === kind).length}`).join(" ")} for ${use}s only`;
+      return part;
+    }));
   }
 }
 
@@ -1235,6 +1243,8 @@ function renderPayment({ cost, taps, sources, reasons }) {
   root.append(heading);
   addHint(root, `${reasons.map(reason => paymentReasons[reason]).join(" ")} The marked cards will be tapped. Click one to leave it alone, or another to use it.`.trim());
   const status = document.createElement("p"), pool = Object.entries(state.view.players[0].mana || {}).flatMap(([color, count]) => Array(count).fill(poolLetters[color] || "C"));
+  const paidFor = payload?.action === "CAST" ? findVisibleCard(payload.cardId)?.typeLine.toLowerCase() || "" : "";
+  for (const { mana, use } of state.view.players[0].limitedMana || []) if (!paidFor.includes(use)) for (const letter of mana) pool.splice(pool.indexOf(letter), 1);
   status.setAttribute("role", "status");
   status.className = "still-missing";
   root.append(status);
@@ -1271,11 +1281,23 @@ function renderPayment({ cost, taps, sources, reasons }) {
   show();
 }
 
+/** Your permanents with mana that cannot pay for this card, such as Mishra's Workshop for a sorcery. */
+function limitsOn(card) {
+  const own = state.view.players[0], found = new Map();
+  if ((card.typeLine || "").includes("Land")) return [];
+  for (const source of own.battlefield) {
+    const use = /Spend this mana only to cast (\w+) spells/.exec(source.rulesText || "")?.[1];
+    if (use && !card.typeLine.toLowerCase().includes(use) && (!source.tapped || own.limitedMana?.length)) found.set(source.name, `The mana from ${source.name} can only be spent on ${use}s.`);
+  }
+  return [...found.values()];
+}
+
 /** Why a card cannot be played, when that is easy to miss: a spell that counters spells cannot stop an ability. */
 function whyNot(card, otherwise = `${card.name} cannot be played now.`) {
   const { stack = [] } = state.view, inHand = (state.view.hand || []).some(other => other.id === card.id);
   const counters = inHand && /^Counter target (?!activated ability).*\bspell\b/.test(card.rulesText || cardData(card).oracleText || "");
-  if (!counters || stack.some(item => /^SPELL/.test(item.kind))) return otherwise;
+  if (!counters) return inHand ? [otherwise, ...limitsOn(card)].join(" ") : otherwise;
+  if (stack.some(item => /^SPELL/.test(item.kind))) return otherwise;
   return stack.length ? `${card.name} can only stop a spell, and this is an ability.` : `There is no spell for ${card.name} to stop now.`;
 }
 
