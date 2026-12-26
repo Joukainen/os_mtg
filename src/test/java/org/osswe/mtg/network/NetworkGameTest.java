@@ -48,6 +48,8 @@ class NetworkGameTest {
     private static final Set<String> ACTIONS = Set.of("PASS", "PLAY_LAND", "CAST", "ADD_MANA", "USE_ABILITY", "CHOOSE",
             "BLOCK", "ASSIGN_DAMAGE");
 
+    private static final java.util.regex.Pattern UUIDS = java.util.regex.Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+
     private final JsonMapper json = JsonMapper.builder().build();
     private static final CardCatalog CATALOG = CardCatalog.load();
     private final Map<UUID, byte[]> saved = new HashMap<>();
@@ -850,6 +852,8 @@ class NetworkGameTest {
         java.lang.reflect.Field field = GameRoom.class.getDeclaredField("state");
         field.setAccessible(true);
         int compared = 0, games = Integer.getInteger("secrecy.games", 4);
+        // Cards that have been somewhere else than in a hand or a library, or have been shown.
+        Set<String> known = new HashSet<>();
         Map<String, Integer> found = new TreeMap<>();
         for (int seed = Integer.getInteger("secrecy.from", 0), end = seed + games; seed < end; seed++) {
             Random random = new Random(seed);
@@ -864,6 +868,26 @@ class NetworkGameTest {
                 if (view("anna").get("phase").asString().equals("FINISHED")) break;
                 GameRoom room = lobby.roomOf("anna").orElseThrow();
                 GameState real = (GameState) field.get(room);
+                for (CardInstance card : real.cardInstances().values()) if (card.zone() != Zone.HAND && card.zone() != Zone.LIBRARY) known.add(card.instanceId().toString());
+                for (String viewer : List.of("anna", "bo")) for (JsonNode message : received.get(viewer)) {
+                    for (JsonNode event : message.path("payload").path("events")) if (event.path("type").asString("").equals("CARD_REVEALED")) known.add(event.get("cardId").asString());
+                    // Such as with Field of Dreams or Revelation in play, which show these cards to everybody.
+                    for (JsonNode seat : message.path("payload").path("view").path("players")) for (String shown : List.of("topCard", "revealed")) {
+                        java.util.regex.Matcher id = UUIDS.matcher(seat.path(shown).toString());
+                        while (id.find()) known.add(id.group());
+                    }
+                    // Such as with Glasses of Urza, which lets one player look at the hand of the other.
+                    JsonNode asked = message.path("payload").path("view").path("decision");
+                    if (asked.path("kind").asString("").equals("LOOK_AT_CARDS")) UUIDS.matcher(asked.toString()).results().forEach(id -> known.add(viewer + id.group()));
+                    String text = message.toString(), you = message.path("payload").path("view").path("you").asString("");
+                    java.util.regex.Matcher id = UUIDS.matcher(text);
+                    while (id.find()) {
+                        CardInstance card = known.contains(id.group()) || known.contains(viewer + id.group()) ? null : real.cardInstances().get(UUID.fromString(id.group()));
+                        if (card != null && !you.isEmpty() && !card.ownerId().value().toString().equals(you)) {
+                            found.merge("The id of a hidden card: " + text.substring(Math.max(0, id.start() - 160), id.start()), 1, Integer::sum);
+                        }
+                    }
+                }
                 for (String viewer : List.of("anna", "bo")) {
                     String before = json.writeValueAsString(withoutClock(room.view(viewer)));
                     field.set(room, withOtherHiddenCards(real, room.view(viewer), before, random));
@@ -960,7 +984,7 @@ class NetworkGameTest {
         // Half of them are about something that could be chosen right now, so that they get further in.
         if (decision != null && !decision.isNull() && random.nextBoolean()) {
             List<String> close = new ArrayList<>();
-            java.util.regex.Matcher found = java.util.regex.Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}").matcher(decision.toString());
+            java.util.regex.Matcher found = UUIDS.matcher(decision.toString());
             while (found.find()) close.add(found.group());
             if (!close.isEmpty()) {
                 message.put("cardId", pick(close, random));
