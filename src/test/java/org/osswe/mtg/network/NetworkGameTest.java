@@ -134,6 +134,7 @@ class NetworkGameTest {
         assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
         gameId = created.get("gameId").asString();
         assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo)), null));
+        assertNull(decide(decider(), Map.of("action", "PLAY_FIRST")));
     }
 
     /**
@@ -1212,6 +1213,25 @@ class NetworkGameTest {
         assertTrue(turns.size() >= 4);
     }
 
+    /** The server is restarted after the dice, before anybody has a card. */
+    @Test
+    void whoeverWonTheRollCanStillChooseAfterARestart() {
+        for (String choice : List.of("PLAY_FIRST", "DRAW_FIRST")) {
+            JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", Map.of("Mountain", 60)), null);
+            gameId = created.get("gameId").asString();
+            assertNull(send("bo", "JOIN_GAME", Map.of("deck", Map.of("Forest", 60)), null));
+            restart();
+            String winner = decider();
+            assertEquals("PLAY_OR_DRAW", view(winner).get("decision").get("kind").asString());
+            assertTrue(view(winner).get("hand").isEmpty() && view(other(winner)).get("hand").isEmpty());
+            accept(winner, Map.of("action", choice));
+            assertEquals(view(choice.equals("PLAY_FIRST") ? winner : other(winner)).get("you"), view(winner).get("activePlayer"));
+            assertEquals(7, view(winner).get("hand").size());
+            restart();
+            assertNull(send("anna", "CONCEDE", null, null));
+        }
+    }
+
     /** The sideboard of the deck is what Ring of Ma'rûf finds, also after a restart. The opponent only sees that the hand grows. */
     @Test
     void theRingFetchesACardFromTheSideboard() {
@@ -1435,7 +1455,8 @@ class NetworkGameTest {
         String first = decider();
         accept(first, Map.of("action", "KEEP"));
         JsonNode record = json.readTree(SavedGame.JSON.writeValueAsString(lobby.roomOf("bo").orElseThrow().record()));
-        JsonNode kept = record.get("history").get(0);
+        assertEquals("PLAY_FIRST", record.get("history").get(0).get("decision").get("action").asString());
+        JsonNode kept = record.get("history").get(1);
         assertEquals(first, kept.get("player").asString());
         assertEquals("KEEP", kept.get("decision").get("action").asString());
         assertEquals(gameId, record.get("now").get("gameId").asString());
@@ -1565,7 +1586,7 @@ class NetworkGameTest {
         start(DECK, DECK);
         String seats = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
         String id = view("anna").get("you").asString();
-        String former = seats.replace("\"format\":8", "\"format\":1").replaceFirst(",\"shuffle\":\\{.*}}$", "}").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
+        String former = seats.replace("\"format\":" + SavedGame.FORMAT, "\"format\":1").replaceFirst(",\"shuffle\":\\{.*}}$", "}").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
         assertTrue(former.contains("\"format\":1") && former.contains("usedMillis") && !former.contains("stopMode"));
         saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         dispatcher = startServer();
@@ -1591,7 +1612,7 @@ class NetworkGameTest {
                 }
                 String now = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
                 String aim = round.get("aimIds").get(0).asString();
-                String former = now.replace("\"format\":8", "\"format\":4").replaceFirst(",\"shuffle\":\\{.*}}$", "}").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
+                String former = now.replace("\"format\":" + SavedGame.FORMAT, "\"format\":4").replaceFirst(",\"shuffle\":\\{.*}}$", "}").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
                 assertTrue(former.contains("\"format\":4") && former.contains("\"aim\":") && !former.contains("\"aims\""));
                 saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 dispatcher = startServer();
@@ -1805,6 +1826,7 @@ class NetworkGameTest {
                 for (String each : options) if (attackers.size() < maximum && !attackers.contains(each) && random.nextBoolean()) attackers.add(each);
                 return Map.of("action", "CHOOSE", "cards", attackers);
             }
+            case "PLAY_OR_DRAW" -> { return Map.of("action", random.nextBoolean() ? "PLAY_FIRST" : "DRAW_FIRST"); }
             case "KEEP_OR_MULLIGAN" -> { return Map.of("action", random.nextInt(3) == 0 ? "MULLIGAN" : "KEEP"); }
             case "PUT_ON_BOTTOM" -> { return Map.of("action", "PUT_ON_BOTTOM", "cards", options.subList(0, minimum)); }
             case "DECLARE_BLOCKERS" -> {

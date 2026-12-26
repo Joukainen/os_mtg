@@ -179,7 +179,7 @@ When the match is over, `SHUFFLE_PROOF` answers
 ```json
 {"secret": "1111...", "players": ["Anna", "Bo"],
  "games": [{"gameId": "<UUID>", "locks": ["dd00...", null], "numbers": ["2222...", null],
-            "piles": [{"player": 0, "cards": {"Lightning Bolt": 4, "Mountain": 56}}]}]}
+            "piles": [{"player": 0, "cards": {"Lightning Bolt": 4, "Mountain": 56}}], "dice": [[3, 4, 6, 1], [2, 5, 1, 1]]}]}
 ```
 
 `piles` has every shuffle of a library in the game, in the order they happened, with the cards that were shuffled. This shows both decks to both players. Until
@@ -196,10 +196,15 @@ How to do a shuffle again. `H(text)` is SHA-256 of the text in UTF-8, written as
   are too high are skipped, so that every result is equally likely.
 - Sort the cards by name, by the value of each UTF-16 unit. For `i` from the last card down to 1, swap card `i` with card number "below `i + 1`". The first card is then the top of the library.
 
+The dice that decide who chooses who begins come from the same seed. Block `i`, from 0, is `H(seed + ":dice:" + i)`, and each die is a number below 6, plus 1. A throw is
+four dice: two for player 0, and then two for player 1. When both have the same sum, the next four are thrown. Only the first game of a match has dice, and a single game;
+`dice` in the proof has every throw, and is empty for the others.
+
 To test a client: with secret `11` 32 times, number `22` 32 times from player 0, "anna", no number from player 1, and game `00000000-0000-0000-0000-000000000001`, the lock
 of the secret is `790b796c15363cde4ba69a45c4e8b3e7e965efef6f7255575b72172e37844a06` and the lock of the number is `dd00ed01f57a9a34e89b5ce53e3b26a99120e2ef43399f4c75464fbf7e0b87e0`.
 2 Ball Lightning, 4 Lightning Bolt, 1 Mishra's Factory and 3 Mountain are in the first shuffle of player 0: Lightning Bolt, Mountain, Lightning Bolt, Lightning
 Bolt, Mountain, Mishra's Factory, Ball Lightning, Mountain, Lightning Bolt, Ball Lightning.
+In the same game the dice are 2, 2, 6, 1, and in game `00000000-0000-0000-0000-000000000010` they are 3, 6, 5, 4 and then 2, 1, 6, 1.
 
 Nine numbers for people. They are the first 36 digits of `shuffleLock`, four at a time, modulo 99, plus 1, in three rows of three. After the match one line of
 three is asked for: the first eight digits of `H("ost-line:" + number of player 0 + ":" + number of player 1)` of the last game, modulo 8, in the
@@ -209,7 +214,7 @@ A client should not trust what the server says about it afterwards. The page fro
 shown before its own number, that what was shuffled for the player is a deck this window sent, and that every game it saw under the same lock is in `games`.
 Only a client from somebody else than the server proves anything against a server that also changes the page.
 
-What this does not cover: who begins, cards that are discarded at random, coins, and Chaos Orb and Falling Star use other random numbers from the server, and
+What this does not cover: cards that are discarded at random, coins, and Chaos Orb and Falling Star use other random numbers from the server, and
 they cannot be checked afterwards. It also does not show whether a player had help from somebody. The way of the shuffle is a choice for this server.
 
 ## The record of a game
@@ -341,6 +346,8 @@ The exact fields are in `GameView.java`. The most important ones:
 - `summoningSick` is also true for a land that came this turn and can become a creature, such as Mishra's Factory. It can be tapped for mana, but it could not attack.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
 - `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.
+- `dice`: while the opening hands are settled in a game that began with dice, otherwise null. `rolls` has every throw in order, with the two dice of each player by id;
+  only the last throw has a winner. `winner` chooses who begins, and `beginner` is null until that is chosen. Nobody has any cards before that.
 - `receipt`: the fingerprint of the record of the game, when it is over. See "The record of a game".
 - `match`: the match this game belongs to, see "Best of three". Null for a single game.
 - `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
@@ -352,6 +359,7 @@ The exact fields are in `GameView.java`. The most important ones:
 
 | `kind` | Use | Answer |
 |---|---|---|
+| `PLAY_OR_DRAW` | before the cards are dealt, for the player whose dice have the higher sum | `{"action": "PLAY_FIRST"}` or `{"action": "DRAW_FIRST"}` |
 | `KEEP_OR_MULLIGAN` | asked again for each new hand of seven cards; `mulligans` of the player says how many cards must be put back after `KEEP` | `{"action": "KEEP"}` or `{"action": "MULLIGAN"}` |
 | `PUT_ON_BOTTOM` | after `KEEP`, one card for each mulligan: choose `minimum` of `options` | `{"action": "PUT_ON_BOTTOM", "cards": [...]}`; the last card ends up lowest |
 | `PRIORITY` | `actions` | `{"action": "PASS"}` or one of the actions below |

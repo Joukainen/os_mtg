@@ -79,6 +79,20 @@ public final class GameSetup {
         return facts.isEmpty() ? table : table.withScheduled(table.scheduled().with(edit -> edit.facts.addAll(facts)));
     }
 
+    /** One player chooses who begins (CR 103.1). Nothing is shuffled or dealt before that. */
+    public GameOpening letChoose(GameState table, PlayerId chooser) {
+        Map<PlayerId, Hand> hands = new HashMap<>();
+        for (PlayerId player : table.players().keySet()) hands.put(player, new Hand(player.equals(chooser) ? Progress.CHOOSING : Progress.WAITING, 0));
+        return new GameOpening(table.withFirstPlayer(chooser), hands, List.of());
+    }
+
+    /** Answers {@link DecisionKind#PLAY_OR_DRAW}, and deals the first hands. @param play whether the actor takes the first turn */
+    public GameOpening choose(GameOpening opening, PlayerId actor, boolean play) {
+        requireDecision(opening, actor, DecisionKind.PLAY_OR_DRAW);
+        PlayerId other = opening.table().players().keySet().stream().filter(id -> !id.equals(actor)).findFirst().orElseThrow();
+        return open(opening.table().withFirstPlayer(play ? actor : other));
+    }
+
     /** Shuffles the libraries of a table where nothing has happened yet, and deals the first hands. */
     public GameOpening open(GameState given) {
         GameState table = given;
@@ -94,12 +108,12 @@ public final class GameSetup {
     /** The decision the game waits for; empty when both players have kept. */
     public Optional<Decision> pendingDecision(GameOpening opening) {
         // A player who keeps finishes their hand before anyone else declares.
-        for (Progress progress : List.of(Progress.PUTTING_BACK, Progress.DECIDING)) {
+        for (Progress progress : List.of(Progress.CHOOSING, Progress.PUTTING_BACK, Progress.DECIDING)) {
             for (PlayerId player : turnOrder(opening.table())) {
                 Hand hand = opening.hands().get(player);
                 if (hand.progress() != progress) continue;
-                return Optional.of(progress == Progress.DECIDING
-                        ? new Decision(DecisionKind.KEEP_OR_MULLIGAN, player, 0)
+                return Optional.of(progress == Progress.CHOOSING ? new Decision(DecisionKind.PLAY_OR_DRAW, player, 0)
+                        : progress == Progress.DECIDING ? new Decision(DecisionKind.KEEP_OR_MULLIGAN, player, 0)
                         : new Decision(DecisionKind.PUT_ON_BOTTOM, player, Math.min(hand.mulligans(), opening.table().players().get(player).hand().size())));
             }
         }

@@ -270,6 +270,7 @@ final class RobotPlayer {
 
     private PlayerDecision choose(DecisionView asked) {
         return switch (asked.kind()) {
+            case "PLAY_OR_DRAW" -> of(Action.PLAY_FIRST);
             case "KEEP_OR_MULLIGAN" -> of(isGoodHand() ? Action.KEEP : Action.MULLIGAN);
             case "PUT_ON_BOTTOM" -> new Move(Action.PUT_ON_BOTTOM, null).cards(worstInHand(asked.options(), asked.minimum())).decision();
             case "DECLARE_ATTACKERS" -> chosen(attackers(asked));
@@ -433,6 +434,7 @@ final class RobotPlayer {
                 yield new Move(Action.BLOCK, null).blocks(blocks).decision();
             }
             case "DECLARE_ATTACKERS" -> chosen(asked.required());
+            case "PLAY_OR_DRAW" -> of(random.nextBoolean() ? Action.PLAY_FIRST : Action.DRAW_FIRST);
             case "KEEP_OR_MULLIGAN" -> of(Action.KEEP);
             case "PUT_ON_BOTTOM" -> new Move(Action.PUT_ON_BOTTOM, null).cards(some(asked.options(), asked.minimum())).decision();
             case "ASSIGN_COMBAT_DAMAGE" -> choose(asked);

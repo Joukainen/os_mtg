@@ -49,7 +49,7 @@ class TaughtAdviceTest {
 
     private static GameView view(GameStep step, boolean mine, List<CardView> own, List<CardView> theirs, List<CardView> hand, DecisionView asked) {
         return new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, mine ? ME : THEM, step, ME, ME, null, List.of(player(ME, own), player(THEM, theirs)), hand, List.of(), List.of(), asked,
-                null, null, 0, null, Ruleset.SWEDISH, null, null, null);
+                null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
     }
 
     private static Lesson lesson(Verdict verdict, Deed deed, Condition... when) { return new Lesson(UUID.randomUUID(), true, verdict, deed, List.of(when)); }

@@ -1,0 +1,41 @@
+/* The dice before the first game of a match, in a tray between the two players. What it belongs to is in js/dice.js. */
+.dice-tray {
+  position: relative; grid-area: hand; justify-self: center; display: grid; gap: 6px; box-sizing: border-box; width: min(500px, 94vw); padding: 24px 26px 12px; border: 2px solid var(--brass); border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 40%, #2c5340, #1b3427 75%); color: var(--bone); box-shadow: inset 0 0 0 7px #3b2316, inset 0 0 34px 6px #0009, 0 20px 50px #000b;
+}
+.dice-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; min-height: 104px; }
+.dice-name { overflow: hidden; color: #d9ccb0; font-size: 17px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.dice-sum { font: 600 44px/1 var(--storybook, Georgia, serif); color: #d9ccb0; }
+.dice-line.won :is(.dice-name, .dice-sum) { color: #f0c25e; }
+.dice-pair { display: flex; gap: 26px; }
+.dice-words { min-height: 1.4em; margin: 0; font-size: 17px; text-align: center; }
+.die { --size: 58px; display: block; width: var(--size); height: var(--size); perspective: 520px; filter: drop-shadow(3px 9px 5px #000a); }
+.cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+.cube .side {
+  position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; box-sizing: border-box; padding: 13%; border-radius: 9px; backface-visibility: hidden;
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #ecdfc4 70%, #cdbb97); box-shadow: inset 0 0 5px #7a633a88;
+  & i { width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #0c0806, #3a2a1e); box-shadow: inset 0 1px 2px #000, 0 1px 0 #fff8; }
+  &[data-side="1"] { transform: translateZ(calc(var(--size) / 2)); }
+  &[data-side="6"] { transform: rotateY(180deg) translateZ(calc(var(--size) / 2)); }
+  &[data-side="3"] { transform: rotateY(90deg) translateZ(calc(var(--size) / 2)); }
+  &[data-side="4"] { transform: rotateY(-90deg) translateZ(calc(var(--size) / 2)); }
+  &[data-side="2"] { transform: rotateX(90deg) translateZ(calc(var(--size) / 2)); }
+  &[data-side="5"] { transform: rotateX(-90deg) translateZ(calc(var(--size) / 2)); }
+}
+.dice-line.theirs .side {
+  background: radial-gradient(circle at 35% 30%, #a43a2c, #7a1f17 70%, #541109); box-shadow: inset 0 0 5px #2a0603;
+  & i { background: radial-gradient(circle at 40% 30%, #fffaf0, #dccfae); box-shadow: inset 0 1px 2px #6b5631; }
+}
+:root[data-table] .game-view[data-dice] {
+  & .hand-dock { display: none !important; }
+}
+/* Nothing can be chosen while they roll. */
+:root[data-table] .game-view[data-dice]:not([data-choice="PLAY_OR_DRAW"]) #pass-button, :root[data-table] .game-view[data-dice][data-rolling] .decision-dock { visibility: hidden; }
+@media (max-width: 760px), (max-height: 640px) {
+  .dice-tray { padding: 12px 16px 8px; }
+  .dice-line { gap: 10px; min-height: 66px; }
+  .dice-pair { gap: 14px; }
+  .die { --size: 42px; }
+  .dice-sum { font-size: 32px; }
+  .dice-name { font-size: 15px; }
+}

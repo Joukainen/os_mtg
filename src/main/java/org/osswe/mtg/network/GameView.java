@@ -34,12 +34,13 @@ import java.util.UUID;
  * @param ruleset    what the players agreed on; {@code SWEDISH} for drafted cards
  * @param match      the match this game belongs to; null for a single game
  * @param shuffleLock the hash of the secret that decides the shuffles of the whole match, see {@link FairShuffle}; null for a game that cannot be checked
+ * @param dice       how it was decided who chooses who begins, while the opening hands are settled; null when no dice were thrown
  * @param receipt    the fingerprint of the record of this game; null until it is over, and for a game without a record
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, Ruleset ruleset, MatchView match, String shuffleLock, MatchLog.Receipt receipt) {
+                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, Ruleset ruleset, MatchView match, String shuffleLock, DiceView dice, MatchLog.Receipt receipt) {
 
     /**
      * Also the payload of {@code MATCH}.
@@ -107,6 +108,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
                            UUID controllerId, boolean tapped, int damage, UUID attachedTo, boolean summoningSick,
                            Map<String, Integer> counters) {}
 
+    /**
+     * @param rolls  every throw in order, with the two dice of each player. Only the last one has a winner; the others were equal
+     * @param winner the player who chooses who begins
+     * @param beginner the player who begins; null until that is chosen
+     */
+    public record DiceView(List<Map<UUID, List<Integer>>> rolls, UUID winner, UUID beginner) {}
+
     /** @param card the spell, or the source of an ability; null if the source is hidden or gone */
     public record StackView(UUID id, StackObjectKind kind, UUID controllerId, CardView card, List<UUID> targets, int x) {}
 
@@ -127,7 +135,7 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}
 
     /**
-     * @param kind      {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
+     * @param kind      {@code PLAY_OR_DRAW}, {@code KEEP_OR_MULLIGAN}, {@code PUT_ON_BOTTOM}, {@code PRIORITY}, or the kind of a required choice
      * @param actions   for {@code PRIORITY}, everything you may do besides passing
      * @param options   the objects to choose from
      * @param cards     the cards in {@code options} that are not shown anywhere else, for example when a library is searched

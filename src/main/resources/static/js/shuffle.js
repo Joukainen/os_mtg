@@ -91,6 +91,7 @@ window.shuffle = (() => {
     // The game went on while the connection was lost, or this page came late.
     if (message.type === "GAME_SNAPSHOT") game.following = false;
     game.revision = view.revision;
+    if (view.dice) game.dice ??= view.dice.rolls.map(roll => Object.fromEntries(view.players.map(player => [player.name, roll[player.id]])));
     if (game.following && view.phase !== "FINISHED") follow(game, view, you, opponent, events);
     keep();
   }
@@ -142,6 +143,17 @@ window.shuffle = (() => {
     return names;
   }
 
+  /** Two dice for each player, until one of them has more. */
+  async function diceOf(seed) {
+    const below = chance(`${seed}:dice`), thrown = [];
+    for (;;) {
+      const four = [];
+      while (four.length < 4) four.push(await below(6) + 1);
+      thrown.push(four);
+      if (four[0] + four[1] !== four[2] + four[3]) return thrown;
+    }
+  }
+
   const sameCards = (one, two) => [...one].sort().join("\n") === [...two].sort().join("\n");
 
   function areAmong(names, pile) {
@@ -162,7 +174,7 @@ window.shuffle = (() => {
       say(right, right ? "The secret of the server is the one it locked before the match." : "The secret of the server is not the one it locked before the match.");
     }
     const decks = sentDecks();
-    let otherDecks = 0, unfollowed = 0, shuffles = 0, hands = 0, draws = 0, opponentCards = 0, wrongHands = 0, wrongDraws = 0, wrongOpponent = 0;
+    let otherDecks = 0, unfollowed = 0, shuffles = 0, hands = 0, draws = 0, opponentCards = 0, wrongHands = 0, wrongDraws = 0, wrongOpponent = 0, dice = null;
     const own = [], theirs = [];
     let opponent = "Your opponent";
     for (const game of proof.games) {
@@ -170,6 +182,7 @@ window.shuffle = (() => {
       for (const { player, cards } of game.piles) { orders[player].push(await orderOf(seed, player, orders[player].length, cards)); shuffles++; }
       const page = seen[game.gameId];
       if (!page) continue;
+      if (page.dice) dice = dice !== false && JSON.stringify(await diceOf(seed)) === JSON.stringify(page.dice.map(roll => proof.players.flatMap(name => roll[name])));
       const you = page.you ?? proof.players.indexOf(state.view?.players[0].name);
       opponent = shownName({ name: proof.players[1 - you] });
       own.push(!page.number || !game.numbers[you] ? null : page.number === game.numbers[you] ? true : page.locks && page.locks[you] !== await numberLock(game.gameId, proof.players[you], page.number) ? null : false);
@@ -197,6 +210,7 @@ window.shuffle = (() => {
     summed(own, "Your number is in the shuffle.", "The number in the shuffle is not yours.", "Your number was not added to every game from this window.");
     summed(theirs, `${opponent} locked a number before yours was shown.`, `The number of ${opponent} is not the one that was locked.`, `${opponent} did not add a number to every game. Yours is enough for you.`, true);
     const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+    if (dice !== null) say(dice, dice ? "The dice you saw come from the same numbers as the shuffle." : "The dice you saw are not the ones that the numbers give.");
     if (known && otherDecks) say(null, "What was shuffled for you is not a deck that you chose in this window. That is right if you chose it in another window. Otherwise, look at the cards in it.");
     if (known && !hands) say(null, "This window saw no opening hand, so it could not compare any.");
     if (hands) say(!wrongHands, wrongHands ? `${plural(wrongHands, "opening hand")} of yours did not come from the shuffle.` : `Shuffled again, you get the same ${plural(hands, "opening hand")}.`);

@@ -81,6 +81,19 @@ class DraftLobbyTest {
         assertNull(answer, () -> type + ": " + answer);
     }
 
+    /** Whoever won the roll plays first, and the hands are dealt. */
+    private void playFirst(String... players) {
+        for (String player : players) {
+            JsonNode view = games.get(player);
+            if (view.get("decision").isNull()) continue;
+            assertEquals("PLAY_OR_DRAW", view.get("decision").get("kind").asString());
+            assertNull(dispatcher.dispatch(player, new ClientCommand("DECIDE", UUID.randomUUID(), UUID.fromString(view.get("gameId").asString()), view.get("revision").asLong(),
+                    json.valueToTree(Map.of("action", "PLAY_FIRST"))), this::push).orElse(null));
+            return;
+        }
+        fail("Nobody was asked");
+    }
+
     private void refused(String code, String player, String type, Object payload) {
         JsonNode answer = send(player, type, payload);
         assertNotNull(answer, type + " was accepted");
@@ -186,6 +199,7 @@ class DraftLobbyTest {
             assertFalse(isInGame("anna"), "The opponent is not ready");
             accepted(opponent, "READY_FOR_MATCH", null);
             assertTrue(isInGame("anna") && isInGame(opponent));
+            playFirst("anna", opponent);
             assertEquals(33, games.get("anna").get("players").get(0).get("librarySize").asInt());
             refused("ILLEGAL_ACTION", "anna", "LEAVE_DRAFT", null);
             refused("ILLEGAL_ACTION", "anna", "READY_FOR_MATCH", null);
@@ -284,6 +298,7 @@ class DraftLobbyTest {
         assertFalse(isInGame("anna"));
         waitFor(DraftTable.BREAK);
         assertTrue(isInGame("anna") && isInGame("Bo"));
+        playFirst("anna", "Bo");
         for (String player : List.of("anna", "Bo")) assertEquals(33, games.get(player).get("players").get(0).get("librarySize").asInt());
     }
 

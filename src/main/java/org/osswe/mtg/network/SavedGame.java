@@ -40,7 +40,7 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
                  Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
                  Ruleset ruleset, BestOfThree.Saved match, Rating.Kind counts, FairShuffle.Saved shuffle) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 8;
+    static final int FORMAT = 9;
 
     record Seat(String name, PlayerId id) {}
 
@@ -108,6 +108,11 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
         if (saved instanceof ObjectNode old && old.path("format").asInt() == 7) {
             // Nobody could check the shuffles.
             old.putNull("shuffle");
+            old.put("format", 8);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 8) {
+            // Chance decided who began, and nobody saw it.
+            for (JsonNode played : old.path("shuffle").path("games")) ((ObjectNode) played).putArray("dice");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);

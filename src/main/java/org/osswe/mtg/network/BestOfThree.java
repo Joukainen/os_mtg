@@ -19,7 +19,7 @@ import java.util.random.RandomGenerator;
 
 /**
  * Two players who play until one of them has won two games. Between the games, both may change cards between their deck
- * and their sideboard, and the loser of the last game chooses who begins (CR 103.1). A drawn game does not count, and the
+ * and their sideboard, and the loser of the last game chooses who begins (CR 103.1); before the first one it is decided by dice, or by chance. A drawn game does not count, and the
  * one who chose before it chooses again. All methods are safe to call from several threads.
  */
 final class BestOfThree {
@@ -55,7 +55,6 @@ final class BestOfThree {
         this.time = time;
         seats.put(one, new Seat(one, cardsOne, 0, false));
         seats.put(two, new Seat(two, cardsTwo, 0, false));
-        // Whoever wins the coin flip begins the first game.
         chooser = random.nextBoolean() ? one : two;
     }
 
@@ -80,6 +79,14 @@ final class BestOfThree {
     synchronized List<CardDefinition> sideboardOf(String player) { return seats.get(player).cards().sideboardCards(catalog); }
 
     synchronized String beginner() { return chooserBegins ? chooser : opponentOf(chooser); }
+
+    synchronized boolean isFirstGame() { return game == 1; }
+
+    /** Who begins the first game, when a player has won the choice. */
+    synchronized void chosen(String player, boolean begins) {
+        chooser = player;
+        chooserBegins = begins;
+    }
 
     synchronized boolean isOver() { return winner != null; }
 

@@ -34,6 +34,8 @@ window.gameLog = (() => {
       for (const event of list) groups.set(key(event), [...groups.get(key(event)) || [], event]);
       groups.forEach(write);
     };
+    if (view.dice && !previous?.dice) for (const roll of view.dice.rolls) add(window.dice.wordsFor(view, roll), view.dice.winner);
+    if (view.dice?.beginner && !previous?.dice?.beginner) add(`${who(view.dice.winner)} chose to ${view.dice.beginner === view.dice.winner ? "play" : "draw"} first`, view.dice.winner);
     const done = new Set(), all = type => events.filter(event => event.type === type), damage = new Map();
     const cast = new Set(all("SPELL_CAST").map(event => event.cardId));
     for (const event of events) {

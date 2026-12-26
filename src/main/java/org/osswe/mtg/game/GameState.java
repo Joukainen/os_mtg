@@ -108,6 +108,12 @@ public record GameState(
                 .recordTurnStart();
     }
 
+    /** Before the first turn, when it is known who begins. */
+    public GameState withFirstPlayer(PlayerId first) {
+        return new GameState(gameId, revision + 1, turnNumber, first, step, status, players,
+                cardDefinitions, cardInstances, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat, untilEndOfTurn, scheduled);
+    }
+
     /** Marks this moment as the start of the active player's turn, for the summoning sickness rule (CR 302.6). */
     public GameState recordTurnStart() {
         Map<PlayerId, Long> starts = new HashMap<>(turnStartRevisions);

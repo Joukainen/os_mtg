@@ -172,6 +172,8 @@ function handleMessage(message) {
       // When a game is over, the next one can come from the match or from a draft.
       if (message.type !== "GAME_SNAPSHOT" && !window.match.isNext(view) && !(state.view && window.match.isOver(state.view))) return;
       state.revision = -1;
+      // The revisions begin again too, so what was sent last in the other game says nothing about this one.
+      state.sentFor = null;
       state.cards.clear();
     }
     if (view.gameId === state.gameId && view.revision < state.revision) return;
@@ -509,6 +511,7 @@ function renderGame(view, events = [], previous = null) {
   renderBlackjack(view);
   renderShown(view);
   if (state.pile?.isList && !$("inspector").hidden) showPile(state.pile.title, state.pile.cardsIn);
+  window.dice.show(view);
   renderDecision(view.decision, view);
   renderAutoPass(!view.automation.fullControl);
   renderStopMode(view);
@@ -669,7 +672,7 @@ function renderBlackjack(view) {
 }
 
 const choiceTitles = {
-  DECLARE_ATTACKERS: "Choose attackers", DECLARE_BLOCKERS: "Choose blockers", ASSIGN_COMBAT_DAMAGE: "Divide the damage",
+  PLAY_OR_DRAW: "Who begins?", DECLARE_ATTACKERS: "Choose attackers", DECLARE_BLOCKERS: "Choose blockers", ASSIGN_COMBAT_DAMAGE: "Divide the damage",
   DISCARD_TO_HAND_SIZE: "Discard down to your hand size", LEGEND_RULE: "Legend rule", UNTAP_ONE_LAND: "Choose the land to untap",
   PUT_ON_BOTTOM: "Choose cards to put on the bottom", SEARCH_LIBRARY: "Search the library",
   PAY_COST: "Pay?", COPY_ARTIFACT: "Choose what to copy", CHOOSE_UPKEEP_TARGET: "Choose the creature to destroy",
@@ -730,7 +733,12 @@ function renderDecision(decision, view) {
   const heading = document.createElement("h3");
   heading.textContent = choiceTitles[decision.kind] || decision.kind.replaceAll("_", " ");
   root.append(heading);
-  if (decision.kind === "KEEP_OR_MULLIGAN") {
+  if (decision.kind === "PLAY_OR_DRAW") {
+    if (window.dice.isRolling()) return;
+    if (!document.documentElement.dataset.table) addHint(root, `${window.dice.wordsFor(view)}. You choose who begins.`);
+    addActionButton(root, "Play first", () => decide({ action: "PLAY_FIRST" }), "lead");
+    addActionButton(root, "Draw first", () => decide({ action: "DRAW_FIRST" }));
+  } else if (decision.kind === "KEEP_OR_MULLIGAN") {
     const taken = view.players[0].mulligans, cards = count => `${count} card${count === 1 ? "" : "s"}`;
     addHint(root, `${document.documentElement.dataset.table ? "" : whoStarts(view)}${taken ? `If you keep, you choose ${cards(taken)} to put on the bottom of your library. ` : ""}`
       + `A mulligan gives you seven new cards, and ${cards(taken + 1)} to put on the bottom when you keep.`);
@@ -959,6 +967,7 @@ function namePassButtons(canAttack) {
 /** Said while the opening hands are chosen, when nothing else on the table shows it. */
 function whoStarts(view) {
   const worth = window.ratings.stakeText() && `${window.ratings.stakeText()} `;
+  if (window.dice.pending(view)) return `${window.dice.wordsFor(view)}. ${window.dice.nameOf(view, view.dice.winner)} can choose who begins. ${worth}`;
   return view.phase !== "OPENING_HANDS" ? "" : view.activePlayer === view.you ? `You start. ${worth}` : `Your opponent starts. ${worth}`;
 }
 

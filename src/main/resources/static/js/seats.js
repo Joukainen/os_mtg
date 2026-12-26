@@ -245,8 +245,10 @@ window.seats = (() => {
     const open = view.phase === "OPENING_HANDS";
     $("game").toggleAttribute("data-opening", open);
     if (!open) return;
-    openingTitle.textContent = view.activePlayer === view.you ? "You play first" : `${nameOf("opponent")} plays first`;
-    openingText.textContent = view.decision?.kind === "KEEP_OR_MULLIGAN" ? "Do you want to keep these cards?" : "";
+    const dice = window.dice.pending(view);
+    $("game").toggleAttribute("data-rolling", window.dice.isRolling());
+    openingTitle.textContent = dice ? window.dice.title(view) : view.activePlayer === view.you ? "You play first" : `${nameOf("opponent")} plays first`;
+    openingText.textContent = dice ? window.dice.text(view) : window.dice.letBegin(view) + (view.decision?.kind === "KEEP_OR_MULLIGAN" ? "Do you want to keep these cards?" : "");
     openingStake.textContent = window.ratings.stakeText();
   }
 

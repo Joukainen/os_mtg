@@ -52,6 +52,19 @@ class LobbyTest {
 
     private void accepted(String player, String type, Object payload) { assertNull(send(player, type, payload)); }
 
+    /** Whoever won the roll plays first, and the hands are dealt. */
+    private void playFirst(String... players) {
+        for (String player : players) {
+            JsonNode view = latest.get(player).get("GAME_UPDATE").get("payload").get("view");
+            if (view.get("decision").isNull()) continue;
+            assertEquals("PLAY_OR_DRAW", view.get("decision").get("kind").asString());
+            assertNull(dispatcher.dispatch(player, new ClientCommand("DECIDE", UUID.randomUUID(), UUID.fromString(view.get("gameId").asString()), view.get("revision").asLong(),
+                    json.valueToTree(Map.of("action", "PLAY_FIRST"))), this::push).orElse(null));
+            return;
+        }
+        fail("Nobody was asked");
+    }
+
     private void refused(String player, String type, Object payload) {
         List<Map<String, JsonNode>> before = List.of("anna", "Bo", "cilla").stream().map(this::lobby).map(view -> Map.of("lobby", view)).toList();
         assertEquals("ILLEGAL_ACTION", send(player, type, payload).get("code").asString());
@@ -199,6 +212,7 @@ class LobbyTest {
         accepted("anna", "CHOOSE_DECK", GREEN);
         accepted("anna", "CHOOSE_DECK", RED);
         accepted("Bo", "CHOOSE_DECK", GREEN);
+        playFirst("anna", "Bo");
         assertEquals("Mountain", latest.get("anna").get("GAME_UPDATE").get("payload").get("view").get("hand").get(0).get("name").asString());
     }
 

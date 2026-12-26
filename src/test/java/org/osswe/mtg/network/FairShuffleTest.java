@@ -82,6 +82,14 @@ class FairShuffleTest {
         assertNull(lock("Bo", TWO));
         assertNull(show("Bo", TWO));
         assertNull(show("anna", ONE));
+        playFirst();
+    }
+
+    private String chooser() { return views.get("anna").get("decision").isNull() ? "Bo" : "anna"; }
+
+    /** Whoever has won the dice begins, if there were dice. */
+    private void playFirst() {
+        if (views.get(chooser()).get("decision").get("kind").asString().equals("PLAY_OR_DRAW")) assertNull(send(chooser(), "DECIDE", views.get("anna").get("gameId").asString(), Map.of("action", "PLAY_FIRST")));
     }
 
     private List<String> hand(String player) { return views.get(player).get("hand").valueStream().map(card -> card.get("name").asString()).sorted().toList(); }
@@ -94,7 +102,7 @@ class FairShuffleTest {
     }
 
     private static List<String> order(String secret, JsonNode game, int player, int number, JsonNode cards) {
-        FairShuffle.Game played = new FairShuffle.Game(UUID.fromString(game.get("gameId").asString()), textsOf(game.get("locks")), textsOf(game.get("numbers")), List.of());
+        FairShuffle.Game played = new FairShuffle.Game(UUID.fromString(game.get("gameId").asString()), textsOf(game.get("locks")), textsOf(game.get("numbers")), List.of(), List.of());
         Map<Integer, String> names = new HashMap<>();
         cards.properties().forEach(card -> { for (int copy = 0; copy < card.getValue().asInt(); copy++) names.put(names.size(), card.getKey()); });
         return new FairShuffle(new FairShuffle.Saved(secret, List.of("one", "two"), List.of(played))).order(player, number, names, Comparator.naturalOrder()).stream().map(names::get).toList();
@@ -106,7 +114,7 @@ class FairShuffleTest {
     @Test
     void theOrderIsWhatTheDescriptionSays() {
         UUID game = new UUID(0, 1);
-        FairShuffle shuffle = new FairShuffle(new FairShuffle.Saved("11".repeat(32), List.of("anna", "Bo"), List.of(new FairShuffle.Game(game, Arrays.asList("", null), Arrays.asList("22".repeat(32), null), List.of()))));
+        FairShuffle shuffle = new FairShuffle(new FairShuffle.Saved("11".repeat(32), List.of("anna", "Bo"), List.of(new FairShuffle.Game(game, Arrays.asList("", null), Arrays.asList("22".repeat(32), null), List.of(), List.of()))));
         assertEquals("790b796c15363cde4ba69a45c4e8b3e7e965efef6f7255575b72172e37844a06", shuffle.lock());
         assertEquals("dd00ed01f57a9a34e89b5ce53e3b26a99120e2ef43399f4c75464fbf7e0b87e0", FairShuffle.numberLock(game, "anna", "22".repeat(32)));
         Map<Integer, String> names = new HashMap<>();
@@ -115,6 +123,18 @@ class FairShuffleTest {
                 shuffle.order(0, 0, names, Comparator.naturalOrder()).stream().map(names::get).toList());
         assertEquals(List.of("Lightning Bolt", "Mountain", "Mountain", "Lightning Bolt", "Ball Lightning", "Mishra's Factory", "Mountain", "Lightning Bolt", "Lightning Bolt", "Ball Lightning"),
                 shuffle.order(1, 2, names, Comparator.naturalOrder()).stream().map(names::get).toList());
+    }
+
+    /** These answers come from another language too. */
+    @Test
+    void theDiceAreWhatTheDescriptionSays() {
+        Map<Integer, List<List<Integer>>> known = Map.of(1, List.of(List.of(2, 2, 6, 1)), 16, List.of(List.of(3, 6, 5, 4), List.of(2, 1, 6, 1)));
+        known.forEach((game, dice) -> {
+            FairShuffle shuffle = new FairShuffle(new FairShuffle.Saved("11".repeat(32), List.of("anna", "Bo"),
+                    List.of(new FairShuffle.Game(new UUID(0, game), Arrays.asList("", null), Arrays.asList("22".repeat(32), null), List.of(), List.of()))));
+            shuffle.throwDice();
+            assertEquals(dice, shuffle.dice());
+        });
     }
 
     @Test
@@ -152,6 +172,7 @@ class FairShuffleTest {
         assertNull(show("anna", ONE));
         assertTrue(views.isEmpty());
         assertNull(show("Bo", TWO));
+        playFirst();
         assertEquals(7, hand("anna").size());
         assertEquals(lock, views.get("Bo").get("shuffleLock").asString());
 
@@ -180,6 +201,7 @@ class FairShuffleTest {
         assertEquals("INVALID_PAYLOAD", show("anna", THREE).get("code").asString());
         assertNull(show("anna", ONE));
         assertNull(show("Bo", TWO));
+        playFirst();
         assertEquals(7, hand("anna").size());
     }
 
@@ -193,6 +215,7 @@ class FairShuffleTest {
         assertEquals("LOCK_NUMBER", step("Bo"));
         assertTrue(views.isEmpty());
         show("anna", ONE);
+        playFirst();
         assertEquals(7, hand("Bo").size());
         String game = views.get("anna").get("gameId").asString();
         send("Bo", "CONCEDE", game, null);
@@ -209,6 +232,7 @@ class FairShuffleTest {
         show("anna", ONE);
         now = now.plus(GameRoom.ADDING);
         dispatcher.tellNews(this::push);
+        playFirst();
         assertEquals(7, hand("anna").size());
     }
 
@@ -216,6 +240,7 @@ class FairShuffleTest {
     void aClientThatCannotAddNumbersIsNotWaitedFor() {
         agree(1);
         assertTrue(asked.isEmpty());
+        playFirst();
         assertEquals(7, hand("anna").size());
         assertEquals(64, views.get("anna").get("shuffleLock").asString().length());
     }
@@ -267,8 +292,9 @@ class FairShuffleTest {
     @Test
     void aGameFromBeforeTheShufflesCouldBeCheckedGoesOn() {
         agree(1);
+        playFirst();
         UUID game = saved.keySet().iterator().next();
-        String old = new String(saved.get(game), java.nio.charset.StandardCharsets.UTF_8).replaceFirst("\"format\":8", "\"format\":7").replaceFirst(",\"shuffle\":\\{.*}\\}$", "}");
+        String old = new String(saved.get(game), java.nio.charset.StandardCharsets.UTF_8).replaceFirst("\"format\":9", "\"format\":7").replaceFirst(",\"shuffle\":\\{.*}\\}$", "}");
         assertFalse(old.contains("\"shuffle\""));
         saved.put(game, old.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         startServer();
@@ -277,6 +303,117 @@ class FairShuffleTest {
         assertTrue(view.get("shuffleLock").isNull());
         send("anna", "CONCEDE", game.toString(), null);
         assertEquals("ILLEGAL_ACTION", send("anna", "SHUFFLE_PROOF", game.toString(), null).get("code").asString());
+    }
+
+    @Test
+    void theDiceDecideWhoChoosesBeforeAnybodyHasSeenACard() {
+        for (String action : List.of("PLAY_FIRST", "DRAW_FIRST")) {
+            saved.clear();
+            startServer();
+            agree(3, "anna", "Bo");
+            assertNull(lock("anna", ONE));
+            assertNull(lock("Bo", TWO));
+            assertNull(show("Bo", TWO));
+            assertNull(show("anna", ONE));
+            String winner = chooser(), loser = winner.equals("anna") ? "Bo" : "anna", game = askedGame();
+            for (String player : List.of("anna", "Bo")) {
+                JsonNode view = views.get(player), last = view.get("dice").get("rolls").valueStream().toList().getLast();
+                assertEquals(0, view.get("hand").size());
+                assertEquals(60, view.get("players").get(0).get("librarySize").asInt());
+                assertEquals(views.get(winner).get("you"), view.get("dice").get("winner"));
+                assertTrue(sum(last, views.get(winner).get("you").asString()) > sum(last, views.get(loser).get("you").asString()));
+            }
+            assertEquals("PLAY_OR_DRAW", views.get(winner).get("decision").get("kind").asString());
+            assertTrue(views.get(loser).get("decision").isNull());
+            assertEquals("ILLEGAL_ACTION", send(loser, "DECIDE", game, Map.of("action", action)).get("code").asString());
+            assertEquals("ILLEGAL_ACTION", send(winner, "DECIDE", game, Map.of("action", "KEEP")).get("code").asString());
+            // The choice waits for the winner also when the server is started again.
+            JsonNode thrown = views.get(winner).get("dice");
+            startServer();
+            for (String player : List.of("anna", "Bo")) views.put(player, send(player, "SYNC", null, null).get("payload").get("view"));
+            assertEquals(thrown, views.get(winner).get("dice"));
+            assertNull(send(winner, "DECIDE", game, Map.of("action", action)));
+            assertEquals(views.get(action.equals("PLAY_FIRST") ? winner : loser).get("you"), views.get("anna").get("activePlayer"));
+            assertEquals(7, hand(winner).size());
+            assertEquals("ILLEGAL_ACTION", send(chooser(), "DECIDE", game, Map.of("action", action)).get("code").asString());
+
+            // The loser of a game chooses who begins the next one, so there are no more dice.
+            send("Bo", "CONCEDE", game, null);
+            for (String player : List.of("anna", "Bo")) {
+                send(player, "ADDS_NUMBERS", null, null);
+                assertNull(send(player, "SIDEBOARD", game, Map.of("deck", player.equals("anna") ? RED : GREEN, "sideboard", Map.of())));
+            }
+            bothAdd();
+            assertTrue(views.get("anna").get("dice").isNull());
+            assertEquals(views.get("Bo").get("you"), views.get("anna").get("activePlayer"));
+            send("Bo", "CONCEDE", views.get("anna").get("gameId").asString(), null);
+
+            JsonNode proof = send("anna", "SHUFFLE_PROOF", views.get("anna").get("gameId").asString(), null).get("payload"), first = proof.get("games").get(0);
+            assertEquals(0, proof.get("games").get(1).get("dice").size());
+            assertEquals(described(proof.get("secret").asString(), first), json.treeToValue(first.get("dice"), List.class));
+            assertEquals(first.get("dice").size(), thrown.get("rolls").size());
+        }
+    }
+
+    private static int sum(JsonNode roll, String player) { return roll.get(player).valueStream().mapToInt(JsonNode::asInt).sum(); }
+
+    /** The dice as docs/PROTOCOL.md describes them. */
+    private static List<List<Integer>> described(String secret, JsonNode game) {
+        String seed = FairShuffle.sha256("ost-seed:" + game.get("gameId").asString() + ":" + secret + ":" + ONE + ":" + TWO);
+        List<Integer> dice = new ArrayList<>();
+        for (int block = 0; dice.size() < 200; block++) {
+            String hash = FairShuffle.sha256(seed + ":dice:" + block);
+            for (int place = 0; place < 64; place += 8) {
+                long value = Long.parseLong(hash.substring(place, place + 8), 16);
+                if (value < 4_294_967_292L) dice.add((int) (value % 6) + 1);
+            }
+        }
+        List<List<Integer>> thrown = new ArrayList<>();
+        for (int from = 0; ; from += 4) {
+            List<Integer> four = dice.subList(from, from + 4);
+            thrown.add(List.copyOf(four));
+            if (four.get(0) + four.get(1) != four.get(2) + four.get(3)) return thrown;
+        }
+    }
+
+    @Test
+    void theHigherSumWinsAndEqualDiceAreThrownAgain() {
+        FairShuffle shuffle = new FairShuffle(new SecureRandom(), List.of("anna", "Bo"));
+        int games = 6_000, again = 0, first = 0;
+        int[] faces = new int[7];
+        for (int game = 0; game < games; game++) {
+            shuffle.begin(UUID.randomUUID());
+            int winner = shuffle.throwDice();
+            List<List<Integer>> thrown = shuffle.dice();
+            for (int i = 0; i < thrown.size(); i++) {
+                List<Integer> four = thrown.get(i);
+                four.forEach(face -> faces[face]++);
+                int difference = four.get(0) + four.get(1) - four.get(2) - four.get(3);
+                assertEquals(i == thrown.size() - 1 ? winner == 0 ? 1 : -1 : 0, Integer.signum(difference));
+            }
+            if (thrown.size() > 1) again++;
+            if (winner == 0) first++;
+        }
+        // Two sums are equal in 146 of 1296 cases. The limits are more than five standard deviations away.
+        assertEquals(games * 146 / 1296.0, again, 130);
+        assertEquals(games / 2.0, first, 200);
+        double all = Arrays.stream(faces).sum();
+        for (int face = 1; face <= 6; face++) assertEquals(all / 6, faces[face], 350);
+        assertEquals(0, faces[0]);
+    }
+
+    @Test
+    void aGameFromBeforeTheDiceGoesOn() {
+        agree(1);
+        playFirst();
+        UUID game = saved.keySet().iterator().next();
+        String old = new String(saved.get(game), java.nio.charset.StandardCharsets.UTF_8).replaceFirst("\"format\":9", "\"format\":8").replaceFirst(",\"dice\":\\[\\[.*?]]", "");
+        assertFalse(old.contains("\"dice\""));
+        saved.put(game, old.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        startServer();
+        JsonNode view = send("anna", "SYNC", null, null).get("payload").get("view");
+        assertEquals(7, view.get("hand").size());
+        assertTrue(view.get("dice").isNull());
     }
 
     /** Cards that shuffle libraries in the middle of a game, also inside Shahrazad. Every library on the table must be the rest of an order that can be calculated. */

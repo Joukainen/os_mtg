@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  *
  * <p>The server chooses a secret before the match and shows its hash. Before each game, both players add a number. They show the hash
  * of it first, so that nobody, not even the server, can choose a number after having seen the other one. Every order of a library
- * follows from the secret, the two numbers and the cards.
+ * follows from the secret, the two numbers and the cards. So do the dice that decide who chooses who begins.
  */
 final class FairShuffle {
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
@@ -34,8 +34,9 @@ final class FairShuffle {
      *
      * @param locks   the hash of each number; null for a player who did not add one
      * @param numbers null for a player who did not add one
+     * @param dice    every throw in order, each with the two dice of the first seat and then of the other; empty for a game without dice
      */
-    record Game(UUID gameId, List<String> locks, List<String> numbers, List<Pile> piles) {}
+    record Game(UUID gameId, List<String> locks, List<String> numbers, List<Pile> piles, List<List<Integer>> dice) {}
 
     /** What is saved, and also what the players receive when the match is over. Before that, it must never be sent to a player. */
     record Saved(String secret, List<String> players, List<Game> games) {}
@@ -54,21 +55,21 @@ final class FairShuffle {
     FairShuffle(Saved saved) {
         secret = saved.secret();
         players = saved.players();
-        saved.games().forEach(game -> games.add(new Game(game.gameId(), noted(game.locks()), noted(game.numbers()), new ArrayList<>(game.piles()))));
+        saved.games().forEach(game -> games.add(new Game(game.gameId(), noted(game.locks()), noted(game.numbers()), new ArrayList<>(game.piles()), new ArrayList<>(game.dice()))));
     }
 
     /** A copy with room for null. */
     private static List<String> noted(List<String> values) { return new ArrayList<>(values); }
 
     synchronized Saved saved() {
-        return new Saved(secret, players, games.stream().map(game -> new Game(game.gameId(), noted(game.locks()), noted(game.numbers()), List.copyOf(game.piles()))).toList());
+        return new Saved(secret, players, games.stream().map(game -> new Game(game.gameId(), noted(game.locks()), noted(game.numbers()), List.copyOf(game.piles()), List.copyOf(game.dice()))).toList());
     }
 
     /** What the players see before the match. It says nothing about the secret. */
     String lock() { return sha256("ost-secret:" + secret); }
 
     synchronized void begin(UUID gameId) {
-        games.add(new Game(gameId, noted(Arrays.asList(null, null)), noted(Arrays.asList(null, null)), new ArrayList<>()));
+        games.add(new Game(gameId, noted(Arrays.asList(null, null)), noted(Arrays.asList(null, null)), new ArrayList<>(), new ArrayList<>()));
     }
 
     private Game now() { return games.getLast(); }
@@ -93,6 +94,20 @@ final class FairShuffle {
     }
 
     static String numberLock(UUID gameId, String player, String number) { return sha256("ost-number:" + gameId + ":" + player + ":" + number); }
+
+    /** Two dice for each player, until one of them has more. @return 0 if the first seat won, and 1 for the other */
+    synchronized int throwDice() {
+        Chance chance = new Chance(seed(now()) + ":dice");
+        for (;;) {
+            List<Integer> thrown = new ArrayList<>();
+            for (int die = 0; die < 4; die++) thrown.add(chance.below(6) + 1);
+            now().dice().add(List.copyOf(thrown));
+            int difference = thrown.get(0) + thrown.get(1) - thrown.get(2) - thrown.get(3);
+            if (difference != 0) return difference > 0 ? 0 : 1;
+        }
+    }
+
+    synchronized List<List<Integer>> dice() { return List.copyOf(now().dice()); }
 
     /** Remembers what was shuffled. The order follows from it. */
     synchronized void shuffled(int player, Map<String, Integer> cards) { now().piles().add(new Pile(player, new TreeMap<>(cards))); }

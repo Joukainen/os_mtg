@@ -467,6 +467,15 @@ function showNextUpdate() {
     }
     // When much is waiting it goes faster, so that nobody waits long for their own turn. What happens to a spell always gets most of its time.
     const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 9000);
+    // The card is flipped over the table as it was. What it hits is still there, and leaves when this is over.
+    const flight = window.blackjack.flip(next.payload.view, state.view);
+    if (flight) {
+      waiting.updates.unshift(next);
+      waiting.until = performance.now() + flight;
+      waiting.timer = setTimeout(showNextUpdate, flight);
+      showBusy();
+      return;
+    }
     waiting.until = performance.now() + timeFor(next) / (window.blackjack.timeFor(next.payload.view, state.view) || next.payload.events?.some(event => event.type.startsWith("SPELL_")) ? Math.min(hurry, 1.25) : hurry);
     showBusy();
     waiting.showing = true;
@@ -509,6 +518,9 @@ window.painted.forget = () => {
   showBusy();
 };
 
+/** What the table shows now takes this long, and what comes from the server is shown after it. */
+window.painted.wait = time => { waiting.until = Math.max(waiting.until, performance.now() + time); };
+
 /** What has happened in a game but has not been shown, when a whole new table comes instead of the updates that wait. */
 window.painted.unseen = (gameId, revision) => waiting.updates.map(update => update.payload).filter(({ view }) => view.gameId === gameId && view.revision <= revision).flatMap(({ events = [] }) => events);
 
@@ -530,6 +542,9 @@ window.painted.before = () => {
     motion.stacked.set(id, now);
     if (spell) motion.before.set(card, { ...now, width: element.getBoundingClientRect().width / zoomOfPage(), turn: "none", onStack: true, element });
   }
+  // A card that has been flipped goes on from where it landed.
+  const landed = window.blackjack.landed();
+  if (landed) motion.before.set(landed.id, landed.place);
 };
 
 /** Called after the table is drawn. Returns false when the plain table should use its own movement. */
@@ -684,8 +699,8 @@ function layPile(view, move, delay = 0, cards = 0) {
   for (const [id, old] of motion.pile) {
     if (known.has(id)) continue;
     motion.pile.delete(id);
-    // A spell goes on as a card. An ability, or a copy of a spell, is just over.
-    if (move && !old.spell) playOnce(old.element, [{ opacity: 1, scale: "1", filter: "brightness(1)" }, { opacity: 1, scale: "1.12", filter: "brightness(1.5)", offset: .4 }, { opacity: 0, scale: ".8", filter: "brightness(1)" }], { duration: pace(320), easing: "ease-in" });
+    // A spell goes on as a card. An ability, or a copy of a spell, is just over. The card that was flipped has already left the pile.
+    if (move && !old.spell && !old.element.dataset.flipped) playOnce(old.element, [{ opacity: 1, scale: "1", filter: "brightness(1)" }, { opacity: 1, scale: "1.12", filter: "brightness(1.5)", offset: .4 }, { opacity: 0, scale: ".8", filter: "brightness(1)" }], { duration: pace(320), easing: "ease-in" });
     else old.element.remove();
   }
   const line = $("table-middle").getBoundingClientRect(), zoom = zoomOfPage(), step = Math.min(56, line.width / zoom * .6 / Math.max(1, stack.length - 1));

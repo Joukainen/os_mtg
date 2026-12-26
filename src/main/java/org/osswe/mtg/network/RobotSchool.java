@@ -191,7 +191,7 @@ class RobotSchool {
             case "KEEP_OR_MULLIGAN" -> List.of(new Deed(Act.KEEP, null), new Deed(Act.MULLIGAN, null));
             case "DECLARE_ATTACKERS" -> named(robot, Act.ATTACK, asked.options(), null);
             // Whom to block is not something to say once and for all.
-            case "DECLARE_BLOCKERS", "ASSIGN_COMBAT_DAMAGE", "PUT_ON_BOTTOM", "ORDER_CARDS", "ORDER_TRIGGERS" -> List.of();
+            case "PLAY_OR_DRAW", "DECLARE_BLOCKERS", "ASSIGN_COMBAT_DAMAGE", "PUT_ON_BOTTOM", "ORDER_CARDS", "ORDER_TRIGGERS" -> List.of();
             default -> named(robot, Act.TAKE, asked.options(), asked.kind());
         });
         could.removeAll(did);

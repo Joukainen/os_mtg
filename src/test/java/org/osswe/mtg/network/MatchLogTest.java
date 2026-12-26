@@ -81,6 +81,7 @@ class MatchLogTest {
         assertNull(send("Bo", "ACCEPT_CHALLENGE", Map.of("player", "anna")));
         assertNull(send("anna", "CHOOSE_DECK", Map.of("deck", RED, "sideboard", Map.of())));
         assertNull(send("Bo", "CHOOSE_DECK", Map.of("deck", GREEN, "sideboard", Map.of())));
+        assertNull(send(waitingFor(), "DECIDE", Map.of("action", "PLAY_FIRST")));
         String first = waitingFor();
         assertNull(send(first, "DECIDE", Map.of("action", "KEEP")));
         assertNull(send(first.equals("anna") ? "Bo" : "anna", "DECIDE", Map.of("action", "KEEP")));

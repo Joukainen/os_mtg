@@ -171,8 +171,8 @@
     & :is(#pass-turn-button, #auto-pass-button, #stop-mode-button, #undo-button) { display: none; }
     & #pass-button { min-width: 190px; border-radius: 99px; }
     & #concede-button { order: 4; border: 0; background: none; color: #c9bda3; font-size: 14px; text-decoration: underline; }
-    /* Keep and Mulligan beside each other, and what a mulligan costs below its button. */
-    &[data-choice="KEEP_OR_MULLIGAN"] {
+    /* Keep and Mulligan beside each other, and what a mulligan costs below its button. Who begins is chosen in the same way. */
+    &:is([data-choice="KEEP_OR_MULLIGAN"], [data-choice="PLAY_OR_DRAW"]) {
       & .decision-dock { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
       & .decision-heading { order: 0; }
       & #decision-panel { order: 1; padding: 6px 16px; display: grid; justify-items: center; gap: 9px; }
@@ -190,7 +190,7 @@
       & .hand-dock { height: 74vw; }
       & .hand-row { flex-wrap: wrap; align-content: center; gap: 8px; padding: 0 8px; }
       & .hand-row .game-card { --wide: calc((100cqi - 26px) / 4); margin: 0; rotate: 0deg; translate: none; }
-      &[data-choice="KEEP_OR_MULLIGAN"] :is(#pass-button, #decision-panel .decision-button) { min-width: 0; width: 100%; }
+      &:is([data-choice="KEEP_OR_MULLIGAN"], [data-choice="PLAY_OR_DRAW"]) :is(#pass-button, #decision-panel .decision-button) { min-width: 0; width: 100%; }
     }
   }
   @media (max-height: 559px) { :root[data-table] .app-shell:has(#game:not([hidden])) .game-view[data-opening] { gap: 4px; & #opening h2 { font-size: 24px; } & #opening p { display: none; } & #decision-panel p { font-size: 12px; } } }

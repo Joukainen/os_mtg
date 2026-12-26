@@ -29,7 +29,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
                              List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps, Boolean always) {
     public enum Action {
-        KEEP, MULLIGAN, PUT_ON_BOTTOM,
+        PLAY_FIRST, DRAW_FIRST, KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
         ADD_ALL_MANA, UNDO_MANA, REPEAT_FOR_MANA,
         CHOOSE, BLOCK, ASSIGN_DAMAGE

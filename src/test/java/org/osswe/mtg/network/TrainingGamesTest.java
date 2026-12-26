@@ -49,9 +49,9 @@ class TrainingGamesTest {
         gameId = null;
         gameId = send(server, "Anna Berg", "CREATE_GAME", Map.of("deck", Map.of("Mountain", 60))).gameId();
         assertNull(send(server, "Secret Bo", "JOIN_GAME", Map.of("deck", Map.of("Forest", 60))));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             String player = views.get("Anna Berg").get("decision").isNull() ? "Secret Bo" : "Anna Berg";
-            assertNull(send(server, player, "DECIDE", Map.of("action", "KEEP")));
+            assertNull(send(server, player, "DECIDE", Map.of("action", i == 0 ? "PLAY_FIRST" : "KEEP")));
         }
         assertNull(send(server, "Secret Bo", "CONCEDE", null));
     }
@@ -69,9 +69,12 @@ class TrainingGamesTest {
         String text;
         try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(files().getFirst()))) { text = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
         List<JsonNode> lines = text.lines().map(json::readTree).toList();
-        assertEquals(2, lines.size());
-        assertEquals("KEEP", lines.getFirst().get("decision").get("action").asString());
-        assertEquals(7, lines.getFirst().get("view").get("hand").size());
+        // Whoever has the higher dice has also chosen who begins.
+        boolean chose = lines.getFirst().get("decision").get("action").asString().equals("PLAY_FIRST");
+        assertEquals(chose ? 3 : 2, lines.size());
+        JsonNode kept = lines.get(lines.size() - 2);
+        assertEquals("KEEP", kept.get("decision").get("action").asString());
+        assertEquals(7, kept.get("view").get("hand").size());
         assertEquals("OPENING_HANDS", lines.getFirst().get("view").get("phase").asString());
         JsonNode end = lines.getLast().get("view");
         assertEquals("FINISHED", end.get("phase").asString());

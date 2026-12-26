@@ -44,6 +44,8 @@ final class GameRoom {
     private final Map<String, PlayerId> seats = new LinkedHashMap<>();
     /** Decides every order of the libraries, or null for a game that nobody can check. */
     private final FairShuffle shuffle;
+    /** Whether dice are thrown before the cards are dealt. */
+    private final boolean throwsDice;
     private final GameSetup setup;
     private final RulesSequencer sequencer;
     private final LegalChoices choices;
@@ -118,7 +120,7 @@ final class GameRoom {
 
     private static String second(BestOfThree match) { return List.copyOf(match.players()).getLast(); }
 
-    /** @param beginner null to flip a coin */
+    /** @param beginner null when dice decide who chooses, or a coin in a game that nobody can check */
     private GameRoom(UUID gameId, String one, Deck deckOne, List<CardDefinition> sideboardOne, String two, Deck deckTwo, List<CardDefinition> sideboardTwo, String beginner, BestOfThree match, UUID previousGame,
                      FairShuffle shuffle, RandomGenerator random, GameClock clock, GameStore store) {
         if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
@@ -140,12 +142,14 @@ final class GameRoom {
         this.store = store;
         this.match = match;
         this.previousGame = previousGame;
+        throwsDice = shuffle != null && (match == null || match.isFirstGame());
         if (shuffle == null) deal();
         else shuffle.begin(gameId);
     }
 
+    /** Deals the first hands, or throws the dice that decide who chooses who begins. The cards are then dealt after that choice. */
     private void deal() {
-        opening = setup.open(state);
+        opening = throwsDice ? setup.letChoose(state, List.copyOf(seats.values()).get(shuffle.throwDice())) : setup.open(state);
         firstDeal = opening.events();
         state = opening.table();
         dealt = true;
@@ -174,6 +178,7 @@ final class GameRoom {
         this.store = store;
         this.match = match;
         previousGame = null;
+        throwsDice = false;
         clock.restore(saved.savedMillis());
         clock.waitFor(deciding());
     }
@@ -551,6 +556,7 @@ final class GameRoom {
         entry.put("what", what).put("game", gameId.toString()).put("turn", state.turnNumber()).put("revision", state.revision()).put("rules", ruleset.name());
         if (match != null) entry.set("match", SavedGame.JSON.valueToTree(match.view(seats.keySet().iterator().next())));
         if (shuffle != null) entry.put("shuffleLock", shuffle.lock());
+        if (shuffle != null && !shuffle.dice().isEmpty()) entry.set("dice", SavedGame.JSON.valueToTree(shuffle.dice()));
         entry.put("activePlayer", state.activePlayerId().value().toString());
         nameCards(entry);
         for (PlayerState player : state.players().values()) {
@@ -767,6 +773,11 @@ final class GameRoom {
 
     private GameOpening decideOpening(PlayerId actor, PlayerDecision decision) {
         return switch (decision.action()) {
+            case PLAY_FIRST, DRAW_FIRST -> {
+                GameOpening next = setup.choose(opening, actor, decision.action() == PlayerDecision.Action.PLAY_FIRST);
+                if (match != null) match.chosen(nameOf(actor), decision.action() == PlayerDecision.Action.PLAY_FIRST);
+                yield next;
+            }
             case KEEP -> setup.keep(opening, actor);
             case MULLIGAN -> setup.mulligan(opening, actor);
             case PUT_ON_BOTTOM -> setup.putOnBottom(opening, actor, decision.cards());
@@ -782,6 +793,7 @@ final class GameRoom {
                         : sequencer.pendingChoice(state).orElseThrow().labels().entrySet().stream()
                                 .filter(option -> option.getValue().equalsIgnoreCase(decision.action().name())).map(Map.Entry::getKey).toList());
             }
+            case PLAY_FIRST, DRAW_FIRST -> throw new GameRuleViolation("It is already settled who begins");
             case PASS, PASS_TURN, PASS_TURN_NO_RESPONSES -> pass(actor, decision.x());
             case REPEAT_FOR_MANA -> {
                 ManaLoop loop = repeatable(actor, decision.cardId()).orElseThrow(() -> new GameRuleViolation("This cannot be repeated for mana"));
@@ -883,7 +895,16 @@ final class GameRoom {
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
                 viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
-                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)), shuffle == null ? null : shuffle.lock(), log == null ? null : log.receipt());
+                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)), shuffle == null ? null : shuffle.lock(), dice(), log == null ? null : log.receipt());
+    }
+
+    private GameView.DiceView dice() {
+        if (opening == null || shuffle == null || shuffle.dice().isEmpty()) return null;
+        List<UUID> ids = seats.values().stream().map(PlayerId::value).toList();
+        List<Integer> last = shuffle.dice().getLast();
+        return new GameView.DiceView(shuffle.dice().stream().map(thrown -> Map.of(ids.get(0), thrown.subList(0, 2), ids.get(1), thrown.subList(2, 4))).toList(),
+                ids.get(last.get(0) + last.get(1) > last.get(2) + last.get(3) ? 0 : 1),
+                setup.pendingDecision(opening).orElseThrow().kind() == DecisionKind.PLAY_OR_DRAW ? null : state.activePlayerId().value());
     }
 
     private ClockView clockView(PlayerId viewer) {
