@@ -75,6 +75,12 @@ account is deleted. They are not in the nightly copies.
 In a draft, every player can choose "Let the robots learn from my draft". It is off until they do. When the draft is over or they leave it, their
 picks, their deck and their result are kept in the same place, without names and without anything about the others.
 
+## Behind Cloudflare
+
+Cloudflare hides the address of the server only if nobody has seen it. So move the domain to Cloudflare first, with the DNS records proxied and SSL set to "Full (strict)", and
+then set up a new server with `bash install.sh <domain> <jar file> <players> only-cloudflare`. Never write its address in a public place. If the domain has DNSSEC, turn it off and
+wait until the old answers are forgotten before the name servers are changed. Cloudflare can read everything between the players and the server.
+
 ## Codes by email
 
 Players need an email address for an account, and one address has one account. The codes are sent with [AgentMail](https://docs.agentmail.to).

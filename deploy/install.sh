@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Sets up the game server on Ubuntu 24.04 or 26.04, or updates it to a new version. See docs/ONLINE.md.
-# Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file> [players] [start-over]
+# Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file> [players] [start-over | only-cloudflare]
 # The games of these players are kept for a training robot. Several names have commas between them.
+# With the word only-cloudflare, the firewall never takes web visitors from anywhere else. Use it on a new server when the domain is at Cloudflare already.
 # With the word start-over, all accounts and games are removed before the new version starts. See "osswe start-over".
 set -euo pipefail
 
 fail() { echo "install.sh: $*" >&2; exit 1; }
 
-[[ $# -ge 2 && $# -le 4 && ${4:-start-over} == start-over ]] || fail "usage: bash install.sh <domain> <jar file> [players] [start-over]"
+[[ $# -ge 2 && $# -le 4 && ${4:-start-over} =~ ^(start-over|only-cloudflare)$ ]] || fail "usage: bash install.sh <domain> <jar file> [players] [start-over | only-cloudflare]"
 domain=$1
 jar=$2
 training=${3:-}
@@ -51,7 +52,8 @@ done
 install -d -m 0755 /opt/osswe
 install -m 0755 "$here/firewall.sh" /opt/osswe/firewall.sh
 install -m 0644 "$here/cloudflare-ips.txt" /opt/osswe/cloudflare-ips.txt
-# "osswe only-cloudflare on" makes this file.
+# "osswe only-cloudflare on" makes this file too.
+if [[ ${4:-} == only-cloudflare ]]; then touch /etc/osswe-only-cloudflare; fi
 if [[ -f /etc/osswe-only-cloudflare ]]; then /opt/osswe/firewall.sh cloudflare; else /opt/osswe/firewall.sh open; fi
 ufw --force enable
 

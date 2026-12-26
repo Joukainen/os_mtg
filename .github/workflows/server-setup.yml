@@ -161,6 +161,14 @@ jobs:
           test "$(sudo ufw status | grep -c '^80,443/tcp .*cloudflare')" = 22
           sudo osswe only-cloudflare off
           test "$(sudo ufw status | grep -c ALLOW)" = 6
+          # A new server that has never been open to others.
+          sudo ufw --force reset
+          sudo bash upload/install.sh osswe.localhost upload/server.jar '' only-cloudflare < /dev/null
+          sudo ufw status
+          sudo ufw status | grep '^Status: active'
+          test "$(sudo ufw status | grep -c ALLOW)" = 24
+          sudo osswe only-cloudflare off
+          test "$(sudo ufw status | grep -c ALLOW)" = 6
       - name: Send traces to the owner
         run: |
           set -x
