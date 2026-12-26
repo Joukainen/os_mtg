@@ -44,7 +44,8 @@ class EmailAccountsTest {
     private final JdbcClient database = JdbcClient.create(source);
     private final AccountService accounts = new AccountService(database, new BCryptPasswordEncoder(4));
     private final List<Message> sent = new ArrayList<>();
-    private Instant now = Instant.parse("2026-12-26T12:00:00Z");
+    /** Begins at the real time, since AccountService looks at the real clock. */
+    private Instant now = Instant.now();
     private boolean broken;
     private final Clock clock = new Clock() {
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
