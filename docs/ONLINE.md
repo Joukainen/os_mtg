@@ -51,9 +51,14 @@ The copies are on the same disk as the original, so also fetch them to another c
 | `sudo osswe matches` | Lists the records of the games from the last 90 days |
 | `sudo osswe match <game>` | Checks one record and shows everything that happened, with the receipt that both players have. The first part of the game id is enough |
 | `sudo osswe match-lines <game> > game.txt` | The exact text the fingerprints are made from, so that somebody else can check it |
+| `sudo osswe mail` | Asks for an inbox and a key at AgentMail, so that the server can send codes. Nobody can make an account before this is done |
+| `sudo osswe developer-code <name>` | Makes the code that is needed, together with the one from the email, to take a name in `OS_SWE_DEVELOPERS` |
+| `sudo osswe drive` | Asks for the address of a script in your Google Drive, and sends traces there. `drive-off` stops it |
+| `sudo osswe only-cloudflare on` | Lets the firewall take web visitors from Cloudflare only. `off` opens it for everybody again |
+| `sudo osswe start-over` | Removes all accounts, games, records and statistics, but not the problem reports. It asks first, and keeps one copy for 14 days |
 | `sudo osswe training-games > games.tar` | Packs the games that are kept for a training robot |
 
-Whoever has a code can take over the account, and there is no email address to check. So be sure that you are talking to the player, and give
+Players choose a new password themselves with a code by email, so `new-password` is only for those who have lost their address too. Whoever has a code can take over the account. So be sure that you are talking to the player, and give
 the code to nobody else. Only a hash of it is stored.
 
 A report shows both hands and libraries, so do not read one from a game you are playing yourself. Reports are deleted after 90 days, and with
@@ -69,6 +74,19 @@ account is deleted. They are not in the nightly copies.
 
 In a draft, every player can choose "Let the robots learn from my draft". It is off until they do. When the draft is over or they leave it, their
 picks, their deck and their result are kept in the same place, without names and without anything about the others.
+
+## Codes by email
+
+Players need an email address for an account, and one address has one account. The codes are sent with [AgentMail](https://docs.agentmail.to).
+Make an inbox there and a key that can only send and delete messages in that inbox, and run `sudo osswe mail`. The key is in `/etc/osswe-mail.env`, which
+only root can read. The server stores a hash of the address, made with `games.key`, and deletes the message at AgentMail after 15 minutes, unless it is restarted
+before that. Without `games.key`, the addresses are not recognized any more. `OS_SWE_MAIL_REQUIRED=false` turns off the need for an address.
+
+## Traces in your Google Drive
+
+`deploy/google-drive` has a small script for your own Google account. It can add files to a folder of its own and nothing else, so somebody who breaks into the
+server cannot change or delete what is already there. When you have run `sudo osswe drive`, the server looks every 15 minutes for logins, commands run as root, changed files,
+new programs and errors, and sends what it finds, at least every six hours. The records of the games are sent as they are, encrypted. The key is not sent.
 
 The script does not change how you log in to the server with SSH. Use a key, and turn off login with a password when the key works.
 
@@ -112,7 +130,8 @@ They see only what a player in the same seat sees, and are not counted as player
 
 ## Limits
 
-- An address can create 20 accounts in an hour, and all addresses together 200.
+- A network address can ask for 20 accounts in an hour, and all together 200. It can ask for 5 codes for a new password in an hour, and try 10 codes in 15 minutes.
+- An email address gets at most 3 messages in an hour.
 - A player can have 10 windows open, and send 80 messages at once and then 20 each second. More are refused, and after 400 refused ones the connection is closed.
 - The limits are kept in memory, so they start again when the server is restarted.
 
@@ -127,7 +146,7 @@ They see only what a player in the same seat sees, and are not counted as player
 
 ## Not solved yet
 
-- Anyone who can reach the server can create an account.
+- Anyone with an email address can create an account, and somebody with many addresses can have many.
 - Players can delete their own account on the login page. It stays in the copies from before that day until those are deleted, so putting back
   a copy also brings back accounts that were deleted.
 - A clan name is only what the player has written. Nobody checks who belongs to a clan.

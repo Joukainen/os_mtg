@@ -396,7 +396,13 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
 - `POST /api/account/avatar` with `{"avatar": "dawnfist"}` does the same as `SET_PROFILE`, for the login page. It answers 204, or 400.
-- `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with a code from the owner of the server, and
+- `GET /api/account/email` answers `{"needed": true}` if an account needs an email address on this server.
+- `POST /api/account/register` with `{"name": "...", "password": "...", "email": "..."}` answers 201 when the account is made. If an address is needed,
+  it answers 202 instead and sends a code there. Then `POST /api/account/confirm` with `{"name": "...", "code": "..."}` makes the account and answers 201.
+  Errors have a `code` and a `message` for the player: 400 `INVALID_NAME`, `INVALID_PASSWORD` or `INVALID_EMAIL`, 403 `INVALID_CODE`, 409 `NAME_TAKEN` or
+  `EMAIL_TAKEN`, 429 `TOO_MANY_MESSAGES`, and 503 `CLOSED` or `NOT_SENT`. An address that already has an account also gives 202; only its mail says so.
+- `POST /api/account/forgot` with `{"email": "..."}` sends the player name and a code for a new password. It answers 204 for every address, also without an account.
+- `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with that code, or one from the owner of the server, and
   ends all logins. It answers 204, 400 `INVALID_PASSWORD`, 403 `INVALID_CODE` or 429.
 - `POST /api/problem` with `{"text": "...", "client": "..."}` reports a problem. The server adds the latest game of the player, and never sends it
   back. `text` has at most 2000 characters, and `client` says which browser and version. It answers 204, or 400 `REFUSED` with a `message` to show.

@@ -23,7 +23,7 @@ Not done yet: watching the games of others, and chat. A game against a robot is 
 
 - **All of the code is here to read.** [SECURITY.md](SECURITY.md) tells what is checked automatically, and how to report a security hole.
 - **The server shuffles** with the secure random numbers of Java. It never sends a browser the opponent's hand or the order of a library, unless the rules let the player see them.
-- **An account needs a name and a password, not an email address.** Players can delete the account themselves. The page `/security` on the server lists everything that is kept.
+- **An account needs an email address** on a server on the internet, but only a keyed hash of it is stored. Players can delete the account themselves. The page `/security` on the server lists everything that is kept.
 - **What cannot be proved:** nobody can see from the outside that a server runs exactly this code. You also have to trust those who run it.
 
 ## Try it on your own computer
