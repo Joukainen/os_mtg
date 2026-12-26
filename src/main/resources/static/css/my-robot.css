@@ -3,6 +3,8 @@
 .robot-lessons li { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: start; }
 .robot-lessons label { display: flex; gap: 10px; cursor: pointer; overflow-wrap: anywhere; }
 .robot-lessons input { flex: none; margin-top: 4px; }
+.robot-advice textarea { display: block; box-sizing: border-box; width: 100%; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #0b0908; color: var(--text); font: inherit; line-height: 1.45; resize: vertical; }
+.robot-advice .teach-told { min-height: 1.5em; margin: 6px 0 0; color: #8fd08a; }
 
 .question.teach { width: min(1020px, calc((100vw - 24px) / var(--zoom))); max-width: none; height: min(760px, calc((100dvh - 24px) / var(--zoom))); max-height: none; box-sizing: border-box; overflow: hidden; }
 .question.teach[open] { display: flex; flex-direction: column; }

@@ -391,6 +391,13 @@ class RobotsTest {
     }
 
     @Test
+    void theOwnerCanGiveAdviceWithoutAGame(@TempDir Path folder) throws IOException {
+        startServerWith(annasRobot(folder));
+        assertEquals(1, school("NOTE_ROBOT", Map.of("text", "Tap your own Howling Mine")).get("notes").asInt());
+        assertTrue(Files.readString(lessons.resolve("Robot-Proxy13-notes.jsonl")).contains("Tap your own Howling Mine"));
+    }
+
+    @Test
     void theRobotNeverClaimsAWinFromAnOwnerWhoIsThere(@TempDir Path folder) throws IOException {
         OwnRobot robot = annasRobot(folder);
         startServerWith(robot);

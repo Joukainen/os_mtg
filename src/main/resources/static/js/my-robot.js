@@ -4,7 +4,7 @@
 
 window.myRobot = (() => {
   const REFRESH = 2 * 60_000, SHOWN_AT_FIRST = 12;
-  let school = null, chosen = null, lesson = null, dialog = null, timer = null, quiet = false, all = false;
+  let school = null, chosen = null, lesson = null, dialog = null, timer = null, quiet = false, all = false, advising = false;
 
   const make = (name, className = "", text = "") => Object.assign(document.createElement(name), { className, textContent: text });
   const named = kind => kind.toLowerCase().replaceAll("_", " ");
@@ -46,7 +46,19 @@ window.myRobot = (() => {
     return list;
   }
 
-  function drawPage() {
+  /** Where the owner writes advice at any time. What is being written stays when the page is drawn again. */
+  function adviceField(kept) {
+    const before = $("robot-advice"), field = make("textarea"), box = make("div", "robot-advice"), told = make("p", "teach-told", kept ? "Kept. Claudia reads it and builds it in." : "");
+    Object.assign(field, { id: "robot-advice", maxLength: 1000, rows: 5, value: kept ? "" : before?.value || "", placeholder: "For example: hold Boomerang until the opponent has only one land under Winter Orb." });
+    field.setAttribute("aria-label", "Advice for your robot, in your own words");
+    told.setAttribute("role", "status");
+    box.append(field);
+    addActionButton(box, "Send the advice", () => { if (field.value.trim()) { advising = true; send("NOTE_ROBOT", { payload: { text: field.value } }); } });
+    box.append(told);
+    return box;
+  }
+
+  function drawPage(kept = false) {
     const root = $("robot-page");
     if (!school) return;
     const column = make("div", "home-column"), deck = make("label", "me-line", "It plays "), choice = make("select");
@@ -61,6 +73,7 @@ window.myRobot = (() => {
       if (games.length) results.append(make("li", "", `${name}: ${won} won and ${games.length - won} lost against you`));
     }
     if (results.children.length) column.append(make("h2", "", "Results"), results);
+    column.append(make("h2", "", "Your advice"), make("p", "", "Write how the deck should be played. Claudia builds it into the robot. It does not change by itself."), adviceField(kept));
     column.append(make("h2", "", "What it has learned"));
     column.append(school.lessons.length ? lessonList() : make("p", "", "Nothing yet. It plays as it was built."));
     if (school.notes) column.append(make("p", "", `You have written ${school.notes} ${school.notes === 1 ? "note" : "notes"} to Claudia.`));
@@ -210,7 +223,8 @@ window.myRobot = (() => {
     const before = school;
     school = message.payload;
     if (quiet) { quiet = false; return; }
-    if (!$("robot-page").hidden) drawPage();
+    if (!$("robot-page").hidden) drawPage(advising && Boolean(before) && school.notes > before.notes);
+    advising = false;
     if (!dialog) return;
     const learned = before && lesson && school.lessons.length > before.lessons.length, noted = before && school.notes > before.notes;
     if (learned) lesson = null;
