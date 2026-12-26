@@ -12,11 +12,13 @@
 .shuffle-start p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .shuffle-start .shuffle-grid { margin: 8px auto 10px; }
 /* A thought from the numbers: a cloud, with two small ones that lead to it. */
-.shuffle-start .shuffle-thought { position: absolute; left: calc(100% + 40px); bottom: 74px; box-sizing: border-box; width: 208px; padding: 16px 20px; border-radius: 50% / 46%; background: #efe4cb; color: #17110e; font: 600 16px/1.3 var(--storybook, Georgia, serif); text-align: center; box-shadow: 0 6px 22px #000a; transform-origin: -30px 100%; animation: shuffle-thought 3.6s ease-out both; }
+.shuffle-start .shuffle-thought { position: absolute; left: calc(100% + 40px); bottom: 74px; box-sizing: border-box; width: 208px; padding: 16px 20px; border: 0; border-radius: 50% / 46%; background: #efe4cb; color: #17110e; font: 600 16px/1.3 var(--storybook, Georgia, serif); text-align: center; box-shadow: 0 6px 22px #000a; transform-origin: -30px 100%; cursor: pointer; pointer-events: auto; animation: shuffle-thought .4s ease-out; }
+.shuffle-start .shuffle-thought:hover { background: #fff6e0; }
+.shuffle-start .shuffle-thought:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
 .shuffle-thought::before, .shuffle-thought::after { content: ""; position: absolute; border-radius: 50%; background: #efe4cb; }
 .shuffle-thought::before { left: -8px; bottom: -4px; width: 18px; height: 18px; }
 .shuffle-thought::after { left: -27px; bottom: -14px; width: 10px; height: 10px; }
-@keyframes shuffle-thought { from { opacity: 0; scale: .3; } 8% { opacity: 1; scale: 1.04; } 11%, 92% { opacity: 1; scale: 1; } to { opacity: 0; scale: 1; } }
+@keyframes shuffle-thought { from { opacity: 0; scale: .3; } 70% { opacity: 1; scale: 1.04; } to { opacity: 1; scale: 1; } }
 :root[data-motion="off"] .shuffle-start .shuffle-thought { animation: none; }
 @media (prefers-reduced-motion: reduce) { .shuffle-start .shuffle-thought { animation: none; } }
 /* With less room it lies lower, so that it does not cover the button for keeping the hand. */
@@ -24,12 +26,23 @@
 @media (max-width: 700px) {
   .shuffle-start { left: 12px; right: 12px; bottom: 10px; width: auto; padding: 8px 10px; }
   .shuffle-start h2 { font-size: 15px; }
-  .shuffle-start p:not(.shuffle-thought) { display: none; }
+  .shuffle-start p { display: none; }
   .shuffle-start .shuffle-thought { left: 44px; bottom: calc(100% + 22px); width: 230px; padding: 12px 18px; }
   .shuffle-thought::before { left: 22px; bottom: -9px; }
   .shuffle-thought::after { left: 12px; bottom: -22px; }
   .shuffle-start .shuffle-grid { grid-template-columns: repeat(9, 1fr); margin: 6px 0 0; }
   .shuffle-start .shuffle-grid > * { width: auto; height: 32px; font-size: 16px; }
+}
+/* A phone on its side: small, in the corner that is free beside the cards and the buttons. */
+@media (min-width: 640px) and (max-height: 520px) {
+  .shuffle-start { left: auto; right: 10px; bottom: 8px; width: 122px; padding: 6px 8px 8px; }
+  .shuffle-start h2 { font-size: 13px; }
+  .shuffle-start > p { display: none; }
+  .shuffle-start .shuffle-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 5px 0 0; }
+  .shuffle-start .shuffle-grid > * { width: auto; height: 27px; font-size: 15px; }
+  .shuffle-start .shuffle-thought { left: auto; right: calc(100% + 24px); bottom: 0; width: 190px; padding: 9px 16px; font-size: 14px; transform-origin: calc(100% + 24px) 100%; }
+  .shuffle-thought::before { left: auto; right: -5px; bottom: 2px; width: 12px; height: 12px; }
+  .shuffle-thought::after { left: auto; right: -17px; bottom: -3px; width: 7px; height: 7px; }
 }
 
 .question.shuffle { width: min(460px, calc((100vw - 24px) / var(--zoom))); max-width: none; max-height: calc((100dvh - 24px) / var(--zoom)); overflow-y: auto; }

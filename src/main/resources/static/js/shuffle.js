@@ -259,16 +259,16 @@ window.shuffle = (() => {
     fields[0].focus();
   }
 
-  /** A thought that comes from the numbers for three seconds, once in each match. */
+  /** A thought that comes from the numbers once in each match, and stays until it is pressed or the game begins. */
   let thoughtOf = null;
   function think(start, lock) {
     if (thoughtOf === lock) return;
     thoughtOf = lock;
-    const thought = make("p", "shuffle-thought", "Take a screenshot, it's hard to remember by heart!");
-    thought.setAttribute("role", "status");
+    const thought = make("button", "shuffle-thought", "Take a screenshot, it's hard to remember by heart!");
+    thought.type = "button";
+    thought.title = "Press to close";
+    thought.addEventListener("click", () => thought.remove());
     start.append(thought);
-    // Its first moments go to coming out, and the last to fading.
-    setTimeout(() => thought.remove(), 3600);
   }
 
   /** The grid beside the opening hand, and the button in the panel when the match is over. */
