@@ -878,7 +878,8 @@ class NetworkGameTest {
             latest.clear();
             gameId = null;
             start(deck, deck);
-            for (int commands = 0; commands < 1_500 && !view("anna").get("phase").asString().equals("FINISHED") && died < 3; commands++) {
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && died < 3; commands++) {
+                assertTrue(commands < 5_000, "Game did not end, seed " + seed);
                 String player = decider();
                 JsonNode decision = view(player).get("decision");
                 accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
