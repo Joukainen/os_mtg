@@ -29,6 +29,8 @@ final class MatchLog {
 
     private static final Logger LOG = LoggerFactory.getLogger(MatchLog.class);
     static final String FIRST = "0".repeat(64);
+    /** Many times a long game. Without a limit, two players could fill the space of all the others. */
+    static final long MOST_BYTES = 6_000_000;
 
     private final MatchLogs logs;
     private final UUID gameId;
@@ -40,6 +42,9 @@ final class MatchLog {
     /** After a failure, nothing more is written, and there is no receipt. */
     private boolean broken;
     private boolean closed;
+    private long bytes;
+    /** Nothing more is written until the game is over. */
+    private boolean full;
 
     /** A new one. The file is made with the first entry. */
     MatchLog(MatchLogs logs, UUID gameId, Clock clock) {
@@ -60,6 +65,7 @@ final class MatchLog {
             entries = read.entries().size();
             last = read.fingerprint();
             closed = read.isClosed();
+            bytes = read.length();
         } catch (IOException | RuntimeException failure) {
             failed(failure);
         }
@@ -69,7 +75,11 @@ final class MatchLog {
 
     /** Adds an entry, which is written by {@link #write}. */
     void add(ObjectNode what) {
-        if (broken || closed) return;
+        if (broken || closed || full) return;
+        if (bytes > MOST_BYTES && !what.path("what").asString("").equals(MatchLogs.ENDED)) {
+            full = true;
+            what = SavedGame.JSON.createObjectNode().put("what", "TOO_LONG");
+        }
         ObjectNode entry = SavedGame.JSON.createObjectNode();
         entry.put("entry", entries + 1).put("at", clock.instant().truncatedTo(ChronoUnit.MILLIS).toString()).put("before", last);
         entry.setAll(what);
@@ -84,7 +94,7 @@ final class MatchLog {
         if (broken || waiting.isEmpty()) return;
         try {
             if (file == null) file = logs.create(gameId);
-            logs.append(file, gameId, blocks, String.join("\n", waiting));
+            bytes += logs.append(file, gameId, blocks, String.join("\n", waiting));
             blocks++;
             waiting.clear();
         } catch (IOException | RuntimeException failure) {
@@ -95,6 +105,7 @@ final class MatchLog {
     /** Adds the last entry. After this, nothing can be added. */
     void close(ObjectNode end) {
         end.put("what", MatchLogs.ENDED);
+        full = false;
         add(end);
         write();
         closed = true;

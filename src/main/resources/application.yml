@@ -74,6 +74,9 @@ os-swe:
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
 
 server:
+  tomcat:
+    # Only the login is sent as a form.
+    max-http-form-post-size: 16KB
   servlet:
     session:
       # A game uses no ordinary requests, so a short timeout would end the login in the middle of a game.

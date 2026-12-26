@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -66,6 +67,8 @@ public class SecurityConfiguration {
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
                 // The page sends the XSRF-TOKEN cookie back in the X-XSRF-TOKEN header.
                 .csrf(CsrfConfigurer::spa)
+                // The login page always goes to the start page. Keeping what was asked for would give every visitor a session, which takes memory for hours.
+                .requestCache(RequestCacheConfigurer::disable)
                 .formLogin(login -> login.loginPage("/login").loginProcessingUrl(AttemptFilter.LOGIN)
                         .successHandler((request, response, player) -> {
                             attempts.loggedIn(request);

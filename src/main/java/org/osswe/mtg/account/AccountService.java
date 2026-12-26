@@ -24,8 +24,8 @@ public class AccountService implements UserDetailsService {
     static final int MINIMUM_PASSWORD_LENGTH = 10;
     /** BCrypt cannot use more than this. */
     private static final int MAXIMUM_PASSWORD_BYTES = 72;
-    /** Latin letters only, so that nobody can copy a name with similar letters from another alphabet. */
-    private static final Pattern NAME = Pattern.compile("[\\p{IsLatin}0-9_-]{2,20}");
+    /** The letters of the European languages with a Latin alphabet, but not those that look just like another one, so that nobody can copy a name. */
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_\\-À-ÖØ-öø-žȘșȚț&&[^İıĲĳĸĿŀŉ]]{2,20}");
 
     /** The account cannot be created; the message can be shown to the player. */
     public static final class InvalidAccount extends RuntimeException {
@@ -106,7 +106,7 @@ public class AccountService implements UserDetailsService {
         return shown;
     }
 
-    /** The codes are long and random, so nobody can find one by trying, and a slow hash is not needed. */
+    /** The codes are random and only valid for a short time, so a slow hash is not needed. */
     static String sha256(String text) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));

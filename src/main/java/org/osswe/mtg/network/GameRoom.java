@@ -353,8 +353,11 @@ final class GameRoom {
     /** Changes when the server passes for a player. It takes effect the next time they receive priority. */
     synchronized void automate(String player, Automation settings, java.util.function.Consumer<GameView> publish) {
         requireDealt();
-        automation.put(seats.get(player), settings);
-        logged(player, "SETTINGS", entry -> entry.set("settings", SavedGame.JSON.valueToTree(settings)));
+        if (settings.equals(automation.put(seats.get(player), settings))) {
+            publish.accept(view(player));
+            return;
+        }
+        if (changes++ < MOST_REFUSALS) logged(player, "SETTINGS", entry -> entry.set("settings", SavedGame.JSON.valueToTree(settings)));
         save();
         publish.accept(view(player));
     }
@@ -521,7 +524,7 @@ final class GameRoom {
 
     /** So that nobody can fill the disk of the server with commands that are refused. */
     private static final int MOST_REFUSALS = 1_000;
-    private int refusals;
+    private int refusals, changes;
 
     private void log(String player, String what, java.util.function.Consumer<ObjectNode> details) {
         if (log == null) return;

@@ -14,6 +14,7 @@ public final class AttemptLimiter {
     private final Duration period;
     private final Clock clock;
     private final Map<String, Attempts> attempts = new HashMap<>();
+    private Instant cleaned = Instant.MIN;
 
     public AttemptLimiter(int maximum, Duration period, Clock clock) {
         this.maximum = maximum;
@@ -24,8 +25,13 @@ public final class AttemptLimiter {
     /** Counts an attempt. Returns false if there have been too many. */
     public synchronized boolean allow(String key) {
         Instant now = clock.instant();
-        attempts.values().removeIf(old -> !old.end().isAfter(now));
-        Attempts current = attempts.getOrDefault(key, new Attempts(0, now.plus(period)));
+        // Not every time, since there can be very many when somebody attacks the server.
+        if (cleaned.isBefore(now.minusSeconds(10))) {
+            attempts.values().removeIf(old -> !old.end().isAfter(now));
+            cleaned = now;
+        }
+        Attempts current = attempts.get(key);
+        if (current == null || !current.end().isAfter(now)) current = new Attempts(0, now.plus(period));
         if (current.count() >= maximum) return false;
         attempts.put(key, new Attempts(current.count() + 1, current.end()));
         return true;

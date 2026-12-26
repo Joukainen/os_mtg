@@ -44,6 +44,8 @@ public class EmailAccounts {
     private final Executor background;
     private final List<String> reserved;
     private final AttemptLimiter messages;
+    private final AttemptLimiter forgotten;
+    private final AttemptLimiter allMessages;
     private final SecureRandom random = new SecureRandom();
 
     /**
@@ -62,6 +64,9 @@ public class EmailAccounts {
         this.background = background;
         this.reserved = reserved.stream().filter(name -> !name.isBlank()).map(AccountService::key).toList();
         messages = new AttemptLimiter(3, Duration.ofHours(1), clock);
+        // Counted for itself, so that nobody can stop a player from getting a new password by asking for new accounts with their address.
+        forgotten = new AttemptLimiter(3, Duration.ofHours(1), clock);
+        allMessages = new AttemptLimiter(200, Duration.ofHours(1), clock);
     }
 
     public boolean needed() { return required || mail != null; }
@@ -72,6 +77,7 @@ public class EmailAccounts {
         String hash = hash(address);
         if (mail == null) throw new InvalidAccount("CLOSED", "New accounts cannot be made right now");
         if (!messages.allow(hash)) throw new InvalidAccount("TOO_MANY_MESSAGES", "This address has been sent several codes. Try again in an hour");
+        if (!allMessages.allow("")) throw new InvalidAccount("NOT_SENT", "Very many ask for a code right now. Try again in an hour");
         Optional<String> owner = owner(hash);
         String code = null;
         if (owner.isEmpty()) {
@@ -133,11 +139,11 @@ public class EmailAccounts {
     public void forgot(String address) {
         String hash = hash(address);
         if (mail == null) throw new InvalidAccount("CLOSED", "The server cannot send messages. Ask its owner for a code");
-        if (!messages.allow(hash)) return;
+        if (!forgotten.allow(hash)) return;
         background.execute(() -> {
             try {
                 Optional<String> name = owner(hash);
-                if (name.isEmpty()) return;
+                if (name.isEmpty() || !allMessages.allow("")) return;
                 String code = newCode();
                 database.sql("INSERT OR REPLACE INTO password_reset (name_key, code_hash, valid_until) VALUES (?, ?, ?)")
                         .params(AccountService.key(name.get()), AccountService.sha256(shown(code)), clock.instant().getEpochSecond() + VALID.toSeconds()).update();

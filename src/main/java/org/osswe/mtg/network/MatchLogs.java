@@ -78,7 +78,8 @@ class MatchLogs {
         return Files.createFile(folder.resolve(NAME.format(clock.instant()) + "-" + gameId + ".log"));
     }
 
-    void append(Path file, UUID gameId, int block, String text) throws IOException {
+    /** Returns how many bytes were written. */
+    int append(Path file, UUID gameId, int block, String text) throws IOException {
         ByteArrayOutputStream packed = new ByteArrayOutputStream();
         try (DeflaterOutputStream out = new DeflaterOutputStream(packed)) { out.write(text.getBytes(StandardCharsets.UTF_8)); }
         byte[] nonce = new byte[NONCE_BYTES];
@@ -86,7 +87,9 @@ class MatchLogs {
         random.nextBytes(nonce);
         byte[] sealed = apply(Cipher.ENCRYPT_MODE, gameId, block, nonce, packed.toByteArray()), line = Arrays.copyOf(nonce, NONCE_BYTES + sealed.length);
         System.arraycopy(sealed, 0, line, NONCE_BYTES, sealed.length);
-        Files.writeString(file, Base64.getEncoder().encodeToString(line) + "\n", StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+        String written = Base64.getEncoder().encodeToString(line) + "\n";
+        Files.writeString(file, written, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+        return written.length();
     }
 
     /** Takes away the end of a block that was being written when the server stopped. */

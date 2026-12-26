@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneOffset;
+import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -166,6 +167,69 @@ class AccountTest {
         assertEquals(429, login("ANNA", PASSWORD, new MockHttpSession()));
         address = "10.0.1.1";
         assertEquals(204, login("anna", PASSWORD, new MockHttpSession()));
+    }
+
+    @Test
+    void theLimitsHoldHoweverTheAddressIsWritten() throws Exception {
+        register("anna", PASSWORD);
+        for (int i = 0; i < 10; i++) assertEquals(401, login("anna", "wrong password", new MockHttpSession()));
+        for (String path : List.of("/%6Cogin", "/log%69n")) {
+            assertEquals(429, send(withToken(post(URI.create(path))).param("username", "anna").param("password", PASSWORD)).getStatus(), path);
+        }
+        int status = 0;
+        for (int i = 0; i < 30 && status != 429; i++) status = send(withToken(post(URI.create("/api/account/regist%65r"))).contentType("application/json").content("{}")).getStatus();
+        assertEquals(429, status);
+    }
+
+    @Test
+    void aWholeNetworkOfVersion6CountsAsOnePlace() throws Exception {
+        register("anna", PASSWORD);
+        for (int i = 0; i < 10; i++) {
+            address = "2001:db8:1:2::" + Integer.toHexString(i + 1);
+            assertEquals(401, login("anna", "wrong password", new MockHttpSession()));
+        }
+        address = "2001:db8:1:2:aaaa:bbbb:cccc:dddd";
+        assertEquals(429, login("anna", PASSWORD, new MockHttpSession()));
+        address = "2001:db8:1:3::1";
+        assertEquals(204, login("anna", PASSWORD, new MockHttpSession()));
+    }
+
+    @Test
+    void guessingFromManyAddressesDoesNotLockOutAPlayerWhoHasBeenThereBefore() throws Exception {
+        register("anna", PASSWORD);
+        String home = address;
+        assertEquals(204, login("anna", PASSWORD, new MockHttpSession()));
+        AttemptFilter filter = new AttemptFilter(java.time.Clock.systemUTC());
+        filter.loggedIn(loginFrom(home));
+        for (int i = 0; i < 300; i++) assertEquals(200, attempt(filter, "10.9." + i / 200 + "." + i % 200));
+        assertEquals(429, attempt(filter, "10.9.9.9"));
+        assertEquals(200, attempt(filter, home));
+    }
+
+    private static org.springframework.mock.web.MockHttpServletRequest loginFrom(String address) {
+        org.springframework.mock.web.MockHttpServletRequest request = new org.springframework.mock.web.MockHttpServletRequest("POST", "/login");
+        request.setRemoteAddr(address);
+        request.setParameter("username", "Anna");
+        return request;
+    }
+
+    private static int attempt(AttemptFilter filter, String address) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(loginFrom(address), response, new org.springframework.mock.web.MockFilterChain());
+        return response.getStatus();
+    }
+
+    @Test
+    void aVisitorWhoIsNotLoggedInTakesNoMemory() throws Exception {
+        for (String path : List.of("/", "/index.html", "/api/decks", "/login")) {
+            assertNull(mvc.perform(get(path).accept("text/html").with(raw -> { raw.setRemoteAddr(address); return raw; })).andReturn().getRequest().getSession(false), path);
+        }
+    }
+
+    @Test
+    void lettersThatLookLikeOthersAreRefused() throws Exception {
+        for (String name : List.of("Jouka\u0131nen", "\uFF2Aoukainen", "Jou\u017Fa", "\uFB01nn", "Bo\u0130")) assertEquals(400, register(name, PASSWORD).getStatus(), name);
+        for (String name : List.of("Åse", "Bjørn", "Žaneta", "Łukasz", "Ștefan", "Zoë_-1")) assertEquals(201, register(name, PASSWORD).getStatus(), name);
     }
 
     @Test
