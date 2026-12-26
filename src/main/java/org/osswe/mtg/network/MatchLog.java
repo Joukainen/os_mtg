@@ -30,7 +30,7 @@ final class MatchLog {
     private static final Logger LOG = LoggerFactory.getLogger(MatchLog.class);
     static final String FIRST = "0".repeat(64);
     /** Many times a long game. Without a limit, two players could fill the space of all the others. */
-    static final long MOST_BYTES = 6_000_000;
+    static final long MOST_BYTES = 3_000_000;
 
     private final MatchLogs logs;
     private final UUID gameId;

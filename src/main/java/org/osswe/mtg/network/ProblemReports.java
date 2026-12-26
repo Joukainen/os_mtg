@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
@@ -38,7 +37,7 @@ import java.util.stream.Stream;
 @Component
 class ProblemReports {
     static final Duration KEPT = Duration.ofDays(90);
-    static final int MOST = 500, LONGEST = 2_000, EACH_HOUR = 5;
+    static final int MOST = 500, MOST_EACH = 40, LONGEST = 2_000, EACH_HOUR = 5, MOST_LETTERS = 4_000_000;
     private static final Logger LOG = LoggerFactory.getLogger(ProblemReports.class);
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
 
@@ -56,16 +55,20 @@ class ProblemReports {
     }
 
     /** @param game what {@link GameRoom#record} tells, or null outside a game */
-    synchronized void add(String player, String text, String client, JsonNode game) {
+    synchronized void add(String player, String text, String client, java.util.function.Supplier<ObjectNode> game) {
         if (text == null || text.isBlank()) throw new GameRuleViolation("Write what happened");
         if (text.length() > LONGEST) throw new GameRuleViolation("Use at most " + LONGEST + " characters");
         removeOld();
         if (files().size() >= MOST) throw new GameRuleViolation("There are too many reports already. Please tell the owner of the server");
+        if (files().stream().filter(file -> isFrom(file, player)).count() >= MOST_EACH) throw new GameRuleViolation("You have sent very many reports already. Please tell the owner of the server");
         if (!limiter.allow(player)) throw new GameRuleViolation("You have sent many reports. Wait an hour before the next one");
         Instant now = clock.instant();
         ObjectNode report = SavedGame.JSON.createObjectNode();
         report.put("at", now.toString()).put("player", player).put("text", text.strip()).put("client", client == null ? "" : client.substring(0, Math.min(200, client.length())));
-        report.set("game", game);
+        ObjectNode told = game.get();
+        // The record of the game has everything too.
+        if (told != null && told.toString().length() > MOST_LETTERS) told.remove("history");
+        report.set("game", told);
         String name = NAME.format(now) + "-" + mark(player) + "-" + UUID.randomUUID().toString().substring(0, 8);
         try {
             Files.createDirectories(folder);
@@ -80,6 +83,8 @@ class ProblemReports {
 
     /** Deletes what the player has reported. */
     synchronized void deleteFrom(String player) { delete(name -> name.contains("-" + mark(player) + "-")); }
+
+    private static boolean isFrom(Path file, String player) { return file.getFileName().toString().contains("-" + mark(player) + "-"); }
 
     @Scheduled(fixedDelay = 3_600_000)
     synchronized void removeOld() {

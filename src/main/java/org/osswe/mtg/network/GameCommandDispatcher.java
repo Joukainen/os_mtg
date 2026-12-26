@@ -189,7 +189,9 @@ public class GameCommandDispatcher {
     public Optional<ServerMessage> dispatch(String authenticatedPlayer, ClientCommand command, BiConsumer<String, ServerMessage> push) {
         Optional<ServerMessage> answer = carryOut(authenticatedPlayer, command, push);
         // The others see it when a player becomes free or busy. During a game nothing can change in the lobby.
-        if (authenticatedPlayer != null && command != null && command.type() != null
+        // Something that was refused, or only a sign of life, has changed nothing, and telling everybody takes time.
+        boolean changed = answer.map(ServerMessage::type).filter(type -> type.equals("ERROR") || type.equals("PONG")).isEmpty();
+        if (changed && authenticatedPlayer != null && command != null && command.type() != null
                 && (!GAME_COMMANDS.contains(command.type()) || lobby.roomOf(authenticatedPlayer).map(GameRoom::isFinished).orElse(true))) tellNews(push);
         return answer;
     }

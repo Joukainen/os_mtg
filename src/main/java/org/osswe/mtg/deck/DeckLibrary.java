@@ -119,6 +119,7 @@ public class DeckLibrary {
     private Map<String, Integer> checked(Map<String, Integer> counts) {
         Map<String, Integer> cards = new TreeMap<>(counts == null ? Map.of() : counts);
         List<String> problems = new ArrayList<>();
+        if (cards.size() > Deck.MAXIMUM_SIZE) throw new IllegalArgumentException("There are too many different cards");
         cards.forEach((name, count) -> {
             if (catalog.find(name).isEmpty()) problems.add("Unknown card: " + name);
             else if (count == null || count < 1 || count > 1000) problems.add("Invalid number of " + name);

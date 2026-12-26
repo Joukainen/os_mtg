@@ -8,6 +8,10 @@
 }
 
 {$OS_SWE_DOMAIN} {
+	# The game server refuses more than 64 kB too.
+	request_body {
+		max_size 128KB
+	}
 	reverse_proxy 127.0.0.1:8080 {
 		# The game server limits how often each address can try a password.
 		header_up X-Forwarded-For {client_ip}

@@ -258,6 +258,9 @@ class SpecialCardsRulesTest extends CardRulesTest {
         return resolveTop(sequencer.activateAbility(paid, t.one, mask, key, List.of(), mana.length()).state());
     }
 
+    /** The face-down creature, which has got a new id. */
+    private static UUID masked(GameState state) { return state.cardInstances().values().stream().filter(CardInstance::isFaceDown).map(CardInstance::instanceId).findFirst().orElseThrow(); }
+
     private GameState faceDown(GameState state, UUID mask, String mana, UUID creature) { return resolve(choose(mask(state, mask, mana), creature)); }
 
     @Test
@@ -283,10 +286,27 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals(List.of(knight), sequencer.pendingChoice(resolveTop(used)).orElseThrow().options());
     }
 
+    /** Trying every way to pay this would take minutes. */
+    @Test
+    void veryMuchManaIsNoProblemForTheMask() {
+        UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), knight = hand(t.one, "White Knight"), fireball = hand(t.one, "Fireball");
+        GameState rich = pools(main(), new ManaPool(900, 900, 900, 900, 900, 900), t.one);
+        String key = sequencer.project(rich).characteristics(mask).abilities().iterator().next();
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> {
+            List<LegalChoices.LegalAction> actions = new LegalChoices(sequencer).actions(rich, t.one);
+            assertTrue(actions.stream().filter(action -> action.cardId().equals(fireball)).anyMatch(action -> action.maximumX() == null || action.maximumX() >= 900));
+            GameState used = sequencer.activateAbility(rich, t.one, mask, key, List.of(), 1000).state();
+            assertEquals(4400, used.players().get(t.one).manaPool().total());
+            assertEquals(Set.of(djinn, knight), Set.copyOf(sequencer.pendingChoice(resolveTop(used)).orElseThrow().options()));
+        });
+    }
+
     @Test
     void aMaskedCreatureIsAnOrdinaryTwoTwoThatCanBeAnswered() {
         UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), counterspell = hand(t.two, "Counterspell");
         GameState cast = choose(mask(main(), mask, "UUUUUU"), djinn);
+        assertFalse(cast.cardInstances().containsKey(djinn), "The opponent may know the old id");
+        djinn = masked(cast);
         assertEquals(1, cast.stack().size());
         assertEquals("Face-down creature", Effects.definition(cast, djinn).name());
         GameState countered = resolve(cast(pass(cast), t.two, counterspell, cast.stack().getFirst().objectId()));
@@ -304,6 +324,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void attackingTurnsAMaskedCreatureUp() {
         UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn");
         GameState state = faceDown(main(), mask, "UUUUUU", djinn);
+        djinn = masked(state);
         state = nextTurn(nextTurn(state));
         assertTrue(state.cardInstances().get(djinn).isFaceDown());
         state = attackFrom(state, djinn);
@@ -316,6 +337,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void damageTurnsAMaskedCreatureUpBeforeItIsDealt() {
         UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), bolt = hand(t.two, "Lightning Bolt");
         GameState state = faceDown(main(), mask, "UUUUUU", djinn);
+        djinn = masked(state);
         state = resolve(cast(pass(state), t.two, bolt, djinn));
         assertEquals(Zone.BATTLEFIELD, zone(state, djinn));
         assertSize(state, djinn, 5, 6);
@@ -327,6 +349,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void theRealCreaturesAbilitiesApplyToTheDamage() {
         UUID mask = mine("Illusionary Mask"), knight = hand(t.one, "White Knight"), pestilence = theirs("Pestilence");
         GameState state = faceDown(main(), mask, "WW", knight);
+        knight = masked(state);
         state = resolve(useKey(pass(state), t.two, pestilence, "damage", null));
         assertFalse(state.cardInstances().get(knight).isFaceDown());
         assertEquals(0, state.cardInstances().get(knight).markedDamage());
@@ -336,6 +359,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void aMaskedBlockerDealsItsRealDamage() {
         UUID mask = mine("Illusionary Mask"), golem = hand(t.one, "Craw Wurm"), giant = theirs("Hill Giant");
         GameState state = nextTurn(faceDown(main(), mask, "GGGGGG", golem));
+        golem = masked(state);
         state = attackFrom(state, giant);
         state = blocks(state, Map.of(golem, giant));
         assertTrue(state.cardInstances().get(golem).isFaceDown());
@@ -349,6 +373,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void tappingTurnsUpButEnteringTappedDoesNot() {
         UUID mask = mine("Illusionary Mask"), wurm = hand(t.one, "Craw Wurm"), icy = theirs("Icy Manipulator");
         GameState state = faceDown(main(), mask, "GGGGGG", wurm);
+        wurm = masked(state);
         state = resolve(use(pass(state), t.two, icy, wurm));
         assertTrue(state.cardInstances().get(wurm).tapped());
         assertSize(state, wurm, 6, 4);
@@ -359,6 +384,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
         UUID mask = mine("Illusionary Mask"), wurm = hand(t.one, "Craw Wurm");
         theirs("Kismet");
         GameState state = faceDown(main(), mask, "GGGGGG", wurm);
+        wurm = masked(state);
         assertTrue(state.cardInstances().get(wurm).tapped());
         assertTrue(state.cardInstances().get(wurm).isFaceDown());
     }
@@ -367,6 +393,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void entersAndDiesAbilitiesOfTheHiddenCardDoNothing() {
         UUID mask = mine("Illusionary Mask"), egg = hand(t.one, "Rukh Egg"), wrath = hand(t.one, "Wrath of God");
         GameState state = faceDown(main(), mask, "RRRR", egg);
+        egg = masked(state);
         state = nextTurn(resolve(cast(state, t.one, wrath, null)));
         assertEquals(Zone.GRAVEYARD, zone(state, egg));
         assertTrue(tokens(state).isEmpty());
@@ -377,6 +404,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void aCopyOfAFaceDownCreatureIsJustATwoTwo() {
         UUID mask = mine("Illusionary Mask"), djinn = hand(t.one, "Mahamoti Djinn"), clone = hand(t.one, "Clone"), bolt = hand(t.one, "Lightning Bolt");
         GameState state = faceDown(main(), mask, "UUUUUU", djinn);
+        djinn = masked(state);
         state = choose(resolve(cast(state, t.one, clone, null)), djinn);
         assertSize(state, clone, 2, 2);
         assertEquals(Zone.GRAVEYARD, zone(resolve(cast(state, t.one, bolt, clone)), clone));

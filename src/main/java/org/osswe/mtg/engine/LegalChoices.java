@@ -58,6 +58,9 @@ public final class LegalChoices {
         public DamageDivision { lethal = Map.copyOf(lethal); }
     }
 
+    /** So that nobody can keep the server busy with a deck of lands that make several colors. */
+    static final int MOST_POOLS = 20_000;
+
     private final RulesSequencer sequencer;
     private final GameEngine lands = new GameEngine();
     private final SpellEngine spells = new SpellEngine();
@@ -145,6 +148,8 @@ public final class LegalChoices {
     private boolean canAct(GameState state, PlayerId actor, java.util.function.Predicate<LegalAction> counts) {
         // One pool that can pay for each cost is enough, because nothing else depends on which mana it is.
         Set<ManaPool> pools = possiblePools(state, actor), useful = new LinkedHashSet<>();
+        // With this many ways to make mana, there is nearly always something to do, and asking once too often does no harm.
+        if (pools.isEmpty()) return true;
         useful.add(pools.iterator().next());
         DerivedGameState derived = sequencer.project(state);
         PlayerState player = state.players().get(actor);
@@ -162,7 +167,7 @@ public final class LegalChoices {
         });
     }
 
-    /** What the mana pool can hold after using every mana source once, for each way to choose colors. */
+    /** What the mana pool can hold after using every mana source once, for each way to choose colors. Empty if there are more than {@link #MOST_POOLS}. */
     Set<ManaPool> possiblePools(GameState state, PlayerId actor) {
         DerivedGameState derived = sequencer.project(state);
         Set<ManaPool> pools = Set.of(state.players().get(actor).manaPool());
@@ -173,6 +178,7 @@ public final class LegalChoices {
             if (added.isEmpty()) continue;
             Set<ManaPool> next = new HashSet<>();
             for (ManaPool pool : pools) added.forEach(mana -> next.add(pool.plus(mana)));
+            if (next.size() > MOST_POOLS) return Set.of();
             pools = next;
         }
         return pools;
@@ -375,13 +381,14 @@ public final class LegalChoices {
     private static boolean isLegal(int x, Trial trial, List<UUID> targets) { return isLegal(() -> trial.perform(targets.subList(0, x), x)); }
 
     private static int highestX(java.util.function.IntConsumer trial, int highest) {
-        int x = 0;
-        while (x < highest) {
-            int next = x + 1;
-            if (!isLegal(() -> trial.accept(next))) break;
-            x = next;
+        if (highest < 1 || !isLegal(() -> trial.accept(1))) return 0;
+        // With endless mana there can be thousands to try, so it is done by halves. What is legal for some X is legal for all lower ones.
+        int legal = 1, above = highest + 1;
+        while (above - legal > 1) {
+            int middle = legal + (above - legal) / 2;
+            if (isLegal(() -> trial.accept(middle))) legal = middle; else above = middle;
         }
-        return x;
+        return legal;
     }
 
     private static CardDefinition definition(GameState state, UUID card) {

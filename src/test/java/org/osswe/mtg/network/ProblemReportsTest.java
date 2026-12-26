@@ -39,7 +39,7 @@ class ProblemReportsTest {
 
     @Test
     void aReportIsKeptWithTheGame() throws IOException {
-        reports.add("Åse", "  My Winter Orb did nothing ", "Firefox", SavedGame.JSON.createObjectNode().put("turn", 7));
+        reports.add("Åse", "  My Winter Orb did nothing ", "Firefox", () -> SavedGame.JSON.createObjectNode().put("turn", 7));
         assertEquals(1, files().size());
         JsonNode report = SavedGame.JSON.readTree(Files.readAllBytes(files().getFirst()));
         assertEquals("Åse", report.get("player").asString());
@@ -50,11 +50,11 @@ class ProblemReportsTest {
 
     @Test
     void emptyLongAndTooManyReportsAreRefused() throws IOException {
-        assertThrows(GameRuleViolation.class, () -> reports.add("anna", " ", null, null));
-        assertThrows(GameRuleViolation.class, () -> reports.add("anna", "x".repeat(ProblemReports.LONGEST + 1), null, null));
-        for (int i = 0; i < ProblemReports.EACH_HOUR; i++) reports.add("anna", "Again", null, null);
-        assertThrows(GameRuleViolation.class, () -> reports.add("anna", "Again", null, null));
-        reports.add("bo", "Me too", null, null);
+        assertThrows(GameRuleViolation.class, () -> reports.add("anna", " ", null, () -> null));
+        assertThrows(GameRuleViolation.class, () -> reports.add("anna", "x".repeat(ProblemReports.LONGEST + 1), null, () -> null));
+        for (int i = 0; i < ProblemReports.EACH_HOUR; i++) reports.add("anna", "Again", null, () -> null);
+        assertThrows(GameRuleViolation.class, () -> reports.add("anna", "Again", null, () -> null));
+        reports.add("bo", "Me too", null, () -> null);
         assertEquals(ProblemReports.EACH_HOUR + 1, files().size());
     }
 
@@ -62,8 +62,8 @@ class ProblemReportsTest {
     void reportsDisappearWithTheAccountAndWithTime() throws IOException {
         Files.createDirectories(folder.resolve("reports"));
         Path other = Files.writeString(folder.resolve("reports").resolve("notes.txt"), "Not a report");
-        reports.add("Anna", "One", null, null);
-        reports.add("bo", "Two", null, null);
+        reports.add("Anna", "One", null, () -> null);
+        reports.add("bo", "Two", null, () -> null);
         reports.deleteFrom("anna");
         assertEquals(2, files().size());
         now = now.plus(ProblemReports.KEPT).minus(Duration.ofMinutes(1));

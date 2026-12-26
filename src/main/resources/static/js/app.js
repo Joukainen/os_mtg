@@ -22,6 +22,7 @@ function send(type, fields = {}) {
     return false;
   }
   state.socket.send(JSON.stringify({ type, commandId: uuid(), ...fields }));
+  window.shuffle.sent(fields.payload);
   return true;
 }
 

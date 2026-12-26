@@ -204,6 +204,10 @@ Nine numbers for people. They are the first 36 digits of `shuffleLock`, four at 
 three is asked for: the first eight digits of `H("ost-line:" + number of player 0 + ":" + number of player 1)` of the last game, modulo 8, in the
 list rows from the top, columns from the left, the diagonal from the top left, and the one from the top right. Nobody knows which one before the match is over.
 
+A client should not trust what the server says about it afterwards. The page from this server also checks that a number from the opponent has a lock that was
+shown before its own number, that what was shuffled for the player is a deck this window sent, and that every game it saw under the same lock is in `games`.
+Only a client from somebody else than the server proves anything against a server that also changes the page.
+
 What this does not cover: who begins, cards that are discarded at random, coins, and Chaos Orb and Falling Star use other random numbers from the server, and
 they cannot be checked afterwards. It also does not show whether a player had help from somebody. The way of the shuffle is a choice for this server.
 

@@ -6,6 +6,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/opt/osswe/trace.sh
+TimeoutStartSec=30min
 StateDirectory=osswe-trace
 StateDirectoryMode=0700
 UMask=0077

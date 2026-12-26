@@ -49,7 +49,7 @@ class ClientProtocolTest {
     @Test
     void theServerClosesTheConnectionAndDoesNotCountIt() throws Exception {
         List<Integer> closed = new ArrayList<>();
-        PlayerConnections connections = new PlayerConnections(JsonMapper.builder().build());
+        PlayerConnections connections = new PlayerConnections(JsonMapper.builder().build(), Runnable::run);
         // It must be refused before the lobby hears of it, so there is no lobby here.
         GameWebSocketHandler handler = new GameWebSocketHandler(null, null, connections);
         handler.afterConnectionEstablished(session("?protocol=" + (ClientProtocol.VERSION + 1), closed));

@@ -27,7 +27,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import java.util.zip.DeflaterOutputStream;
@@ -151,21 +153,41 @@ class MatchLogs {
         }
     }
 
-    /** Deletes what is older than {@link #KEPT}, and the oldest ones if all of them together are too large. */
+    /**
+     * Deletes what is older than {@link #KEPT}, and the largest ones if all of them together are too large. If it were the oldest, a player could
+     * get rid of the records of others by filling new ones with nonsense.
+     */
     @Scheduled(fixedDelay = 3_600_000)
     void removeOld() {
         String oldest = NAME.format(clock.instant().minus(KEPT));
         long bytes = 0;
-        for (Path file : files().reversed()) {
-            try {
-                bytes += Files.size(file);
-                boolean old = file.getFileName().toString().compareTo(oldest) < 0;
-                if (!old && bytes <= mostBytes) continue;
-                if (!old) LOG.warn("The records of the games take too much space, so {} is deleted early", file.getFileName());
-                Files.deleteIfExists(file);
-            } catch (IOException failure) {
-                LOG.error("The record {} could not be deleted", file.getFileName(), failure);
+        Map<Path, Long> sizes = new LinkedHashMap<>();
+        for (Path file : files()) {
+            if (file.getFileName().toString().compareTo(oldest) < 0) {
+                delete(file);
+                continue;
             }
+            try {
+                sizes.put(file, Files.size(file));
+                bytes += sizes.get(file);
+            } catch (IOException failure) {
+                LOG.error("The record {} could not be measured", file.getFileName(), failure);
+            }
+        }
+        // Of equally large ones, the oldest goes first.
+        for (Map.Entry<Path, Long> largest : sizes.entrySet().stream().sorted(Map.Entry.<Path, Long>comparingByValue().reversed()).toList()) {
+            if (bytes <= mostBytes) return;
+            LOG.warn("The records of the games take too much space, so {} is deleted early", largest.getKey().getFileName());
+            delete(largest.getKey());
+            bytes -= largest.getValue();
+        }
+    }
+
+    private static void delete(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException failure) {
+            LOG.error("The record {} could not be deleted", file.getFileName(), failure);
         }
     }
 

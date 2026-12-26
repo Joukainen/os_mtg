@@ -265,6 +265,18 @@ class MatchLogTest {
         assertFalse(Files.exists(file));
     }
 
+    /** Whoever fills the records of their own games with nonsense must not get rid of the records of others. */
+    @Test
+    void theLargestOnesGoFirstWhenThereIsTooLittleSpace() throws IOException {
+        play();
+        Path small = onlyFile(), large = small.resolveSibling(small.getFileName().toString().substring(0, 16) + java.util.UUID.randomUUID() + ".log");
+        assertNotEquals(small, large);
+        Files.write(large, new byte[(int) Files.size(small) + 1_000]);
+        new MatchLogs(folder, key, clock, Files.size(small) + 500).removeOld();
+        assertTrue(Files.exists(small));
+        assertFalse(Files.exists(large));
+    }
+
     private String reader(String... arguments) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         new MatchLogReader(logs, new PrintStream(out, true, StandardCharsets.UTF_8)).run(List.of(arguments));

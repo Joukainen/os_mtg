@@ -81,7 +81,7 @@ final class GameRoom {
      */
     private record Happened(long revision, int turn, GameStep step, String player, PlayerDecision decision, List<EngineEvent> events) {}
 
-    private static final int REMEMBERED = 2_000;
+    private static final int REMEMBERED = 1_000;
     /** The latest that has happened, oldest first. Not saved: after a restart it begins again. */
     private final java.util.ArrayDeque<Happened> history = new java.util.ArrayDeque<>();
     /** The record that is kept of the game, or null. */
@@ -386,7 +386,7 @@ final class GameRoom {
             try {
                 carryOut(actor, decision);
             } catch (GameRuleViolation refused) {
-                if (refusals++ < MOST_REFUSALS) log(player, "REFUSED", entry -> entry.put("because", refused.getMessage()).set("decision", brief(decision)));
+                if (refusals++ < MOST_REFUSALS) log(player, "REFUSED", entry -> entry.put("because", refused.getMessage()).set("decision", ofFairSize(brief(decision))));
                 throw refused;
             }
         });
@@ -398,7 +398,7 @@ final class GameRoom {
             RulesSequencer.PendingChoice asked = sequencer.pendingChoice(state).orElse(null);
             EngineResult result = decideGame(actor, decision);
             log(nameOf(actor), "DECIDED", entry -> {
-                entry.set("decision", brief(decision));
+                entry.set("decision", ofFairSize(brief(decision)));
                 if (asked != null) entry.put("asked", asked.kind().name()).set("chosen", SavedGame.JSON.valueToTree(decision.cards().stream().map(asked.labels()::get).filter(java.util.Objects::nonNull).toList()));
             });
             if (asked != null && asked.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS && Boolean.TRUE.equals(decision.always())) {
@@ -523,7 +523,7 @@ final class GameRoom {
     }
 
     /** So that nobody can fill the disk of the server with commands that are refused. */
-    private static final int MOST_REFUSALS = 1_000;
+    private static final int MOST_REFUSALS = 300;
     private int refusals, changes;
 
     private void log(String player, String what, java.util.function.Consumer<ObjectNode> details) {
@@ -566,7 +566,7 @@ final class GameRoom {
 
     private void nameCards(ObjectNode entry) {
         ObjectNode cards = SavedGame.JSON.createObjectNode();
-        state.cardInstances().forEach((id, card) -> { if (named.add(id)) cards.put(id.toString(), state.cardDefinitions().get(card.cardDefinitionId()).name()); });
+        state.cardInstances().forEach((id, card) -> { if (named.add(id)) cards.put(id.toString(), state.cardDefinitions().get(card.ownDefinitionId() == null ? card.cardDefinitionId() : card.ownDefinitionId()).name()); });
         if (!cards.isEmpty()) entry.set("cards", cards);
     }
 
@@ -603,6 +603,11 @@ final class GameRoom {
             if (field.isNull() || field.isContainer() && field.isEmpty() || name.equals("amount") && field.asInt() == 0) all.remove(name);
         });
         return all;
+    }
+
+    /** Only the fields that belong to the action are used, so somebody could send a lot in the others. */
+    private static JsonNode ofFairSize(JsonNode decision) {
+        return decision.toString().length() < 6_000 ? decision : SavedGame.JSON.createObjectNode().put("action", decision.path("action").asString("")).put("tooLong", true);
     }
 
     private void remember(String player, PlayerDecision decision, List<EngineEvent> events) {
@@ -781,6 +786,8 @@ final class GameRoom {
             case REPEAT_FOR_MANA -> {
                 ManaLoop loop = repeatable(actor, decision.cardId()).orElseThrow(() -> new GameRuleViolation("This cannot be repeated for mana"));
                 if (decision.x() == null || decision.x() < 1 || decision.x() > MOST_REPEATED_MANA) throw new GameRuleViolation("Choose from 1 to " + MOST_REPEATED_MANA + " mana");
+                // Nothing in the game needs more, and the server has to work through what can be paid with it.
+                if (state.players().get(actor).manaPool().total() >= 10 * MOST_REPEATED_MANA) throw new GameRuleViolation("You have more mana than anything can use");
                 yield beginRound(actor, loop, (decision.x() + loop.gain().total() - 1) / loop.gain().total(), state, List.of());
             }
             case PLAY_LAND -> sequencer.playLand(state, actor, decision.cardId());

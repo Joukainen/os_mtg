@@ -22,6 +22,13 @@ class DeckTest {
     }
 
     @Test
+    void aDeckHasALimit() {
+        assertEquals(250, Deck.of(CATALOG, Map.of("Mountain", 250)).cards().size());
+        assertTrue(rejected(Map.of("Mountain", 251)).contains("at most 250"));
+        assertThrows(IllegalArgumentException.class, () -> Deck.of(CATALOG, java.util.stream.IntStream.range(0, 251).boxed().collect(java.util.stream.Collectors.toMap(number -> "Card " + number, number -> 1))));
+    }
+
+    @Test
     void unknownCardsAndInvalidCountsAreReportedTogether() {
         String message = rejected(Map.of("Mountain", 60, "Not A Card", 1, "Another Unknown", 2, "Forest", 0));
         assertTrue(message.contains("Unknown card: Not A Card"), message);

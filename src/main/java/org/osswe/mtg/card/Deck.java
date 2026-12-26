@@ -16,6 +16,8 @@ public record Deck(List<CardDefinition> cards, Kind kind, Ruleset ruleset) {
     public static final int MINIMUM_SIZE = 60;
     /** For a deck of drafted cards. */
     public static final int LIMITED_MINIMUM_SIZE = 40;
+    /** Not a rule of the game, but nobody could shuffle more, and a huge deck would slow the server down for everybody. */
+    public static final int MAXIMUM_SIZE = 250;
     public static final int MAXIMUM_COPIES = 4;
     public static final int MAXIMUM_SIDEBOARD_SIZE = 15;
     /** Ability key of a card that says "Remove this card from your deck before playing if you're not playing for ante." */
@@ -28,6 +30,7 @@ public record Deck(List<CardDefinition> cards, Kind kind, Ruleset ruleset) {
         if (cards.size() < minimum) {
             problems.add("The deck has " + cards.size() + " cards; at least " + minimum + " are needed");
         }
+        if (cards.size() > MAXIMUM_SIZE) problems.add("The deck has " + cards.size() + " cards; at most " + MAXIMUM_SIZE + " are possible here");
         // No game is played for ante.
         cards.stream().filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).map(CardDefinition::name).distinct().sorted()
                 .forEach(name -> problems.add(name + " can only be played for ante"));
@@ -63,6 +66,7 @@ public record Deck(List<CardDefinition> cards, Kind kind, Ruleset ruleset) {
     private static List<CardDefinition> cards(CardCatalog catalog, Map<String, Integer> counts) {
         List<String> problems = new ArrayList<>();
         List<CardDefinition> cards = new ArrayList<>();
+        if (counts.size() > MAXIMUM_SIZE) throw new IllegalArgumentException("There are too many different cards");
         new TreeMap<>(counts).forEach((name, count) -> {
             if (count < 1 || count > 1000) {
                 problems.add("Invalid number of " + name + ": " + count);

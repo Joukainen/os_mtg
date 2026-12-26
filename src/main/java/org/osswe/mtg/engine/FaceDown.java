@@ -47,7 +47,24 @@ final class FaceDown {
         return best;
     }
 
+    /** No creature needs this much mana of one color. */
+    private static final int MOST_OF_A_COLOR = 8;
+
+    /** With very much mana there would be millions of ways to pay, and one with enough of every color is as good as any. */
+    private static ManaPool some(ManaPool pool, int total) {
+        int[] all = {pool.white(), pool.blue(), pool.black(), pool.red(), pool.green(), pool.colorless()}, paid = new int[6];
+        int left = total;
+        for (int color = 0; color < 5; color++) left -= paid[color] = Math.min(all[color], MOST_OF_A_COLOR);
+        for (int color = 5; color >= 0; color--) {
+            int more = Math.min(all[color] - paid[color], left);
+            paid[color] += more;
+            left -= more;
+        }
+        return new ManaPool(paid[0], paid[1], paid[2], paid[3], paid[4], paid[5]);
+    }
+
     private static List<ManaPool> payments(ManaPool pool, int total) {
+        if (total >= 5 * MOST_OF_A_COLOR) return List.of(some(pool, total));
         List<ManaPool> ways = new ArrayList<>();
         for (int w = 0; w <= Math.min(pool.white(), total); w++) for (int u = 0; u <= Math.min(pool.blue(), total - w); u++)
             for (int b = 0; b <= Math.min(pool.black(), total - w - u); b++) for (int r = 0; r <= Math.min(pool.red(), total - w - u - b); r++)
@@ -67,12 +84,28 @@ final class FaceDown {
     private static int paid(StackObject mask, String color) { return mask.memory().numbers().getOrDefault("paid_" + color, 0); }
 
     /** Casts the card face down while the ability on top of the stack resolves (CR 708.4). */
-    static GameState cast(GameState state, UUID card, PlayerId caster, List<EngineEvent> events) {
+    static GameState cast(GameState state, UUID chosen, PlayerId caster, List<EngineEvent> events) {
+        // The opponent may have seen the card before, and its old id would tell who it is.
+        UUID card = UUID.randomUUID();
+        state = renamed(state, chosen, card);
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(stack.size() - 1, StackObject.spell(caster, card, List.of(), 0));
         GameState next = Zones.move(state, card, Zone.STACK, caster, stack).withCopy(card, CREATURE);
         events.add(EngineEvent.of(EngineEvent.EventType.SPELL_CAST, caster.value(), card));
         return Zones.withCard(next, next.cardInstances().get(card).withCounters(CardInstance.FACE_DOWN, 1));
+    }
+
+    private static GameState renamed(GameState state, UUID card, UUID name) {
+        CardInstance old = state.cardInstances().get(card);
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        cards.remove(card);
+        cards.put(name, new CardInstance(name, old.cardDefinitionId(), old.ownerId(), old.controllerId(), old.zone(), old.tapped(), old.markedDamage(), old.counters(), old.zoneChangeCount(),
+                old.attachedTo(), old.battlefieldTimestamp(), old.token(), old.ownDefinitionId()));
+        PlayerState owner = state.players().get(old.ownerId());
+        Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
+        players.put(owner.id(), owner.withZones(owner.library(), owner.hand().stream().map(id -> id.equals(card) ? name : id).toList(), owner.battlefield(), owner.graveyard(), owner.exile(),
+                owner.landPlaysThisTurn()));
+        return state.next(players, cards, state.stack(), state.step(), state.priority());
     }
 
     static GameState turnUp(GameState state, UUID id) {

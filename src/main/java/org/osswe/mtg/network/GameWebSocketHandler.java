@@ -42,11 +42,10 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             session.close(refusal.get());
             return;
         }
-        if (connections.count(session.getPrincipal().getName()) >= PlayerConnections.MOST) {
+        if (!connections.open(session.getPrincipal().getName(), session)) {
             session.close(CloseStatus.SERVICE_OVERLOAD.withReason("Too many windows are open"));
             return;
         }
-        connections.open(session.getPrincipal().getName(), session);
         connectionChanged(session);
     }
 

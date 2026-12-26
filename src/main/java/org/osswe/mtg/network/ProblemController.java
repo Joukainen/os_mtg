@@ -28,7 +28,7 @@ class ProblemController {
     @PostMapping("/api/problem")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void report(Principal player, @RequestBody Problem problem) {
-        reports.add(player.getName(), problem.text(), problem.client(), lobby.roomOf(player.getName()).map(GameRoom::record).orElse(null));
+        reports.add(player.getName(), problem.text(), problem.client(), () -> lobby.roomOf(player.getName()).map(GameRoom::record).orElse(null));
     }
 
     @ExceptionHandler

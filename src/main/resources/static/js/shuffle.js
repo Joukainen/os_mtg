@@ -40,6 +40,19 @@ window.shuffle = (() => {
     return match.games[gameId] ??= { hands: [], draws: [], opponentShuffles: 0, graveyard: {}, following: true, revision: -1 };
   }
 
+  /* The decks this window has chosen, so that the server cannot shuffle something else. */
+  const DECKS = "decks-sent", MOST_DECKS = 12;
+  const sentDecks = () => { try { return JSON.parse(sessionStorage.getItem(DECKS)) || []; } catch { return []; } };
+  const plain = name => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/æ/gi, "ae").toLowerCase().trim();
+  const listOf = cards => Object.entries(cards).filter(([, count]) => count > 0).map(([name, count]) => `${count} ${plain(name)}`).sort().join("\n");
+
+  /** Called with everything the page sends. */
+  function sent(payload) {
+    if (!payload?.deck || typeof payload.deck !== "object") return;
+    const list = listOf(payload.deck);
+    try { sessionStorage.setItem(DECKS, JSON.stringify([list, ...sentDecks().filter(other => other !== list)].slice(0, MOST_DECKS))); } catch { /* Then the deck cannot be compared. */ }
+  }
+
   /* ---- Before the game ---- */
 
   /** Called when the connection opens. The server then asks for a number before each game. */
@@ -137,15 +150,19 @@ window.shuffle = (() => {
   }
 
   /** Every check is { text, ok, minor }, where ok is null for what cannot be checked. The shuffle can be fair without a minor one. */
-  async function check(proof) {
+  async function check(proof, gameId) {
     const checks = [], say = (ok, text, minor = false) => checks.push({ ok, text, minor }), last = proof.games.at(-1), seen = match?.games || {};
-    const known = match && proof.games.some(game => seen[game.gameId]);
+    const known = match && (seen[gameId]?.revision >= 0 || proof.games.some(game => seen[game.gameId]));
     if (!known) say(null, "This window was not open during the match, so it has nothing to compare with.");
     else {
+      // A game that is left out could be the one that was not fair.
+      const missing = Object.entries(seen).filter(([gameId, game]) => game.revision >= 0 && !proof.games.some(other => other.gameId === gameId)).length;
+      if (missing) say(false, `The server left out ${missing === 1 ? "a game" : `${missing} games`} of this match.`);
       const right = await sha256(`ost-secret:${proof.secret}`) === match.lock;
       say(right, right ? "The secret of the server is the one it locked before the match." : "The secret of the server is not the one it locked before the match.");
     }
-    let shuffles = 0, hands = 0, draws = 0, opponentCards = 0, wrongHands = 0, wrongDraws = 0, wrongOpponent = 0;
+    const decks = sentDecks();
+    let otherDecks = 0, unfollowed = 0, shuffles = 0, hands = 0, draws = 0, opponentCards = 0, wrongHands = 0, wrongDraws = 0, wrongOpponent = 0;
     const own = [], theirs = [];
     let opponent = "Your opponent";
     for (const game of proof.games) {
@@ -156,7 +173,12 @@ window.shuffle = (() => {
       const you = page.you ?? proof.players.indexOf(state.view?.players[0].name);
       opponent = shownName({ name: proof.players[1 - you] });
       own.push(!page.number || !game.numbers[you] ? null : page.number === game.numbers[you] ? true : page.locks && page.locks[you] !== await numberLock(game.gameId, proof.players[you], page.number) ? null : false);
-      theirs.push(!game.numbers[1 - you] ? null : page.locks?.[1 - you] ? page.locks[1 - you] === await numberLock(game.gameId, proof.players[1 - you], game.numbers[1 - you]) : null);
+      theirs.push(!game.numbers[1 - you] ? null : page.locks?.[1 - you] ? page.locks[1 - you] === await numberLock(game.gameId, proof.players[1 - you], game.numbers[1 - you])
+        // The locks came before this page showed its number, and a number is only taken from someone who has locked it.
+        : page.locks ? false : null);
+      const pile = game.piles.find(({ player }) => player === you);
+      if (pile && !decks.includes(listOf(pile.cards))) otherDecks++;
+      if (!page.following) unfollowed++;
       page.hands.forEach((hand, number) => { hands++; if (!sameCards(hand, orders[you][number]?.slice(0, 7) || [])) wrongHands++; });
       if (page.hands.length) {
         const rest = orders[you][page.hands.length - 1]?.slice(7) || [];
@@ -175,8 +197,11 @@ window.shuffle = (() => {
     summed(own, "Your number is in the shuffle.", "The number in the shuffle is not yours.", "Your number was not added to every game from this window.");
     summed(theirs, `${opponent} locked a number before yours was shown.`, `The number of ${opponent} is not the one that was locked.`, `${opponent} did not add a number to every game. Yours is enough for you.`, true);
     const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+    if (known && otherDecks) say(null, "What was shuffled for you is not a deck that you chose in this window. That is right if you chose it in another window. Otherwise, look at the cards in it.");
+    if (known && !hands) say(null, "This window saw no opening hand, so it could not compare any.");
     if (hands) say(!wrongHands, wrongHands ? `${plural(wrongHands, "opening hand")} of yours did not come from the shuffle.` : `Shuffled again, you get the same ${plural(hands, "opening hand")}.`);
     if (draws) say(!wrongDraws, wrongDraws ? "You drew cards in another order than the shuffle gives." : `The next ${plural(draws, "card")} you drew ${draws === 1 ? "is" : "are"} also the same.`);
+    if (unfollowed) say(null, "Not every draw was compared, because a card could change the order of a library, or because this window was away for a while.", true);
     if (opponentCards) say(!wrongOpponent, wrongOpponent ? `${opponent} had cards that the shuffle did not give.` : `The ${plural(opponentCards, "card")} in the graveyard of ${opponent} came from the shuffle too.`);
     const numbers = last.numbers.map(number => number ?? "-").join(":");
     return { checks, shuffles, line: lines[parseInt((await sha256(`ost-line:${numbers}`)).slice(0, 8), 16) % 8] };
@@ -184,7 +209,7 @@ window.shuffle = (() => {
 
   async function proof(message) {
     try {
-      const checked = await check(message.payload);
+      const checked = await check(message.payload, message.gameId);
       result = { ...checked, gameId: message.gameId };
       const you = state.view?.players[0].name, { players } = message.payload;
       // A window that was not there during the match must not replace what another one saw.
@@ -347,5 +372,5 @@ window.shuffle = (() => {
 
   function initialize() { $("shuffle-link").addEventListener("click", showNumbers); }
 
-  return { connected, add, watch, proof, drawn, addButton, initialize, listChecks };
+  return { connected, sent, add, watch, proof, drawn, addButton, initialize, listChecks };
 })();

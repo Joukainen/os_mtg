@@ -9,6 +9,8 @@ cd /
 address_file=/etc/osswe-drive.conf
 state=/var/lib/osswe-trace
 records=/var/lib/osswe/match-logs
+# What the script in Google takes. A record is never above 3 MB.
+largest=11000000
 [[ -s $address_file ]] || exit 0
 address=$(<"$address_file")
 new=$(mktemp -d "$state/new.XXXXXX")
@@ -50,10 +52,15 @@ journal() {
     grep -av '^-- cursor: ' "$new/journal" || true
 }
 
+# What strangers who try to log in leave behind, which would drown the rest. It only counts in lines from the login service itself: otherwise
+# somebody could hide a command by having one of these words in it.
 guessing='Failed password|[Ii]nvalid user|Connection (closed|reset)|Disconnect|disconnect|kex_|banner|authentication attempts|sshd:auth|authentication failure|Unable to negotiate|drop connection|Timeout before|Bad protocol|ssh_dispatch'
 # By name too, since sudo is another program in newer versions of Ubuntu.
 journal logins SYSLOG_FACILITY=4 + SYSLOG_FACILITY=10 + SYSLOG_IDENTIFIER=sudo + _COMM=sudo + _COMM=sudo-rs > "$new/all-logins"
-grep -avE "$guessing|CRON" "$new/all-logins" | sed -E 's/(new-password) .*/\1 (name left out)/' > "$new/logins.txt" || true
+guessing=$guessing awk '
+    $3 ~ /^CRON(\[[0-9]+\])?:$/ { next }
+    $3 ~ /^sshd(-[a-z]+)?(\[[0-9]+\])?:$/ && $4 != "Accepted" && $0 ~ ENVIRON["guessing"] { next }
+    { print }' "$new/all-logins" | sed -E 's/(new-password) .*/\1 (name left out)/' > "$new/logins.txt" || true
 guesses=$(grep -acE 'Failed password' "$new/all-logins" || true)
 journal game -u osswe.service > "$new/all-game"
 grep -aE ' (WARN|ERROR) |Started |Stopped |Main process exited' "$new/all-game" | tail -n 300 > "$new/game.txt" || true
@@ -90,11 +97,27 @@ fi
 # The records are encrypted, and the key is never sent. A game that nobody has touched for a while is over, or waits for its players.
 touch "$state/sent"
 if [[ -d $records ]]; then
-    find "$records" -name '*.log' -mmin +15 -printf '%f %s\n' | sort | { grep -vxFf "$state/sent" || true; } | head -n 40 | while read -r file size; do
-        send "match-$file" "$records/$file"
-        echo "$file $size" >> "$state/sent"
-    done
+    failed=0
+    while read -r file size; do
+        # The game server owns this folder. What is in it is read as that user, so that a link in it cannot make this send something else.
+        if ! timeout 30 setpriv --reuid=osswe --regid=osswe --clear-groups head -c "$((largest + 1))" -- "$records/$file" > "$new/record"; then
+            echo "trace.sh: $file could not be read" >&2
+        elif (( $(stat -c %s "$new/record") > largest )); then
+            echo "trace.sh: $file is too large to send" >&2
+            echo "$file $size" >> "$state/sent"
+            continue
+        elif send "match-$file" "$new/record"; then
+            echo "$file $size" >> "$state/sent"
+            continue
+        fi
+        # One that does not go through must not stop the others.
+        failed=$((failed + 1))
+        if (( failed >= 3 )); then break; fi
+    done < <(find "$records" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}-[0-9a-f-]{36}\.log' -mmin +15 -printf '%f %s\n' \
+        | sort | { grep -vxFf "$state/sent" || true; } | head -n 40)
     # Forget those that are deleted here.
     while read -r file size; do if [[ -f $records/$file ]]; then echo "$file $size"; fi; done < "$state/sent" > "$new/sent"
     mv "$new/sent" "$state/sent"
+    # Then the journal says that something is wrong, and it is tried again the next time.
+    if (( failed > 0 )); then exit 1; fi
 fi
