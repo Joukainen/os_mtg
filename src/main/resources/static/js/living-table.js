@@ -157,6 +157,45 @@
     brush.fillRect(0, 0, 48, 48);
   }
 
+  /** One flash: thin crooked lines from the middle, with a soft light around them. */
+  function lightning(name, x, y, width) {
+    const flash = at(picture(`living-lightning ${name}`, 180, 180, (brush, size) => {
+      const middle = size / 2, soft = brush.createRadialGradient(middle, middle, 0, middle, middle, middle);
+      soft.addColorStop(0, "rgb(214 230 255 / .55)");
+      soft.addColorStop(1, "rgb(214 230 255 / 0)");
+      brush.fillStyle = soft;
+      brush.fillRect(0, 0, size, size);
+      brush.strokeStyle = "#f4f8ff";
+      brush.shadowColor = "#8fb8ff";
+      brush.shadowBlur = 7;
+      for (let line = 0; line < 4; line++) {
+        const way = between(-Math.PI, 0) * 1.1;
+        let px = middle + between(-34, 34), py = middle + between(-6, 14);
+        brush.lineWidth = between(1, 2);
+        brush.beginPath();
+        brush.moveTo(px, py);
+        for (let bend = 0; bend < 5; bend++) brush.lineTo(px += Math.cos(way) * 11 + between(-7, 7), py += Math.sin(way) * 9 + between(-6, 6));
+        brush.stroke();
+      }
+    }), x, y, width);
+    return flash;
+  }
+
+  /** Light streaks that run down a waterfall. The picture is drawn twice after itself, so that it can run for ever. */
+  function waterfall(x, y, width, height) {
+    const frame = part("living-waterfall");
+    Object.assign(frame.style, { left: `${(x - width / 2) / 16.72}%`, top: `${(y - height / 2) / 9.41}%`, width: `${width / 16.72}%`, height: `${height / 9.41}%` });
+    frame.append(picture("", 124, 400, (brush, across, high) => {
+      const half = high / 2;
+      for (let streak = 0; streak < 70; streak++) {
+        const left = between(0, across), top = between(0, half), long = between(18, 60);
+        brush.fillStyle = `rgb(255 255 255 / ${between(.12, .5)})`;
+        for (const copy of [-half, 0, half]) { brush.beginPath(); brush.ellipse(left, top + copy, between(.6, 1.6), long / 2, 0, 0, Math.PI * 2); brush.fill(); }
+      }
+    }));
+    return frame;
+  }
+
   /** What moves on each table. The places are in the css, as parts of the painting. */
   const scenes = {
     bayou: () => {
@@ -172,7 +211,9 @@
     taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf)],
     scrubland: () => [bank("dust", .12, "206 186 160")],
     badlands: () => [glow(620, 300, 330, "#ff5a1e", 3.7), ...inTheAir("rising", 9, [540, 690], 320, [7, 13], ember)],
-    "volcanic-island": () => [glow(1235, 412, 460, "#ff5a1e", 3.1), glow(1090, 300, 300, "#ff7a33", 4.6), steam(1180, 392, 120, "sea", 9, "196 184 184"), steam(1360, 394, 130, "sea", 9, "196 184 184"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 5, [1130, 1330], 405, [6, 11], ember)]
+    "volcanic-island": () => [glow(1130, 414, 400, "#ff5a1e", 3.1), glow(1060, 300, 280, "#ff7a33", 4.6), steam(1000, 394, 120, "sea", 9, "196 184 184"), steam(1120, 396, 110, "sea", 9, "196 184 184"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 5, [1050, 1200], 405, [6, 11], ember)],
+    // Lightning around the trident of the sea king, and water that falls.
+    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1163, 132, 150)), waterfall(1536, 236, 124, 200)]
   };
 
   const table = document.createElement("div"), painting = document.createElement("div");

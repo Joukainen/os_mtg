@@ -20,21 +20,31 @@
 :root[data-table="bayou"] { --painting: url("/img/battlefields/bayou.jpg"); }
 :root[data-table="tundra"] { --painting: url("/img/battlefields/tundra.jpg"); }
 :root[data-table="savannah"] { --painting: url("/img/battlefields/savannah.jpg"); }
-:root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-island.jpg"); }
+:root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-king.jpg"); }
 :root[data-table="badlands"] { --painting: url("/img/battlefields/badlands-wreck.jpg"); }
 :root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-sea.jpg"); }
 :root[data-table="plateau"] { --painting: url("/img/battlefields/plateau.jpg"); }
 :root[data-table="scrubland"] { --painting: url("/img/battlefields/scrubland.jpg"); }
 :root[data-table="taiga"] { --painting: url("/img/battlefields/taiga.jpg"); }
-:root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-island.jpg"); }
+:root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-serpent.jpg"); }
 /* The painting is lighter than the others, and the writing on it is light too. */
 :root[data-table="scrubland"] { --shade: #17110e73; }
+/* A phone held upright shows a quarter of the painting. It is the part with somebody in it. */
+@media (orientation: portrait) and (max-width: 760px) {
+  :root[data-table="underground-sea"] { --look: 80%; }
+  :root[data-table="tropical-island"] { --look: 82%; }
+  :root[data-table="volcanic-island"] { --look: 7%; }
+  :root[data-table="plateau"] { --look: 10%; }
+  :root[data-table="taiga"] { --look: 18%; }
+  :root[data-table="scrubland"] { --look: 11%; }
+  :root[data-table="badlands"] { --look: 12%; }
+}
 
 :root[data-table] {
   font-family: var(--plain-text);
   --text: var(--bone); --muted: #c9bda3; --gold: #e3bb6a; --line: #efe4cb2e; --panel2: #17110e99;
 
-  & body { background: linear-gradient(var(--shade, #17110e33), var(--shade, #17110e33)), var(--painting) center / cover fixed, var(--ink); }
+  & body { background: linear-gradient(var(--shade, #17110e33), var(--shade, #17110e33)), var(--painting) var(--look, 50%) 50% / cover fixed, var(--ink); }
   & button, & select, & input { font-family: inherit; }
   & :focus-visible { outline: 3px solid var(--verdigris); outline-offset: 2px; }
   & .lobby-panel { background: #17110ee0; border: 0; border-radius: 4px; }

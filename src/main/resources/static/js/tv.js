@@ -8,8 +8,8 @@
     ["COMBAT_DAMAGE", "Damage"], ["POSTCOMBAT_MAIN", "Second main"], ["END_STEP", "End"]];
   const lands = {
     Plains: ["savannah", "22% 30%"], Island: ["tropical-island", "58% 26%"], Swamp: ["bayou", "63% 4%"], Mountain: ["badlands", "74% 14%"], Forest: ["bayou", "4% 26%"],
-    Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-island", "0% 14%"], Badlands: ["badlands-wreck", "10% 4%"], Bayou: ["bayou", "14% 42%"],
-    "Volcanic Island": ["volcanic-island", "5% 0%"], "Underground Sea": ["underground-sea", "82% 6%"], Plateau: ["plateau", "4% 0%"], Scrubland: ["scrubland", "9% 0%"], Taiga: ["taiga", "18% 0%"]
+    Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-king", "84% 4%"], Badlands: ["badlands-wreck", "10% 4%"], Bayou: ["bayou", "14% 42%"],
+    "Volcanic Island": ["volcanic-serpent", "5% 0%"], "Underground Sea": ["underground-sea", "82% 6%"], Plateau: ["plateau", "4% 0%"], Scrubland: ["scrubland", "9% 0%"], Taiga: ["taiga", "18% 0%"]
   };
   const paintings = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
   const places = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
