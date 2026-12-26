@@ -254,16 +254,17 @@ public final class LegalChoices {
         CardDefinition definition = definition(state, card);
         SpellAbility step = SpellEngine.targetStep(definition, mode);
         String text = mode == null ? null : SpellAbility.text(definition.oracleText(), mode, definition.abilities());
+        Trial trial = (targets, x) -> {
+            List<ManaCost> costs = SpellEngine.spellCosts(state, derived, player.id(), card, mode, targets.size(), x);
+            AutoTap.Paid paid = tapped(state, derived, tapper, costs, card, null, targets);
+            ManaPool payment = SpellEngine.suggest(SpellEngine.available(paid.state(), player.id(), card, paid.derived()), costs)
+                    .orElseThrow(() -> new GameRuleViolation("Not enough mana"));
+            spells.cast(paid.state(), paid.derived(), player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
+                    targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
+        };
         return action(spells, state, derived, step, SpellEngine.isAura(definition), definition.manaCost().xSymbols() > 0,
-                x -> StackObject.spell(player.id(), card, mode, List.of(), x),
-                (targets, x) -> {
-                    List<ManaCost> costs = SpellEngine.spellCosts(state, derived, player.id(), card, mode, targets.size(), x);
-                    AutoTap.Paid paid = tapped(state, derived, tapper, costs, card, null, targets);
-                    ManaPool payment = SpellEngine.suggest(SpellEngine.available(paid.state(), player.id(), card, paid.derived()), costs)
-                            .orElseThrow(() -> new GameRuleViolation("Not enough mana"));
-                    spells.cast(paid.state(), paid.derived(), player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
-                            targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
-                }, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
+                x -> StackObject.spell(player.id(), card, mode, List.of(), x), trial, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
+                .flatMap(found -> stillThere(found, tapper, trial))
                 .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
                                 x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null),
@@ -276,14 +277,15 @@ public final class LegalChoices {
         AutoTap tapper = AutoTap.isLeftToThePlayer(ability) ? null : given;
         boolean counters = ability.counters() != null && ability.counters().startsWith("X ");
         UUID never = permanent;
+        Trial trial = (targets, x) -> {
+            AutoTap.Paid paid = tapped(state, derived, tapper, SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, ability.fixedX() ? card.counters("pin") : x),
+                    null, never, targets);
+            spells.activateAbility(paid.state(), paid.derived(), player.id(), permanent, ability.key(), targets, x, TRIAL);
+        };
         return action(spells, state, derived, ability.effect().targeted() ? ability.effect() : null, false, counters || ability.manaCost().xSymbols() > 0 && !ability.fixedX(),
-                x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x),
-                (targets, x) -> {
-                    AutoTap.Paid paid = tapped(state, derived, tapper, SpellEngine.abilityCosts(state, derived, player.id(), permanent, ability, ability.fixedX() ? card.counters("pin") : x),
-                            null, never, targets);
-                    spells.activateAbility(paid.state(), paid.derived(), player.id(), permanent, ability.key(), targets, x, TRIAL);
-                },
+                x -> StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, player.id(), card, ability.key(), List.of()).withChosenX(x), trial,
                 counters ? card.counters(ability.counters().substring(2)) : player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
+                .flatMap(found -> stillThere(found, tapper, trial))
                 .map(found -> new LegalAction(ActionKind.USE_ABILITY, permanent, found.targets(), found.maximumX(), null, ability.sacrifice(),
                         found.maximum(), ability.key(), ability.text(definition(state, permanent).oracleText(), derived.characteristics(permanent).abilities()), found.minimum(),
                         taps(tapper, found, ability.fixedX() ? Integer.valueOf(card.counters("pin")) : SpellEngine.impliedX(state, derived, ability.effect(), first(found)),
@@ -300,6 +302,13 @@ public final class LegalChoices {
     private static AutoTap.Paid tapped(GameState state, DerivedGameState derived, AutoTap tapper, List<ManaCost> costs, UUID card, UUID never, List<UUID> targets) {
         return tapper == null ? new AutoTap.Paid(state, derived, List.of())
                 : tapper.tap(tapper.taps(costs, card, never, targets).orElseThrow(() -> new GameRuleViolation("Not enough mana")));
+    }
+
+    /** Without a single target that would have to be sacrificed for mana to pay the cost. */
+    private static Optional<Found> stillThere(Found found, AutoTap tapper, Trial trial) {
+        if (tapper == null || found.maximum() != 1) return Optional.of(found);
+        List<UUID> targets = found.targets().stream().filter(target -> !tapper.sacrifices(target) || isLegal(() -> trial.perform(List.of(target), 0))).toList();
+        return targets.isEmpty() ? Optional.empty() : Optional.of(new Found(targets, found.maximumX(), found.minimum(), found.maximum()));
     }
 
     private static List<UUID> first(Found found) { return found.targets().subList(0, Math.min(found.minimum(), found.targets().size())); }

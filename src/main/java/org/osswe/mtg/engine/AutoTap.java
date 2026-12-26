@@ -106,6 +106,11 @@ public final class AutoTap {
     /** With Illusionary Mask, the colors that are spent on X decide which creatures can be cast, so only the player can choose them. */
     static boolean isLeftToThePlayer(ActivatedAbility ability) { return ability.key().contains("unique:mask_cards"); }
 
+    /** Whether the player can sacrifice this permanent for mana. */
+    boolean sacrifices(UUID permanent) {
+        return sources.stream().flatMap(List::stream).anyMatch(option -> option.permanent().equals(permanent) && option.ability().sacrifice());
+    }
+
     /** The most mana that could be added by tapping everything. */
     int most() { return sources.stream().mapToInt(options -> options.stream().mapToInt(option -> option.mana().total()).max().orElse(0)).sum(); }
 

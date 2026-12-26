@@ -49,6 +49,20 @@ class AutoTapTest extends CardRulesTest {
         assertEquals(List.of(), sequencer.allMana(state, t.two));
     }
 
+    /** A target must still be there when the cost has been paid, so the last mana cannot come from the target itself. */
+    @Test
+    void aTargetThatWouldBeSacrificedForTheCostIsNotOffered() {
+        UUID icy = mine("Icy Manipulator"), lotus = mine("Black Lotus"), ring = theirs("Sol Ring"), disenchant = hand(t.one, "Disenchant");
+        GameState state = dry();
+        assertEquals(Set.of(icy, ring), Set.copyOf(offered(state, icy).orElseThrow().targets()));
+        assertEquals(Set.of(icy, ring), Set.copyOf(offered(state, disenchant).orElseThrow().targets()));
+        for (UUID target : offered(state, disenchant).orElseThrow().targets()) castTapping(state, disenchant, 0, target);
+        mine("Plains");
+        mine("Plains");
+        assertTrue(offered(dry(), icy).orElseThrow().targets().contains(lotus));
+        assertTrue(offered(dry(), disenchant).orElseThrow().targets().contains(lotus));
+    }
+
     @Test
     void allManaMakesTheColorsTheHandAsksFor() {
         mine("Badlands");
