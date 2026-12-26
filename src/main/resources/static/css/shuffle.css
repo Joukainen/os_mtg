@@ -1,0 +1,32 @@
+/* The numbers that lock the shuffle, and the check of it after the match. See js/shuffle.js. */
+.shuffle-grid, .question .shuffle-grid { display: grid; grid-template-columns: repeat(3, 46px); justify-content: center; gap: 5px; margin: 10px auto 14px; }
+.shuffle-grid > * { display: grid; place-items: center; box-sizing: border-box; width: 46px; height: 42px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #0b0908b3; color: var(--text); font: 600 20px/1 var(--storybook, Georgia, serif); font-variant-numeric: lining-nums tabular-nums; }
+.shuffle-grid .aside { opacity: .35; }
+.shuffle-grid input { border-color: var(--brass); text-align: center; box-shadow: 0 0 14px #e6b45a73; animation: shuffle-line .9s ease-out; }
+@keyframes shuffle-line { from { box-shadow: 0 0 0 #e6b45a00; } 40% { box-shadow: 0 0 30px #e6b45acc; } }
+:root[data-motion="off"] .shuffle-grid input { animation: none; }
+@media (prefers-reduced-motion: reduce) { .shuffle-grid input { animation: none; } }
+
+.shuffle-start { position: fixed; z-index: 6; left: 18px; bottom: 18px; box-sizing: border-box; width: 214px; padding: 12px 16px 14px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #17110ee6; color: var(--text); pointer-events: none; }
+.shuffle-start h2 { margin: 0; font: 500 18px/1.2 var(--storybook, Georgia, serif); text-align: center; }
+.shuffle-start p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.shuffle-start .shuffle-grid { margin: 8px auto 10px; }
+@media (max-width: 700px) {
+  .shuffle-start { left: 12px; right: 12px; bottom: 10px; width: auto; padding: 8px 10px; }
+  .shuffle-start h2 { font-size: 15px; }
+  .shuffle-start p { display: none; }
+  .shuffle-start .shuffle-grid { grid-template-columns: repeat(9, 1fr); margin: 6px 0 0; }
+  .shuffle-start .shuffle-grid > * { width: auto; height: 32px; font-size: 16px; }
+}
+
+.question.shuffle { width: min(460px, calc((100vw - 24px) / var(--zoom))); max-width: none; max-height: calc((100dvh - 24px) / var(--zoom)); overflow-y: auto; }
+.question.shuffle p { margin: 0 0 12px; font-size: 15px; }
+.question .shuffle-buttons { flex-wrap: wrap; flex-direction: row-reverse; justify-content: flex-start; }
+.shuffle-checks { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 15px; line-height: 1.4; }
+.shuffle-checks li { position: relative; padding-left: 26px; }
+.shuffle-checks li::before { content: "–"; position: absolute; left: 4px; color: var(--muted); font-weight: 700; }
+.shuffle-checks [data-ok="true"]::before { content: "✓"; color: #8fd08a; }
+.shuffle-checks [data-ok="false"]::before { content: "✗"; color: #ff8f7a; }
+.shuffle-answer { min-height: 1.5em; text-align: center; }
+.shuffle-answer[data-ok="true"] { color: #8fd08a; }
+.shuffle-answer[data-ok="false"], .shuffle-wrong { color: #ff8f7a; }

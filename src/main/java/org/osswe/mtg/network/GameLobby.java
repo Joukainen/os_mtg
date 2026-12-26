@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -51,6 +52,8 @@ public class GameLobby {
     /** Each player's latest game. A finished game stays visible until the player starts another. */
     private final Map<String, GameRoom> rooms = new HashMap<>();
     private final Set<String> online = new HashSet<>();
+    /** Players whose clients can add a number to the shuffle, see {@link FairShuffle}. */
+    private final Set<String> addsNumbers = new HashSet<>();
     /** They are online too, but they are not counted as players. */
     private final Set<String> robots = new HashSet<>();
     private List<String> developers = List.of();
@@ -167,6 +170,7 @@ public class GameLobby {
             if (isPerson(player)) seen.add(player);
         } else {
             online.remove(player);
+            addsNumbers.remove(player);
             told.remove(player);
             toldDraft.remove(player);
             // A pair who choose decks may come back, for example after reloading the page.
@@ -203,8 +207,9 @@ public class GameLobby {
         GameClock clock = new GameClock(limits, time);
         drafts.leaveOld(one);
         drafts.leaveOld(two);
-        GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, random, clock, store)
-                : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, random, clock, store);
+        FairShuffle shuffle = new FairShuffle(random, List.of(one, two));
+        GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, shuffle, random, clock, store)
+                : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, shuffle, random, clock, store);
         if (room.players().stream().allMatch(this::isPerson)) room.countsFor(kind);
         if (room.players().stream().anyMatch(this::isPerson)) gamesStarted++;
         enter(room);
@@ -254,6 +259,18 @@ public class GameLobby {
 
     synchronized void readyForDraftMatch(String player) { drafts.table(player).ready(player); }
 
+    /** The client of the player can add a number to the shuffle, so it is asked before each game. */
+    synchronized void addsNumbers(String player) { if (online.contains(player)) addsNumbers.add(player); }
+
+    /** The players of the room who are asked for a number. */
+    synchronized Set<String> addingNumbers(GameRoom room) {
+        return room.players().stream().filter(player -> online.contains(player) && addsNumbers.contains(player)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    synchronized List<GameRoom> notDealt() { return rooms.values().stream().distinct().filter(room -> !room.isDealt()).toList(); }
+
+    Instant now() { return time.instant(); }
+
     /** Goes on with the drafts and the matches, and returns the games that start now. */
     synchronized List<GameRoom> startNextGames() {
         List.copyOf(rooms.values()).forEach(this::count);
@@ -291,7 +308,9 @@ public class GameLobby {
         return last.stream().map(room -> {
             BestOfThree match = room.readyForNextGame().orElseThrow();
             match.startNextGame();
-            GameRoom next = new GameRoom(UUID.randomUUID(), match, room.gameId(), new SecureRandom(), new GameClock(limits, time), store);
+            // The match can have begun before the players could check the shuffles.
+            FairShuffle shuffle = room.shuffle() != null ? room.shuffle() : new FairShuffle(new SecureRandom(), List.copyOf(match.players()));
+            GameRoom next = new GameRoom(UUID.randomUUID(), match, room.gameId(), shuffle, new SecureRandom(), new GameClock(limits, time), store);
             next.countsFor(room.counts());
             if (next.players().stream().anyMatch(this::isPerson)) gamesStarted++;
             enter(next);
@@ -488,6 +507,7 @@ public class GameLobby {
         stopLooking(player);
         rooms.remove(player);
         online.remove(player);
+        addsNumbers.remove(player);
         told.remove(player);
         toldDraft.remove(player);
         known.remove(player);

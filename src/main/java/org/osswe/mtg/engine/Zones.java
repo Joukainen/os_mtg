@@ -82,13 +82,13 @@ final class Zones {
         returning.forEach(id -> cards.put(id, cards.get(id).moveTo(Zone.LIBRARY, owner)));
         List<UUID> library = new ArrayList<>(player.library());
         library.addAll(returning);
-        Collections.shuffle(library, random);
+        library = LibraryShuffler.shuffled(state, owner, library, random);
         Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
         players.put(owner, player.withZones(library,
                 player.hand().stream().filter(id -> !returning.contains(id)).toList(), player.battlefield(),
                 player.graveyard().stream().filter(id -> !returning.contains(id)).toList(), player.exile(),
                 player.landPlaysThisTurn()));
-        return state.next(players, cards, state.stack(), state.step(), state.priority());
+        return LibraryShuffler.counted(state.next(players, cards, state.stack(), state.step(), state.priority()), owner, random);
     }
 
     static GameState discard(GameState state, PlayerId actor, List<UUID> chosen, List<EngineEvent> events) {

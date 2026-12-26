@@ -60,6 +60,7 @@ function connect() {
     enableLobby(true);
     lobbyNumber = -1;
     window.draft?.connected();
+    window.shuffle.connected();
     // With the id, a game that ended while the connection was lost is shown too.
     send("SYNC", state.view ? { gameId: state.gameId } : {});
   });
@@ -116,6 +117,9 @@ function handleMessage(message) {
   if (["ERROR", "CONFIRM_PAYMENT"].includes(message.type)) window.feel?.letGo();
   if (message.type === "LOBBY") { handleLobby(message); return; }
   if (message.type === "DRAFT") { window.draft.received(message); return; }
+  if (message.type === "ADD_NUMBER") { window.shuffle.add(message); return; }
+  if (message.type === "SHUFFLE_PROOF") { window.shuffle.proof(message); return; }
+  if (["GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.shuffle.watch(message);
   // An update that waited for a movement comes here again, and the match can have gone on since then.
   if (["MATCH", "GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.match.received(message);
   if (message.type === "MATCH") {
@@ -216,6 +220,7 @@ function resetForNewGame() {
   $("lobby").hidden = false;
   $("game").hidden = true;
   $("table-ruleset").hidden = true;
+  $("shuffle-link").hidden = true;
   clearError();
   window.blackjack.close();
   window.draft?.refresh();
@@ -506,6 +511,7 @@ function renderGame(view, events = [], previous = null) {
   $("winner-banner").hidden = view.phase !== "FINISHED";
   if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
   window.ratings.result();
+  window.shuffle.drawn(view);
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);
@@ -694,6 +700,7 @@ function renderDecision(decision, view) {
     namePassButtons(false);
     if (view.phase !== "FINISHED") root.textContent = `${document.documentElement.dataset.table ? "" : whoStarts(view)}Waiting for the opponent…`;
     else if (!window.match.showResult(root, view)) root.textContent = "The game is over.";
+    if (window.match.isOver(view)) window.shuffle.addButton(root, view);
     if (window.match.isOver(view)) addActionButton(root, window.draft.isActive() ? "Back to the draft" : "Back to start", resetForNewGame, "lead");
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
@@ -1567,6 +1574,7 @@ async function initialize() {
   initializeLobby();
   window.rulesets.initialize().catch(error => showError(error.message));
   window.match.initialize();
+  window.shuffle.initialize();
   window.draft.initialize();
   $("inspector-toggle").addEventListener("click", () => {
     $("inspector").hidden = !$("inspector").hidden;

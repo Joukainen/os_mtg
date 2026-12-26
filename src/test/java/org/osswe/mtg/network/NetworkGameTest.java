@@ -430,7 +430,7 @@ class NetworkGameTest {
                 state.stack(), state.priority(), state.normalDrawPerformedThisTurn(), state.turnStartRevisions(), state.combat(), state.untilEndOfTurn(),
                 state.scheduled().with(edit -> edit.seen = null));
         saved.put(UUID.fromString(gameId), new SavedGame(game.format(), game.gameId(), game.seats(), game.opening(), changed, game.losers(), game.automation(),
-                game.passingTurn(), game.savedMillis(), game.ruleset(), game.match(), game.counts()).toJson());
+                game.passingTurn(), game.savedMillis(), game.ruleset(), game.match(), game.counts(), game.shuffle()).toJson());
         dispatcher = startServer();
         for (String player : List.of("anna", "bo")) latest.put(player, send(player, "SYNC", null, null));
         assertTrue(asked("anna", "PRECOMBAT_MAIN", true));
@@ -1360,7 +1360,7 @@ class NetworkGameTest {
         start(DECK, DECK);
         String seats = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
         String id = view("anna").get("you").asString();
-        String former = seats.replace("\"format\":7", "\"format\":1").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
+        String former = seats.replace("\"format\":8", "\"format\":1").replaceFirst(",\"shuffle\":\\{.*}}$", "}").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace(",\"match\":null", "").replaceAll(",\"stopMode\":\"[A-Z_]+\"", "").replaceFirst("\"savedMillis\":\\{[^}]*}", "\"usedMillis\":{\"" + id + "\":7000}");
         assertTrue(former.contains("\"format\":1") && former.contains("usedMillis") && !former.contains("stopMode"));
         saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         dispatcher = startServer();
@@ -1386,7 +1386,7 @@ class NetworkGameTest {
                 }
                 String now = new String(saved.get(UUID.fromString(gameId)), java.nio.charset.StandardCharsets.UTF_8);
                 String aim = round.get("aimIds").get(0).asString();
-                String former = now.replace("\"format\":7", "\"format\":4").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
+                String former = now.replace("\"format\":8", "\"format\":4").replaceFirst(",\"shuffle\":\\{.*}}$", "}").replaceAll(",\"counts\":(null|\"CASUAL\")", "").replace(",\"ruleset\":\"SWEDISH\"", "").replace("\"aims\":[\"" + aim + "\"]", "\"aim\":\"" + aim + "\"");
                 assertTrue(former.contains("\"format\":4") && former.contains("\"aim\":") && !former.contains("\"aims\""));
                 saved.put(UUID.fromString(gameId), former.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 dispatcher = startServer();

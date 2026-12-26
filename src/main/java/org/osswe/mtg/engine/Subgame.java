@@ -45,6 +45,7 @@ final class Subgame {
                 List.of(), PriorityState.closed(), false, Map.of(), null, List.of(), Scheduled.nothing().with(edit -> {
                     edit.outer = outer;
                     outer.scheduled().facts(ManaBurn.KEY).forEach(edit.facts::add);
+                    outer.scheduled().facts(LibraryShuffler.COUNT).forEach(edit.facts::add);
                 }));
         events.add(EngineEvent.of(EventType.SUBGAME_BEGAN, first.value(), null));
         return with(setup.open(table), events);
@@ -116,13 +117,16 @@ final class Subgame {
         for (PlayerState player : outer.players().values()) {
             List<UUID> library = new ArrayList<>(player.library());
             library.forEach(id -> cards.put(id, subgame.cardInstances().get(id).moveTo(Zone.LIBRARY, player.id())));
-            Collections.shuffle(library, random);
+            library = LibraryShuffler.shuffled(subgame, player.id(), library, random);
             int lost = losers.contains(player.id().value()) ? Math.ceilDiv(Math.max(0, player.lifeTotal()), 2) : 0;
             players.put(player.id(), player.withZones(library, player.hand(), player.battlefield(), player.graveyard(), player.exile(), player.landPlaysThisTurn())
                     .withLifeTotal(player.lifeTotal() - lost));
             events.add(EngineEvent.of(EventType.LIBRARY_SHUFFLED, player.id().value(), null));
         }
-        return new GameState(outer.gameId(), subgame.revision() + 1, outer.turnNumber(), outer.activePlayerId(), outer.step(), outer.status(), players, outer.cardDefinitions(),
+        GameState after = new GameState(outer.gameId(), subgame.revision() + 1, outer.turnNumber(), outer.activePlayerId(), outer.step(), outer.status(), players, outer.cardDefinitions(),
                 cards, outer.stack(), outer.priority(), outer.normalDrawPerformedThisTurn(), outer.turnStartRevisions(), outer.combat(), outer.untilEndOfTurn(), outer.scheduled());
+        // The libraries have also been shuffled inside the subgame.
+        for (PlayerId player : players.keySet()) after = LibraryShuffler.counted(LibraryShuffler.withCount(after, player, LibraryShuffler.count(subgame, player)), player, random);
+        return after;
     }
 }

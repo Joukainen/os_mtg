@@ -36,6 +36,8 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `SIDEBOARD` | `gameId` and new cards, see "Best of three" | `MATCH` to both players, and `GAME_UPDATE` with the next game when both are ready |
 | `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
+| `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
+| `SHUFFLE_PROOF` | `gameId` of the last game in a match that is over, see "Shuffles that can be checked" | `SHUFFLE_PROOF` to you |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
 
@@ -49,6 +51,8 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `MATCH` | the same as `view.match`, when something in it has changed between two games. `revision` is null |
 | `LOBBY` | who is online, challenges and your profile, see "Players online" |
 | `DRAFT` | the draft you are in, see "Draft" |
+| `ADD_NUMBER` | what you are asked for before the cards are shuffled, see "Shuffles that can be checked" |
+| `SHUFFLE_PROOF` | everything that is needed to do the shuffles again, see "Shuffles that can be checked" |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
 
@@ -143,6 +147,62 @@ order they should be shown: `[{"id": "X_POINTS", "title": "X-points", "restricte
 - With mana burn, a player loses 1 life for each mana that is unspent when a step or phase ends (`MANA_BURNED`). It is not damage.
 - Fallen Empires is legal in all of them but the Swedish, but its cards are not in the game yet. A name in `points` can therefore be missing from the catalog.
 - Every list was read at its `source`. A change there must also be made in `Ruleset.java`.
+
+## Shuffles that can be checked
+
+The server locks a secret before a match, both players add a number of their own before each game, and the secret is shown when the whole match is over.
+Then anybody who has played can do every shuffle again and see that nothing was changed on the way. Neither the server nor a player can choose the result
+alone: the server has locked its secret before it hears a number, and both numbers are locked before one of them is shown.
+
+A client that wants to add numbers sends `ADDS_NUMBERS`, without a payload, each time it connects and before `SYNC`. For every game it then gets
+
+```json
+{"type": "ADD_NUMBER", "gameId": "<UUID>", "payload": {"step": "LOCK_NUMBER", "lock": "790b...", "you": 0, "players": ["Anna", "Bo"], "locks": [null, null]}}
+```
+
+1. `LOCK_NUMBER`: make 32 random bytes and keep them. Send `LOCK_NUMBER` with `{"lock": "<lock of the number>"}`. The first lock counts, and another one is ignored.
+2. `SHOW_NUMBER`: `locks` now has both locks, or null for a player who did not send one. Keep them, and send `SHOW_NUMBER` with `{"number": "<the number>"}`.
+   A number that does not fit its lock is refused.
+3. The cards are shuffled and dealt, and both players get the first `GAME_UPDATE`.
+
+There are 4 seconds for each step. The game does not wait for a player who is too late or has not sent `ADDS_NUMBERS`; it begins without that number. While
+the numbers are added there is no game to see: `SYNC` answers `NO_GAME` and asks again for what is missing.
+
+`view.shuffleLock` is the lock of the secret, the same in every game of the match. It is null in a game that began before this existed.
+
+When the match is over, `SHUFFLE_PROOF` answers
+
+```json
+{"secret": "1111...", "players": ["Anna", "Bo"],
+ "games": [{"gameId": "<UUID>", "locks": ["dd00...", null], "numbers": ["2222...", null],
+            "piles": [{"player": 0, "cards": {"Lightning Bolt": 4, "Mountain": 56}}]}]}
+```
+
+`piles` has every shuffle of a library in the game, in the order they happened, with the cards that were shuffled. This shows both decks to both players. Until
+the match is over the answer is `ILLEGAL_ACTION`, also between two games.
+
+How to do a shuffle again. `H(text)` is SHA-256 of the text in UTF-8, written as 64 lower-case hexadecimal digits. `secret` and the numbers are 32 bytes written the same way.
+
+- The lock of the secret is `H("ost-secret:" + secret)`.
+- The lock of a number is `H("ost-number:" + gameId + ":" + playerName + ":" + number)`.
+- The seed of a game is `H("ost-seed:" + gameId + ":" + secret + ":" + number of player 0 + ":" + number of player 1)`, with `-` for a number that is missing.
+- Chance comes in blocks: block `i`, from 0, of shuffle `n` of player `p` is `H(seed + ":" + p + ":" + n + ":" + i)`. `n` counts from 0 for each player and
+  game. Each block is eight whole numbers of 32 bits, read from the left with the highest digit first.
+- A number below `bound` is the next of these numbers that is lower than the largest multiple of `bound` that is not above 2^32, modulo `bound`. Those that
+  are too high are skipped, so that every result is equally likely.
+- Sort the cards by name, by the value of each UTF-16 unit. For `i` from the last card down to 1, swap card `i` with card number "below `i + 1`". The first card is then the top of the library.
+
+To test a client: with secret `11` 32 times, number `22` 32 times from player 0, "anna", no number from player 1, and game `00000000-0000-0000-0000-000000000001`, the lock
+of the secret is `790b796c15363cde4ba69a45c4e8b3e7e965efef6f7255575b72172e37844a06` and the lock of the number is `dd00ed01f57a9a34e89b5ce53e3b26a99120e2ef43399f4c75464fbf7e0b87e0`.
+2 Ball Lightning, 4 Lightning Bolt, 1 Mishra's Factory and 3 Mountain are in the first shuffle of player 0: Lightning Bolt, Mountain, Lightning Bolt, Lightning
+Bolt, Mountain, Mishra's Factory, Ball Lightning, Mountain, Lightning Bolt, Ball Lightning.
+
+Nine numbers for people. They are the first 36 digits of `shuffleLock`, four at a time, modulo 99, plus 1, in three rows of three. After the match one line of
+three is asked for: the first eight digits of `H("ost-line:" + number of player 0 + ":" + number of player 1)` of the last game, modulo 8, in the
+list rows from the top, columns from the left, the diagonal from the top left, and the one from the top right. Nobody knows which one before the match is over.
+
+What this does not cover: who begins, cards that are discarded at random, coins, and Chaos Orb and Falling Star use other random numbers from the server, and
+they cannot be checked afterwards. It also does not show whether a player had help from somebody. The way of the shuffle is a choice for this server.
 
 ## Best of three
 

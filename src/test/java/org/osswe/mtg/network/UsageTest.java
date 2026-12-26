@@ -41,7 +41,9 @@ class UsageTest {
 
     private GameRoom game(String one, String two) {
         UUID game = lobby.create(one, Map.of("Forest", 60), Map.of(), new Terms(1, org.osswe.mtg.card.Ruleset.SWEDISH));
-        return lobby.join(two, game, Map.of("Forest", 60), Map.of(), org.osswe.mtg.card.Ruleset.SWEDISH);
+        GameRoom room = lobby.join(two, game, Map.of("Forest", 60), Map.of(), org.osswe.mtg.card.Ruleset.SWEDISH);
+        room.prepare(java.util.Set.of(), now, (player, ask) -> { }, (player, update) -> { });
+        return room;
     }
 
     @Test

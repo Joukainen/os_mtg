@@ -21,7 +21,7 @@ import java.util.function.BooleanSupplier;
 @Component
 public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
-    private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN");
+    private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN");
 
     /**
      * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
@@ -123,6 +123,12 @@ public class GameCommandDispatcher {
         }
     }
 
+    /** The payload of {@code LOCK_NUMBER}: the hash of the number that the player adds to the shuffle. */
+    record LockPayload(String lock) {}
+
+    /** The payload of {@code SHOW_NUMBER}. */
+    record NumberPayload(String number) {}
+
     /** The payload of {@code TRAIN_ROBOTS}. */
     record LearningPayload(Boolean allowed) {
         LearningPayload {
@@ -180,13 +186,32 @@ public class GameCommandDispatcher {
                 case "JOIN_GAME" -> {
                     if (command.gameId() == null) throw new IllegalArgumentException("gameId is required");
                     DeckPayload cards = payload(command, DeckPayload.class);
-                    lobby.join(authenticatedPlayer, command.gameId(), cards.deck(), cards.sideboard(), cards.ruleset())
-                            .begin(publisher(authenticatedPlayer, command, push));
+                    prepare(lobby.join(authenticatedPlayer, command.gameId(), cards.deck(), cards.sideboard(), cards.ruleset()),
+                            publisher(authenticatedPlayer, command, push), push);
                     yield Optional.empty();
                 }
                 case "SYNC" -> {
                     send(lobby.newsFor(authenticatedPlayer), push);
+                    lobby.roomOf(authenticatedPlayer).ifPresent(room -> room.remind(authenticatedPlayer, asker(room, push)));
                     yield Optional.of(sync(authenticatedPlayer, command));
+                }
+                case "ADDS_NUMBERS" -> {
+                    lobby.addsNumbers(authenticatedPlayer);
+                    yield Optional.empty();
+                }
+                case "LOCK_NUMBER" -> {
+                    GameRoom room = room(authenticatedPlayer, command);
+                    room.lockNumber(authenticatedPlayer, payload(command, LockPayload.class).lock(), lobby.now(), asker(room, push), publisher(null, null, push));
+                    yield Optional.empty();
+                }
+                case "SHOW_NUMBER" -> {
+                    GameRoom room = room(authenticatedPlayer, command);
+                    room.showNumber(authenticatedPlayer, payload(command, NumberPayload.class).number(), lobby.now(), asker(room, push), publisher(null, null, push));
+                    yield Optional.empty();
+                }
+                case "SHUFFLE_PROOF" -> {
+                    GameRoom room = room(authenticatedPlayer, command);
+                    yield Optional.of(ServerMessage.game("SHUFFLE_PROOF", command.commandId(), room.gameId(), null, jsonMapper.valueToTree(room.proof())));
                 }
                 case "CHALLENGE" -> {
                     ChallengePayload challenge = payload(command, ChallengePayload.class);
@@ -217,7 +242,7 @@ public class GameCommandDispatcher {
                 case "CHOOSE_DECK" -> {
                     DeckPayload cards = payload(command, DeckPayload.class);
                     lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
-                            .ifPresent(room -> room.begin(publisher(authenticatedPlayer, command, push)));
+                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
                     yield Optional.empty();
                 }
                 case "LEAVE_MATCH" -> {
@@ -336,8 +361,18 @@ public class GameCommandDispatcher {
      * Call it often, since the time for picks, sideboards and challenges runs out by itself.
      */
     void tellNews(BiConsumer<String, ServerMessage> push) {
-        lobby.startNextGames().forEach(room -> room.begin(publisher(null, null, push)));
+        lobby.startNextGames().forEach(room -> prepare(room, publisher(null, null, push), push));
+        lobby.notDealt().forEach(room -> room.goOn(lobby.now(), asker(room, push), publisher(null, null, push)));
         send(lobby.news(), push);
+    }
+
+    /** Deals the cards, after the players have added their numbers. */
+    private void prepare(GameRoom room, BiConsumer<String, GameRoom.Update> publish, BiConsumer<String, ServerMessage> push) {
+        room.prepare(lobby.addingNumbers(room), lobby.now(), asker(room, push), publish);
+    }
+
+    private BiConsumer<String, GameRoom.AddNumber> asker(GameRoom room, BiConsumer<String, ServerMessage> push) {
+        return (player, asked) -> push.accept(player, ServerMessage.game("ADD_NUMBER", null, room.gameId(), null, jsonMapper.valueToTree(asked)));
     }
 
     private BiConsumer<String, GameView.MatchView> matchPublisher(GameRoom room, BiConsumer<String, ServerMessage> push) {
@@ -355,7 +390,7 @@ public class GameCommandDispatcher {
         Optional<UUID> invitation = lobby.invitationOf(player);
         if (invitation.isPresent()) return ServerMessage.game("GAME_CREATED", command.commandId(), invitation.get(), null, null);
         // A game that is over is only shown again to somebody who was looking at it when the connection was lost.
-        return lobby.roomOf(player).filter(room -> !room.isOver() || room.gameId().equals(command.gameId())).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
+        return lobby.roomOf(player).filter(GameRoom::isDealt).filter(room -> !room.isOver() || room.gameId().equals(command.gameId())).map(room -> snapshot(command, room.view(player))).orElseGet(() -> ServerMessage.game("NO_GAME", command.commandId(), null, null, null));
     }
 
     private ServerMessage snapshot(ClientCommand command, GameView view) {

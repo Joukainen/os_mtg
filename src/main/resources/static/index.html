@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/css/avatars.css">
   <link rel="stylesheet" href="/css/rulesets.css">
   <link rel="stylesheet" href="/css/ratings.css">
+  <link rel="stylesheet" href="/css/shuffle.css">
   <link rel="stylesheet" href="/css/near.css">
   <link rel="stylesheet" href="/css/home.css">
   <script src="/js/deck-list.js" defer></script>
@@ -24,6 +25,7 @@
   <script src="/js/rulesets.js" defer></script>
   <script src="/js/ratings.js" defer></script>
   <script src="/js/app.js" defer></script>
+  <script src="/js/shuffle.js" defer></script>
   <script src="/js/painted.js" defer></script>
   <script src="/js/seats.js" defer></script>
   <script src="/js/battlefield.js" defer></script>
@@ -50,7 +52,7 @@
         <button type="button" data-to="draft"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>Draft</button>
       </nav>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
-      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
+      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><button type="button" class="login-link text-button" id="shuffle-link" title="The numbers that lock the shuffle of this match" hidden>Shuffle</button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
     </header>
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>

@@ -36,6 +36,8 @@
 
     <h2>Fair games</h2>
     <p>The server shuffles, and it never sends your browser the cards in your opponent's hand or the order of a library, unless the rules let you see them.</p>
+    <p>You can check the shuffle yourself. Before a match, the server locks a secret, and nine numbers from that lock are shown to both of you. Your browser and your opponent's each add a random number to every game, so neither the server nor a player can choose the order alone. When the whole match is over, press "Check the shuffle". The server then shows the secret, and your browser does every shuffle again and compares it with the cards you had.</p>
+    <p>For this, the cards in both decks, and the shuffles, are shown to both players when the match is over. Who begins, discards at random, coins, and Chaos Orb and Falling Star are not part of the check. It cannot show whether a player had help from somebody. <a href="https://github.com/Joukainen/os_mtg/blob/feat/claude-painted-table/docs/PROTOCOL.md#shuffles-that-can-be-checked" rel="noopener">The whole recipe</a> is written down, so that anybody can check it with a program of their own.</p>
 
     <h2>See for yourself</h2>
     <p>All of the code is open to read at <a href="https://github.com/Joukainen/os_mtg" rel="noopener">github.com/Joukainen/os_mtg</a>. An automatic check looks for known kinds of security holes when it changes. This does not prove that the code has no faults, and nobody can see from the outside that a server runs exactly the code it shows. You also have to trust those who run it.</p>

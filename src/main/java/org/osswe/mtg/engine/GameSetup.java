@@ -50,7 +50,10 @@ public final class GameSetup {
     public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer) { return deal(one, two, startingPlayer, false); }
 
     /** @param manaBurn whether unspent mana costs life in this game */
-    public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer, boolean manaBurn) {
+    public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer, boolean manaBurn) { return open(table(one, two, startingPlayer, manaBurn)); }
+
+    /** The table before the decks are shuffled. */
+    public static GameState table(Seat one, Seat two, PlayerId startingPlayer, boolean manaBurn) {
         Map<PlayerId, PlayerState> players = new HashMap<>();
         Map<UUID, CardDefinition> definitions = new HashMap<>();
         Map<UUID, CardInstance> cards = new HashMap<>();
@@ -73,11 +76,11 @@ public final class GameSetup {
         }
         GameState table = new GameState(UUID.randomUUID(), 0, 1, startingPlayer, GameStep.UNTAP, GameStatus.ACTIVE,
                 players, definitions, cards, List.of(), PriorityState.closed());
-        return open(facts.isEmpty() ? table : table.withScheduled(table.scheduled().with(edit -> edit.facts.addAll(facts))));
+        return facts.isEmpty() ? table : table.withScheduled(table.scheduled().with(edit -> edit.facts.addAll(facts)));
     }
 
     /** Shuffles the libraries of a table where nothing has happened yet, and deals the first hands. */
-    GameOpening open(GameState given) {
+    public GameOpening open(GameState given) {
         GameState table = given;
         List<EngineEvent> events = new ArrayList<>();
         Map<PlayerId, Hand> hands = new HashMap<>();
@@ -170,12 +173,12 @@ public final class GameSetup {
         PlayerState player = table.players().get(id);
         List<UUID> library = new ArrayList<>(player.library());
         library.addAll(player.hand());
-        Collections.shuffle(library, random);
+        library = LibraryShuffler.shuffled(table, id, library, random);
         int size = Math.min(STARTING_HAND_SIZE, library.size());
         List<UUID> hand = List.copyOf(library.subList(0, size));
         events.add(EngineEvent.of(EventType.LIBRARY_SHUFFLED, id.value(), null));
         hand.forEach(card -> events.add(EngineEvent.of(EventType.CARD_DRAWN, id.value(), card)));
-        return rearrange(table, id, library.subList(size, library.size()), hand);
+        return LibraryShuffler.counted(rearrange(table, id, library.subList(size, library.size()), hand), id, random);
     }
 
     private static GameState rearrange(GameState table, PlayerId id, List<UUID> library, List<UUID> hand) {

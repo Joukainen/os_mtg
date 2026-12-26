@@ -41,6 +41,8 @@ final class GameRoom {
 
     private final UUID gameId;
     private final Map<String, PlayerId> seats = new LinkedHashMap<>();
+    /** Decides every order of the libraries, or null for a game that nobody can check. */
+    private final FairShuffle shuffle;
     private final GameSetup setup;
     private final RulesSequencer sequencer;
     private final LegalChoices choices;
@@ -57,7 +59,10 @@ final class GameRoom {
     private GameState tookBack;
     /** What the players have chosen to show about themselves. */
     private final Map<PlayerId, Profiles.Profile> profiles = new java.util.concurrent.ConcurrentHashMap<>();
-    private final List<EngineEvent> firstDeal;
+    private List<EngineEvent> firstDeal = List.of();
+    /** False while the players add their numbers to the shuffle. Until then, nobody sees the game. */
+    private volatile boolean dealt;
+    private Adding adding;
     private final Set<UUID> losers = new HashSet<>();
     private final GameClock clock;
     private final GameStore store;
@@ -89,12 +94,17 @@ final class GameRoom {
     private final Map<PlayerId, Map<Set<String>, List<String>>> triggerOrders = new HashMap<>();
 
     GameRoom(UUID gameId, String one, DeckList deckOne, String two, DeckList deckTwo, CardCatalog catalog, RandomGenerator random, GameClock clock, GameStore store) {
-        this(gameId, one, deckOne.deck(catalog), deckOne.sideboardCards(catalog), two, deckTwo.deck(catalog), deckTwo.sideboardCards(catalog), null, null, null, random, clock, store);
+        this(gameId, one, deckOne, two, deckTwo, catalog, null, random, clock, store);
+    }
+
+    /** @param shuffle null for a game that nobody can check; otherwise {@link #prepare} deals the cards */
+    GameRoom(UUID gameId, String one, DeckList deckOne, String two, DeckList deckTwo, CardCatalog catalog, FairShuffle shuffle, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, one, deckOne.deck(catalog), deckOne.sideboardCards(catalog), two, deckTwo.deck(catalog), deckTwo.sideboardCards(catalog), null, null, null, shuffle, random, clock, store);
     }
 
     /** The first game of a match, or the next one. */
-    GameRoom(UUID gameId, BestOfThree match, UUID previousGame, RandomGenerator random, GameClock clock, GameStore store) {
-        this(gameId, first(match), match.deckOf(first(match)), match.sideboardOf(first(match)), second(match), match.deckOf(second(match)), match.sideboardOf(second(match)), match.beginner(), match, previousGame, random, clock, store);
+    GameRoom(UUID gameId, BestOfThree match, UUID previousGame, FairShuffle shuffle, RandomGenerator random, GameClock clock, GameStore store) {
+        this(gameId, first(match), match.deckOf(first(match)), match.sideboardOf(first(match)), second(match), match.deckOf(second(match)), match.sideboardOf(second(match)), match.beginner(), match, previousGame, shuffle, random, clock, store);
     }
 
     private static String first(BestOfThree match) { return List.copyOf(match.players()).getFirst(); }
@@ -103,26 +113,35 @@ final class GameRoom {
 
     /** @param beginner null to flip a coin */
     private GameRoom(UUID gameId, String one, Deck deckOne, List<CardDefinition> sideboardOne, String two, Deck deckTwo, List<CardDefinition> sideboardTwo, String beginner, BestOfThree match, UUID previousGame,
-                     RandomGenerator random, GameClock clock, GameStore store) {
+                     FairShuffle shuffle, RandomGenerator random, GameClock clock, GameStore store) {
         if (one.equals(two)) throw new IllegalArgumentException("A game needs two different players");
         this.gameId = gameId;
         PlayerId first = PlayerId.create(), second = PlayerId.create();
         seats.put(one, first);
         seats.put(two, second);
         seats.values().forEach(id -> automation.put(id, new Automation(PlayerStopPreferences.none(), false, StopMode.STANDARD)));
-        setup = new GameSetup(random);
-        sequencer = new RulesSequencer(random);
+        this.shuffle = shuffle;
+        RandomGenerator chance = shuffle == null ? random : new Dealer(random);
+        setup = new GameSetup(chance);
+        sequencer = new RulesSequencer(chance);
         choices = new LegalChoices(sequencer);
         autoPass = new AutoPass(choices);
-        opening = setup.deal(new GameSetup.Seat(first, one, deckOne, sideboardOne), new GameSetup.Seat(second, two, deckTwo, sideboardTwo),
+        state = GameSetup.table(new GameSetup.Seat(first, one, deckOne, sideboardOne), new GameSetup.Seat(second, two, deckTwo, sideboardTwo),
                 beginner == null ? setup.flipCoin(first, second) : seats.get(beginner), deckOne.ruleset().manaBurn());
         ruleset = deckOne.ruleset();
-        firstDeal = opening.events();
-        state = opening.table();
         this.clock = clock;
         this.store = store;
         this.match = match;
         this.previousGame = previousGame;
+        if (shuffle == null) deal();
+        else shuffle.begin(gameId);
+    }
+
+    private void deal() {
+        opening = setup.open(state);
+        firstDeal = opening.events();
+        state = opening.table();
+        dealt = true;
         clock.waitFor(deciding());
     }
 
@@ -135,13 +154,15 @@ final class GameRoom {
         automation.putAll(saved.automation());
         passingTurn.putAll(saved.passingTurn());
         losers.addAll(saved.losers());
-        setup = new GameSetup(random);
-        sequencer = new RulesSequencer(random);
+        shuffle = saved.shuffle() == null ? null : new FairShuffle(saved.shuffle());
+        RandomGenerator chance = shuffle == null ? random : new Dealer(random);
+        setup = new GameSetup(chance);
+        sequencer = new RulesSequencer(chance);
         choices = new LegalChoices(sequencer);
         autoPass = new AutoPass(choices);
         opening = saved.opening();
-        firstDeal = List.of();
         state = saved.state();
+        dealt = true;
         this.clock = clock;
         this.store = store;
         this.match = match;
@@ -151,6 +172,124 @@ final class GameRoom {
     }
 
     UUID gameId() { return gameId; }
+
+    /** For the next game of the match, which is checked together with this one. */
+    FairShuffle shuffle() { return shuffle; }
+
+    /** Every order of a library, and nothing else, comes from {@link #shuffle}. */
+    private final class Dealer implements LibraryShuffler {
+        private final RandomGenerator other;
+        /** What has been shuffled, by player and number. Some of it only while the engine tried something. */
+        private final Map<List<Integer>, Map<String, Integer>> piles = new HashMap<>();
+
+        Dealer(RandomGenerator other) {
+            this.other = other;
+            dealer = this;
+        }
+
+        @Override public long nextLong() { return other.nextLong(); }
+
+        @Override
+        public List<UUID> shuffle(PlayerId owner, int number, Map<UUID, String> names) {
+            int player = List.copyOf(seats.values()).indexOf(owner);
+            piles.put(List.of(player, number), FairShuffle.counted(names.values()));
+            return shuffle.order(player, number, names, Comparator.naturalOrder());
+        }
+
+        /** Keeps what has been shuffled in the game as it is now. */
+        void keep() {
+            for (int player = 0; player < 2; player++) {
+                int count = LibraryShuffler.count(state, List.copyOf(seats.values()).get(player));
+                for (int number = shuffle.piles(player); number < count; number++) shuffle.shuffled(player, piles.get(List.of(player, number)));
+            }
+            piles.clear();
+        }
+    }
+
+    private Dealer dealer;
+
+    // The numbers that the players add before the cards are dealt
+
+    /** How long the players have for each of the two steps. It takes their browsers a moment, and nobody has to do anything. */
+    static final java.time.Duration ADDING = java.time.Duration.ofSeconds(4);
+
+    /** @param players who are still expected to add a number; @param showing whether the locks are known, so that the numbers can be shown */
+    private record Adding(Set<String> players, boolean showing, java.time.Instant until) {}
+
+    /**
+     * What the client of a player has to do before the cards are dealt.
+     *
+     * @param step    {@code LOCK_NUMBER} or {@code SHOW_NUMBER}
+     * @param lock    the hash of the secret of the server
+     * @param you     the place of this player in the lists
+     * @param players in the order of the seats
+     * @param locks   the hashes of the numbers, in the same order; null for a player who does not add one
+     */
+    record AddNumber(String step, String lock, int you, List<String> players, List<String> locks) {}
+
+    boolean isDealt() { return dealt; }
+
+    /**
+     * Deals the cards when the players have added their numbers, or have had the time for it.
+     *
+     * @param players who can add a number; the others are not waited for
+     */
+    synchronized void prepare(Set<String> players, java.time.Instant now, BiConsumer<String, AddNumber> ask, BiConsumer<String, Update> publish) {
+        if (dealt) {
+            begin(publish);
+            return;
+        }
+        adding = new Adding(Set.copyOf(players), false, now.plus(ADDING));
+        adding.players().forEach(player -> ask.accept(player, asked(player)));
+        goOn(now, ask, publish);
+    }
+
+    private AddNumber asked(String player) {
+        List<String> players = List.copyOf(seats.keySet());
+        return new AddNumber(adding.showing() ? "SHOW_NUMBER" : "LOCK_NUMBER", shuffle.lock(), players.indexOf(player), players, shuffle.locks());
+    }
+
+    /** Asks a player again, whose page may have been loaded again. */
+    synchronized void remind(String player, BiConsumer<String, AddNumber> ask) {
+        if (!dealt && adding != null && adding.players().contains(player)) ask.accept(player, asked(player));
+    }
+
+    synchronized void lockNumber(String player, String lock, java.time.Instant now, BiConsumer<String, AddNumber> ask, BiConsumer<String, Update> publish) {
+        // A player with two windows has two numbers. The first one counts, and the other window sees that.
+        if (dealt || adding == null || adding.showing() || !adding.players().contains(player) || shuffle.hasLock(player)) return;
+        shuffle.lockNumber(player, lock);
+        goOn(now, ask, publish);
+    }
+
+    synchronized void showNumber(String player, String number, java.time.Instant now, BiConsumer<String, AddNumber> ask, BiConsumer<String, Update> publish) {
+        if (dealt || adding == null || !adding.showing() || !adding.players().contains(player) || shuffle.hasNumber(player)) return;
+        shuffle.showNumber(player, number);
+        goOn(now, ask, publish);
+    }
+
+    /** Call it often until the cards are dealt, since the time runs out by itself. */
+    synchronized void goOn(java.time.Instant now, BiConsumer<String, AddNumber> ask, BiConsumer<String, Update> publish) {
+        if (dealt || adding == null) return;
+        boolean late = !now.isBefore(adding.until());
+        if (!adding.showing() && (late || adding.players().stream().allMatch(shuffle::hasLock))) {
+            adding = new Adding(adding.players().stream().filter(shuffle::hasLock).collect(java.util.stream.Collectors.toUnmodifiableSet()), true, now.plus(ADDING));
+            adding.players().forEach(player -> ask.accept(player, asked(player)));
+            late = false;
+        }
+        if (!adding.showing() || !late && !adding.players().stream().allMatch(shuffle::hasNumber)) return;
+        adding = null;
+        deal();
+        begin(publish);
+    }
+
+    private void requireDealt() { if (!dealt) throw new GameRuleViolation("The cards are being shuffled"); }
+
+    /** Everything that is needed to check the shuffles. It shows both decks, so nobody gets it before the match is over. */
+    synchronized FairShuffle.Saved proof() {
+        if (shuffle == null) throw new GameRuleViolation("The shuffles of this game cannot be checked");
+        if (!isOver()) throw new GameRuleViolation("The shuffles can be checked when the match is over");
+        return shuffle.saved();
+    }
 
     /** Which rating the match counts for; null for none, or when it has been counted. */
     Rating.Kind counts() { return counts; }
@@ -196,6 +335,8 @@ final class GameRoom {
 
     /** Sends the first hands. Like every change, it is published while the room is locked, so updates keep their order. */
     synchronized void begin(BiConsumer<String, Update> publish) {
+        requireDealt();
+        keepShuffles();
         save();
         if (previousGame != null) forget(previousGame);
         seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
@@ -203,6 +344,7 @@ final class GameRoom {
 
     /** Changes when the server passes for a player. It takes effect the next time they receive priority. */
     synchronized void automate(String player, Automation settings, java.util.function.Consumer<GameView> publish) {
+        requireDealt();
         automation.put(seats.get(player), settings);
         save();
         publish.accept(view(player));
@@ -218,11 +360,12 @@ final class GameRoom {
         boolean now = connected.getAsBoolean();
         if (clock.isConnected(id) == now) return;
         clock.connected(id, now);
-        if (!isFinished()) seats.forEach((name, other) -> { if (!other.equals(id)) publish.accept(name, clockView(other)); });
+        if (dealt && !isFinished()) seats.forEach((name, other) -> { if (!other.equals(id)) publish.accept(name, clockView(other)); });
     }
 
     synchronized void decide(String player, long expectedRevision, PlayerDecision decision, BiConsumer<String, Update> publish) {
         PlayerId actor = seats.get(player);
+        requireDealt();
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         if (expectedRevision != state.revision()) throw new StaleRevision();
         remember(player, decision, List.of());
@@ -266,6 +409,7 @@ final class GameRoom {
 
     /** Gives up the game at any time, also when the game waits for the opponent (CR 104.3a). In a subgame, only that one is lost. */
     synchronized void concede(String player, BiConsumer<String, Update> publish) {
+        requireDealt();
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         saveAndPublish(publish, () -> lose(seats.get(player)));
     }
@@ -307,12 +451,15 @@ final class GameRoom {
         try {
             command.run();
         } finally {
+            keepShuffles();
             List<Map.Entry<String, Update>> updates = List.copyOf(outbox);
             outbox.clear();
             if (!updates.isEmpty() && (isFinished() || !seats.keySet().stream().allMatch(GameLobby::isRobot))) save();
             updates.forEach(update -> publish.accept(update.getKey(), update.getValue()));
         }
     }
+
+    private void keepShuffles() { if (dealer != null) dealer.keep(); }
 
     /** The game goes on even if it cannot be saved. */
     private void save() {
@@ -327,7 +474,7 @@ final class GameRoom {
     private SavedGame saved() {
         return new SavedGame(SavedGame.FORMAT, gameId, seats.entrySet().stream().map(seat -> new SavedGame.Seat(seat.getKey(), seat.getValue())).toList(),
                 opening == null ? null : new GameOpening(state, opening.hands(), List.of()), state, losers, automation, passingTurn, clock.savedMillis(),
-                ruleset, match == null ? null : match.saved(), counts);
+                ruleset, match == null ? null : match.saved(), counts, shuffle == null ? null : shuffle.saved());
     }
 
     /** Everything about the game, also what is hidden, for whoever has to find a fault in it. It must never be sent to a player. */
@@ -593,7 +740,7 @@ final class GameRoom {
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
                 viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
-                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)));
+                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)), shuffle == null ? null : shuffle.lock());
     }
 
     private ClockView clockView(PlayerId viewer) {
@@ -605,7 +752,7 @@ final class GameRoom {
 
     /** The player the game waits for, or null when it is finished. */
     private PlayerId deciding() {
-        if (isFinished()) return null;
+        if (isFinished() || !dealt) return null;
         if (opening != null) return setup.pendingDecision(opening).orElseThrow().playerId();
         return state.priority().playerWithPriority()
                 .orElseGet(() -> sequencer.pendingChoice(state).orElseThrow().playerId());

@@ -34,12 +34,13 @@ import java.util.function.Function;
  * @param ruleset     what both decks followed; {@code SWEDISH} for drafted cards
  * @param match       null for a single game. Between two games, it is saved with the one that is finished
  * @param counts      which rating the match counts for; null for none
+ * @param shuffle     what decides the shuffles of the whole match; null for a game from before the players could check them
  */
 record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening, GameState state, Set<UUID> losers,
                  Map<PlayerId, Automation> automation, Map<PlayerId, PassingTurn> passingTurn, Map<PlayerId, Long> savedMillis,
-                 Ruleset ruleset, BestOfThree.Saved match, Rating.Kind counts) {
+                 Ruleset ruleset, BestOfThree.Saved match, Rating.Kind counts, FairShuffle.Saved shuffle) {
     /** Increase this when an older game can no longer be read correctly. */
-    static final int FORMAT = 7;
+    static final int FORMAT = 8;
 
     record Seat(String name, PlayerId id) {}
 
@@ -102,6 +103,11 @@ record SavedGame(int format, UUID gameId, List<Seat> seats, GameOpening opening,
         if (saved instanceof ObjectNode old && old.path("format").asInt() == 6) {
             // There were no ratings when it began.
             old.putNull("counts");
+            old.put("format", 7);
+        }
+        if (saved instanceof ObjectNode old && old.path("format").asInt() == 7) {
+            // Nobody could check the shuffles.
+            old.putNull("shuffle");
             old.put("format", FORMAT);
         }
         SavedGame game = JSON.treeToValue(saved, SavedGame.class);

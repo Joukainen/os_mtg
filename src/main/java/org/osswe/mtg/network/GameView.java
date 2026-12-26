@@ -32,11 +32,12 @@ import java.util.UUID;
  * @param clock      how much time is left; null when the game is finished
  * @param ruleset    what the players agreed on; {@code SWEDISH} for drafted cards
  * @param match      the match this game belongs to; null for a single game
+ * @param shuffleLock the hash of the secret that decides the shuffles of the whole match, see {@link FairShuffle}; null for a game that cannot be checked
  */
 public record GameView(UUID gameId, long revision, UUID you, Phase phase, int turn, UUID activePlayer, GameStep step,
                        UUID priority, UUID waitingFor, UUID winner, List<PlayerInfo> players, List<CardView> hand,
                        List<StackView> stack, List<AttackView> attacks, DecisionView decision,
-                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, Ruleset ruleset, MatchView match) {
+                       BlackjackView blackjack, Automation automation, int subgame, ClockView clock, Ruleset ruleset, MatchView match, String shuffleLock) {
 
     /**
      * Also the payload of {@code MATCH}.
