@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Sets up the game server on Ubuntu 24.04 or 26.04, or updates it to a new version. See docs/ONLINE.md.
-# Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file> [players]
+# Run as root from the folder with the other files in deploy/:  bash install.sh <domain> <jar file> [players] [start-over]
 # The games of these players are kept for a training robot. Several names have commas between them.
+# With the word start-over, all accounts and games are removed before the new version starts. See "osswe start-over".
 set -euo pipefail
 
 fail() { echo "install.sh: $*" >&2; exit 1; }
 
-[[ $# -eq 2 || $# -eq 3 ]] || fail "usage: bash install.sh <domain> <jar file> [players]"
+[[ $# -ge 2 && $# -le 4 && ${4:-start-over} == start-over ]] || fail "usage: bash install.sh <domain> <jar file> [players] [start-over]"
 domain=$1
 jar=$2
 training=${3:-}
@@ -78,7 +79,7 @@ mv /opt/osswe/osswe.jar.new /opt/osswe/osswe.jar
 
 systemctl daemon-reload
 systemctl enable -q osswe.service osswe-backup.timer osswe-trace.timer
-systemctl restart osswe.service
+if [[ ${4:-} == start-over ]]; then /opt/osswe/osswe.sh start-over confirmed; else systemctl restart osswe.service; fi
 systemctl start osswe-backup.timer osswe-trace.timer
 
 echo "== Waiting for the game server"

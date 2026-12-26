@@ -3,7 +3,7 @@ name: Server setup # Runs deploy/install.sh on a clean Ubuntu, as on the real se
 on:
   push:
     branches: ["feat/**", "fix/**"]
-    paths: ["deploy/**", ".github/workflows/server-setup.yml"]
+    paths: ["deploy/**", ".github/workflows/server-setup.yml", ".github/scripts/pretend_services.py"]
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
         run: |
           mvn --batch-mode --no-transfer-progress -DskipTests package
           mkdir upload
-          cp deploy/* upload/
+          cp deploy/*.* upload/
           cp "$(ls target/*.jar | grep -v original | head -n 1)" upload/server.jar
       - name: Install
         # Caddy makes its own certificate for names that end in .localhost.
@@ -69,6 +69,125 @@ jobs:
           sudo ls -l /var/backups/osswe
           test "$(sudo find /var/backups/osswe -name 'accounts-*.db' | wc -l)" = 1
           systemctl is-active osswe-backup.timer
+      - name: Make an account with a code by email
+        run: |
+          set -x
+          python3 .github/scripts/pretend_services.py pretend &
+          site=https://osswe.localhost
+          curl="curl -sS --cacert ca.crt --resolve osswe.localhost:443:127.0.0.1 -b first -c first"
+          post() { $curl -o answer -w '%{http_code}' -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' first)" -H 'Content-Type: application/json' "$@"; }
+          password=$(openssl rand -hex 12)
+          account() { printf '{"name":"%s","password":"%s","email":"%s"}' "$1" "$password" "$2"; }
+          $curl -o /dev/null $site/api/account
+          test "$($curl $site/api/account/email)" = '{"needed":true}'
+          # Nobody can make an account before messages can be sent.
+          test "$(post -d "$(account First first@example.org)" $site/api/account/register)" = 503
+          if printf 'not an inbox\n' | sudo osswe mail; then exit 1; fi
+          printf 'ost@agentmail.example\npretend-key-0123456789\n' | sudo osswe mail
+          test "$(sudo stat -c '%U %a' /etc/osswe-mail.env)" = "root 600"
+          echo 'OS_SWE_MAIL_URL=http://127.0.0.1:9100' | sudo tee -a /etc/osswe-mail.env
+          sudo systemctl restart osswe.service
+          for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/actuator/health; then break; fi; sleep 1; done
+          $curl -o /dev/null $site/api/account
+          test "$(post -d "$(account First first@example.org)" $site/api/account/register)" = 202
+          code=$(grep -o 'code is [A-Z0-9-]*' pretend/mail.txt | awk '{ print $3 }')
+          test "$(post -d '{"name":"First","code":"AAAA-AAAA"}' $site/api/account/confirm)" = 403
+          test "$(post -d "{\"name\":\"First\",\"code\":\"$code\"}" $site/api/account/confirm)" = 201
+          if sudo grep -a 'first@example' /var/lib/osswe/accounts.db*; then exit 1; fi
+      - name: Start over with all accounts, but keep the problem reports
+        run: |
+          set -x
+          ready() { for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/actuator/health; then return; fi; sleep 1; done; return 1; }
+          copies() { sudo find /var/backups/osswe -maxdepth 1 -name "$1" | wc -l; }
+          sudo -u osswe mkdir -p /var/lib/osswe/reports /var/lib/osswe/match-logs /var/lib/osswe/training
+          echo '{"player":"First","text":"Keep me"}' | sudo -u osswe tee /var/lib/osswe/reports/0a.json
+          echo old | sudo -u osswe tee /var/lib/osswe/match-logs/old.log
+          sudo osswe status | grep 'Accounts: 1 '
+          if echo no | sudo osswe start-over; then exit 1; fi
+          sudo osswe status | grep 'Accounts: 1 '
+          test "$(copies 'accounts-*.db')" -ge 1
+          echo 'DELETE ALL' | sudo osswe start-over
+          ready
+          sudo osswe status | grep 'Accounts: 0 '
+          sudo osswe reports | grep 'First: Keep me'
+          sudo test ! -e /var/lib/osswe/match-logs/old.log
+          test "$(copies 'accounts-*.db')" = 0
+          test "$(copies 'before-start-over-*')" = 1
+          copy=$(sudo find /var/backups/osswe -maxdepth 1 -name 'before-start-over-*')
+          test "$(sudo sqlite3 "$copy/accounts.db" 'SELECT name FROM account')" = First
+          test "$(sudo stat -c '%U %a' "$copy")" = "osswe 700"
+          sudo osswe developer-code Joukainen | grep 'To make the account Joukainen'
+          # The copy is deleted with the first ordinary copy after 14 days.
+          sudo touch -d '16 days ago' "$copy"
+          sudo systemctl start osswe-backup.service
+          test "$(copies 'before-start-over-*')" = 0
+          sudo -u osswe rm /var/lib/osswe/reports/0a.json
+          sudo osswe matches | grep 'No games are recorded yet'
+          if sudo osswe match '../x'; then exit 1; fi
+          # The same while the server is updated.
+          if sudo bash upload/install.sh osswe.localhost upload/server.jar '' delete; then exit 1; fi
+          sudo -u osswe touch /var/lib/osswe/old
+          sudo bash upload/install.sh osswe.localhost upload/server.jar '' start-over < /dev/null
+          ready
+          sudo test ! -e /var/lib/osswe/old
+          test "$(copies 'before-start-over-*')" = 1
+          # The next steps make accounts without messages.
+          sudo rm /etc/osswe-mail.env
+          echo 'OS_SWE_MAIL_REQUIRED=false' | sudo tee /etc/osswe-mail.env
+          sudo systemctl restart osswe.service
+          for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/actuator/health; then break; fi; sleep 1; done
+      - name: Only Cloudflare may say who a visitor is, and the firewall can let in nobody else
+        run: |
+          set -x
+          # An address of Cloudflare, only on this machine.
+          sudo ip address add 173.245.48.5/32 dev lo
+          site=https://osswe.localhost
+          curl="curl -sS --cacert ca.crt --resolve osswe.localhost:443:127.0.0.1 -b other -c other"
+          $curl -o /dev/null $site/api/account
+          try() { $curl -o /dev/null -w '%{http_code}' -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' other)" -d 'username=Nobody&password=a+wrong+one' "$@" $site/login; }
+          for attempt in $(seq 10); do test "$(try --interface 173.245.48.5 -H 'Cf-Connecting-Ip: 198.51.100.1')" = 401; done
+          test "$(try --interface 173.245.48.5 -H 'Cf-Connecting-Ip: 198.51.100.1')" = 429
+          test "$(try --interface 173.245.48.5 -H 'Cf-Connecting-Ip: 198.51.100.2')" = 401
+          for attempt in $(seq 10); do test "$(try -H "Cf-Connecting-Ip: 198.51.100.$((attempt + 10))" -H "X-Forwarded-For: 198.51.100.$((attempt + 10))")" = 401; done
+          test "$(try -H 'Cf-Connecting-Ip: 198.51.100.30' -H 'X-Forwarded-For: 198.51.100.30')" = 429
+          if sudo osswe only-cloudflare on; then exit 1; fi
+          test "$(sudo ufw status | grep -c ALLOW)" = 6
+          sudo touch /etc/osswe-only-cloudflare
+          sudo /opt/osswe/firewall.sh cloudflare
+          sudo ufw status
+          test "$(sudo ufw status | grep -c ALLOW)" = 24
+          test "$(sudo ufw status | grep -c '^80,443/tcp .*cloudflare')" = 22
+          sudo osswe only-cloudflare off
+          test "$(sudo ufw status | grep -c ALLOW)" = 6
+      - name: Send traces to the owner
+        run: |
+          set -x
+          sudo systemctl start osswe-trace.service
+          test -z "$(ls pretend/drive)"
+          if echo 'https://example.org/exec' | sudo osswe drive; then exit 1; fi
+          echo 'http://127.0.0.1:9100/drive' | sudo tee /etc/osswe-drive.conf
+          sudo -u osswe mkdir -p /var/lib/osswe/match-logs
+          record=20261226-120000-00000000-0000-0000-0000-000000000001.log
+          echo sealed | sudo -u osswe tee /var/lib/osswe/match-logs/$record
+          sudo systemctl start osswe-trace.service
+          ls pretend/drive
+          cat pretend/drive/trace-*.txt
+          test "$(ls pretend/drive | wc -l)" = 1
+          grep 'program: {"fingerprint"' pretend/drive/trace-*.txt
+          grep '/etc/ssh/sshd_config$' pretend/drive/trace-*.txt
+          grep 'COMMAND=' pretend/drive/trace-*.txt
+          sudo touch -d '1 hour ago' /var/lib/osswe/match-logs/$record
+          echo '# changed' | sudo tee -a /etc/sudoers.d/runner-test
+          sleep 1
+          sudo systemctl start osswe-trace.service
+          test "$(cat pretend/drive/match-$record)" = sealed
+          newest=$(ls pretend/drive/trace-*.txt | tail -n 1)
+          test "$(ls pretend/drive/trace-*.txt | wc -l)" = 2
+          grep '^> .*/etc/sudoers.d/runner-test' "$newest"
+          grep "before this one: $(sha256sum < "$(ls pretend/drive/trace-*.txt | head -n 1)" | cut -d ' ' -f 1)" "$newest"
+          sudo rm /etc/sudoers.d/runner-test
+          systemctl is-active osswe-trace.timer
+          sudo osswe drive-off
       - name: Choose a new password with a code from the owner, and report a problem
         run: |
           set -x
@@ -112,4 +231,4 @@ jobs:
           curl -sSf http://127.0.0.1:8080/actuator/health
       - name: Show the logs
         if: always()
-        run: sudo journalctl -u osswe.service -u caddy -u osswe-backup.service --no-pager | tail -n 150
+        run: sudo journalctl -u osswe.service -u caddy -u osswe-backup.service -u osswe-trace.service --no-pager | tail -n 150

@@ -11,7 +11,8 @@ server:
 
 os-swe:
   mail:
-    required: true
+    # Nobody can make an account until the owner has run "osswe mail".
+    required: ${OS_SWE_MAIL_REQUIRED:true}
   websocket:
     # Without a default, the server does not start until this is set, for example to https://arena.example.org.
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS}

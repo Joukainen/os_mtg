@@ -11,7 +11,8 @@
 #   osswe drive                        sends traces and the records of the games to your Google Drive. It asks for the address
 #   osswe drive-off                    stops that
 #   osswe only-cloudflare on|off       lets the firewall take web visitors from Cloudflare only
-#   osswe start-over                   deletes all accounts, after making a copy. It asks first
+#   osswe start-over                   removes all accounts and games, but not the problem reports. It asks first, and keeps a copy for 14 days
+#   osswe developer-code <name>        makes the code that is needed to take the name of somebody who builds the game
 #   osswe training-games > <file>      packs the games that are kept for the training robot into a tar file
 set -euo pipefail
 umask 077
@@ -120,24 +121,37 @@ case "${1:-}" in
         esac
         ;;
     start-over)
-        [[ $# -eq 1 ]] || fail "usage: osswe start-over"
-        echo "This deletes ALL $(sql "SELECT count(*) FROM account") accounts with their decks, ratings and clans, and all games in progress, also yours."
-        echo "A copy is made first, and it is deleted after 14 days like the other copies."
-        read -rp "Write DELETE ALL to do it: " answer
-        [[ $answer == "DELETE ALL" ]] || fail "nothing has changed"
+        # install.sh asks with this word when the owner has already said yes on his own computer.
+        [[ $# -eq 1 || ( $# -eq 2 && $2 == confirmed ) ]] || fail "usage: osswe start-over"
+        accounts=0
+        if [[ -f $data/accounts.db ]]; then accounts=$(sql "SELECT count(*) FROM account"); fi
+        if [[ $# -eq 1 ]]; then
+            echo "This removes ALL $accounts accounts with their decks, ratings and clans, all games and their records, the statistics and the older copies."
+            echo "Only the problem reports stay. One copy of the rest is kept for 14 days."
+            read -rp "Write DELETE ALL to do it: " answer
+            [[ $answer == "DELETE ALL" ]] || fail "nothing has changed"
+        fi
         systemctl stop osswe.service
-        as_osswe /opt/osswe/backup.sh
-        sql "BEGIN; DELETE FROM deck; DELETE FROM profile; DELETE FROM avatar; DELETE FROM rating; DELETE FROM password_reset; DELETE FROM saved_game; DELETE FROM signup; DELETE FROM account_email; DELETE FROM account; COMMIT; VACUUM;"
-        echo "All accounts are deleted. The game server is stopped. Start it with: sudo systemctl start osswe.service"
-        developers=$(sed -n 's/^OS_SWE_DEVELOPERS=//p' /etc/osswe.env)
-        IFS=, read -ra names <<< "${developers:-Joukainen}"
-        for name in "${names[@]}"; do
-            [[ $name =~ ^[A-Za-z0-9_-]{2,20}$ ]] || continue
-            code=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-            hash=$(printf %s "$code" | sha256sum | cut -d ' ' -f 1)
-            sql "INSERT INTO password_reset (name_key, code_hash, valid_until) VALUES ('${name,,}', '$hash', CAST(strftime('%s', 'now') AS INTEGER) + 604800)"
-            echo "The name $name can only be taken with the code from the email, a space, and this code, within 7 days: $code"
-        done
+        copy=/var/backups/osswe/before-start-over-$(date -u +%Y%m%dT%H%M%SZ)
+        as_osswe mkdir "$copy"
+        as_osswe find "$data" -mindepth 1 -maxdepth 1 ! -name reports -exec mv -t "$copy" -- {} +
+        # The older copies are only deleted once this one is known to be whole.
+        if [[ -f $copy/accounts.db ]]; then
+            [[ $(as_osswe sqlite3 "$copy/accounts.db" 'PRAGMA integrity_check') == ok ]] || fail "the copy in $copy is not whole. The older copies are still there, and the game server is stopped"
+        fi
+        as_osswe find /var/backups/osswe -maxdepth 1 -name 'accounts-*.db' -delete
+        systemctl start osswe.service
+        echo "Removed $accounts accounts. The game server starts as new. The copy is $copy"
+        ;;
+    developer-code)
+        [[ $# -eq 2 && $2 =~ ^[A-Za-z0-9_-]{2,20}$ ]] || fail "usage: osswe developer-code <name>"
+        [[ $(sql "SELECT count(*) FROM account WHERE name_key = '${2,,}'") == 0 ]] || fail "$2 has an account already"
+        code=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        [[ ${#code} -eq 32 ]] || fail "could not make a code"
+        hash=$(printf %s "$code" | sha256sum | cut -d ' ' -f 1)
+        sql "INSERT OR REPLACE INTO password_reset (name_key, code_hash, valid_until) VALUES ('${2,,}', '$hash', CAST(strftime('%s', 'now') AS INTEGER) + $((hours * 3600)))"
+        echo "To make the account $2, write the code from the email, a space, and this code: $code"
+        echo "Do not show it to anybody. It works once in the next $hours hours."
         ;;
     training-games)
         [[ $# -eq 1 ]] || fail "usage: osswe training-games > <file>"
@@ -145,5 +159,5 @@ case "${1:-}" in
         [[ ! -t 1 ]] || fail "send this to a file: osswe training-games > games.tar"
         as_osswe tar -C "$data" -cf - training
         ;;
-    *) fail "usage: osswe new-password <player name> | status | reports | report <name> | matches | match <game> | match-lines <game> | mail | drive | drive-off | only-cloudflare on|off | start-over | training-games" ;;
+    *) fail "usage: osswe new-password <player name> | status | reports | report <name> | matches | match <game> | match-lines <game> | mail | drive | drive-off | only-cloudflare on|off | start-over | developer-code <name> | training-games" ;;
 esac
