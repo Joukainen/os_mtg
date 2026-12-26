@@ -118,7 +118,8 @@ window.feel = (() => {
     putDown();
     drag = null;
     noClickUntil = performance.now() + 350;
-    if (!window.battlefield.drop(current.id, event)) { giveBack(current); return; }
+    // The card is held a little below its middle, see move().
+    if (!window.battlefield.drop(current.id, event, current.ghost.getBoundingClientRect().height * .08)) { giveBack(current); return; }
     current.ghost.remove();
     current.source.classList.remove("lifted");
   }
@@ -217,6 +218,9 @@ window.feel = (() => {
     if (pull.blocks) return [over?.cardId, over?.on].find(each => pull.blocks.includes(each)) || null;
     return under?.closest?.("#opponent-board, .opponent-zone .player-bar") ? "attack" : null;
   }
+
+  // With some text selected, the browser would move that instead of the card.
+  $("game").addEventListener("dragstart", event => event.preventDefault());
 
   $("own-board").addEventListener("pointerdown", event => {
     const source = event.target.closest(".game-card"), decision = state.view?.decision, id = source?.dataset.cardId;

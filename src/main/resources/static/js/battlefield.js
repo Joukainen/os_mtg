@@ -23,8 +23,8 @@ window.battlefield = (() => {
 
   // The layout is only where the cards start. The player can put a card of their own anywhere on their side, or on another card, such as a Relic Barrier
   // on the Winter Orb it is meant for. It is a reminder and nothing more: the rules never hear of it. A place is kept until the card leaves the battlefield.
-  const KEPT = "mat";
-  /** Where a card lies, as the middle of it from the middle of the board, in heights of the board; and which card another one lies on. */
+  const KEPT = "places";
+  /** Where a card lies, as the middle of it from the middle of the board, in heights of the board; and which card another one lies on, and how far from it, in widths of a card. */
   let moved = { game: null, spots: {}, on: {} };
 
   function keep() {
@@ -32,7 +32,7 @@ window.battlefield = (() => {
     tidyButton.hidden = !Object.keys(moved.spots).length && !Object.keys(moved.on).length;
   }
 
-  /** The cards that the layout has a place for, those of them that lie somewhere else, and what lies on each card. The place of a moved card stays empty, so that the others lie still. */
+  /** The cards the player has moved. Their places in the layout stay empty, so that the others lie still. */
   function sortMoved(view, groups) {
     if (moved.game !== view.gameId) {
       let kept = null;
@@ -40,30 +40,71 @@ window.battlefield = (() => {
       moved = kept?.game === view.gameId && kept.spots && kept.on ? kept : { game: view.gameId, spots: {}, on: {} };
       keep();
     }
-    const here = new Set(groups.map(({ card }) => card.id)), gone = [...Object.keys(moved.spots), ...Object.keys(moved.on)].filter(id => !here.has(id) || moved.on[id] && !here.has(moved.on[id]));
-    for (const id of gone) { delete moved.spots[id]; delete moved.on[id]; }
-    if (gone.length) keep();
-    const riders = Map.groupBy(groups.filter(({ card }) => moved.on[card.id]), ({ card }) => moved.on[card.id]);
-    return { start: groups.filter(({ card }) => !moved.on[card.id]), alone: groups.filter(({ card }) => moved.spots[card.id]), riders };
+    const here = new Map(groups.map(group => [group.card.id, group]));
+    let changed = false;
+    for (const id of [...Object.keys(moved.spots), ...Object.keys(moved.on)]) {
+      if (here.has(id) && (!moved.on[id] || here.has(moved.on[id].host))) continue;
+      // What lay on a card that is gone stays where it was.
+      const spot = here.has(id) && spotOf(here.get(id).element);
+      delete moved.spots[id];
+      delete moved.on[id];
+      if (spot) moved.spots[id] = spot;
+      changed = true;
+    }
+    if (changed) keep();
+    return { alone: groups.filter(({ card }) => moved.spots[card.id]), riders: groups.filter(({ card }) => moved.on[card.id]) };
   }
 
-  /** Lays one of the player's own cards where it was let go, or at the nearest edge when that is just outside. Returns false if it is not near their side. */
-  function drop(id, event) {
-    const board = $("own-board"), box = board.getBoundingClientRect(), near = box.height * .2;
+  /** Where the layout has put this card: its left side, its top and its width; null before it has been laid. */
+  function laid(element) {
+    const [left, top, size] = ["--from-left", "--from-top", "--size"].map(name => parseFloat(element.style.getPropertyValue(name)));
+    return size ? { left, top, size } : null;
+  }
+
+  function spotOf(element) {
+    const board = $("own-board"), at = laid(element);
+    return at && { x: (at.left + at.size / 2 - board.clientWidth / 2) / board.clientHeight, y: (at.top + at.size * TALL / 2) / board.clientHeight };
+  }
+
+  /**
+   * Lays one of the player's own cards where it was let go, or at the nearest edge when that is just outside. On another card it also lies exactly
+   * there, and follows that card from then on. Returns false if it is not near their side.
+   *
+   * @param above how far above the pointer the middle of the card was, on the screen
+   */
+  function drop(id, event, above = 0) {
+    const board = $("own-board"), box = board.getBoundingClientRect(), near = box.height * .2, zoom = box.height / board.clientHeight;
     const x = Math.max(box.left, Math.min(event.clientX, box.right)), y = Math.max(box.top, Math.min(event.clientY, box.bottom));
     if (!painted() || !large.matches || !state.view || Math.hypot(x - event.clientX, y - event.clientY) > near) return false;
     const under = document.elementsFromPoint(x, y).map(element => element.closest("#own-board .game-card")).find(element => element && ![element.dataset.cardId, element.dataset.on].includes(id));
-    const host = under && (under.dataset.on || under.dataset.cardId);
+    const host = under && (under.dataset.on || under.dataset.cardId), at = host && laid(state.cards.get(host));
     delete moved.spots[id];
     delete moved.on[id];
-    if (host) {
-      // Two cards cannot lie on each other, so the lower one is taken out first.
-      for (let below = host; below; below = moved.on[below]) if (moved.on[below] === id) { delete moved.on[below]; break; }
-      moved.on[id] = host;
-    } else moved.spots[id] = { x: (x - (box.left + box.right) / 2) / box.height, y: (y - box.top) / box.height };
+    const left = (x - box.left) / zoom, top = (y - above - box.top) / zoom;
+    if (at) {
+      // Two cards cannot follow each other, so the lower one stays where it is.
+      for (let below = host; below; below = moved.on[below]?.host) if (moved.on[below]?.host === id) { delete moved.on[below]; moved.spots[below] = spotOf(state.cards.get(below)); break; }
+      moved.on[id] = beside({ host, x: (left - at.left) / at.size - .5, y: (top - at.top) / at.size - TALL / 2 }, at, board.clientHeight);
+    } else moved.spots[id] = clear({ x: (left - board.clientWidth / 2) / board.clientHeight, y: top / board.clientHeight }, board, state.cards.get(id));
     keep();
     lay(state.view);
     return true;
+  }
+
+  /** A card that would hide another one completely is moved a little, so that it can be seen that there are two. */
+  function beside(place, at, height) {
+    if (Math.abs(place.x) > .25 || Math.abs(place.y) > .25) return place;
+    return at.top + (.3 + TALL) * at.size <= height ? { ...place, y: .3 } : { ...place, x: .3 };
+  }
+
+  /** The portrait lies over the cards, so a card that would lie behind it goes to the side of it. */
+  function clear(spot, board, element) {
+    const seat = $("own-seat").getBoundingClientRect(), box = board.getBoundingClientRect(), high = box.height, at = laid(element);
+    if (!at || !seat.width) return spot;
+    const half = at.size / board.clientHeight / 2, from = (seat.left - (box.left + box.right) / 2) / high, to = (seat.right - (box.left + box.right) / 2) / high;
+    const over = Math.min(spot.x + half, to) - Math.max(spot.x - half, from), down = spot.y + half * TALL - (seat.top - box.top) / high;
+    if (over < half || down < half) return spot;
+    return { ...spot, x: spot.x < (from + to) / 2 ? from - half : to + half };
   }
 
   function putBack(id) {
@@ -174,11 +215,11 @@ window.battlefield = (() => {
   const byName = groups => [...Map.groupBy(groups, ({ card }) => card.name).values()];
 
   /** Whether the player has laid a Relic Barrier on this card. */
-  const hasBarrier = id => Object.entries(moved.on).some(([rider, host]) => host === id && findVisibleCard(rider)?.name === "Relic Barrier");
+  const hasBarrier = id => Object.entries(moved.on).some(([rider, { host }]) => host === id && findVisibleCard(rider)?.name === "Relic Barrier");
 
   /** Each Relic Barrier lies on an artifact of its own player that it is there to switch off, one on each kind first. */
   function withPartners(groups) {
-    const isBarrier = ({ card }) => card.name === "Relic Barrier", barriers = groups.filter(isBarrier), piles = byName(groups.filter(group => !isBarrier(group)));
+    const isBarrier = ({ card }) => card.name === "Relic Barrier", barriers = groups.filter(isBarrier).sort((one, two) => Boolean(moved.on[one.card.id]) - Boolean(moved.on[two.card.id])), piles = byName(groups.filter(group => !isBarrier(group)));
     const partners = piles.filter(([{ card }]) => SWITCHED.has(card.name)).sort((one, two) => one.some(({ card }) => hasBarrier(card.id)) - two.some(({ card }) => hasBarrier(card.id)));
     if (!partners.length) return byName(groups);
     barriers.forEach((barrier, index) => partners[index % partners.length].push(barrier));
@@ -191,9 +232,9 @@ window.battlefield = (() => {
    * to the left of the portrait, and what else makes mana to the right of it. The groups beside the portrait begin at the same line in both
    * rows, and no row lies over the other. New cards come on the outside, and a card that is turned keeps its place, so that the others lie still.
    */
-  function layTable({ lands, notable, mana, effects, creatures, load }, asked, height, from, to, hole, above, most) {
-    const artifacts = withPartners(effects.filter(({ zone }) => zone === "artifacts")).map(pile => pile.flatMap(load)).reverse(), enchantments = [...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments")).map(pile => pile.flatMap(load))];
-    const makers = byName(mana).map(pile => pile.flatMap(load)), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
+  function layTable({ lands, notable, mana, effects, creatures }, asked, height, from, to, hole, above, most) {
+    const artifacts = withPartners(effects.filter(({ zone }) => zone === "artifacts")).reverse(), enchantments = [...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments"))];
+    const makers = byName(mana), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
     return squeeze(tight => {
       // First the air goes, then the cards get smaller, and only at last do they lie over each other.
       const part = (from, to) => Math.max(0, Math.min(1, (tight - from) / (to - from))), over = part(.65, 1), step = 1 + AIR - .1 * part(0, .15) - .46 * over, fighters = rowOf(ranks, step), left = rowOf(artifacts, step), right = rowOf(enchantments, step), others = rowOf(makers, step - .17 * over);
@@ -242,11 +283,9 @@ window.battlefield = (() => {
     for (const label of board.querySelectorAll(".pile-count")) label.remove();
     if (!painted() || !width || !height) return most;
     const cards = new Map(view.players.flatMap(player => player.battlefield || []).map(card => [card.id, card])), groups = groupsOn(board, cards);
-    const { start: starting, alone, riders } = own && large.matches ? sortMoved(view, groups) : { start: groups, alone: [], riders: new Map() };
-    /** A card with everything the player has laid on it. */
-    const load = group => [group, ...(riders.get(group.card.id) || []).flatMap(load)];
-    const elsewhere = new Set(alone.flatMap(({ element, under }) => [element, ...under])), here = group => elsewhere.has(group.element) ? [group] : load(group);
-    const zones = Object.groupBy(starting, group => group.zone), { lands = [], enchantments = [], creatures = [], artifacts = [], mana = [] } = zones;
+    const { alone, riders } = own && large.matches ? sortMoved(view, groups) : { alone: [], riders: [] };
+    const elsewhere = new Set([...alone, ...riders].flatMap(({ element, under }) => [element, ...under]));
+    const zones = Object.groupBy(groups, group => group.zone), { lands = [], enchantments = [], creatures = [], artifacts = [], mana = [] } = zones;
     const seated = large.matches, column = parseFloat(getComputedStyle(board).paddingLeft), wide = Math.max(30, Math.min(138, (height - 2 * EDGE) * (seated ? .44 : .47) * 5 / 7 - 7));
     const asked = new Set(view.decision?.kind === "PRIORITY" ? [] : view.decision?.options || []), order = [], places = new Map();
     const place = (element, size, left, top) => {
@@ -272,32 +311,31 @@ window.battlefield = (() => {
       const dock = document.querySelector(".decision-dock"), stack = document.querySelector(`.${side}-zone .piles`), inset = parseFloat(getComputedStyle(stack)[own ? "marginLeft" : "marginRight"]) || 0;
       const corner = Math.max(inset, own ? window.near?.isOn() ? dock.offsetWidth + 30 : EDGE + 10 : column + 44);
       const deck = inset + stack.offsetWidth + 18, air = seat.offsetWidth * .28, hole = { from: (width - seat.offsetWidth) / 2 - air, to: (width + seat.offsetWidth) / 2 + air };
-      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, load: here, effects: starting.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seat.offsetHeight - 14, most);
+      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seat.offsetHeight - 14, most);
       largest = table.size;
       for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of table.placed) {
         const start = own ? x : width - x - units * size, top = own === Boolean(near) ? height - EDGE - size * tall : EDGE;
         for (const { element, at, down, tapped } of cells) if (!elsewhere.has(element)) place(element, size, start + (at + (tapped ? own ? lean : -lean : 0)) * size, top + down * size);
         for (const { pile, end, middle = units / 2 } of inLane) count(pile.filter(({ element }) => !elsewhere.has(element)), start + middle * size, top + (end - .03) * size);
       }
-      // What the player has laid alone, and what lies on a land, on a creature or on a card that lies alone.
+      // What the player has laid somewhere else, and then what lies on another card.
       const usual = Math.min(...[...places.values()].map(({ size }) => size), table.size), within = (value, most) => Math.max(4, Math.min(value, most - 4));
-      for (const { card, element, under } of alone) {
-        const spot = moved.spots[card.id], left = within(width / 2 + spot.x * height - usual / 2, width - usual);
-        let top = within(spot.y * height - usual * TALL / 2, height - usual * TALL);
-        // Near an edge it lines up with the others there.
-        if (top < height * .08) top = EDGE; else if (top > height * .92 - usual * TALL) top = height - EDGE - usual * TALL;
-        under.forEach((each, index) => place(each, usual, left - (under.length - index) * usual * .3, top));
-        place(element, usual, left, top);
-      }
-      const layRiders = host => {
-        for (const [index, rider] of load(host).slice(1).entries()) {
-          if (places.has(rider.element)) continue;
-          const { size, left, top } = places.get(host.element), step = (index + 1) * .5 * size, down = top + step + size * TALL <= height;
-          rider.under.forEach((each, number) => place(each, size, left + (down ? 0 : step) - (rider.under.length - number) * size * .3, top + (down ? step : 0)));
-          place(rider.element, size, left + (down ? 0 : step), top + (down ? step : 0));
-        }
+      const put = ({ element, under }, size, x, y) => {
+        const left = within(x, width - size), low = height - EDGE - size * TALL, lines = height * .03;
+        // Just beside a row it lines up with the others there.
+        const top = Math.abs(y - low) < lines || y > low ? low : Math.abs(y - EDGE) < lines || y < EDGE ? EDGE : y;
+        under.forEach((each, index) => place(each, size, left - (under.length - index) * size * .3, top));
+        place(element, size, left, top);
       };
-      starting.forEach(layRiders);
+      for (const group of alone) { const spot = moved.spots[group.card.id]; put(group, usual, width / 2 + spot.x * height - usual / 2, spot.y * height - usual * TALL / 2); }
+      const byId = new Map(groups.map(group => [group.card.id, group]));
+      const follow = group => {
+        if (places.has(group.element)) return places.get(group.element);
+        const { host, x, y } = moved.on[group.card.id], { size, left, top } = follow(byId.get(host));
+        put(group, size, left + x * size, top + y * size);
+        return places.get(group.element);
+      };
+      riders.forEach(follow);
     } else {
       const back = layLands(pilesOf(lands), asked, wide, column, width - column).placed, front = layFront({ enchantments, creatures, artifacts, mana }, wide, column, width - column).placed;
       for (const [row, blocks] of [["back", back], ["front", front]]) for (const { cells, groups: pile, x, width: units, size } of blocks) {

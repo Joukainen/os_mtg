@@ -3,6 +3,9 @@
 /* A card that is carried. It lies above everything and casts a longer shadow, because it is further from the table. */
 .hand-row .game-card { cursor: grab; touch-action: pan-x; user-select: none; -webkit-user-drag: none; }
 .hand-row .game-card.lifted { opacity: 0; }
+/* A pull that begins beside a card must not select the names of all the cards. What has happened can still be copied. */
+#game { user-select: none; }
+#game-log-lines { user-select: text; }
 .holding-card, .holding-card * { cursor: grabbing !important; user-select: none; }
 .held { position: fixed; left: 0; top: 0; z-index: 10000; margin: 0; pointer-events: none; will-change: transform; }
 :root[data-table] {
