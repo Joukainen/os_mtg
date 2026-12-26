@@ -1,0 +1,31 @@
+/* Small movements in the painted tables. They lie between the painting and everything else. See js/living-table.js. */
+#living-table { display: none; }
+:root[data-table]:has(#game:not([hidden])) #living-table { display: block; position: fixed; z-index: -1; inset: 0; overflow: hidden; container-type: size; pointer-events: none; }
+:root[data-table][data-motion="off"]:has(#game:not([hidden])) #living-table { display: none; }
+
+/* The same place and size as the painting, which covers the whole window. */
+#living-table > div { position: absolute; left: 50%; top: 50%; width: max(100cqw, 100cqh * 1672 / 941); aspect-ratio: 1672 / 941; translate: -50% -50%; }
+#living-table canvas { display: block; position: absolute; will-change: transform, opacity; }
+
+/* Bayou: the mist lies on the water at the far shore, behind the large tree and the stairs. */
+.living-mist { position: absolute; left: 0; right: 0; top: 34%; height: 15%; overflow: hidden; mask: linear-gradient(90deg, transparent 7%, #000 17%, #000 76%, transparent 86%); }
+.living-mist canvas { left: 0; top: 0; width: 200%; height: 100%; animation: living-drift 110s linear infinite; }
+.living-mist .near { top: 12%; animation-duration: 170s; animation-direction: reverse; }
+@keyframes living-drift { to { transform: translateX(-50%); } }
+
+.living-glitter { left: 51.5%; top: 45.4%; width: 18%; height: 54.6%; animation: living-glitter 3.4s ease-in-out infinite alternate; }
+.living-glitter.two { animation-duration: 4.7s; animation-delay: -2s; }
+.living-glitter.three { animation-duration: 6.1s; animation-delay: -5s; }
+@keyframes living-glitter { from { opacity: 0; transform: translateX(-.8%); } to { opacity: .75; transform: translateX(.8%); } }
+
+/* Underground Sea: steam from the chimneys, a pearl that breathes, and its glitter on the water. */
+.living-steam { position: absolute; aspect-ratio: 1; }
+.living-steam canvas { inset: 0; width: 100%; height: 100%; opacity: 0; animation: living-steam 9s linear infinite; }
+@keyframes living-steam { from { opacity: 0; transform: scale(.35); } 18% { opacity: .85; } to { opacity: 0; transform: translate(var(--lean), -330%) scale(1.9); } }
+.living-pearl { position: absolute; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#ffe9cf59 30%, #ffdcb42e 55%, transparent 70%); will-change: opacity; animation: living-breath 7s ease-in-out infinite alternate; }
+@keyframes living-breath { from { opacity: .1; } to { opacity: 1; } }
+.living-glitter.pearl { width: 20%; height: 32%; filter: blur(.8px) opacity(.45); mask: linear-gradient(#000 30%, transparent); }
+
+/* A phone does less, to save its battery. */
+@media (max-width: 760px), (max-height: 520px) { .living-mist .near, .living-glitter.three { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { :root[data-table]:has(#game:not([hidden])) #living-table { display: none; } }

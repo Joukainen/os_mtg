@@ -2,9 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-26 b",
+  version: "2026-12-26 c",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Underground Sea", "A new table: a stone goddess in a cave under the sea, with warm springs where life began. It has its own picture on the card, too. Steam rises there, and mist drifts over the water on Bayou. \"No animations\" at the top keeps both still."],
+    ["Straight rows", "The cards lie in straight rows with the same space between them, and are equally large on both sides. A card that is tapped keeps its place, and so do all the others."],
     ["Check the shuffle", "When a match begins, you and your opponent see the same nine numbers. They lock the shuffle before any card is dealt, and your browser adds a random number of its own. When the match is over, press \"Check the shuffle\": every shuffle is done again and compared with the cards you had, and you can type the line that lights up. Both decks can then be seen by both players."],
     ["See battlefield", "When you search your library, the button above the cards lays them aside, so that you can look at the table and both graveyards before you choose."],
     ["A tidier table", "Artifacts lie to the left, creatures in the middle and enchantments to the right. All your lands lie in one row beside your portrait, with the Moxen on its other side. The cards are larger on both sides, and a number shows how many equal cards lie in a pile."],
@@ -15,7 +17,7 @@ const whatsNew = {
     ["Your own table", "The start page is the same for everybody. The table you choose at the top is for your games."],
     ["Find a match", "The server finds an opponent near your level, and after half a minute anybody who is looking."],
     ["Two ratings", "One for casual matches and one for ranked, with a rank after ten ranked matches. \"How rating works\" shows the maths, and when a match starts you see what it is worth."],
-    ["Whose turn it is", "The half of the table that belongs to the player in turn is lit, and the other half lies in the shade. When the game stops for you in the opponent's turn, a green note says which moment it is, such as the last one before you untap."],
+    ["Whose turn it is", "The portrait of the player in turn is lit, and the table has the same light everywhere. When the game stops for you in the opponent's turn, a green note says which moment it is, such as the last one before you untap."],
     ["Mishra's Factory", "\"Attack with Mishra's Factory\" above the large button wakes it and attacks, with one click. In your main phase, a double click taps it for mana. When it blocks, a double click makes it 3/3."],
   ],
   earlier: [

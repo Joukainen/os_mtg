@@ -6,7 +6,9 @@
 window.battlefield = (() => {
   const large = matchMedia("(min-width: 1001px) and (min-height: 560px)");
   /** Of a card that is turned halfway, this much of its width sticks out on each side, and so much of one that is turned all the way. */
-  const HALF_TURN = .21, FULL_TURN = .12, EDGE = 8, BETWEEN = 26;
+  const HALF_TURN = .11, FULL_TURN = .08, EDGE = 8, BETWEEN = 26;
+  /** The air between two cards side by side, in widths of a card. A card that is turned fits in it, so that nothing else has to move. */
+  const AIR = .18;
   /** The height of a card, in widths of it. */
   const TALL = 1.4;
   const painted = () => Boolean(document.documentElement.dataset.table);
@@ -122,7 +124,7 @@ window.battlefield = (() => {
 
   /** Tries with less and less room for each card until everything fits. The last try is used whatever it needs. */
   function squeeze(attempt) {
-    for (let tight = 0; ; tight = Math.min(1, tight + .05)) {
+    for (let tight = 0; ; tight = Math.min(1, tight + .01)) {
       const result = attempt(tight);
       if (result.fits || tight >= 1) return result;
     }
@@ -146,18 +148,17 @@ window.battlefield = (() => {
     const cells = [], marks = [];
     let at = 0, width = 0;
     for (const pile of piles) {
-      const turned = pile.map(({ card, element }) => !card.tapped ? 0 : element.classList.contains("half-turn") ? HALF_TURN : FULL_TURN), out = Math.max(...turned), sideways = pile.length > 1 && turned.every(each => each === FULL_TURN);
-      const seen = typeof share === "function" ? share(pile) : share, close = (sideways ? seen + .12 : seen) * Math.min(1, step), first = at + Math.min(out, FULL_TURN), last = first + close * (pile.length - 1);
-      at = first;
+      const sideways = pile.length > 1 && pile.every(({ card, element }) => card.tapped && !element.classList.contains("half-turn"));
+      const seen = typeof share === "function" ? share(pile) : share, close = seen * Math.min(1, step), first = at, last = first + close * (pile.length - 1);
       pile.forEach(({ element, under }, index) => {
         if (index) at += close;
         for (const each of under) { cells.push({ element: each, at }); at += Number(each.style.getPropertyValue("--peek")); }
         // The name of a card that is turned all the way is to the right, so there the next one lies to the left of it.
         cells.push({ element, at: sideways ? first + last - at : at });
       });
-      width = at + 1 + Math.min(out, FULL_TURN);
+      width = at + 1;
       marks.push({ pile, middle: (first + at + 1) / 2, end: TALL });
-      at += step + Math.min(out, FULL_TURN);
+      at += step;
     }
     return { cells: cells.map(cell => ({ ...cell, down: 0 })), piles: marks, width, height: TALL };
   }
@@ -186,33 +187,32 @@ window.battlefield = (() => {
   /**
    * The whole side of a player, seen from their own chair, in two rows. In front, where the opponent sees them, the artifacts lie to the left, the
    * creatures in the middle, and to the right the enchantments and the lands that the opponent must not overlook. Nearest the player the lands lie
-   * to the left of the portrait, and what else makes mana to the right of it. All cards are as large as the room allows, and lie open as long
-   * as there is room. New cards come on the outside, so that the others lie still.
+   * to the left of the portrait, and what else makes mana to the right of it. The groups beside the portrait begin at the same line in both
+   * rows, and no row lies over the other. New cards come on the outside, and a card that is turned keeps its place, so that the others lie still.
    */
-  function layTable({ lands, notable, mana, effects, creatures, load }, asked, height, from, to, hole, above) {
+  function layTable({ lands, notable, mana, effects, creatures, load }, asked, height, from, to, hole, above, most) {
     const artifacts = withPartners(effects.filter(({ zone }) => zone === "artifacts")).map(pile => pile.flatMap(load)).reverse(), enchantments = [...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments")).map(pile => pile.flatMap(load))];
     const makers = byName(mana).map(pile => pile.flatMap(load)), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
     return squeeze(tight => {
-      const early = Math.min(1, tight / .5), step = 1.07 - .45 * early, fighters = rowOf(ranks, step), left = rowOf(artifacts, step), right = rowOf(enchantments, step), others = rowOf(makers, 1.07 - .62 * early);
-      const shrink = 1 - .6 * Math.max(0, tight - .3) / .7, fitting = overlap => Math.min(230, height / (2 * TALL - overlap), above / TALL) * shrink;
-      // The lands may lie over the lowest edge of the front row, where nothing is written that matters, but not over the strength of a creature.
-      const inside = fighters.width * fitting(.17) <= hole.to - hole.from, size = fitting(inside || !creatures.length ? .17 : 0), gap = size * (.3 - .2 * early), placed = [];
+      // First the air goes, then the cards get smaller, and only at last do they lie over each other.
+      const part = (from, to) => Math.max(0, Math.min(1, (tight - from) / (to - from))), over = part(.65, 1), step = 1 + AIR - .1 * part(0, .15) - .46 * over, fighters = rowOf(ranks, step), left = rowOf(artifacts, step), right = rowOf(enchantments, step), others = rowOf(makers, step - .17 * over);
+      const full = Math.min(230, height / (2 * TALL + .08), above / TALL), small = Math.min(1, 78 / full), size = Math.min(most, full * (1 - (1 - small) * part(.15, .65)) * (1 - .4 * over)), gap = size * (AIR - .08 * part(0, .15)), placed = [];
       const put = (row, x, near = false) => { if (row.cells.length) placed.push({ ...row, x, size, near }); };
 
       // The middle is kept free for creatures, so that nothing has to move when the first one comes.
-      const middle = Math.max(fighters.width * size, hole.to - hole.from), before = left.cells.length ? left.width * size + gap : 0, after = right.cells.length ? right.width * size + gap : 0;
+      const middle = Math.max(fighters.width * size + 2 * gap, hole.to - hole.from), before = left.width * size, after = right.width * size;
       const start = Math.max(from + before, Math.min(to - after - middle, chair - middle / 2)), front = before + middle + after;
       put(left, start - before);
-      put(right, start + middle + gap);
+      put(right, start + middle);
       put(fighters, start + (middle - fighters.width * size) / 2);
 
       // All lands lie together in one row to the left of the portrait, so that they can be counted at a glance. The first lies nearest it. What else makes mana lies to the right.
-      const ground = rowOf([...lands].reverse(), 1.09 - .64 * early, pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1)));
+      const ground = rowOf([...lands].reverse(), step - .17 * over, pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1)));
       const shore = hole.from - ground.width * size;
       put(ground, shore, true);
       put(others, hole.to, true);
-      return { fits: front <= to - from && hole.to + others.width * size <= to && shore >= from, placed };
-    }).placed;
+      return { fits: front <= to - from && hole.to + others.width * size <= to && shore >= from, placed, size };
+    });
   }
 
   function layFront({ enchantments, creatures, artifacts, mana }, wide, from, to) {
@@ -235,10 +235,11 @@ window.battlefield = (() => {
     return `${pile.length} ${name}${untapped === pile.length ? "" : untapped ? `, ${untapped} untapped` : ", all tapped"}`;
   }
 
-  function laySide(view, side) {
+  /** Lays one side with cards that are no wider than this, and answers how wide they became. */
+  function laySide(view, side, most = Infinity) {
     const own = side === "own", board = $(`${side}-board`), seat = $(`${side}-seat`), width = board.clientWidth, height = board.clientHeight;
     for (const label of board.querySelectorAll(".pile-count")) label.remove();
-    if (!painted() || !width || !height) return;
+    if (!painted() || !width || !height) return most;
     const cards = new Map(view.players.flatMap(player => player.battlefield || []).map(card => [card.id, card])), groups = groupsOn(board, cards);
     const { start: starting, alone, riders } = own && large.matches ? sortMoved(view, groups) : { start: groups, alone: [], riders: new Map() };
     /** A card with everything the player has laid on it. */
@@ -264,12 +265,15 @@ window.battlefield = (() => {
       for (const { element, card } of pile) element.setAttribute("aria-label", `${card.name}${card.tapped ? ", tapped" : ""}, one of ${countOf(pile)}`);
       order.push(label);
     };
+    let largest = most;
     if (seated) {
       // The corners belong to the library and the graveyard, the name and hand of the opponent, what has happened, and your own large button with what you pay above it.
       const dock = document.querySelector(".decision-dock"), stack = document.querySelector(`.${side}-zone .piles`), inset = parseFloat(getComputedStyle(stack)[own ? "marginLeft" : "marginRight"]) || 0;
       const corner = Math.max(inset, own ? window.near?.isOn() ? dock.offsetWidth + 30 : EDGE + 10 : column + 44);
       const deck = inset + stack.offsetWidth + 18, air = seat.offsetWidth * .28, hole = { from: (width - seat.offsetWidth) / 2 - air, to: (width + seat.offsetWidth) / 2 + air };
-      for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, load: here, effects: starting.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seat.offsetHeight - 14)) {
+      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, load: here, effects: starting.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seat.offsetHeight - 14, most);
+      largest = table.size;
+      for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of table.placed) {
         const start = own ? x : width - x - units * size, top = own === Boolean(near) ? height - EDGE - size * tall : EDGE;
         for (const { element, at, down, tapped } of cells) if (!elsewhere.has(element)) place(element, size, start + (at + (tapped ? own ? lean : -lean : 0)) * size, top + down * size);
         for (const { pile, end, middle = units / 2 } of inLane) count(pile.filter(({ element }) => !elsewhere.has(element)), start + middle * size, top + (end - .03) * size);
@@ -303,9 +307,14 @@ window.battlefield = (() => {
     }
     // What comes later lies on top.
     if (order.some((element, index) => board.children[index] !== element)) board.append(...order);
+    return largest;
   }
 
-  function lay(view) { for (const side of ["own", "opponent"]) laySide(view, side); }
+  /** The cards are equally large on both sides. */
+  function lay(view) {
+    const own = laySide(view, "own"), theirs = laySide(view, "opponent", own);
+    if (theirs < own) laySide(view, "own", theirs);
+  }
 
   function point(event) {
     const id = event.target.closest?.(".card-row .game-card")?.dataset.cardId || null;

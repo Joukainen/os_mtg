@@ -1,13 +1,13 @@
 // The painted table: the project's own battlefield paintings behind the game, cards in the colours of their mana,
 // and everything on one screen. It is only a look. It reads the view the server sent and never changes the game.
 
-const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands" };
+const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands", "underground-sea": "Underground Sea" };
 
 /** Where to look in a painting for a card: the painting and the place, as background-position. */
 const paintedLands = {
   Plains: ["savannah", "22% 30%"], Island: ["tropical-island", "58% 26%"], Swamp: ["bayou", "63% 4%"], Mountain: ["badlands", "74% 14%"], Forest: ["bayou", "4% 26%"],
   Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-island", "0% 14%"], Badlands: ["badlands", "4% 20%"], Bayou: ["bayou", "14% 42%"],
-  "Volcanic Island": ["tropical-island", "66% 18%"], "Underground Sea": ["bayou", "62% 58%"], Plateau: ["badlands", "36% 20%"], Scrubland: ["bayou", "98% 24%"], Taiga: ["tundra", "80% 22%"]
+  "Volcanic Island": ["tropical-island", "66% 18%"], "Underground Sea": ["underground-sea", "82% 6%"], Plateau: ["badlands", "36% 20%"], Scrubland: ["bayou", "98% 24%"], Taiga: ["tundra", "80% 22%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
@@ -109,6 +109,8 @@ function layFan(view) {
   while (fan.children.length > count) fan.lastChild.remove();
   while (fan.children.length < count) fan.append(Object.assign(document.createElement("i"), { className: "card-back" }));
   fan.style.setProperty("--room", Math.max(1, count));
+  fan.setAttribute("aria-label", `${shownName(view.players[1])} has ${count} ${count === 1 ? "card" : "cards"} in hand`);
+  fan.title = fan.getAttribute("aria-label");
   [...fan.children].forEach((back, index) => lay(back, index, (count - 1) / 2));
 }
 
@@ -753,7 +755,7 @@ function announceTurn(view) {
 
   const fan = document.createElement("div");
   fan.id = "opponent-fan";
-  fan.setAttribute("aria-hidden", "true");
+  fan.setAttribute("role", "img");
   document.querySelector(".opponent-zone .player-bar").append(fan);
 
   const effects = document.createElement("div");

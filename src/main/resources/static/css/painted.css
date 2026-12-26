@@ -22,12 +22,13 @@
 :root[data-table="savannah"] { --painting: url("/img/battlefields/savannah.jpg"); }
 :root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-island.jpg"); }
 :root[data-table="badlands"] { --painting: url("/img/battlefields/badlands.jpg"); }
+:root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-sea.jpg"); }
 
 :root[data-table] {
   font-family: var(--plain-text);
   --text: var(--bone); --muted: #c9bda3; --gold: #e3bb6a; --line: #efe4cb2e; --panel2: #17110e99;
 
-  & body { background: linear-gradient(#17110e40, #17110e26), var(--painting) center / cover fixed, var(--ink); }
+  & body { background: linear-gradient(#17110e33, #17110e33), var(--painting) center / cover fixed, var(--ink); }
   & button, & select, & input { font-family: inherit; }
   & :focus-visible { outline: 3px solid var(--verdigris); outline-offset: 2px; }
   & .lobby-panel { background: #17110ee0; border: 0; border-radius: 4px; }
@@ -123,8 +124,8 @@
     & .card-row .game-card { --wide: var(--size); position: absolute; left: var(--from-left); top: var(--from-top); width: var(--wide); min-width: 0; margin: 0; }
     & .card-row .card-rules { display: none; }
     & .card-row .card-type { padding-bottom: 4cqi; }
-    & .game-card.tapped { transform: rotate(90deg) scale(.88); }
-    & .game-card.half-turn.tapped { transform: rotate(45deg) scale(.84); }
+    & .game-card.tapped { transform: rotate(90deg) scale(.83); }
+    & .game-card.half-turn.tapped { transform: rotate(45deg) scale(.72); }
     & .card-row .game-card.raised { z-index: 2; }
     /* What enchants a card lies halfway under it. Its name and sign stand in the part that can be seen. */
     & .card-row .game-card.attached {
