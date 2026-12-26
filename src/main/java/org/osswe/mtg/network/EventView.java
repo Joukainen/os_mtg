@@ -65,6 +65,11 @@ public record EventView(String type, UUID playerId, UUID cardId, UUID targetId, 
         }
         after.cardInstances().forEach((id, card) -> {
             CardInstance old = before.cardInstances().get(id);
+            if (old == null && card.isFaceDown()) {
+                // It got a new id when it was cast face down. Only its owner may know which card in the hand that was.
+                before.cardInstances().keySet().stream().filter(gone -> before.players().get(card.ownerId()).hand().contains(gone) && !after.cardInstances().containsKey(gone)).findFirst()
+                        .ifPresent(gone -> moves.add(new EventView("CARD_MOVED", card.ownerId().value(), viewer.equals(card.ownerId()) ? gone : id, null, 0, null, Zone.HAND, card.zone())));
+            }
             if (old == null || shuffled.contains(card.ownerId())
                     && Set.of(Zone.HAND, Zone.LIBRARY, Zone.GRAVEYARD).contains(old.zone())) return;
             // A face-down creature is shown to everybody when it is turned up, and also when it leaves (CR 708.9).

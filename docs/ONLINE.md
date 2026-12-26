@@ -38,7 +38,7 @@ Run the same command with a new jar to update. It first copies the accounts, and
 | Copies from every night, kept for 14 days | `/var/backups/osswe` |
 | Log | `journalctl -u osswe` and `journalctl -u caddy` |
 
-The copies are on the same disk as the original, so also fetch them to another computer now and then. They do not contain `games.key`.
+The copies are on the same disk as the original, so also fetch them to another computer now and then. They do not contain `games.key`, but the one that `osswe start-over` makes does.
 
 ## What the owner can do
 
@@ -62,7 +62,7 @@ Players choose a new password themselves with a code by email, so `new-password`
 the code to nobody else. Only a hash of it is stored.
 
 A report shows both hands and libraries, so do not read one from a game you are playing yourself. Reports are deleted after 90 days, and with
-the account of the player who sent them. At most 500 are kept, and a player can send 5 in an hour. They are not in the nightly copies.
+the account of the player who sent them. At most 500 are kept, 40 from each player, and a player can send 5 in an hour. They are not in the nightly copies.
 
 A record of a game also shows both hands, so the same goes for those. Records are deleted after 90 days, or earlier if all of them together take more than 2 GB. They are kept when a player
 deletes their account, since the opponent may need them; the page "Safety and your data" says so. The server can change its own files, but not the receipts that the players already have.
@@ -136,8 +136,12 @@ They see only what a player in the same seat sees, and are not counted as player
 
 ## Limits
 
-- A network address can ask for 20 accounts in an hour, and all together 200. It can ask for 5 codes for a new password in an hour, and try 10 codes in 15 minutes.
-- An email address gets at most 3 messages in an hour.
+- A network address can try to log in 100 times in 15 minutes, and 10 times with the same name. For IPv6, a whole network (/64) counts as one address. All addresses together can try 300 times in an hour with the same name, but
+  that never keeps a player out who has logged in from the same place before.
+- A network address can ask for 20 accounts in an hour. It can ask for 5 codes for a new password in an hour, and try 10 codes in 15 minutes.
+- An email address gets at most 3 messages in an hour, and all together 200.
+- A request can have 64 kB, a deck 250 cards, and the record of a game 3 MB. If the records take too much space, the largest go first.
+- A player can keep 40 reports. A client that stops reading is disconnected when 1 MB waits for it, and never delays its opponent.
 - A player can have 10 windows open, and send 80 messages at once and then 20 each second. More are refused, and after 400 refused ones the connection is closed.
 - The limits are kept in memory, so they start again when the server is restarted.
 
@@ -152,6 +156,8 @@ They see only what a player in the same seat sees, and are not counted as player
 
 ## Not solved yet
 
+- Two accounts that play each other can move their ratings, also when they belong to the same person.
+- A reader of a copy of the database can try all codes from an email while they are valid, which is for 30 minutes.
 - Anyone with an email address can create an account, and somebody with many addresses can have many.
 - Players can delete their own account on the login page. It stays in the copies from before that day until those are deleted, so putting back
   a copy also brings back accounts that were deleted.

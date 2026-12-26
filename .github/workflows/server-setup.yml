@@ -189,13 +189,22 @@ jobs:
           if grep 'could not be read' pretend/drive/trace-*.txt; then exit 1; fi
           sudo touch -d '1 hour ago' /var/lib/osswe/match-logs/$record
           echo '# changed' | sudo tee -a /etc/sudoers.d/runner-test
+          # Somebody who controls the game server must not get other files sent, or hide a command by its words.
+          link=20261226-120000-00000000-0000-0000-0000-000000000002.log
+          sudo -u osswe ln -s /etc/shadow /var/lib/osswe/match-logs/$link
+          sudo -u osswe touch -h -d '1 hour ago' /var/lib/osswe/match-logs/$link
+          echo secret | sudo -u osswe tee /var/lib/osswe/match-logs/other.log
+          sudo touch -d '1 hour ago' /var/lib/osswe/match-logs/other.log
+          sudo echo CRON disconnect
           sleep 1
           sudo systemctl start osswe-trace.service
           test "$(cat pretend/drive/match-$record)" = sealed
+          test "$(ls pretend/drive/match-* | wc -l)" = 1
           newest=$(ls pretend/drive/trace-*.txt | tail -n 1)
           test "$(ls pretend/drive/trace-*.txt | wc -l)" = 2
           # Only what is new is sent the second time.
           grep 'COMMAND=.*runner-test' "$newest"
+          grep 'COMMAND=.*CRON disconnect' "$newest"
           if grep 'COMMAND=.*osswe drive$' "$newest"; then exit 1; fi
           grep '^> .*/etc/sudoers.d/runner-test' "$newest"
           grep "before this one: $(sha256sum < "$(ls pretend/drive/trace-*.txt | head -n 1)" | cut -d ' ' -f 1)" "$newest"

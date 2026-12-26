@@ -11,8 +11,8 @@ folder=/var/backups/osswe
 copy=$folder/accounts-$(date -u +%Y%m%dT%H%M%SZ).db
 
 rm -f "$folder"/*.part
-sqlite3 -init /dev/null /var/lib/osswe/accounts.db ".timeout 10000" ".backup '$copy.part'"
-[[ $(sqlite3 -init /dev/null "$copy.part" 'PRAGMA integrity_check') == ok ]]
+sqlite3 -batch -init /dev/null /var/lib/osswe/accounts.db ".timeout 10000" ".backup '$copy.part'"
+[[ $(sqlite3 -batch -init /dev/null "$copy.part" 'PRAGMA integrity_check') == ok ]]
 mv "$copy.part" "$copy"
 find "$folder" -maxdepth 1 -name 'accounts-*.db' -mtime +14 -delete
 # Made by "osswe start-over".

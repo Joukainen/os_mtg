@@ -553,6 +553,7 @@ A player can change this:
 | `SUBGAME_BEGAN`, `SUBGAME_LOST`, `SUBGAME_ENDED` | `playerId`; see "Shahrazad" |
 
 - Animate card movement from `CARD_MOVED` only. `CARD_DRAWN`, `CARD_DISCARDED`, `LAND_PLAYED` and similar events give the reason for a move, not another move.
+- A creature that is cast face down gets a new `cardId`, so that nobody can recognise it. Its owner gets `CARD_MOVED` with the old id, which is then gone, and the opponent with the new one.
 - `HAND_AND_GRAVEYARD_SHUFFLED` (Timetwister) is followed by `CARD_MOVED` for every card that went into the library and every card drawn, even if the same card was drawn again.
 - `cardId` is null when you may not know the card, for example when the opponent draws.
 - Ignore event types you do not know. The other types are in `EngineEvent.EventType`.

@@ -24,7 +24,7 @@ hours=48
 fail() { echo "osswe: $*" >&2; exit 1; }
 as_osswe() { runuser -u osswe -- "$@"; }
 records() { as_osswe env OS_SWE_DATA_DIR="$data" /opt/osswe/java/bin/java -Xmx256m -jar /opt/osswe/osswe.jar match-log "$@"; }
-sql() { as_osswe sqlite3 -init /dev/null -bail "$data/accounts.db" ".timeout 10000" "$1"; }
+sql() { as_osswe sqlite3 -batch -init /dev/null -bail "$data/accounts.db" ".timeout 10000" "$1"; }
 
 [[ $EUID -eq 0 ]] || fail "run this with sudo"
 
@@ -63,7 +63,7 @@ case "${1:-}" in
             [[ -f $file ]] || continue
             found=yes
             # Control characters are taken out, so that a report cannot change what the terminal shows.
-            printf '%s  %s\n' "$(basename "$file" .json)" "$(as_osswe sqlite3 -init /dev/null :memory: "SELECT json_extract(CAST(readfile('$file') AS TEXT), '\$.player') || ': ' || substr(json_extract(CAST(readfile('$file') AS TEXT), '\$.text'), 1, 100)" | tr -d '\000-\037\177')"
+            printf '%s  %s\n' "$(basename "$file" .json)" "$(as_osswe sqlite3 -batch -init /dev/null :memory: "SELECT json_extract(CAST(readfile('$file') AS TEXT), '\$.player') || ': ' || substr(json_extract(CAST(readfile('$file') AS TEXT), '\$.text'), 1, 100)" | tr -d '\000-\037\177')"
         done
         [[ -n $found ]] || echo "Nobody has reported a problem."
         ;;
@@ -138,7 +138,7 @@ case "${1:-}" in
         as_osswe find "$data" -mindepth 1 -maxdepth 1 ! -name reports -exec mv -t "$copy" -- {} +
         # The older copies are only deleted once this one is known to be whole.
         if [[ -f $copy/accounts.db ]]; then
-            [[ $(as_osswe sqlite3 -init /dev/null "$copy/accounts.db" 'PRAGMA integrity_check') == ok ]] || fail "the copy in $copy is not whole. The older copies are still there, and the game server is stopped"
+            [[ $(as_osswe sqlite3 -batch -init /dev/null "$copy/accounts.db" 'PRAGMA integrity_check') == ok ]] || fail "the copy in $copy is not whole. The older copies are still there, and the game server is stopped"
         fi
         as_osswe find /var/backups/osswe -maxdepth 1 -name 'accounts-*.db' -delete
         systemctl start osswe.service
