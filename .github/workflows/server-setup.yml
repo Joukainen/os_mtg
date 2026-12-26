@@ -177,7 +177,10 @@ jobs:
           test "$(ls pretend/drive | wc -l)" = 1
           grep 'program: {"fingerprint"' pretend/drive/trace-*.txt
           grep '/etc/ssh/sshd_config$' pretend/drive/trace-*.txt
-          grep 'COMMAND=' pretend/drive/trace-*.txt
+          if ! grep 'COMMAND=' pretend/drive/trace-*.txt; then
+            echo "::error::what sudo writes: $(sudo journalctl -q --no-pager -n 4 -o json --output-fields=MESSAGE,SYSLOG_FACILITY,SYSLOG_IDENTIFIER,_COMM --grep 'COMMAND|sudo|session opened' | cut -c1-400 | tr '\n' ' ')"
+            exit 1
+          fi
           sudo touch -d '1 hour ago' /var/lib/osswe/match-logs/$record
           echo '# changed' | sudo tee -a /etc/sudoers.d/runner-test
           sleep 1

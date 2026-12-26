@@ -44,14 +44,15 @@ journal() {
 }
 
 guessing='Failed password|[Ii]nvalid user|Connection (closed|reset)|Disconnect|disconnect|kex_|banner|authentication attempts|sshd:auth|authentication failure|Unable to negotiate|drop connection|Timeout before|Bad protocol|ssh_dispatch'
-journal logins SYSLOG_FACILITY=4 + SYSLOG_FACILITY=10 > "$new/all-logins"
-grep -vE "$guessing|CRON" "$new/all-logins" | sed -E 's/(new-password) .*/\1 (name left out)/' > "$new/logins.txt" || true
-guesses=$(grep -cE 'Failed password' "$new/all-logins" || true)
+# By name too, since sudo is another program in newer versions of Ubuntu.
+journal logins SYSLOG_FACILITY=4 + SYSLOG_FACILITY=10 + SYSLOG_IDENTIFIER=sudo + _COMM=sudo + _COMM=sudo-rs > "$new/all-logins"
+grep -avE "$guessing|CRON" "$new/all-logins" | sed -E 's/(new-password) .*/\1 (name left out)/' > "$new/logins.txt" || true
+guesses=$(grep -acE 'Failed password' "$new/all-logins" || true)
 journal game -u osswe.service > "$new/all-game"
-grep -E ' (WARN|ERROR) |Started |Stopped |Main process exited' "$new/all-game" | tail -n 300 > "$new/game.txt" || true
+grep -aE ' (WARN|ERROR) |Started |Stopped |Main process exited' "$new/all-game" | tail -n 300 > "$new/game.txt" || true
 snapshot > "$new/snapshot"
 touch "$state/snapshot"
-diff "$state/snapshot" "$new/snapshot" | grep '^[<>]' > "$new/changes.txt" || true
+diff "$state/snapshot" "$new/snapshot" | grep -a '^[<>]' > "$new/changes.txt" || true
 now=$(date '+%F %T')
 if [[ -f $state/dpkg ]]; then since=$(<"$state/dpkg"); else since=0; fi
 awk -v since="$since" '$1 " " $2 >= since && ($3 == "install" || $3 == "upgrade" || $3 == "remove" || $3 == "purge")' /var/log/dpkg.log > "$new/packages.txt" 2>/dev/null || true
