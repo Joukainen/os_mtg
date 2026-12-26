@@ -18,6 +18,7 @@ window.home = (() => {
     document.querySelector(name === "decks" ? "#decks-match" : "#play-match").append($("match-panel"));
     // The height of the list can only be measured when it is seen.
     if (name === "decks") updateDeckField(); else decks();
+    if (name === "shuffle") window.shuffle.listChecks();
     scrollTo(0, 0);
   }
 

@@ -20,6 +20,16 @@ window.shuffle = (() => {
 
   function keep() { try { sessionStorage.setItem(KEPT, JSON.stringify(match)); } catch { /* A page without storage only forgets it when it is loaded again. */ } }
 
+  /* The latest checks are kept for longer, so that a player can come back to one and take a picture of it. */
+  const CHECKS = "shuffle-checks", MOST_CHECKS = 30;
+
+  function allChecks() { try { return JSON.parse(localStorage.getItem(CHECKS)) || []; } catch { return []; } }
+
+  function keepCheck(one) {
+    const kept = [one, ...allChecks().filter(({ gameId, you }) => gameId !== one.gameId || you !== one.you)].slice(0, MOST_CHECKS);
+    try { localStorage.setItem(CHECKS, JSON.stringify(kept)); } catch { /* Then it can only be seen until the match is left. */ }
+  }
+
   const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
   const digest = text => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   const sha256 = async text => hex(await digest(text));
@@ -176,6 +186,12 @@ window.shuffle = (() => {
     try {
       const checked = await check(message.payload);
       result = { ...checked, gameId: message.gameId };
+      const you = state.view?.players[0].name, { players } = message.payload;
+      // A window that was not there during the match must not replace what another one saw.
+      if (match && match.games[message.gameId] && players.includes(you)) {
+        const before = allChecks().find(one => one.gameId === message.gameId && one.you === you);
+        keepCheck({ ...result, lock: match.lock, you, opponent: players.find(name => name !== you), at: before?.at || new Date().toISOString() });
+      }
     } catch (failure) {
       console.error(failure);
       result = { gameId: message.gameId, checks: [{ ok: null, text: "This page could not do the check." }], shuffles: 0, line: null };
@@ -186,6 +202,13 @@ window.shuffle = (() => {
   /* ---- What the player sees ---- */
 
   const make = (name, className = "", text = "") => Object.assign(document.createElement(name), { className, textContent: text });
+
+  /** All nine numbers, with the line that lit up. */
+  function drawLit(lock, line) {
+    const grid = make("div", "shuffle-grid");
+    grid.append(...gridOf(lock).map((number, place) => make("span", line?.includes(place) ? "lit" : "", number)));
+    return grid;
+  }
 
   function drawGrid(lock, line = null) {
     const grid = make("div", "shuffle-grid"), numbers = gridOf(lock);
@@ -228,16 +251,44 @@ window.shuffle = (() => {
     send("SHUFFLE_PROOF", { gameId: state.gameId });
   }
 
-  function showResult() {
-    const { checks, line, shuffles } = result, wrong = checks.some(({ ok }) => ok === false), complete = checks.every(({ ok, minor }) => ok || minor && ok === null);
-    const list = make("ul", "shuffle-checks"), answer = make("p", "shuffle-answer"), parts = [];
-    answer.setAttribute("role", "status");
+  /** What a check found, in the same words now and later. */
+  function wordsOf({ checks, shuffles }) {
+    const wrong = checks.some(({ ok }) => ok === false), complete = checks.every(({ ok, minor }) => ok || minor && ok === null), list = make("ul", "shuffle-checks"), parts = [];
     list.append(...checks.map(({ ok, text }) => { const item = make("li", "", text); item.dataset.ok = String(ok); return item; }));
     if (shuffles) parts.push(make("p", "", `This page has done ${shuffles === 1 ? "the shuffle" : shuffles === 2 ? "both shuffles" : `all ${shuffles} shuffles`} of the match again.`));
     parts.push(list);
+    return { wrong, parts, title: wrong ? "Something does not fit" : complete ? "The shuffle was fair" : "The shuffle" };
+  }
+
+  const timeOf = at => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+  /** An earlier check with everything in one picture. */
+  function showKept(one) {
+    const { title, parts } = wordsOf(one);
+    dialogOf(title, make("p", "", `${one.you} against ${one.opponent}, ${timeOf(one.at)}`), drawLit(one.lock, one.line), ...parts);
+  }
+
+  /** The earlier checks of whoever is logged in, on the page about the shuffle. */
+  function listChecks() {
+    const name = $("me-name").textContent, mine = allChecks().filter(({ you }) => you === name);
+    $("shuffle-kept").hidden = !mine.length;
+    $("shuffle-kept-list").replaceChildren(...mine.map(one => {
+      const row = make("li"), button = make("button", "", `Against ${one.opponent}, ${timeOf(one.at)}`);
+      button.type = "button";
+      button.addEventListener("click", () => showKept(one));
+      row.append(button);
+      return row;
+    }));
+  }
+
+  function showResult() {
+    const { line } = result, answer = make("p", "shuffle-answer"), { wrong, title, parts } = wordsOf(result);
+    answer.setAttribute("role", "status");
     if (match && line) parts.push(make("p", "", "This line lights up for both of you. Type the numbers you saw when the match began."), drawGrid(match.lock, line), answer);
-    const { dialog, buttons } = dialogOf(wrong ? "Something does not fit" : complete ? "The shuffle was fair" : "The shuffle", ...parts), fields = [...dialog.querySelectorAll(".shuffle-grid input")];
+    const { dialog, buttons } = dialogOf(title, ...parts), fields = [...dialog.querySelectorAll(".shuffle-grid input")];
     if (wrong) dialog.querySelector("ul").after(make("p", "shuffle-wrong", "Please report this, so that it can be found out. It can also be a fault in the check."));
+    const kept = allChecks().find(({ gameId }) => gameId === result.gameId);
+    if (kept) addActionButton(buttons, "All in one picture", () => showKept(kept), "secondary");
     if (!fields.length) return;
     const numbers = gridOf(match.lock), isRight = field => Number(field.value) === numbers[field.dataset.place];
     const read = () => {
@@ -296,5 +347,5 @@ window.shuffle = (() => {
 
   function initialize() { $("shuffle-link").addEventListener("click", showNumbers); }
 
-  return { connected, add, watch, proof, drawn, addButton, initialize };
+  return { connected, add, watch, proof, drawn, addButton, initialize, listChecks };
 })();

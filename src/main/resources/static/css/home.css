@@ -145,8 +145,9 @@
 
   & .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }
   & .decks-page { grid-template-columns: minmax(0, 340px) minmax(0, 520px); justify-content: center; gap: 80px; }
+  & #shuffle-kept-list { margin: 0; padding: 0; list-style: none; }
   & #deck-names { & h2 { margin: 18px 0 6px; font-size: 18px; color: var(--soft); } & h2:first-child { margin-top: 0; } & ul { margin: 0; padding: 0; list-style: none; } }
-  & #deck-names button {
+  & :is(#deck-names, #shuffle-kept-list) button {
     position: relative; isolation: isolate; width: 100%; padding: 6px 10px; border: 0; background: none; color: var(--bone); font: 17px/1.35 var(--storybook); text-align: left; cursor: pointer;
     &:hover { color: #f6cf74; }
     &[aria-pressed="true"] { font-weight: 600; }
