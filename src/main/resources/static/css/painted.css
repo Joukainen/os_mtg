@@ -21,14 +21,20 @@
 :root[data-table="tundra"] { --painting: url("/img/battlefields/tundra.jpg"); }
 :root[data-table="savannah"] { --painting: url("/img/battlefields/savannah.jpg"); }
 :root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-island.jpg"); }
-:root[data-table="badlands"] { --painting: url("/img/battlefields/badlands.jpg"); }
+:root[data-table="badlands"] { --painting: url("/img/battlefields/badlands-wreck.jpg"); }
 :root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-sea.jpg"); }
+:root[data-table="plateau"] { --painting: url("/img/battlefields/plateau.jpg"); }
+:root[data-table="scrubland"] { --painting: url("/img/battlefields/scrubland.jpg"); }
+:root[data-table="taiga"] { --painting: url("/img/battlefields/taiga.jpg"); }
+:root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-island.jpg"); }
+/* The painting is lighter than the others, and the writing on it is light too. */
+:root[data-table="scrubland"] { --shade: #17110e73; }
 
 :root[data-table] {
   font-family: var(--plain-text);
   --text: var(--bone); --muted: #c9bda3; --gold: #e3bb6a; --line: #efe4cb2e; --panel2: #17110e99;
 
-  & body { background: linear-gradient(#17110e33, #17110e33), var(--painting) center / cover fixed, var(--ink); }
+  & body { background: linear-gradient(var(--shade, #17110e33), var(--shade, #17110e33)), var(--painting) center / cover fixed, var(--ink); }
   & button, & select, & input { font-family: inherit; }
   & :focus-visible { outline: 3px solid var(--verdigris); outline-offset: 2px; }
   & .lobby-panel { background: #17110ee0; border: 0; border-radius: 4px; }
@@ -278,6 +284,13 @@
     & #pass-button { grid-area: 2 / 1 / 3 / 3; }
     & #concede-button { grid-area: 2 / 3 / 3 / 4; }
     & .clock { font-size: 11px; }
+  }
+}
+/* A phone on its side: everything in the menu on one line. */
+@media (max-height: 559px) and (max-width: 960px) {
+  :root[data-table] .app-shell:has(#game:not([hidden])) .topbar {
+    & .brand strong, & a.login-link { display: none; }
+    & .icon-button, & .login-link { white-space: nowrap; }
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {

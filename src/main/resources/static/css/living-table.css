@@ -22,10 +22,30 @@
 .living-steam { position: absolute; aspect-ratio: 1; }
 .living-steam canvas { inset: 0; width: 100%; height: 100%; opacity: 0; animation: living-steam 9s linear infinite; }
 @keyframes living-steam { from { opacity: 0; transform: scale(.35); } 18% { opacity: .85; } to { opacity: 0; transform: translate(var(--lean), -330%) scale(1.9); } }
+.living-steam.sea canvas { animation: living-sea-steam 16s linear infinite; }
+@keyframes living-sea-steam { from { opacity: 0; transform: scale(.7); } 25% { opacity: .6; } to { opacity: 0; transform: translate(var(--lean), -150%) scale(2.6); } }
 .living-pearl { position: absolute; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#ffe9cf59 30%, #ffdcb42e 55%, transparent 70%); will-change: opacity; animation: living-breath 7s ease-in-out infinite alternate; }
 @keyframes living-breath { from { opacity: .1; } to { opacity: 1; } }
 .living-glitter.pearl { width: 20%; height: 32%; filter: blur(.8px) opacity(.45); mask: linear-gradient(#000 30%, transparent); }
 
+/* Plateau, Taiga and Scrubland: mist or dust where the painting has room for it. */
+.living-mist:is(.valley, .forest, .dust) { filter: blur(6px); }
+.living-mist.valley { top: 36%; height: 21%; mask: linear-gradient(90deg, transparent 38%, #000 52%); }
+.living-mist.forest { top: 27%; height: 26%; mask: linear-gradient(90deg, #000 62%, transparent 92%); }
+.living-mist.dust { top: 40%; height: 27%; mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.living-mist.dust canvas { animation-duration: 60s; }
+.living-mist.dust .near { animation-duration: 85s; animation-direction: normal; }
+
+/* Badlands and Volcanic Island: fire that breathes. */
+.living-glow { position: absolute; aspect-ratio: 1; background: radial-gradient(50% 24%, var(--light), transparent); mix-blend-mode: screen; will-change: opacity; animation: living-fire 4s ease-in-out infinite alternate; }
+@keyframes living-fire { 0% { opacity: .1; } 35% { opacity: .42; } 55% { opacity: .26; } to { opacity: .6; } }
+
+/* Leaves and feathers fall, and are gone before they reach the player's own cards. Embers rise. */
+#living-table .living-air { width: 1.5%; opacity: 0; animation: living-fall 20s linear infinite; }
+#living-table .living-air.rising { width: .85%; animation-name: living-rise; animation-timing-function: ease-out; }
+@keyframes living-fall { from { opacity: 0; transform: scale(var(--size)); } 8% { opacity: .85; } 75% { opacity: .75; } to { opacity: 0; transform: translate(var(--drift), 62cqh) rotate(var(--turn)) scale(var(--size)); } }
+@keyframes living-rise { from { opacity: 0; transform: scale(var(--size)); } 10% { opacity: 1; } to { opacity: 0; transform: translate(calc(var(--drift) * .5), -30cqh) scale(.4); } }
+
 /* A phone does less, to save its battery. */
-@media (max-width: 760px), (max-height: 520px) { .living-mist .near, .living-glitter.three { display: none !important; } }
+@media (max-width: 760px), (max-height: 520px) { .living-mist .near, .living-glitter.three, .living-air:nth-of-type(2n) { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { :root[data-table]:has(#game:not([hidden])) #living-table { display: none; } }

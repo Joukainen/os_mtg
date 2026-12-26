@@ -11,7 +11,11 @@ ol, p, h2 { margin: 0; padding: 0; list-style: none; }
 #screen[data-table="savannah"] { background-image: url("/img/battlefields/savannah.jpg"); }
 #screen[data-table="tropical-island"] { background-image: url("/img/battlefields/tropical-island.jpg"); }
 #screen[data-table="underground-sea"] { background-image: url("/img/battlefields/underground-sea.jpg"); }
-#screen[data-table="badlands"] { background-image: url("/img/battlefields/badlands.jpg"); }
+#screen[data-table="badlands"] { background-image: url("/img/battlefields/badlands-wreck.jpg"); }
+#screen[data-table="plateau"] { background-image: url("/img/battlefields/plateau.jpg"); }
+#screen[data-table="scrubland"] { background-image: url("/img/battlefields/scrubland.jpg"); }
+#screen[data-table="taiga"] { background-image: url("/img/battlefields/taiga.jpg"); }
+#screen[data-table="volcanic-island"] { background-image: url("/img/battlefields/volcanic-island.jpg"); }
 
 /* Some televisions cut off the edges of the picture. */
 .table { flex: 1 1 0; min-width: 0; padding: 2.5vh 1vh 2.5vh 4vh; display: flex; flex-direction: column; justify-content: space-between; }

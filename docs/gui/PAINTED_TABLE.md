@@ -9,7 +9,7 @@ menu at the top shows the table as it was, and nothing in the rules or the netwo
 
 ## What it does
 
-- The five battlefield paintings of the project (`assets/battlefields` on `feat/claude-owner-art`) lie behind the game. Each player chooses one.
+- The battlefield paintings of the project lie behind the game, one for each of the ten dual lands. Each player chooses one. The first five are from `assets/battlefields` on `feat/claude-owner-art`. Underground Sea, Plateau, Taiga, Scrubland, Volcanic Island and the wreck on Badlands were made by ChatGPT for the owner, who chose them.
 - The frame of a card has the colors of its mana. A small piece of the same paintings is its picture, with a sign for the kind of
   card. No card art and no logos are used.
 - The whole table fits on the screen. Lands and mana artifacts stand at the player's own edge, and the rest in front of them. Cards get

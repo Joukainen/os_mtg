@@ -13,7 +13,7 @@
   }
 
   /** A strip of mist that fits its own end, drawn twice after itself, so that it can glide for ever. */
-  function mist(className, thickness) {
+  function mist(className, thickness, color = "178 201 224") {
     return picture(className, 2048, 160, (brush, width, height) => {
       const half = width / 2;
       for (let cloud = 0; cloud < 46; cloud++) {
@@ -23,9 +23,9 @@
           brush.translate(x + copy, y);
           brush.scale(1, flat);
           const soft = brush.createRadialGradient(0, 0, 0, 0, 0, long);
-          soft.addColorStop(0, `rgb(178 201 224 / ${strength})`);
-          soft.addColorStop(.5, `rgb(178 201 224 / ${strength * .4})`);
-          soft.addColorStop(1, "rgb(178 201 224 / 0)");
+          soft.addColorStop(0, `rgb(${color} / ${strength})`);
+          soft.addColorStop(.5, `rgb(${color} / ${strength * .4})`);
+          soft.addColorStop(1, `rgb(${color} / 0)`);
           brush.fillStyle = soft;
           brush.fillRect(-long, -long, long * 2, long * 2);
           brush.restore();
@@ -48,12 +48,12 @@
   }
 
   /** One soft puff of steam. */
-  function puff(className) {
+  function puff(className, color = "190 208 222") {
     return picture(className, 96, 96, (brush, width) => {
       for (let part = 0; part < 7; part++) {
         const x = width * (.5 + nearMiddle() * .2), y = width * (.5 + nearMiddle() * .2), size = width * between(.16, .28), soft = brush.createRadialGradient(x, y, 0, x, y, size);
-        soft.addColorStop(0, "rgb(190 208 222 / .3)");
-        soft.addColorStop(1, "rgb(190 208 222 / 0)");
+        soft.addColorStop(0, `rgb(${color} / .3)`);
+        soft.addColorStop(1, `rgb(${color} / 0)`);
         brush.fillStyle = soft;
         brush.fillRect(0, 0, width, width);
       }
@@ -71,11 +71,11 @@
   const part = className => Object.assign(document.createElement("div"), { className });
 
   /** Steam from a chimney with its opening here. The puffs are alike, but each begins at its own time and leans its own way. */
-  function steam(x, y, width) {
-    const column = at(part("living-steam"), x, y, width), puffs = 5;
+  function steam(x, y, width, place = "", puffs = 5, color) {
+    const column = at(part(`living-steam ${place}`), x, y, width);
     for (let number = 0; number < puffs; number++) {
-      const one = puff("");
-      one.style.animationDelay = `${-number * 9 / puffs}s`;
+      const one = puff("", color);
+      one.style.animationDelay = `${-number * (place ? 16 : 9) / puffs}s`;
       one.style.setProperty("--lean", `${between(-25, 70)}%`);
       column.append(one);
     }
@@ -89,6 +89,74 @@
     return [at(part("living-pearl"), x, y, across * 1.45), ...chimneys.map(place => steam(...place)), ...lights];
   }
 
+  /** Two strips of mist or dust that glide past each other. The css says where. */
+  function bank(place, thickness, color) {
+    const strips = part(`living-mist ${place}`);
+    strips.append(mist("far", thickness, color), mist("near", thickness * .85, color));
+    return strips;
+  }
+
+  /** Light that grows and fades, such as fire inside a wreck. */
+  function glow(x, y, width, color, seconds) {
+    const light = at(part("living-glow"), x, y, width);
+    light.style.setProperty("--light", color);
+    light.style.animationDuration = `${seconds}s`;
+    return light;
+  }
+
+  /** Small things in the air. Each has its own beginning between these places, its own way and its own time. */
+  function inTheAir(kind, count, [left, right], y, [quick, slow], paint) {
+    return Array.from({ length: count }, (_, number) => {
+      const one = picture(`living-air ${kind}`, 48, 48, paint), seconds = between(quick, slow);
+      one.style.left = `${between(left, right) / 16.72}%`;
+      one.style.top = `${y / 9.41}%`;
+      one.style.animationDuration = `${seconds}s`;
+      one.style.animationDelay = `${-seconds * (number + Math.random()) / count}s`;
+      one.style.setProperty("--drift", `${between(4, 20)}cqw`);
+      one.style.setProperty("--turn", `${between(-400, 400)}deg`);
+      one.style.setProperty("--size", between(.6, 1.15));
+      return one;
+    });
+  }
+
+  function leaf(brush) {
+    brush.translate(24, 24);
+    brush.fillStyle = ["#b3391f", "#c9531f", "#9c2c1c"][Math.floor(Math.random() * 3)];
+    for (let point = 0; point < 5; point++) {
+      brush.save();
+      brush.rotate((point - 2) * .82);
+      brush.beginPath();
+      brush.ellipse(0, -10, 4.6, 12 - Math.abs(point - 2) * 1.6, 0, 0, Math.PI * 2);
+      brush.fill();
+      brush.restore();
+    }
+    brush.fillRect(-.8, 0, 1.6, 17);
+  }
+
+  function feather(brush) {
+    brush.translate(24, 24);
+    brush.rotate(.7);
+    brush.fillStyle = "rgb(255 244 224 / .85)";
+    brush.beginPath();
+    brush.moveTo(0, -21);
+    brush.quadraticCurveTo(9, -6, 2, 14);
+    brush.lineTo(-2, 14);
+    brush.quadraticCurveTo(-7, -4, 0, -21);
+    brush.fill();
+    brush.fillStyle = "rgb(190 160 120 / .8)";
+    brush.fillRect(-.6, -16, 1.2, 37);
+  }
+
+  function ember(brush) {
+    const soft = brush.createRadialGradient(24, 24, 0, 24, 24, 22);
+    soft.addColorStop(0, "#ffd98a");
+    soft.addColorStop(.2, "#ff8a2e");
+    soft.addColorStop(.45, "rgb(255 90 20 / .3)");
+    soft.addColorStop(1, "rgb(255 90 20 / 0)");
+    brush.fillStyle = soft;
+    brush.fillRect(0, 0, 48, 48);
+  }
+
   /** What moves on each table. The places are in the css, as parts of the painting. */
   const scenes = {
     bayou: () => {
@@ -97,7 +165,14 @@
       bank.append(mist("far", .2), mist("near", .17));
       return [bank, glitter("living-glitter one"), glitter("living-glitter two"), glitter("living-glitter three")];
     },
-    "underground-sea": () => cave([1200, 120, 240, 566], [[125, 358, 60], [210, 446, 54], [1590, 440, 60], [1485, 516, 50]])
+    "underground-sea": () => cave([1200, 120, 240, 566], [[125, 358, 60], [210, 446, 54], [1590, 440, 60], [1485, 516, 50]]),
+    // Feathers from the winged horse, and dust in the evening sun.
+    plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather)],
+    // Mist between the elves, and red leaves from the trees.
+    taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf)],
+    scrubland: () => [bank("dust", .12, "206 186 160")],
+    badlands: () => [glow(620, 300, 330, "#ff5a1e", 3.7), ...inTheAir("rising", 9, [540, 690], 320, [7, 13], ember)],
+    "volcanic-island": () => [glow(1235, 412, 460, "#ff5a1e", 3.1), glow(1090, 300, 300, "#ff7a33", 4.6), steam(1180, 392, 120, "sea", 9, "196 184 184"), steam(1360, 394, 130, "sea", 9, "196 184 184"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 5, [1130, 1330], 405, [6, 11], ember)]
   };
 
   const table = document.createElement("div"), painting = document.createElement("div");
