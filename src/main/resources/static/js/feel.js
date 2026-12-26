@@ -220,11 +220,12 @@ window.feel = (() => {
 
   $("own-board").addEventListener("pointerdown", event => {
     const source = event.target.closest(".game-card"), decision = state.view?.decision, id = source?.dataset.cardId;
-    if (!source || event.button !== 0 || !painted() || window.painted.busy()) return;
-    const blocks = decision?.kind === "DECLARE_BLOCKERS" ? decision.blocks?.[id] : null;
-    const attacks = !state.pendingAction?.payment && (decision?.kind === "PRIORITY" && !state.pendingAction && (decision.attackers || []).includes(id) || decision?.kind === "DECLARE_ATTACKERS" && decision.options.includes(id));
+    if (!source || event.button !== 0 || !painted()) return;
+    // While the page still shows what the opponent did, nothing can be chosen, but the player's own cards can be moved.
+    const free = !window.painted.busy(), blocks = free && decision?.kind === "DECLARE_BLOCKERS" ? decision.blocks?.[id] : null;
+    const attacks = free && !state.pendingAction?.payment && (decision?.kind === "PRIORITY" && !state.pendingAction && (decision.attackers || []).includes(id) || decision?.kind === "DECLARE_ATTACKERS" && decision.options.includes(id));
     // While the opponent attacks, a creature can be pulled to what it should block already before the game asks.
-    const { awake, wakes } = couldBlock(decision, state.view), early = !state.pendingAction && [...awake, ...wakes].some(card => card.id === id);
+    const { awake, wakes } = couldBlock(decision, state.view), early = free && !state.pendingAction && [...awake, ...wakes].some(card => card.id === id);
     if (blocks || attacks || early) pull = { id, source, early, blocks: early ? state.view.attacks.map(attack => attack.attackerId) : blocks, startX: event.clientX, startY: event.clientY };
     // Any other card is picked up and laid somewhere else on the player's own side. That never uses it.
     else if (window.near?.isOn() && !held && !state.pendingAction?.action) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
