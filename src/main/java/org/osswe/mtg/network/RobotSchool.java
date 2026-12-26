@@ -80,11 +80,8 @@ class RobotSchool {
     /** What the owner has written. @param changed null if it is as it was written first @param built what whoever builds the robot has made of it; null until then */
     record Note(UUID id, Instant at, Instant changed, String text, String built) {}
 
-    /** A deck its owner has saved. @param like the deck whose concepts it is played by; null without any */
-    record SavedChoice(String name, String like) {}
-
     /** The payload of {@code MY_ROBOT}. @param decks those it has concepts for @param savedDecks the others of its owner @param notes the newest first @param moments the newest first; empty unless the owner is looking during a game against it */
-    record SchoolView(String robot, List<String> decks, List<SavedChoice> savedDecks, String deck, List<Known> concepts, List<Lesson> lessons, List<Result> results, List<Note> notes, List<Moment> moments) {}
+    record SchoolView(String robot, List<String> decks, List<String> savedDecks, String deck, List<Known> concepts, List<Lesson> lessons, List<Result> results, List<Note> notes, List<Moment> moments) {}
 
     private static final class Pupil {
         private final OwnRobot robot;
@@ -168,11 +165,10 @@ class RobotSchool {
         return taught(robot, deck.map(OwnRobot.Known::advice).orElse(DeckAdvice.NONE));
     }
 
-    /** The decks its owner has saved are played by the concepts for the deck they are most like, if any. One with the name of a deck it knows is that deck. */
+    /** Every deck has concepts of its own, so those its owner has saved are played by rules of thumb. One with the name of a deck it knows is that deck. */
     private OwnRobot withSaved(OwnRobot robot) {
         return robot.with(saved.apply(robot.owner()).stream().filter(deck -> !deck.rulesets().isEmpty() && robot.decks().stream().noneMatch(known -> known.deck().name().equals(deck.name())))
-                .map(deck -> new OwnRobot.Known(new DeckLibrary.SharedDeck(deck.id(), deck.name(), null, deck.main(), deck.sideboard(), deck.rulesets()),
-                        robot.alike(deck.main()).map(OwnRobot.Known::advice).orElse(DeckAdvice.NONE))).toList());
+                .map(deck -> new OwnRobot.Known(new DeckLibrary.SharedDeck(deck.id(), deck.name(), null, deck.main(), deck.sideboard(), deck.rulesets()), DeckAdvice.NONE)).toList());
     }
 
     synchronized boolean waits(String robot) { return pupils.containsKey(robot) && time.instant().isBefore(pupils.get(robot).waitsUntil); }
@@ -297,8 +293,7 @@ class RobotSchool {
         Pupil pupil = pupilOf(owner);
         boolean sees = looking && playing != null && playing.equals(pupil.game);
         pupil.waitsUntil = sees ? time.instant().plus(WAITS) : Instant.EPOCH;
-        return new SchoolView(pupil.robot.name(), names(pupil.robot.decks()), withSaved(pupil.robot).decks().stream().skip(pupil.robot.decks().size()).map(known -> new SavedChoice(known.deck().name(),
-                pupil.robot.alike(known.deck().main()).map(alike -> alike.deck().name()).orElse(null))).toList(),
+        return new SchoolView(pupil.robot.name(), names(pupil.robot.decks()), names(withSaved(pupil.robot).decks().stream().skip(pupil.robot.decks().size()).toList()),
                 deckOf(pupil.robot.name()).map(known -> known.deck().name()).orElse(null), known(pupil),
                 pupil.kept.lessons(), pupil.kept.results(), pupil.notes.reversed().stream().map(RobotSchool::noteOf).toList(),
                 sees ? List.copyOf(pupil.moments) : List.of());

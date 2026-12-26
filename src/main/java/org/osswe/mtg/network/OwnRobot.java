@@ -65,13 +65,6 @@ record OwnRobot(String name, String owner, List<Known> decks) {
         }
     }
 
-    /** Which of its decks the most of these cards are in, if that is at least two thirds of them. Then it is played by the same concepts. */
-    Optional<Known> alike(Map<String, Integer> main) {
-        int size = main.values().stream().mapToInt(Integer::intValue).sum();
-        java.util.function.ToIntFunction<Known> shared = known -> main.entrySet().stream().mapToInt(card -> Math.min(card.getValue(), known.deck().main().getOrDefault(card.getKey(), 0))).sum();
-        return decks.stream().max(java.util.Comparator.comparingInt(shared)).filter(known -> 3 * shared.applyAsInt(known) >= 2 * size);
-    }
-
     /** The same robot with more decks. */
     OwnRobot with(List<Known> more) { return new OwnRobot(name, owner, Stream.concat(decks.stream(), more.stream()).toList()); }
 

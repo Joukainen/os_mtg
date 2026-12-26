@@ -446,7 +446,7 @@ class RobotsTest {
         savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Not ready", Map.of("Forest", 3), Map.of(), List.of(), "Too few cards"));
         OwnRobot robot = annasRobot(folder);
         startServerWith(robot);
-        assertEquals("[{\"name\":\"My own\",\"like\":null}]", school("MY_ROBOT", Map.of("looking", false)).get("savedDecks").toString());
+        assertEquals("[\"My own\"]", school("MY_ROBOT", Map.of("looking", false)).get("savedDecks").toString());
         assertEquals("ILLEGAL_ACTION", refused("anna", "ROBOT_DECK", Map.of("deck", "Not ready")).code());
         assertEquals("My own", school("ROBOT_DECK", Map.of("deck", "My own")).get("deck").asString());
         GameRoom room = startOwn(robot);
@@ -459,12 +459,12 @@ class RobotsTest {
         Map<String, Integer> winter = new HashMap<>(robot.decks().getFirst().deck().main());
         winter.put("Badlands", 1);
         savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Winter", winter, Map.of(), List.of(Ruleset.SWEDISH), null));
-        assertEquals("Dimir Parfait", school("ROBOT_DECK", Map.of("deck", "Winter")).get("savedDecks").get(1).get("like").asString());
+        assertEquals("Winter", school("ROBOT_DECK", Map.of("deck", "Winter")).get("deck").asString());
         dispatcher.tellNews(this::push);
         room = startOwn(robot);
         playOn(room);
         robotActs();
-        assertEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops(), "It is played by the same concepts");
+        assertNotEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops(), "Every deck has concepts of its own");
         assertEquals("Winter", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
         savedDecks.clear();
         dispatcher.tellNews(this::push);

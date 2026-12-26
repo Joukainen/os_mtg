@@ -325,7 +325,7 @@ A server can have a robot that belongs to one player. `ownRobot` in `LOBBY` is i
 | `CHANGE_NOTE` | `{"note": "<id>", "text": "..."}`, or without `text` to take it away |
 | `TURN_CONCEPT` | `{"concept": "<id>", "on": false}` |
 
-- All of them are answered by `MY_ROBOT` with `robot`, `decks` (those it has concepts for), `savedDecks` (the others you have saved, `{"name", "like"}`, where `like` is the deck whose concepts it is played by, or null), `deck`, `concepts` (`{"id", "deck", "title", "text": [...], "on"}`, everything that is built in), `drafts` (how many of yours it has), `lessons` (the newest first), `results` and `notes` (`{"id", "at", "changed", "text", "built"}`, the newest first).
+- All of them are answered by `MY_ROBOT` with `robot`, `decks` (those it has concepts for), `savedDecks` (the others you have saved), `deck`, `concepts` (`{"id", "deck", "title", "text": [...], "on"}`, everything that is built in), `drafts` (how many of yours it has), `lessons` (the newest first), `results` and `notes` (`{"id", "at", "changed", "text", "built"}`, the newest first).
 - While you look, there is also `moments`, its latest decisions, the newest first. The robot waits while you look, but at
   most five minutes since the last `MY_ROBOT`, so send it again for as long as the window is open. It never claims a win on time while you are connected.
 - A moment has `turn`, `step`, `ownTurn`, `hand` (the cards it held), `asked` (the kind of the decision), `did` and `could` (deeds), and `conditions`, what was true then.
