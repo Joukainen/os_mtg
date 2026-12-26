@@ -1,0 +1,30 @@
+name: Site watch # Compares the public files of oldschooltable.com with this repository
+
+on:
+  schedule:
+    # Only runs from the default branch. GitHub can start it some minutes late.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/site-watch.yml, .github/scripts/compare_site.py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: The site is the code
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out every version
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare the site with the code
+        run: python3 -I .github/scripts/compare_site.py
