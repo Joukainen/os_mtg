@@ -159,6 +159,18 @@ window.seats = (() => {
     count.textContent = player.librarySize;
     library.title = many(player.librarySize, "library");
     library.classList.toggle("empty", !player.librarySize);
+    // Field of Dreams and other cards turn the top card up for both players.
+    const up = player.topCard;
+    if ((library.dataset.up || "") !== (up?.id || "")) {
+      library.querySelector(".game-card")?.remove();
+      library.dataset.up = up?.id || "";
+      if (up) {
+        const picture = pictureOf(up);
+        library.append(picture);
+        if (!motionOff()) picture.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(160), delay: pace(230), fill: "backwards" });
+      }
+    }
+    if (up) library.title = `${library.title}. On top: ${up.name}`;
     number.textContent = cards.length || "";
     stair.disabled = !cards.length;
     stair.dataset.label = `Graveyard${cards.length ? ` ${cards.length}` : ""}`;
@@ -285,6 +297,12 @@ window.seats = (() => {
     stair.append(list, number);
     exiled.hidden = true;
     area.append(library, stair, exiled);
+    library.addEventListener("pointerover", event => {
+      if (event.pointerType !== "mouse" || !window.feel) return;
+      event.stopPropagation();
+      window.feel.read(library, state.view?.players[index].topCard);
+    });
+    library.addEventListener("pointerleave", () => window.feel?.read(null, null));
     // The card under the pointer is shown large, as on the rest of the table.
     stair.addEventListener("pointerover", event => {
       if (event.pointerType !== "mouse" || !window.feel) return;

@@ -25,6 +25,7 @@
 .library i { position: absolute; inset: 0; }
 .library b { position: relative; color: #fff6e0; font: 700 17px var(--storybook); text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 .library.empty i { opacity: .15; }
+.library .game-card { display: none; }
 .stair, .exiled { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .stair:disabled { cursor: default; }
 .stair ol { margin: 0; padding: 0; list-style: none; }
@@ -115,6 +116,9 @@
       & .piles > * { pointer-events: auto; }
       & .library { width: var(--pile); height: calc(var(--pile) * 1.4); rotate: -2deg; }
       & .library .card-back { border-radius: 5px; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 8px 16px #000a; }
+      /* A top card that is turned up covers the back, and the number stands on its lower edge. */
+      & .library .game-card { display: flex; position: absolute; left: 0; top: 0; width: var(--pile); height: auto; aspect-ratio: 5 / 7; min-width: 0; margin: 0; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 0 14px 2px #e3bb6a99; & .card-rules, & .mana-cost { display: none; } & .card-name { font-size: max(9px, 10.4cqi); white-space: nowrap; } }
+      & .library[data-up]:not([data-up=""]) b { z-index: 1; align-self: end; margin-bottom: -10px; padding: 1px 8px; border-radius: 9px; background: #17110ed9; font-size: 14px; }
       & .stair { display: flex; flex-direction: column; flex: 0 1 auto; width: auto; min-width: var(--pile); min-height: calc(var(--pile) * 1.4); height: auto; }
       & .stair ol { display: grid; flex: 0 1 auto; min-height: 0; grid-auto-flow: column; grid-auto-columns: var(--pile); column-gap: calc(var(--pile) * .12); grid-template-rows: repeat(var(--rows, 0), minmax(3px, calc(var(--pile) * .26))) calc(var(--pile) * 1.4); }
       & .stair ol[style*="--rows: 0"] { grid-template-rows: calc(var(--pile) * 1.4); }

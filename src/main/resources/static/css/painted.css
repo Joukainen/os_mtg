@@ -27,6 +27,8 @@
 :root[data-table="scrubland"] { --painting: url("/img/battlefields/scrubland.jpg"); }
 :root[data-table="taiga"] { --painting: url("/img/battlefields/taiga.jpg"); }
 :root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-serpent.jpg"); }
+/* A photo of a real playmat with much going on in it, so it lies darker under the cards. The server only sends it to those who own one. */
+:root[data-table="playmat"] { --painting: url("/api/playmats/playmat"); --shade: #17110e80; }
 /* The painting is lighter than the others, and the writing on it is light too. */
 :root[data-table="scrubland"] { --shade: #17110e73; }
 /* A phone held upright shows a quarter of the painting. It is the part with somebody in it. */

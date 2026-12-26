@@ -637,10 +637,10 @@ function renderStack(stack) {
 function renderShown(view) {
   const lines = view.players.flatMap((player, index) => [["Revealed", player.revealed || []], ["Top of library", player.topCard ? [player.topCard] : []], ["Exile", player.exile || []]]
     .filter(([, cards]) => cards.length).map(([zone, cards]) => [`${player.name}, ${zone}: ${cards.map(card => card.name).join(", ")}`, zone === "Exile" ? Object.assign(() => showPlayersPile(index, "exile"), { exiled: true })
-      : () => { state.pile = null; inspectCard(cards[0], zone); }]));
+      : Object.assign(() => { state.pile = null; inspectCard(cards[0], zone); }, { exiled: zone === "Top of library" })]));
   $("shown-panel").hidden = !lines.length;
-  // At the painted table, what is exiled lies beside the graveyard.
-  $("shown-panel").classList.toggle("only-exiled", !view.players.some(player => player.revealed?.length || player.topCard));
+  // At the painted table, what is exiled lies beside the graveyard, and a top card that is turned up lies on the library.
+  $("shown-panel").classList.toggle("only-exiled", !view.players.some(player => player.revealed?.length));
   $("shown-cards").replaceChildren(...lines.map(([text, open]) => {
     const line = document.createElement("button");
     line.type = "button";
@@ -1047,6 +1047,12 @@ function renderChoice(root, decision, view) {
   const choose = cards => decide({ action: decision.kind === "PUT_ON_BOTTOM" ? "PUT_ON_BOTTOM" : "CHOOSE", cards });
   if (decision.kind === "NEW_TARGETS" && decision.maximum === 1 && renderCopyTarget(root, decision, view, choose)) return;
   if (decision.prompt) addHint(root, decision.prompt);
+  if (decision.kind === "ORB_AIM" && decision.maximum === 1) {
+    // What waits on the stack cannot be hit, and that is easily forgotten when the Orb answers a creature.
+    const coming = view.stack.filter(item => item.kind === "SPELL" && /Creature|Artifact|Enchantment/.test(item.card?.typeLine || "")).map(item => item.card.name);
+    if (coming.length) addHint(root, `${[...new Set(coming)].join(" and ")} is still on the stack. The Orb can only hit what is on the table.`);
+    addHint(root, "Click one of the marked cards on the table.");
+  }
   if (decision.kind === "MAY") {
     addActionButton(root, "Yes", () => choose(options));
     addActionButton(root, "No", () => choose([]), "secondary");
