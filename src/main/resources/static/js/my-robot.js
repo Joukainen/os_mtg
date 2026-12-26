@@ -5,6 +5,17 @@
 window.myRobot = (() => {
   const REFRESH = 2 * 60_000, SHOWN_AT_FIRST = 12;
   let school = null, chosen = null, lesson = null, dialog = null, timer = null, quiet = false, all = false, advising = false, editing = null;
+  /** Which parts of the page are open. */
+  const unfolded = new Set(), WRITING = "robot-writing";
+
+  /** What is being written is kept in this browser until it is sent, so that it is there after a new login. */
+  const writing = text => {
+    try {
+      if (text === undefined) return localStorage.getItem(WRITING) || "";
+      if (text) localStorage.setItem(WRITING, text); else localStorage.removeItem(WRITING);
+    } catch { /* The browser does not keep anything. */ }
+    return "";
+  };
 
   const make = (name, className = "", text = "") => Object.assign(document.createElement(name), { className, textContent: text });
   const named = kind => kind.toLowerCase().replaceAll("_", " ");
@@ -49,9 +60,10 @@ window.myRobot = (() => {
   /** Where the owner writes advice at any time. What is being written stays when the page is drawn again. */
   function adviceField(kept) {
     const before = $("robot-advice"), field = make("textarea"), box = make("div", "robot-advice"), told = make("p", "teach-told", kept ? "Kept. You can write the next one." : "");
-    Object.assign(field, { id: "robot-advice", maxLength: 3000, rows: 6, value: kept ? "" : before?.value || "", placeholder: "For example: hold Boomerang until the opponent has only one land under Winter Orb." });
+    Object.assign(field, { id: "robot-advice", maxLength: 3000, rows: 9, value: kept ? writing("") : before?.value || writing(), placeholder: "For example: hold Boomerang until the opponent has only one land under Winter Orb." });
     field.setAttribute("aria-label", "Advice for your robot, in your own words");
     told.setAttribute("role", "status");
+    field.addEventListener("input", () => writing(field.value));
     box.append(field);
     addActionButton(box, "Keep it", () => { if (field.value.trim()) { advising = true; send("NOTE_ROBOT", { payload: { text: field.value } }); } });
     box.append(told);
@@ -91,6 +103,7 @@ window.myRobot = (() => {
         addActionButton(row, "Say it better", () => {
           const field = $("robot-advice");
           field.value = `${name}, about "${one.title}": `;
+          writing(field.value);
           field.focus();
           field.scrollIntoView({ block: "center" });
         }, "secondary");
@@ -137,22 +150,27 @@ window.myRobot = (() => {
     deck.append(choice, ".");
     const about = make("p", "", school.savedDecks.includes(school.deck) ? "It plays this deck by simple rules until you have written concepts for it."
       : school.savedDecks.length ? "All the decks you have saved under Decks are in the list." : "Save a deck under Decks, and it can play that one too.");
-    column.append(make("h1", "", school.robot), make("p", "", "You teach it during a game: press \"Teach your robot\" beside the other buttons. It waits while you look, and does what you say from its next choice."), deck, about);
-    column.append(make("h2", "", "How it plays"), make("p", "", "Each deck has its own settings. They hold from its next choice, also in a game that has begun, and go before the concepts."));
-    const set = school.deck ? [school.deck] : school.decks;
-    for (const name of set) column.append(make("h3", "", name), habitList(name));
+    // The owner's own words come first, and everything else is out of the way until it is wanted.
+    column.append(make("h1", "", school.robot), deck, adviceField(kept));
+    if (school.notes.length) column.append(noteList());
+
+    const fold = (title, ...content) => {
+      const box = make("details", "robot-fold");
+      box.open = unfolded.has(title);
+      box.addEventListener("toggle", () => box.open ? unfolded.add(title) : unfolded.delete(title));
+      box.append(make("summary", "", title), ...content);
+      column.append(box);
+    };
     const results = make("ul", "robot-results");
     for (const name of [...new Set(school.results.map(result => result.deck))]) {
       const games = school.results.filter(result => result.deck === name), won = games.filter(result => result.won).length;
-      if (games.length) results.append(make("li", "", `${name}: ${won} won and ${games.length - won} lost against you`));
+      results.append(make("li", "", `${name}: ${won} won and ${games.length - won} lost against you`));
     }
-    if (results.children.length) column.append(make("h2", "", "Results"), results);
-    column.append(make("h2", "", "Your concepts"), make("p", "", "Write what you know works, in a deck or in a draft. One at a time, as many as you like. Claudia builds them into the robot. It does not change by itself."), adviceField(kept));
-    if (school.notes.length) column.append(noteList());
-    column.append(make("h2", "", "What it knows already"), make("p", "", "This is everything that is built in. Without a concept, it plays those cards by simple rules, like the other robots."), conceptList());
-    column.append(make("h2", "", "What you have taught it in games"));
-    column.append(school.lessons.length ? lessonList() : make("p", "", "Nothing yet. It plays as it was built."));
-    column.append(make("h2", "", "Your drafts"), make("p", "", `${school.drafts ? `It has all your picks, the deck and the result from ${school.drafts} ${school.drafts === 1 ? "draft" : "drafts"}.` : "It has none of your drafts yet."} It gets them when a draft is over, never before. It does not copy you: they show what wins.`));
+    if (results.children.length) fold("Results", results);
+    fold("What it knows already", make("p", "", "This is everything that is built in. Claudia builds what you write into it, and it does not change by itself. Without a concept, it plays by simple rules, like the other robots."), about, conceptList());
+    fold("What you have taught it in games", make("p", "", "Press \"Teach your robot\" beside the other buttons during a game. It waits while you look, and does what you say from its next choice."), school.lessons.length ? lessonList() : make("p", "", "Nothing yet."));
+    fold("Settings", make("p", "", "Each deck has its own. They hold from its next choice and go before the concepts."), ...(school.deck ? [school.deck] : school.decks).flatMap(name => [make("h3", "", name), habitList(name)]));
+    fold("Your drafts", make("p", "", `${school.drafts ? `It has all your picks, the deck and the result from ${school.drafts} ${school.drafts === 1 ? "draft" : "drafts"}.` : "It has none of your drafts yet."} It gets them when a draft is over, never before. It does not copy you: they show what wins.`));
     root.replaceChildren(column);
     if (kept) $("robot-advice").focus();
     else if (focused) $(focused)?.focus();
