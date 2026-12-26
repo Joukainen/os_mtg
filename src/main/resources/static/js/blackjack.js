@@ -3,8 +3,9 @@
 "use strict";
 
 window.blackjack = (() => {
-  const shownFor = 3500;
-  let table = null, closing = null, over = "";
+  /** How long the result stays, and how long each thing the opponent does can be seen before the game goes on, at the usual pace. */
+  const shownFor = 2600, seenFor = 1100;
+  let table = null, closing = null, over = "", openFrom = 0;
 
   // How often the best play of one hand reaches 16, 17 and so on without passing 21: each possible draw from a new deck, counted.
   const chances = [80, 72, 62, 51, 38, 18];
@@ -48,6 +49,18 @@ window.blackjack = (() => {
   /** Whether it is a sure miss to stand now. Against an opponent, a low hand can still win. */
   const tooLow = round => (!round.gentleman || round.aimIds.length > 1) && round.totals[round.flipperId] < round.lowestHit;
 
+  /** The game waits this long after an update, so that the player sees each card, the result, and then who goes on. */
+  function timeFor({ blackjack: now }, before) {
+    if (!now || !isPainted()) return 0;
+    const then = before?.blackjack, same = then && JSON.stringify(then) === JSON.stringify(now);
+    if (same) return 0;
+    if (now.result !== "PLAYING") return then ? shownFor : 0;
+    return seenFor;
+  }
+
+  /** After the result: whose turn it still is. */
+  const goesOn = view => view.phase === "FINISHED" ? "" : view.activePlayer === view.you ? "Your turn goes on." : `${view.players[1].name}'s turn goes on.`;
+
   /** What the player is asked, or what has happened. */
   function words(round, view) {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
@@ -57,12 +70,16 @@ window.blackjack = (() => {
         : `${opponent} suggests gentleman blackjack against you. If you win or tie, it misses.${round.aimIds.length > 1 ? ` They need ${range(round.lowestHit)} to hit so many.` : ""}`;
     }
     if (kind === "ORB_DRAW") {
-      if (!yours) return `You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
+      if (!yours) return `Now it is your turn to draw. You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
       const need = `You need ${range(round.lowestHit)}.`;
       if (!round.gentleman) return need;
       return `${round.aimIds.length > 1 ? `${need} ` : ""}${opponent} draws after you, and does not see your cards yet.`;
     }
-    return Object.keys(round.hands).length ? `${opponent} is playing…` : `${opponent} is choosing how to play…`;
+    if (round.gentleman && Object.keys(round.hands).length) {
+      const own = round.totals[view.you];
+      return yours ? `${own == null ? "You are done" : `You stand on ${own}`}. Now ${opponent} draws…` : `${opponent} draws first. Then it is your turn.`;
+    }
+    return Object.keys(round.hands).length ? `${opponent} plays alone and needs ${range(round.lowestHit)}…` : `${opponent} is choosing how to play…`;
   }
 
   function show(view) {
@@ -86,13 +103,15 @@ window.blackjack = (() => {
     const players = view.players.filter(player => player.id === round.flipperId || round.gentleman);
     if (Object.keys(round.hands).length) for (const player of players.reverse()) table.append(hand(player, round, view, before[player.id] || 0));
     table.append(make("p", "", words(round, view)));
+    if (finished && goesOn(view)) table.append(make("small", "", goesOn(view)));
     if (["ORB_GENTLEMAN", "ORB_DRAW"].includes(view.decision?.kind)) table.append(buttons(round, view));
     document.querySelector(".app-shell").append(table);
     place();
     for (const id of round.aimIds) state.cards.get(id)?.classList.add("flip-aim");
     if (!finished) return;
     over = id;
-    closing = setTimeout(close, shownFor);
+    openFrom = performance.now() + 900;
+    closing = setTimeout(close, pace(shownFor));
   }
 
   function buttons(round, view) {
@@ -116,11 +135,15 @@ window.blackjack = (() => {
     table.style.top = `${Math.min(Math.max(line.top + line.height / 2, half + 8), innerHeight - half - 8) / zoom}px`;
   }
 
-  /** The result gives way as soon as the player goes on. */
-  function closeResult() { if (table?.matches(".hit, .miss")) close(); }
+  /** The result gives way as soon as the player goes on, but not to a click that was meant for something before it. */
+  function closeResult() {
+    if (!table?.matches(".hit, .miss") || performance.now() < openFrom) return;
+    close();
+    window.painted.skip();
+  }
 
   addEventListener("resize", place);
   addEventListener("pointerdown", closeResult, true);
   addEventListener("keydown", closeResult, true);
-  return { show, close, odds, range, aimText, isOpen: () => Boolean(table) };
+  return { show, close, timeFor, odds, range, aimText, isOpen: () => Boolean(table) };
 })();

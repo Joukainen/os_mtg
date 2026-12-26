@@ -390,7 +390,7 @@ function dealing(events) {
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
   const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : 450 : 0;
-  return pace(dealing(events).time + Math.max(turn, ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
+  return pace(dealing(events).time + Math.max(turn, window.blackjack.timeFor(view, before), ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
 }
 
 /** Keeps an update until the one before it has been seen. Returns false when it should be shown at once. */
@@ -425,7 +425,7 @@ function showNextUpdate() {
     }
     // When much is waiting it goes faster, so that nobody waits long for their own turn. What happens to a spell always gets most of its time.
     const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 9000);
-    waiting.until = performance.now() + timeFor(next) / (next.payload.events?.some(event => event.type.startsWith("SPELL_")) ? Math.min(hurry, 1.25) : hurry);
+    waiting.until = performance.now() + timeFor(next) / (window.blackjack.timeFor(next.payload.view, state.view) || next.payload.events?.some(event => event.type.startsWith("SPELL_")) ? Math.min(hurry, 1.25) : hurry);
     showBusy();
     waiting.showing = true;
     // The next update is always planned, also after an error. Otherwise the game would stand still until the server sends something.
