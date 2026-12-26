@@ -177,10 +177,8 @@ jobs:
           test "$(ls pretend/drive | wc -l)" = 1
           grep 'program: {"fingerprint"' pretend/drive/trace-*.txt
           grep '/etc/ssh/sshd_config$' pretend/drive/trace-*.txt
-          if ! grep 'COMMAND=' pretend/drive/trace-*.txt; then
-            echo "::error::what sudo writes: $(sudo journalctl -q --no-pager -n 4 -o json --output-fields=MESSAGE,SYSLOG_FACILITY,SYSLOG_IDENTIFIER,_COMM --grep 'COMMAND|sudo|session opened' | cut -c1-400 | tr '\n' ' ')"
-            exit 1
-          fi
+          grep 'COMMAND=' pretend/drive/trace-*.txt
+          if grep 'could not be read' pretend/drive/trace-*.txt; then exit 1; fi
           sudo touch -d '1 hour ago' /var/lib/osswe/match-logs/$record
           echo '# changed' | sudo tee -a /etc/sudoers.d/runner-test
           sleep 1
@@ -188,6 +186,9 @@ jobs:
           test "$(cat pretend/drive/match-$record)" = sealed
           newest=$(ls pretend/drive/trace-*.txt | tail -n 1)
           test "$(ls pretend/drive/trace-*.txt | wc -l)" = 2
+          # Only what is new is sent the second time.
+          grep 'COMMAND=.*runner-test' "$newest"
+          if grep 'COMMAND=.*osswe drive$' "$newest"; then exit 1; fi
           grep '^> .*/etc/sudoers.d/runner-test' "$newest"
           grep "before this one: $(sha256sum < "$(ls pretend/drive/trace-*.txt | head -n 1)" | cut -d ' ' -f 1)" "$newest"
           sudo rm /etc/sudoers.d/runner-test

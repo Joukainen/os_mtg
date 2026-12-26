@@ -37,10 +37,17 @@ snapshot() {
 
 # What is new in the journal since the last time that was sent. The first time, it is the last 30 days.
 journal() {
-    local cursor=$1 since=()
+    local cursor=$1 from=(--since '30 days ago')
     shift
-    if [[ -f $state/$cursor ]]; then cp "$state/$cursor" "$new/$cursor"; else since=(--since '30 days ago'); fi
-    journalctl -q --no-pager -o short-iso --utc --cursor-file="$new/$cursor" "${since[@]}" "$@" || true
+    if [[ -f $state/$cursor ]]; then from=(--after-cursor "$(<"$state/$cursor")"); fi
+    # The last line tells where to go on the next time.
+    if ! journalctl -q --no-pager -o short-iso --utc --show-cursor "${from[@]}" "$@" > "$new/journal"; then
+        echo ' ERROR The journal of the server could not be read'
+        return
+    fi
+    sed -n 's/^-- cursor: //p' "$new/journal" | tail -n 1 > "$new/$cursor"
+    if [[ ! -s $new/$cursor ]]; then rm "$new/$cursor"; fi
+    grep -av '^-- cursor: ' "$new/journal" || true
 }
 
 guessing='Failed password|[Ii]nvalid user|Connection (closed|reset)|Disconnect|disconnect|kex_|banner|authentication attempts|sshd:auth|authentication failure|Unable to negotiate|drop connection|Timeout before|Bad protocol|ssh_dispatch'
