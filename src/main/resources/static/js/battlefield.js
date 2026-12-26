@@ -280,7 +280,7 @@ window.battlefield = (() => {
         for (const { pile, end, middle = units / 2 } of inLane) count(pile.filter(({ element }) => !elsewhere.has(element)), start + middle * size, top + (end - .03) * size);
       }
       // What the player has laid alone, and what lies on a land, on a creature or on a card that lies alone.
-      const usual = Math.min(...[...places.values()].map(({ size }) => size), Infinity), within = (value, most) => Math.max(4, Math.min(value, most - 4));
+      const usual = Math.min(...[...places.values()].map(({ size }) => size), table.size), within = (value, most) => Math.max(4, Math.min(value, most - 4));
       for (const { card, element, under } of alone) {
         const spot = moved.spots[card.id], left = within(width / 2 + spot.x * height - usual / 2, width - usual);
         let top = within(spot.y * height - usual * TALL / 2, height - usual * TALL);
