@@ -1,4 +1,4 @@
-name: Site watch # Compares the public files of oldschooltable.com with this repository
+name: Site watch # Compares oldschooltable.com with this repository
 
 on:
   schedule:
@@ -6,7 +6,7 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
   push:
-    paths: [.github/workflows/site-watch.yml, .github/scripts/compare_site.py]
+    paths: [.github/workflows/site-watch.yml, .github/scripts/compare_site.py, .github/scripts/check_program.py]
 
 permissions:
   contents: read
@@ -27,4 +27,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Compare the site with the code
+        id: site
         run: python3 -I .github/scripts/compare_site.py
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build the program from the same code
+        env:
+          COMMIT: ${{ steps.site.outputs.commit }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/code" "$COMMIT"
+          cd "$RUNNER_TEMP/code"
+          mvn --batch-mode --no-transfer-progress --quiet -DskipTests package
+          cp "$(ls target/*.jar | head -n 1)" "$RUNNER_TEMP/server.jar"
+      - name: Compare the program with what the site says it runs
+        run: python3 -I .github/scripts/check_program.py compare "$RUNNER_TEMP/server.jar"
+      - name: Look for known holes in the libraries
+        if: always() && steps.site.outputs.commit != ''
+        run: python3 -I .github/scripts/check_program.py libraries "$RUNNER_TEMP/server.jar"

@@ -1,7 +1,7 @@
 """Compares the public files of the live site with this repository.
 
 Every file that a visitor can read without logging in has to be the same, byte for byte, as in one and the same commit here.
-The site is only read. It says nothing about the program on the server, which cannot be seen from the outside.
+The site is only read. The program on the server cannot be seen from the outside; check_program.py compares what the server says about it.
 """
 import hashlib
 import os
@@ -94,7 +94,10 @@ def main():
     if different:
         say(f"## The site does not match the code\n\nVersion {name} is nearest to commit {commit}, but these files are different:\n\n" + "\n".join(f"- `{path}`" for path in different))
         return 1
-    say(f"## The site matches the code\n\nVersion {name}: all {count} public files are the same as in commit {commit}.\n\nThis does not show which program runs on the server.")
+    say(f"## The site matches the code\n\nVersion {name}: all {count} public files are the same as in commit {commit}.")
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"commit={commit}\n")
     return 0
 
 
