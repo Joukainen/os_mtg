@@ -63,6 +63,7 @@ window.seats = (() => {
     button.classList.toggle("turn", turn);
     button.title = side === "own" ? "Choose where the game stops in your turn" : `Choose where the game stops in ${nameOf(side)}'s turn`;
     button.setAttribute("aria-label", `${nameOf(side)}${turn ? ", whose turn it is" : ""}${step >= 0 ? `, in the step ${turnSteps[step][0]}` : ""}. ${button.title}`);
+    if (seats[side].near >= 0) nameArc(side, seats[side].near);
   }
 
   /** The server always stops at a step that is marked here, also when it would have passed for you. */
@@ -107,10 +108,35 @@ window.seats = (() => {
     paintWheel();
   }
 
-  /** While players can be chosen as targets, the portrait is the player. */
-  function pressSeat(side) {
-    const name = $(`${side}-name`);
-    if (name.classList.contains("target-available") && name.onclick) name.click(); else openWheel(side);
+  const aimedAt = side => { const name = $(`${side}-name`); return name.classList.contains("target-available") && name.onclick ? name : null; };
+
+  /** Which step of the ring lies under the pointer, or -1. On a small portrait the arcs are too short to be hit safely. */
+  function arcUnder(side, event) {
+    const { left, top, width } = seats[side].button.getBoundingClientRect(), x = event.clientX - left - width / 2, y = event.clientY - top - width / 2;
+    if (width < 80 || !event.detail && event.type === "click" || Math.hypot(x, y) < width * .36) return -1;
+    const index = Math.floor(((Math.atan2(x, -y) * 180 / Math.PI + 720 - start) % 360) / span);
+    return index < turnSteps.length ? index : -1;
+  }
+
+  /** The step under the pointer is named in the middle of the portrait, with what the game does there. */
+  function nameArc(side, index) {
+    const { button, ring, label } = seats[side];
+    seats[side].near = index;
+    [...ring.querySelectorAll(".arc")].forEach((arc, each) => arc.classList.toggle("near", each === index));
+    label.hidden = index < 0;
+    if (index < 0 || !state.view) return;
+    const [name, step] = turnSteps[index], set = state.view.automation.stops[stopsOf[side]].includes(step);
+    label.replaceChildren(Object.assign(document.createElement("b"), { textContent: name }), set ? "Always stops" : "No extra stop");
+    label.classList.toggle("set", set);
+    button.title = "";
+  }
+
+  /** While players can be chosen as targets, the portrait is the player. Else a step of the ring is marked at once, and the face opens the large ring. */
+  function pressSeat(side, event) {
+    const target = aimedAt(side), index = target ? -1 : arcUnder(side, event);
+    if (target) target.click();
+    else if (index >= 0) { nameArc(side, index); toggleStop(stopsOf[side], turnSteps[index][1]); }
+    else openWheel(side);
   }
 
   /* ---- Library, graveyard and exile ---- */
@@ -245,7 +271,7 @@ window.seats = (() => {
   };
 
   for (const side of sides) {
-    const seat = button("", "seat", () => pressSeat(side)), ring = makeRing(84, 5), face = document.createElement("span");
+    const seat = button("", "seat", event => pressSeat(side, event)), label = document.createElement("span"), ring = makeRing(84, 5), face = document.createElement("span");
     seat.id = `${side}-seat`;
     face.className = "face";
     seat.append(ring, face, makeEmerald());
@@ -266,7 +292,14 @@ window.seats = (() => {
     });
     stair.addEventListener("pointerleave", () => window.feel?.read(null, null));
     document.querySelector(`.${side}-zone .player-bar`).append(seat, area);
-    seats[side] = { button: seat, ring, face };
+    label.className = "arc-name";
+    label.hidden = true;
+    seat.append(label);
+    seats[side] = { button: seat, ring, face, label, near: -1 };
+    const point = event => { const index = aimedAt(side) ? -1 : arcUnder(side, event); if (index !== seats[side].near) nameArc(side, index); };
+    seat.addEventListener("pointermove", point);
+    // A finger is lifted at once, so the name stays a moment.
+    seat.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") nameArc(side, -1); else setTimeout(() => nameArc(side, -1), 1600); });
     piles[side] = { library, count, stair, list, number, exiled };
   }
 

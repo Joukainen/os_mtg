@@ -7,6 +7,9 @@
 .arc.now { stroke: var(--fire, #ffb050); stroke-width: 13; filter: drop-shadow(0 0 4px var(--glow, #f0702f)) drop-shadow(0 0 9px var(--glow, #f0702f)); }
 .ember { fill: none; }
 .ember.set { fill: var(--ember-light, #ffd98a); filter: drop-shadow(0 0 4px var(--glow, #f0702f)); }
+.arc.near { stroke: #fff6e0; stroke-width: 13; }
+/* The step of the ring under the pointer. */
+.arc-name { position: absolute; z-index: 2; left: 50%; top: 44%; translate: -50% -50%; display: grid; padding: 4px 10px 5px; border-radius: 9px; background: #17110ee6; color: #d9ccb0; font: 500 12px/1.25 var(--storybook); text-align: center; white-space: nowrap; pointer-events: none; &[hidden] { display: none; } & b { color: #fff6e0; font-size: 16px; } &.set { color: var(--ember-light, #ffd98a); } }
 /* The opponent's fire has another colour, as everything that is theirs. */
 #opponent-seat, #step-wheel[data-side="opponent"] { --fire: #a9e6d9; --burnt-out: #5f9d92; --glow: #4fb3a1; --ember-light: #c9f2ea; }
 
@@ -76,7 +79,7 @@
       & .seat { --seat: inherit; grid-area: my-cards; place-self: end center; z-index: 3; margin: 0 0 8px; width: var(--seat); height: var(--seat); }
       & .attacked { left: 50%; top: -11px; translate: -50% 0; padding: 3px 11px 4px; font-size: 15px; }
       & #opponent-seat .attacked { bottom: -23px; }
-      & .seat .arc { stroke-width: 6; } & .seat .arc.now { stroke-width: 13; } & .seat .ember { r: 5px; }
+      & .seat .arc { stroke-width: 6; } & .seat .arc:is(.now, .near) { stroke-width: 13; } & .seat .ember { r: 5px; }
       & .opponent-zone .seat { grid-area: their-cards; place-self: start center; margin: 8px 0 0; }
       & .player-stats .life { grid-area: my-cards; place-self: end center; z-index: 4; margin-bottom: 0; pointer-events: none; }
       & .opponent-zone .life { grid-area: their-cards; place-self: start center; margin: calc(8px + var(--seat) * .7) 0 0; }
