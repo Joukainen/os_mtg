@@ -776,6 +776,8 @@ function announceTurn(view) {
   const fan = document.createElement("div");
   fan.id = "opponent-fan";
   fan.setAttribute("role", "img");
+  // A tap on a phone brings the cards out, and a tap elsewhere puts them back.
+  fan.tabIndex = 0;
   document.querySelector(".opponent-zone .player-bar").append(fan);
 
   const effects = document.createElement("div");

@@ -87,8 +87,20 @@
       & .player-bar > div:first-child { z-index: 2; max-width: calc(var(--column) + 90px); text-shadow: 0 1px 3px #000, 0 0 9px #000; }
       & .player-bar h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       & .opponent-zone .player-bar > div:first-child { grid-area: their-cards; place-self: start; margin: 10px 0 0 14px; }
-      & #opponent-fan { grid-area: their-cards; place-self: start; justify-content: flex-start; width: var(--column); height: 46px; margin: 46px 0 0 20px; }
-      /* The fan shows how many cards the opponent holds, and says the number when it is pointed at. */
+      /* The opponent's hand hangs behind the portrait, in the air beside it. In front of the portrait it never catches the pointer, so that the player can still be aimed at. */
+      & #opponent-fan { --back: calc(var(--seat) * .42); --step: min(var(--seat) * .17, var(--seat) / var(--room)); --out: calc(var(--seat) * -.17);
+        grid-area: their-cards; place-self: start center; width: calc(var(--seat) * 1.56); height: calc(var(--seat) * 1.1); margin: 0; clip-path: none; overflow-y: clip; overflow-x: visible; pointer-events: none;
+        &::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--seat) * .42); pointer-events: auto; }
+        & i { position: relative; left: 0; transition: translate .18s ease, margin .18s ease, left .18s ease; }
+        /* Up to four cards lie on both sides of the portrait, so that none of them is hidden by it. */
+        &:not(:hover, :focus) {
+          & i:last-child:nth-child(-n+4), & i:nth-last-child(2):nth-child(-n+3) { left: calc(var(--seat) * .34); }
+          & i:only-child { left: calc(var(--seat) * .5); }
+          & i:first-child:nth-last-child(n+2):nth-last-child(-n+4), & i:nth-child(2):nth-last-child(3) { left: calc(var(--seat) * -.34); }
+        }
+        &:is(:hover, :focus) { z-index: auto; --out: 0px; --step: min(var(--seat) * .36, var(--seat) * 2.6 / var(--room)); & i { z-index: 5; } }
+      }
+      /* The fan says the number when it is pointed at. */
       & .player-stats span:has(#opponent-hand-count) { display: none; }
       & .own-zone .player-bar > div:first-child { grid-area: hand; place-self: end; margin: 0 14px 10px 0; z-index: 3; }
       & .mana-row { grid-area: hand; place-self: start end; justify-content: flex-end; flex-wrap: wrap; width: var(--column); margin: 8px 12px 0 0; z-index: 3; }
@@ -178,7 +190,6 @@
       &[data-choice="KEEP_OR_MULLIGAN"] :is(#pass-button, #decision-panel .decision-button) { min-width: 0; width: 100%; }
     }
   }
-  @media (max-height: 559px) { :root[data-table] .app-shell:has(#game:not([hidden])) #opponent-fan { align-items: flex-end; margin-block: 0; } }
   @media (max-height: 559px) { :root[data-table] .app-shell:has(#game:not([hidden])) .game-view[data-opening] { gap: 4px; & #opening h2 { font-size: 24px; } & #opening p { display: none; } & #decision-panel p { font-size: 12px; } } }
 }
 
