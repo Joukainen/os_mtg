@@ -14,15 +14,25 @@
 
     <form id="account-form" hidden>
       <h1 id="title">Log in</h1>
-      <label for="name">Player name</label>
-      <input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
-      <div id="code-field" hidden>
-        <label for="code">Code from the owner of the server</label>
-        <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+      <p class="hint" id="about" hidden></p>
+      <div id="name-field">
+        <label for="name">Player name</label>
+        <input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
       </div>
-      <label for="password" id="password-label">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <p class="hint" id="hint" hidden>At least 10 characters. If you lose it, the owner of the server can give you a code for a new one.</p>
+      <div id="email-field" hidden>
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="email" maxlength="200">
+        <p class="hint" id="email-hint">You get a code there. The address is not stored, only a fingerprint that lets you choose a new password later. One account for each address.</p>
+      </div>
+      <div id="code-field" hidden>
+        <label for="code">Code</label>
+        <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
+      </div>
+      <div id="password-field">
+        <label for="password" id="password-label">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p class="hint" id="hint" hidden>At least 10 characters.</p>
+      </div>
       <fieldset id="avatars" hidden>
         <legend>Choose your fighter</legend>
         <div>
@@ -39,6 +49,7 @@
       <p class="message" id="message" role="alert"></p>
       <button type="submit" id="submit">Log in</button>
       <button type="button" class="link" id="switch">Create a new account</button>
+      <button type="button" class="link" id="forgot" hidden>I have lost my password</button>
       <button type="button" class="link" id="use-code">I have a code for a new password</button>
     </form>
 
@@ -60,7 +71,7 @@
     <p class="message" id="deleted" role="status" hidden>Your account is deleted.</p>
     <aside class="safety">
       <h2>Safety and your data</h2>
-      <p>No email address, no advertisements and no tracking. Your password is only kept as a hash that cannot be read back, and you can delete your account yourself.</p>
+      <p>No advertisements and no tracking. Your password and your email address are only kept as fingerprints that cannot be read back, and you can delete your account yourself.</p>
       <a href="/security">See everything the server keeps</a>
       <h2>Open code, checked every hour</h2>
       <p>GitHub compares the public files of this site with the open code, so that everybody can see if they are not the same.</p>

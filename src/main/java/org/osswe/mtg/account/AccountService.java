@@ -48,17 +48,31 @@ public class AccountService implements UserDetailsService {
         this.encoder = encoder;
     }
 
+    /** A name and a password that can be used, before there is an account. */
+    record Prepared(String name, String passwordHash) {
+        @Override public String toString() { return "Prepared[name=" + name + "]"; }
+    }
+
     /** Creates an account and returns the name as it is shown to others. */
-    public String register(String name, String password) {
+    public String register(String name, String password) { return add(prepare(name, password)); }
+
+    Prepared prepare(String name, String password) {
         String shown = name == null ? "" : Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
         if (!NAME.matcher(shown).matches()) {
             throw new InvalidAccount("INVALID_NAME", "Use 2 to 20 letters, digits, - or _ in the name");
         }
         requireGoodPassword(shown, password);
+        if (database.sql("SELECT count(*) FROM account WHERE name_key = ?").param(key(shown)).query(Integer.class).single() > 0) throw taken();
+        return new Prepared(shown, encoder.encode(password));
+    }
+
+    private static InvalidAccount taken() { return new InvalidAccount("NAME_TAKEN", "This name is already taken"); }
+
+    String add(Prepared account) {
         int added = database.sql("INSERT INTO account (name_key, name, password_hash) VALUES (?, ?, ?) ON CONFLICT (name_key) DO NOTHING")
-                .params(key(shown), shown, encoder.encode(password)).update();
-        if (added == 0) throw new InvalidAccount("NAME_TAKEN", "This name is already taken");
-        return shown;
+                .params(key(account.name()), account.name(), account.passwordHash()).update();
+        if (added == 0) throw taken();
+        return account.name();
     }
 
     private static void requireGoodPassword(String shown, String password) {
@@ -75,7 +89,7 @@ public class AccountService implements UserDetailsService {
     }
 
     /**
-     * Gives an account a new password with a code from the owner of the server, who makes it with {@code deploy/osswe.sh}. Only a hash of
+     * Gives an account a new password with a code that was sent to the player, or one from the owner of the server, who makes it with {@code deploy/osswe.sh}. Only a hash of
      * the code is stored, and it can be used once. Returns the name exactly as it was registered.
      */
     @Transactional
@@ -84,7 +98,7 @@ public class AccountService implements UserDetailsService {
         if (name == null || code == null) throw refused;
         String stored = database.sql("SELECT code_hash FROM password_reset WHERE name_key = ? AND valid_until > ?")
                 .params(key(name), Instant.now().getEpochSecond()).query(String.class).optional().orElseThrow(() -> refused);
-        if (!MessageDigest.isEqual(stored.getBytes(StandardCharsets.US_ASCII), sha256(code.strip()).getBytes(StandardCharsets.US_ASCII))) throw refused;
+        if (!MessageDigest.isEqual(stored.getBytes(StandardCharsets.US_ASCII), sha256(EmailAccounts.asSent(code)).getBytes(StandardCharsets.US_ASCII))) throw refused;
         String shown = loadUserByUsername(name).getUsername();
         requireGoodPassword(shown, password);
         database.sql("UPDATE account SET password_hash = ? WHERE name_key = ?").params(encoder.encode(password), key(name)).update();
@@ -120,6 +134,7 @@ public class AccountService implements UserDetailsService {
     public void delete(String name) {
         database.sql("DELETE FROM deck WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM password_reset WHERE name_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM account_email WHERE name_key = ?").param(key(name)).update();
         database.sql("DELETE FROM avatar WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM rating WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM profile WHERE owner_key = ?").param(key(name)).update();

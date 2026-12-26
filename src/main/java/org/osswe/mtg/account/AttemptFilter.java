@@ -15,6 +15,8 @@ import java.time.Duration;
 public final class AttemptFilter extends OncePerRequestFilter {
     public static final String LOGIN = "/login";
     public static final String REGISTER = "/api/account/register";
+    public static final String CONFIRM = "/api/account/confirm";
+    public static final String FORGOT = "/api/account/forgot";
     public static final String DELETE = "/api/account/delete";
     public static final String RESET = "/api/account/reset";
 
@@ -24,6 +26,8 @@ public final class AttemptFilter extends OncePerRequestFilter {
     private final AttemptLimiter allRegistrations;
     private final AttemptLimiter deletions;
     private final AttemptLimiter resets;
+    private final AttemptLimiter confirmations;
+    private final AttemptLimiter messages;
 
     public AttemptFilter(Clock clock) {
         addresses = new AttemptLimiter(100, Duration.ofMinutes(15), clock);
@@ -33,6 +37,8 @@ public final class AttemptFilter extends OncePerRequestFilter {
         allRegistrations = new AttemptLimiter(200, Duration.ofHours(1), clock);
         deletions = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         resets = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
+        confirmations = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
+        messages = new AttemptLimiter(5, Duration.ofHours(1), clock);
     }
 
     @Override
@@ -44,6 +50,9 @@ public final class AttemptFilter extends OncePerRequestFilter {
             case REGISTER -> registrations.allow(request.getRemoteAddr()) && allRegistrations.allow("");
             // Somebody who finds an open browser must not be able to guess the password there.
             case DELETE -> deletions.allow(request.getRemoteAddr());
+            // The codes have 8 characters of 31 kinds and are valid for half an hour.
+            case CONFIRM -> confirmations.allow(request.getRemoteAddr());
+            case FORGOT -> messages.allow(request.getRemoteAddr());
             case RESET -> resets.allow(request.getRemoteAddr());
             default -> true;
         };

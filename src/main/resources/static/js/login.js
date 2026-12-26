@@ -1,8 +1,10 @@
 "use strict";
 
 const byId = id => document.getElementById(id);
-/** LOG_IN, CREATE, or RESET for a new password with a code. */
+/** LOG_IN; CREATE and then CONFIRM with the code from the message; FORGOT, which sends a code; and RESET for a new password with a code. */
 let mode = "LOG_IN";
+/** Whether an account needs an email address on this server. */
+let needsEmail = false;
 
 /** Every change must carry the token that the server gave in a cookie. */
 function post(url, body, type) {
@@ -14,36 +16,65 @@ function post(url, body, type) {
 
 async function showAccount() {
   const { name } = await (await fetch("/api/account", { cache: "no-store" })).json();
+  needsEmail = (await (await fetch("/api/account/email", { cache: "no-store" })).json()).needed;
+  byId("forgot").hidden = mode !== "LOG_IN" || !needsEmail;
   byId("account-form").hidden = name !== null;
   byId("logged-in").hidden = name === null;
   byId("player").textContent = name ?? "";
 }
 
-function showForm(next) {
+function showForm(next, about = "") {
   mode = next;
-  const logIn = mode === "LOG_IN", reset = mode === "RESET";
-  byId("title").textContent = byId("submit").textContent = { LOG_IN: "Log in", CREATE: "Create account", RESET: "Choose a new password" }[mode];
-  byId("switch").textContent = logIn ? "Create a new account" : reset ? "Back to login" : "I already have an account";
+  const logIn = mode === "LOG_IN", create = mode === "CREATE", reset = mode === "RESET", confirm = mode === "CONFIRM", forgot = mode === "FORGOT";
+  byId("title").textContent = { LOG_IN: "Log in", CREATE: "Create account", CONFIRM: "Look in your email", FORGOT: "Lost password", RESET: "Choose a new password" }[mode];
+  byId("submit").textContent = { LOG_IN: "Log in", CREATE: "Create account", CONFIRM: "Finish", FORGOT: "Send me a code", RESET: "Choose a new password" }[mode];
+  byId("switch").textContent = logIn ? "Create a new account" : create ? "I already have an account" : confirm ? "Change the address or the name" : "Back to login";
   byId("password").autocomplete = logIn ? "current-password" : "new-password";
   byId("password-label").textContent = reset ? "New password" : "Password";
   byId("hint").hidden = logIn;
-  byId("avatars").hidden = mode !== "CREATE";
-  byId("code-field").hidden = !reset;
-  byId("code").required = reset;
+  byId("about").textContent = about;
+  byId("about").hidden = !about;
+  const show = (field, shown, input) => { byId(field).hidden = !shown; byId(input).required = shown; };
+  show("name-field", logIn || create || reset, "name");
+  show("password-field", logIn || create || reset, "password");
+  show("email-field", create && needsEmail || forgot, "email");
+  byId("email-hint").hidden = forgot;
+  show("code-field", confirm || reset, "code");
+  if (create || forgot) byId("code").value = "";
+  byId("avatars").hidden = !create;
+  byId("forgot").hidden = !logIn || !needsEmail;
   byId("use-code").hidden = !logIn;
   byId("message").textContent = "";
 }
 
+/** The answer has a problem to show, or the status. */
+async function ask(url, body) {
+  const answer = await post(url, JSON.stringify(body), "application/json");
+  return answer.ok ? { status: answer.status } : { problem: (await answer.json().catch(() => ({}))).message ?? "It did not work. Reload the page and try again." };
+}
+
 async function submit() {
-  const name = byId("name").value.trim();
-  const password = byId("password").value;
-  const avatar = mode === "CREATE" && document.querySelector("#avatars input:checked")?.value;
-  if (mode !== "LOG_IN") {
-    const [url, body] = mode === "CREATE" ? ["/api/account/register", { name, password }] : ["/api/account/reset", { name, code: byId("code").value, password }];
-    const done = await post(url, JSON.stringify(body), "application/json");
-    if (!done.ok) return (await done.json().catch(() => ({}))).message ?? "It did not work. Reload the page and try again.";
-    showForm("LOG_IN");
+  const name = byId("name").value.trim(), password = byId("password").value, email = byId("email").value.trim(), code = byId("code").value;
+  const avatar = ["CREATE", "CONFIRM"].includes(mode) && document.querySelector("#avatars input:checked")?.value;
+  if (mode === "FORGOT") {
+    const { problem } = await ask("/api/account/forgot", { email });
+    if (problem) return problem;
+    showForm("RESET", "If this address has an account, your player name and a code are on their way to it. Look among the unwanted messages too.");
+    return "";
   }
+  if (mode === "CREATE") {
+    const { problem, status } = await ask("/api/account/register", needsEmail ? { name, password, email } : { name, password });
+    if (problem) return problem;
+    if (status === 202) {
+      showForm("CONFIRM", `We have sent a message to ${email}. Write the code from it here within half an hour. Look among the unwanted messages too.`);
+      byId("code").focus();
+      return "";
+    }
+  } else if (mode !== "LOG_IN") {
+    const { problem } = await (mode === "CONFIRM" ? ask("/api/account/confirm", { name, code }) : ask("/api/account/reset", { name, code, password }));
+    if (problem) return problem;
+  }
+  if (mode !== "LOG_IN") showForm("LOG_IN");
   const answer = await post("/login", new URLSearchParams({ username: name, password }));
   if (answer.status === 401) return "Wrong name or password.";
   if (answer.status === 429) return "Too many attempts. Try again later.";
@@ -70,7 +101,8 @@ byId("account-form").addEventListener("submit", async event => {
   }
 });
 
-byId("switch").addEventListener("click", () => showForm(mode === "LOG_IN" ? "CREATE" : "LOG_IN"));
+byId("switch").addEventListener("click", () => showForm(["LOG_IN", "CONFIRM"].includes(mode) ? "CREATE" : "LOG_IN"));
+byId("forgot").addEventListener("click", () => showForm("FORGOT"));
 byId("use-code").addEventListener("click", () => showForm("RESET"));
 byId("logout").addEventListener("click", async () => {
   await post("/logout");

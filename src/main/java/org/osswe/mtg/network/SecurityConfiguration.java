@@ -59,8 +59,8 @@ public class SecurityConfiguration {
                         // A missing file should answer 404 instead of redirecting to the login page.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/avatars/**", "/actuator/health",
-                                "/login", "/login.html", "/security", "/security.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/**", "/img/os-logo.png", "/img/os-badge.png", "/api/account", "/api/protocol", "/api/program").permitAll()
-                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.RESET).permitAll()
+                                "/login", "/login.html", "/security", "/security.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/**", "/img/os-logo.png", "/img/os-badge.png", "/api/account", "/api/account/email", "/api/protocol", "/api/program").permitAll()
+                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.CONFIRM, AttemptFilter.FORGOT, AttemptFilter.RESET).permitAll()
                         .anyRequest().authenticated())
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))

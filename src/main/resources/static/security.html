@@ -17,7 +17,9 @@
 
     <h2>What the server keeps</h2>
     <ul>
-      <li>Your player name, and your clan if you write one. There is no email address, and you do not need to use your real name.</li>
+      <li>Your player name, and your clan if you write one. You do not need to use your real name.</li>
+      <li>A fingerprint of your email address, made with a secret key, and not the address itself. It lets you have one account for each address and choose a new password if you lose it. The owner of the server cannot read your address from it or write to you.</li>
+      <li>Your address is used once, to send you a code. The message goes through <a href="https://www.agentmail.to/legal/privacy" rel="noopener">AgentMail</a>, a company in the United States. The server asks them to delete it after a quarter of an hour, but they can have copies and logs of their own.</li>
       <li>Your password as a BCrypt hash, which cannot be read back. Still, use a password that you do not use anywhere else.</li>
       <li>The decks you save.</li>
       <li>Games and drafts that are not finished, encrypted. They are deleted when they are over.</li>

@@ -12,14 +12,27 @@ import java.util.Map;
 /** The login page, and what it needs. Logging in and out is handled by Spring Security. */
 @Controller
 public class AccountController {
-    record Registration(String name, String password) {
+    record Confirmation(String name, String code) {
+        @Override public String toString() { return "Confirmation[name=" + name + "]"; }
+    }
+
+    record Forgotten(String email) {
+        @Override public String toString() { return "Forgotten[]"; }
+    }
+
+    /** @param email only when the server needs one */
+    record Registration(String name, String password, String email) {
         /** Keeps the password out of logs. */
         @Override public String toString() { return "Registration[name=" + name + "]"; }
     }
 
     private final AccountService accounts;
+    private final EmailAccounts emails;
 
-    public AccountController(AccountService accounts) { this.accounts = accounts; }
+    public AccountController(AccountService accounts, EmailAccounts emails) {
+        this.accounts = accounts;
+        this.emails = emails;
+    }
 
     @GetMapping("/login")
     String loginPage() { return "forward:/login.html"; }
@@ -35,16 +48,39 @@ public class AccountController {
         return Collections.singletonMap("name", player == null ? null : player.getName());
     }
 
+    /** Whether an account needs an email address on this server. */
+    @GetMapping("/api/account/email")
+    @ResponseBody
+    Map<String, Boolean> email() { return Map.of("needed", emails.needed()); }
+
+    /** 201 when the account is made, and 202 when it waits for the code that was sent. */
     @PostMapping(AttemptFilter.REGISTER)
+    ResponseEntity<Map<String, String>> register(@RequestBody Registration registration) {
+        if (!emails.needed()) return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("name", accounts.register(registration.name(), registration.password())));
+        emails.begin(registration.name(), registration.password(), registration.email());
+        return ResponseEntity.accepted().body(Map.of("name", registration.name().strip()));
+    }
+
+    @PostMapping(AttemptFilter.CONFIRM)
     @ResponseBody
     @ResponseStatus(HttpStatus.CREATED)
-    Map<String, String> register(@RequestBody Registration registration) {
-        return Map.of("name", accounts.register(registration.name(), registration.password()));
-    }
+    Map<String, String> confirm(@RequestBody Confirmation confirmation) { return Map.of("name", emails.confirm(confirmation.name(), confirmation.code())); }
+
+    /** Says the same for every address, so that nobody can find out who has an account. */
+    @PostMapping(AttemptFilter.FORGOT)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseBody
+    void forgot(@RequestBody Forgotten forgotten) { emails.forgot(forgotten.email()); }
 
     @ExceptionHandler
     ResponseEntity<Map<String, String>> invalid(AccountService.InvalidAccount invalid) {
-        HttpStatus status = invalid.code().equals("NAME_TAKEN") ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+        HttpStatus status = switch (invalid.code()) {
+            case "NAME_TAKEN", "EMAIL_TAKEN" -> HttpStatus.CONFLICT;
+            case "INVALID_CODE" -> HttpStatus.FORBIDDEN;
+            case "TOO_MANY_MESSAGES" -> HttpStatus.TOO_MANY_REQUESTS;
+            case "CLOSED", "NOT_SENT" -> HttpStatus.SERVICE_UNAVAILABLE;
+            default -> HttpStatus.BAD_REQUEST;
+        };
         return ResponseEntity.status(status).body(Map.of("code", invalid.code(), "message", invalid.getMessage()));
     }
 }

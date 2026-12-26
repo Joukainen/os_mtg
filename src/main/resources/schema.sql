@@ -70,3 +70,19 @@ CREATE TABLE IF NOT EXISTS usage_day (
     most_online INTEGER  NOT NULL,
     games       INTEGER  NOT NULL
 );
+
+-- The email address an account was made with, as a keyed hash. The address itself is not stored. An account from before addresses were needed is missing.
+CREATE TABLE IF NOT EXISTS account_email (
+    name_key   VARCHAR(40) PRIMARY KEY,
+    email_hash CHAR(64)    NOT NULL UNIQUE
+);
+
+-- Accounts that wait for the code that was sent. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS signup (
+    code_hash     CHAR(64)     PRIMARY KEY,
+    name_key      VARCHAR(40)  NOT NULL,
+    name          VARCHAR(20)  NOT NULL,
+    password_hash VARCHAR(200) NOT NULL,
+    email_hash    CHAR(64)     NOT NULL,
+    valid_until   BIGINT       NOT NULL
+);

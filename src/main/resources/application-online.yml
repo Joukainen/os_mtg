@@ -10,6 +10,8 @@ server:
         secure: true
 
 os-swe:
+  mail:
+    required: true
   websocket:
     # Without a default, the server does not start until this is set, for example to https://arena.example.org.
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS}
