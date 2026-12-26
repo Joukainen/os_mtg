@@ -29,6 +29,8 @@
     title.textContent = card.name;
     menu.append(title);
     if (mine && decision.attackers?.includes(card.id)) addActionButton(menu, "Attack", () => attackWithCard(card));
+    const { awake, wakes } = couldBlock(decision, state.view);
+    if (mine && [...awake, ...wakes].some(other => other.id === card.id)) addActionButton(menu, "Block", () => blockWithCard(card));
     if (mine && decision.undoMana?.includes(card.id)) addActionButton(menu, "Untap", () => decide({ action: "UNDO_MANA", cardId: card.id }));
     for (const action of actions) renderLegalAction(menu, action);
     if (event && window.battlefield.isMoved(card.id)) addActionButton(menu, "Put it back in line", () => window.battlefield.putBack(card.id));

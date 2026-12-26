@@ -208,18 +208,18 @@
 }
 
 :root[data-table] {
-  /* Who fights stands in front, on both sides. */
-  & #own-board .game-card.fighting, & [data-choice="DECLARE_ATTACKERS"] #own-board .game-card.selected { translate: 0 -14%; z-index: 2; }
+  /* A land that has become a creature lies in the row like the others. */
+  & :is(#own-board, #opponent-board) .game-card.raised { translate: none; }
+  /* Who attacks takes a small step forward, so that it does not seem to attack a creature. Those that block and are blocked meet in the middle. */
+  & #own-board .game-card.fighting { translate: 0 -5%; z-index: 2; }
+  & #opponent-board .game-card.fighting { translate: 0 5%; z-index: 2; }
+  & #own-board .game-card.engaged, & [data-choice="DECLARE_ATTACKERS"] #own-board .game-card.selected { translate: 0 -14%; z-index: 2; }
   & [data-choice="DECLARE_ATTACKERS"] #own-board .attached:is(:has(+ .selected), :has(+ .attached + .selected)) { translate: 0 -14%; z-index: 2; }
-  & #opponent-board .game-card.fighting { translate: 0 14%; z-index: 2; }
+  & #opponent-board .game-card.engaged { translate: 0 14%; z-index: 2; }
   /* Those that are laid together for Falling Star move towards the middle. */
   & [data-choice="ORB_AIM"] .game-card.target-available { outline: 2px dashed var(--ember); }
   & [data-choice="ORB_AIM"] .game-card.selected { outline: 4px solid var(--bone); outline-offset: 1px; translate: 0 -14%; z-index: 2; }
   & [data-choice="ORB_AIM"] #opponent-board .game-card.selected { translate: 0 14%; }
-  /* A land that has become a creature is lifted all the time. While cards are chosen, only the chosen ones are. */
-  & :is(#own-board, #opponent-board) .game-card.raised:not(.selected, .fighting) { translate: none; }
-  & #own-board .game-card.raised:is(.selected, .fighting) { translate: 0 -1cm; }
-  & #opponent-board .game-card.raised:is(.selected, .fighting) { translate: 0 1cm; }
 
   /* What moves lies above the table and never takes a click. */
   & #effects, & #effects svg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; overflow: hidden; }

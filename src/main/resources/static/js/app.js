@@ -748,6 +748,8 @@ function renderDecision(decision, view) {
       if (ready) addActionButton(root, `Attack with ${ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
       else if (wakes[0]?.summoningSick) addHint(root, `${wakes[0].name} came this turn, and can attack from your next turn.`);
     }
+    const wakesToBlock = couldBlock(decision, view).wakes[0];
+    if (wakesToBlock) addActionButton(root, `Block with ${wakesToBlock.name}`, () => blockWithCard(findVisibleCard(wakesToBlock.id)), "secondary wake");
     if (decision.allMana?.length) {
       addActionButton(root, "Tap all mana", () => decide({ action: "ADD_ALL_MANA" }), "secondary tap-all").title = "Then double-click what you want to untap again.";
     }
@@ -772,6 +774,7 @@ function renderDecision(decision, view) {
     renderChoice(root, decision, view);
   }
   continueAttack(decision, view);
+  continueBlock(decision, view);
   payLifeForMana();
 }
 
@@ -780,7 +783,13 @@ function momentToAct(view) {
   if (view.stack.length) return "";
   if (view.activePlayer === view.you) return view.step === "POSTCOMBAT_MAIN" ? "Your second main phase. After this your turn ends." : "";
   const name = $("opponent-name").textContent, attackers = (view.attacks || []).map(attack => findVisibleCard(attack.attackerId)?.name).filter(Boolean);
-  if (view.step === "DECLARE_ATTACKERS" && attackers.length) return `${name} attacks with ${attackers.join(", ")}. Do something now, or go on to block.`;
+  if (view.step === "DECLARE_ATTACKERS" && attackers.length) {
+    const names = [...new Set(attackers)].map(one => { const count = attackers.filter(other => other === one).length; return count > 1 ? `${count} × ${one}` : one; }), { awake, wakes } = couldBlock(view.decision, view);
+    const picked = awake.find(card => state.blockWith?.has(card.id));
+    // One is ready to block, and the game waits because another land can still wake up.
+    if (picked && wakes.length) return `${name} attacks with ${names.join(", ")}. Your ${picked.name} is ready to block. Wake ${wakes[0].name === picked.name ? "another one" : wakes[0].name} too, or choose blockers.`;
+    return `${name} attacks with ${names.join(", ")}. ${wakes.length ? `${wakes[0].name} must become a creature now if it is to block.` : awake.length ? "Do something now, or go on to choose blockers." : "You have no creature that can block."}`;
+  }
   return { UPKEEP: `${name}'s upkeep.`, DRAW: `${name}'s draw step.`, BEGIN_COMBAT: `Before ${name} attacks.`, END_STEP: `${name}'s turn is ending. The last moment before you untap.` }[view.step] || "";
 }
 
@@ -795,14 +804,19 @@ function nextStepName(view) {
 
 /**
  * A double click attacks with a creature that can attack now, and taps any other source of mana, also Mishra's Factory, or untaps it if the mana has not been used.
- * In the beginning of your combat, Mishra's Factory becomes a creature and attacks instead.
+ * In the beginning of your combat, Mishra's Factory becomes a creature and attacks instead, and when the opponent attacks it becomes one that blocks.
  */
 function doubleClickCard(card, event) {
   const decision = state.view?.decision;
   // The clicks of this double click can have chosen a target or a payment. Then they do nothing more.
   if (decision?.kind === "PRIORITY" && (state.pendingAction || event.timeStamp - (state.choseCardAt ?? -Infinity) < 1000)) return;
   if (decision?.kind === "PRIORITY" && decision.undoMana?.includes(card.id)) decide({ action: "UNDO_MANA", cardId: card.id });
-  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY" && !makeBigger(card)) activate(card);
+  else if (!attackWithCard(card, state.view?.step === "BEGIN_COMBAT") && decision?.kind === "PRIORITY") {
+    // While the opponent attacks, a creature or a land that can become one is there to block, unless it has another use.
+    const uses = (decision.actions || []).some(action => action.cardId === card.id && action.kind === "USE_ABILITY");
+    if ((/\bLand\b/.test(card.typeLine || "") || !uses) && blockWithCard(card)) return;
+    if (!makeBigger(card)) activate(card);
+  }
 }
 
 /** A double click always uses the card: for mana if it makes any, and otherwise for its ability. With several abilities, the first click has already shown them. */
@@ -862,6 +876,38 @@ function attackWithCard(card, pulled = false) {
   return true;
 }
 
+/** While the opponent attacks and nothing is on the stack: your creatures that are untapped, and your lands that can become one. Later than this, a land can no longer block. */
+function couldBlock(decision, view) {
+  if (decision?.kind !== "PRIORITY" || view.activePlayer === view.you || view.step !== "DECLARE_ATTACKERS" || view.stack.length || !view.attacks?.length) return { awake: [], wakes: [] };
+  const untapped = view.players[0].battlefield.filter(card => !card.tapped), isCreature = card => /\bCreature\b/.test(card.typeLine || "");
+  return { awake: untapped.filter(isCreature), wakes: untapped.filter(card => !isCreature(card) && becomesCreature(decision, card)) };
+}
+
+const becomesCreature = (decision, card) => (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+
+/** Goes on to the blocks with this creature already picked up, and with what it should block if that is known. A land becomes a creature first. Returns whether it did. */
+function blockWithCard(card, attackerId = null) {
+  const view = state.view, decision = view?.decision, { awake, wakes } = couldBlock(decision, view);
+  if (state.pendingAction || ![...awake, ...wakes].some(other => other.id === card.id)) return false;
+  (state.blockWith ??= new Map()).set(card.id, attackerId);
+  if (wakes.some(other => other.id === card.id)) finishAction(becomesCreature(decision, card), `Activate ${card.name}`, []);
+  else {
+    state.blockSent = view.revision;
+    decide({ action: "PASS" });
+  }
+  return true;
+}
+
+/** When the land is a creature, the game goes on to the blocks, unless another land can still wake up too. */
+function continueBlock(decision, view) {
+  if (!state.blockWith) return;
+  if (view.activePlayer === view.you || view.phase === "FINISHED" || !["DECLARE_ATTACKERS", "DECLARE_BLOCKERS"].includes(view.step) || view.step === "DECLARE_BLOCKERS" && decision.kind !== "DECLARE_BLOCKERS") { state.blockWith = null; return; }
+  const { awake, wakes } = couldBlock(decision, view);
+  if (state.blockSent === view.revision || wakes.length || !awake.some(card => state.blockWith.has(card.id))) return;
+  state.blockSent = view.revision;
+  decide({ action: "PASS" });
+}
+
 /** After that double click: goes on to the attack when the land is a creature, and declares it when nothing else can attack. */
 function continueAttack(decision, view) {
   const id = state.attackNow;
@@ -888,7 +934,9 @@ function namePassButtons(canAttack) {
   // While something is on the stack, passing lets it happen. The step does not end.
   const top = view?.stack?.at(-1), resolves = top && (view.decision?.repeating ? `Let all ${view.decision.repeating.total} mana happen` : top.kind === "SPELL" && top.card ? `Let ${top.card.name} resolve` : "Let it resolve");
   const burn = view?.decision ? window.rulesets.burning(view) : 0;
-  $("pass-button").textContent = !view?.decision ? "Next" : resolves || (canAttack ? "Go to attack" : `Next: ${nextStepName(view)}`) + (burn ? ` (burn ${burn})` : "");
+  // The blocks are only asked about when there is a creature that can block.
+  const defends = view?.decision?.kind === "PRIORITY" && view.activePlayer !== view.you && view.step === "DECLARE_ATTACKERS" && view.attacks?.length > 0;
+  $("pass-button").textContent = !view?.decision ? "Next" : resolves || (canAttack ? "Go to attack" : defends ? couldBlock(view.decision, view).awake.length ? "Choose blockers" : "No block: damage" : `Next: ${nextStepName(view)}`) + (burn ? ` (burn ${burn})` : "");
   $("pass-turn-button").textContent = canAttack ? "End turn, no attack" : "Pass turn";
 }
 
@@ -1456,7 +1504,8 @@ function showSelected() {
 
 function renderBlockChoice(root, decision) {
   const fields = new Map(), required = decision.required || [];
-  addHint(root, `Drag your creature to the attacker${window.near?.isOn() ? ", or click first one and then the other." : ", click first one and then the other, or choose here."}`);
+  const attackers = (state.view.attacks || []).length;
+  addHint(root, `${attackers === 1 ? "1 creature attacks" : `${attackers} creatures attack`} you. Drag your creature to the one it should block${window.near?.isOn() ? ", or click first one and then the other." : ", click first one and then the other, or choose here."}`);
   for (const [blockerId, attackerIds] of Object.entries(decision.blocks || {})) {
     const several = (decision.blocksEach?.[blockerId] || 1) > 1, forced = required.includes(blockerId);
     const label = document.createElement("label");
@@ -1491,6 +1540,7 @@ function renderBlockChoice(root, decision) {
       option.selected = !fields.get(blocker).multiple || !option.selected;
       if (!fields.get(blocker).multiple) blocker = null;
     }
+    root.querySelector(".next-click")?.remove();
     mark();
     showBlocks();
   } };
@@ -1503,6 +1553,16 @@ function renderBlockChoice(root, decision) {
     });
     decide({ action: "BLOCK", blocks, moreBlocks });
   }, "lead");
+  // What was picked up before the blocks were asked about.
+  for (const [id, attackerId] of state.blockWith || []) {
+    const options = [...(fields.get(id)?.options || [])].filter(option => option.value), option = options.find(item => item.value === attackerId) || options.length === 1 && options[0];
+    if (option) option.selected = true;
+    else if (options.length) blocker = id;
+  }
+  if (blocker) {
+    addHint(root, `Now click the creature that ${findVisibleCard(blocker).name} should block.`).classList.add("next-click");
+    mark();
+  }
   showBlocks();
 }
 

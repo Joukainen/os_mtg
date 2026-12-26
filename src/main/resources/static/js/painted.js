@@ -75,7 +75,12 @@ window.painted = {
     if (document.documentElement.dataset.table) paintStack(view);
     // Creatures that fight stand in front of the others.
     const fighting = new Set((view.attacks || []).flatMap(attack => [attack.attackerId, ...attack.blockers]));
-    for (const [id, element] of state.cards) element.classList.toggle("fighting", fighting.has(element.dataset.on || id));
+    const engaged = new Set((view.attacks || []).filter(attack => attack.blocked).flatMap(attack => [attack.attackerId, ...attack.blockers]));
+    for (const [id, element] of state.cards) {
+      element.classList.toggle("fighting", fighting.has(element.dataset.on || id));
+      element.classList.toggle("engaged", engaged.has(element.dataset.on || id));
+    }
+    showAttacked(view);
     $("game").dataset.choice = view.decision?.kind || "";
     const heading = $("decision-panel").querySelector("h3");
     // Kinds without a title of their own are shown as the server names them.
@@ -137,7 +142,7 @@ function paintStack(view) {
     row.replaceChildren(text);
     if (!isSpell) continue;
     const element = state.cards.get(item.card.id) || makeCard(item.card, "stack");
-    element.classList.remove("tapped", "raised", "fighting", "attached");
+    element.classList.remove("tapped", "raised", "fighting", "engaged", "attached");
     delete element.dataset.on;
     showCost(element, item.card);
     element.ondblclick = null;
@@ -226,9 +231,24 @@ function drawLines(view) {
   }
 }
 
+/** Creatures attack a player, and never a creature. The portrait of that player says how many are not blocked, also while blocks are being chosen. */
+function showAttacked(view) {
+  const before = ["DECLARE_ATTACKERS", "DECLARE_BLOCKERS"].includes(view.step), defender = view.activePlayer === view.you ? "opponent" : "own";
+  const meets = attack => attack.blocked || motion.planned.some(([, id]) => id === attack.attackerId || attack.band?.includes(id));
+  const free = before ? (view.attacks || []).filter(attack => !meets(attack)).length : 0;
+  for (const side of ["own", "opponent"]) {
+    const seat = $(`${side}-seat`), count = side === defender ? free : 0;
+    let note = seat.querySelector(".attacked");
+    if (!count) { note?.remove(); continue; }
+    if (!note) seat.append(note = Object.assign(document.createElement("span"), { className: "attacked" }));
+    note.textContent = `${count} attack${count === 1 ? "s" : ""}${side === "own" ? " you" : ""}`;
+  }
+}
+
 /** Shows blocks that are chosen but not confirmed. */
 window.painted.blocks = pairs => {
   motion.planned = pairs;
+  showAttacked(state.view);
   if (document.documentElement.dataset.table) drawLines(state.view);
 };
 

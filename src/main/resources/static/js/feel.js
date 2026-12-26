@@ -223,7 +223,9 @@ window.feel = (() => {
     if (!source || event.button !== 0 || !painted() || window.painted.busy()) return;
     const blocks = decision?.kind === "DECLARE_BLOCKERS" ? decision.blocks?.[id] : null;
     const attacks = !state.pendingAction?.payment && (decision?.kind === "PRIORITY" && !state.pendingAction && (decision.attackers || []).includes(id) || decision?.kind === "DECLARE_ATTACKERS" && decision.options.includes(id));
-    if (blocks || attacks) pull = { id, source, blocks, startX: event.clientX, startY: event.clientY };
+    // While the opponent attacks, a creature can be pulled to what it should block already before the game asks.
+    const { awake, wakes } = couldBlock(decision, state.view), early = !state.pendingAction && [...awake, ...wakes].some(card => card.id === id);
+    if (blocks || attacks || early) pull = { id, source, early, blocks: early ? state.view.attacks.map(attack => attack.attackerId) : blocks, startX: event.clientX, startY: event.clientY };
     // Any other card is picked up and laid somewhere else on the player's own side. That never uses it.
     else if (window.near?.isOn() && !held && !state.pendingAction?.action) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
   });
@@ -236,7 +238,8 @@ window.feel = (() => {
     drawAim(null);
     if (!pulled.moved) return;
     noClickUntil = performance.now() + 350;
-    if (!found) { if (!pulled.blocks) window.battlefield.drop(pulled.id, event); return; }
+    if (!found) { if (!pulled.blocks || pulled.early) window.battlefield.drop(pulled.id, event); return; }
+    if (pulled.early) { blockWithCard(findVisibleCard(pulled.id), found); return; }
     if (pulled.blocks) {
       if (!pulled.source.classList.contains("selected")) state.pendingAction?.onCard?.(pulled.id);
       state.pendingAction?.onCard?.(found);

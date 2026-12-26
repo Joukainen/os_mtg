@@ -179,6 +179,29 @@ class MishrasFactoryTest extends CardRulesTest {
         assertEquals(15, life(passUntil(state, GameStep.POSTCOMBAT_MAIN), t.two));
     }
 
+    /** They attack the player. Whether and what a creature blocks is only for the defending player to say. */
+    @Test
+    void twoFactoriesDoNotFightAFactoryThatWasNotChosenToBlock() {
+        UUID one = mine("Mishra's Factory"), two = mine("Mishra's Factory"), blocker = theirs("Mishra's Factory");
+        mine("Forest");
+        mine("Mountain");
+        theirs("Island");
+        GameState declaring = untilBlocks(animate(attacked(animate(animate(dry(), t.one, one), t.one, two), one, two), t.two, blocker));
+        assertEquals(RulesSequencer.ChoiceKind.DECLARE_BLOCKERS, sequencer.pendingChoice(declaring).orElseThrow().kind());
+        assertTrue(declaring.combat().blocks().isEmpty());
+        assertEquals(Map.of(blocker, Set.of(one, two)), new LegalChoices(sequencer).blocks(declaring).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> Set.copyOf(entry.getValue()))));
+        assertEquals(List.of(), new LegalChoices(sequencer).mustBlock(declaring));
+
+        GameState open = passUntil(blocks(declaring, Map.of()), GameStep.POSTCOMBAT_MAIN);
+        assertEquals(16, life(open, t.two));
+        for (UUID factory : List.of(one, two, blocker)) assertEquals(Zone.BATTLEFIELD, zone(open, factory));
+
+        GameState blocked = passUntil(blocks(declaring, Map.of(blocker, one)), GameStep.POSTCOMBAT_MAIN);
+        assertEquals(18, life(blocked, t.two));
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.BATTLEFIELD, Zone.GRAVEYARD), List.of(zone(blocked, one), zone(blocked, two), zone(blocked, blocker)));
+    }
+
     /** Of several that look the same, the one that could not attack pays. */
     @Test
     void aFactoryThatCameThisTurnIsTappedBeforeOneThatCanAttack() {
