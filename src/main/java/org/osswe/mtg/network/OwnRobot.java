@@ -20,17 +20,18 @@ import java.util.stream.Stream;
 /**
  * A robot that plays the decks of one player as that player has told it to.
  *
+ * @param owner the only player who can teach it, see {@link RobotSchool}
  * @param name  begins with {@link Robots#NAME}
  * @param decks it takes them in turn, beginning with the first
  */
-record OwnRobot(String name, List<Known> decks) {
+record OwnRobot(String name, String owner, List<Known> decks) {
     record Known(SharedDeck deck, DeckAdvice advice) {}
 
     private static final Pattern LINE = Pattern.compile("(\\d{1,2}) (.+)");
 
     /** Joukainen's own robot. The list of Dimir Parfait is in a file of its own, since it is not one of the decks that everybody can use. */
     static OwnRobot proxy13(Path dimir, List<SharedDeck> shared) {
-        return new OwnRobot(Robots.NAME + "Proxy13", Stream.concat(Stream.of(new Known(read("Dimir Parfait", dimir), new DimirParfaitAdvice())),
+        return new OwnRobot(Robots.NAME + "Proxy13", "Joukainen", Stream.concat(Stream.of(new Known(read("Dimir Parfait", dimir), new DimirParfaitAdvice())),
                 shared.stream().filter(deck -> deck.name().equals("Grixis Tempo Flying")).map(deck -> new Known(deck, new GrixisTempoAdvice()))).toList());
     }
 
@@ -64,10 +65,10 @@ record OwnRobot(String name, List<Known> decks) {
     }
 
     /** After a restart of the server, the robot finds out from its own cards which deck it is playing. */
-    DeckAdvice adviceFor(GameView view) {
+    Known deckOf(GameView view) {
         GameView.PlayerInfo me = view.players().getFirst();
         List<String> own = Stream.of(view.hand(), me.battlefield(), me.graveyard()).flatMap(List::stream).filter(card -> card.ownerId().equals(me.id())).map(CardView::name).toList();
         return decks.stream().filter(known -> own.stream().allMatch(name -> known.deck().main().containsKey(name) || known.deck().sideboard().containsKey(name)))
-                .findFirst().orElse(decks.getFirst()).advice();
+                .findFirst().orElse(decks.getFirst());
     }
 }

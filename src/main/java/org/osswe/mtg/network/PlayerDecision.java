@@ -65,6 +65,10 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
         return new PlayerDecision(action, cardId, targetId, x, mana, cards, blocks, damage, ability, moreTargets, bands, moreBlocks, chosen, always);
     }
 
+    PlayerDecision withBlocks(Map<UUID, UUID> chosen) {
+        return new PlayerDecision(action, cardId, targetId, x, mana, cards, chosen, damage, ability, moreTargets, bands, moreBlocks, taps, always);
+    }
+
     private static boolean hasNull(Map<?, ?> map) {
         return map.entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getValue() == null);
     }

@@ -38,6 +38,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 | `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
+| `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT` | see "Your own robot" | `MY_ROBOT` to you |
 | `SHUFFLE_PROOF` | `gameId` of the last game in a match that is over, see "Shuffles that can be checked" | `SHUFFLE_PROOF` to you |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -53,6 +54,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 | `LOBBY` | who is online, challenges and your profile, see "Players online" |
 | `DRAFT` | the draft you are in, see "Draft" |
 | `ADD_NUMBER` | what you are asked for before the cards are shuffled, see "Shuffles that can be checked" |
+| `MY_ROBOT` | what your robot has learned and decided, see "Your own robot" |
 | `SHUFFLE_PROOF` | everything that is needed to do the shuffles again, see "Shuffles that can be checked" |
 | `CONFIRM_PAYMENT` | what would be tapped, see "Automatic tapping"; nothing has changed yet |
 | `ERROR` | none; see `code` and `message` |
@@ -296,6 +298,28 @@ eight, spread between the others. They take cards like robots, play no matches, 
 - The draft goes on after a restart of the server. A result is shown for 30 minutes.
 - Choices for this server, which can be changed: 10 seconds and 3 more for each card in the pack, 10 minutes to build, 1 minute before a
   round, three rounds (one for two players), and 3 points for a win and 1 for a draw.
+
+## Your own robot
+
+A server can have a robot that belongs to one player. `ownRobot` in `LOBBY` is its name, and null for everybody else, whose commands here are refused.
+
+| `type` | `payload` |
+|---|---|
+| `MY_ROBOT` | `{"looking": true}` during a game against it, and false when you have finished looking |
+| `TEACH_ROBOT` | `{"moment": "<id>", "verdict": "DO", "deed": {...}, "when": [...]}`; `verdict` is `DO` or `DONT` |
+| `CHANGE_LESSON` | `{"lesson": "<id>", "on": false}`, or without `on` to take it away |
+| `ROBOT_DECK` | `{"deck": "Dimir Parfait"}`, or null to take its decks in turn |
+| `NOTE_ROBOT` | `{"moment": "<id>", "text": "..."}`, at most 1000 letters, for whoever builds the robot. `moment` may be left out |
+
+- All of them are answered by `MY_ROBOT` with `robot`, `decks`, `deck`, `lessons` (the newest first), `results` and `notes` (how many).
+- While you look, there is also `moments`, its latest decisions, the newest first. The robot waits while you look, but at
+  most five minutes since the last `MY_ROBOT`, so send it again for as long as the window is open. It never claims a win on time while you are connected.
+- A moment has `turn`, `step`, `ownTurn`, `hand` (the cards it held), `asked` (the kind of the decision), `did` and `could` (deeds), and `conditions`, what was true then.
+- A deed has `act` (`PLAY_LAND`, `CAST`, `USE`, `ATTACK`, `BLOCK`, `TAKE`, `KEEP` or `MULLIGAN`), `card`, `ability` and its `text`, `target` (the name of a
+  card, or `PLAYER`), `theirs` (whether the target belongs to the opponent of the robot), and for `TAKE` `asked`, since the best card to find is not the
+  best one to discard. Send it back as it was. For `DONT`, `target` and `theirs` can be null: whatever it is aimed at.
+- A condition has `what` and either `text` (the name of a card or a step) or `compare` (`AT_LEAST` or `AT_MOST`) with `number`. All of them must hold, and
+  a lesson without any always counts. The newest lesson counts the most, and `DONT` is stronger than `DO`.
 
 ## The view
 

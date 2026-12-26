@@ -21,9 +21,10 @@ import java.util.UUID;
  * @param looking  how many others are looking for a match
  * @param stake    what the match you are playing is worth for your rating; null if it does not count, or if you are not playing
  * @param result   what your last match did to your rating, until you play again; null if there is nothing
+ * @param ownRobot the robot you can teach; null if you have none
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result) {
+                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot) {
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.

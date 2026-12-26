@@ -56,6 +56,8 @@ public class GameLobby {
     private final Set<String> addsNumbers = new HashSet<>();
     /** They are online too, but they are not counted as players. */
     private final Set<String> robots = new HashSet<>();
+    /** By the key of the owner. */
+    private final Map<String, String> ownRobots = new HashMap<>();
     private List<String> developers = List.of();
     private final GameStore store;
     private final Profiles profiles;
@@ -342,6 +344,8 @@ public class GameLobby {
         roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
     }
 
+    synchronized void addOwner(String robot, String owner) { ownRobots.put(AccountService.key(owner), robot); }
+
     /** The one who has waited longest for an answer to a challenge. */
     synchronized Optional<String> challengerOf(String player) {
         challenges.removeOld();
@@ -537,7 +541,7 @@ public class GameLobby {
                 drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
-                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player));
+                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)));
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {

@@ -34,6 +34,7 @@ class RobotsTest {
     private final Map<String, Map<String, JsonNode>> latest = new HashMap<>();
     private final Random random = new Random(7);
     private Instant now = Instant.EPOCH;
+    @TempDir private Path lessons;
     private GameLobby lobby;
     private GameCommandDispatcher dispatcher;
     private Robots robots;
@@ -77,8 +78,9 @@ class RobotsTest {
         latest.clear();
         lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now,
                 new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(10)));
-        dispatcher = new GameCommandDispatcher(lobby, json);
-        robots = new Robots(count, lobby, dispatcher, this::push, DECKS, json, () -> now, random);
+        RobotSchool school = new RobotSchool(lessons, () -> now);
+        dispatcher = new GameCommandDispatcher(lobby, json, TrainingGames.NONE, school);
+        robots = new Robots(count, lobby, dispatcher, this::push, DECKS, json, () -> now, random, school);
         robots.enter();
         connect("anna", true);
     }
@@ -271,6 +273,134 @@ class RobotsTest {
         assertEquals(game, room.gameId());
         playOn(room);
         assertEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops());
+    }
+
+    /** Anna owns this one. */
+    private OwnRobot annasRobot(Path folder) throws IOException {
+        OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
+        return new OwnRobot(robot.name(), "Anna", robot.decks());
+    }
+
+    private void startServerWith(OwnRobot robot) {
+        startServer(1);
+        robots.add(robot);
+        robots.enter();
+        dispatcher.tellNews(this::push);
+    }
+
+    private JsonNode school(String type, Object payload) {
+        ServerMessage answer = send(type, null, null, payload).orElseThrow();
+        assertEquals("MY_ROBOT", answer.type(), answer::toString);
+        return answer.payload();
+    }
+
+    private ServerMessage refused(String player, String type, Object payload) {
+        return dispatcher.dispatch(player, new ClientCommand(type, UUID.randomUUID(), null, null, json.valueToTree(payload)), this::push).orElseThrow();
+    }
+
+    /** Plays until the robot could do this, or has done it, and returns that moment and deed. */
+    private Map.Entry<JsonNode, JsonNode> playUntilItCould(GameRoom room, String act, String card) {
+        List<PlayerDecision> refused = new ArrayList<>();
+        for (int steps = 0; !room.isFinished(); steps++) {
+            assertTrue(steps < 20_000);
+            if (room.waitsFor("anna")) annaActs(room, refused);
+            else robotActs();
+            for (JsonNode moment : school("MY_ROBOT", Map.of("looking", true)).get("moments")) {
+                for (String which : List.of("did", "could")) for (JsonNode deed : moment.get(which)) {
+                    if (deed.get("act").asString().equals(act) && card.equals(deed.get("card").asString(""))) {
+                        school("MY_ROBOT", Map.of("looking", false));
+                        return Map.entry(moment, deed);
+                    }
+                }
+            }
+            school("MY_ROBOT", Map.of("looking", false));
+        }
+        throw new AssertionError("It never could " + act + " " + card);
+    }
+
+    @Test
+    void theOwnerTeachesTheRobotAndItRemembersAfterARestart(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        school("ROBOT_DECK", Map.of("deck", "Dimir Parfait"));
+        GameRoom room = startOwn(robot);
+        Map.Entry<JsonNode, JsonNode> swamp = playUntilItCould(room, "PLAY_LAND", "Swamp");
+        school("TEACH_ROBOT", Map.of("moment", swamp.getKey().get("id"), "verdict", "DONT", "deed", swamp.getValue(), "when", List.of(Map.of("what", "LIFE", "compare", "AT_LEAST", "number", -999))));
+        long before = swamps(room, robot);
+        playOn(room);
+        robotActs();
+        dispatcher.tellNews(this::push);
+        assertTrue(room.view("anna").turn() > 2);
+        assertTrue(swamps(room, robot) <= before, "It has played no more of them");
+        JsonNode result = school("MY_ROBOT", Map.of("looking", false)).get("results");
+        assertEquals(1, result.size());
+        assertEquals("Dimir Parfait", result.get(0).get("deck").asString());
+
+        startServerWith(robot);
+        room = startOwn(robot);
+        assertTrue(plays(room, robot.name(), robot.decks().getFirst()), "It plays the chosen deck once more");
+        playOn(room);
+        assertEquals(0, swamps(room, robot));
+        robotActs();
+        dispatcher.tellNews(this::push);
+        JsonNode lesson = school("MY_ROBOT", Map.of("looking", false)).get("lessons").get(0);
+        assertFalse(school("CHANGE_LESSON", Map.of("lesson", lesson.get("id"), "on", false)).get("lessons").get(0).get("on").asBoolean());
+        room = startOwn(robot);
+        playOn(room);
+        assertTrue(swamps(room, robot) > 0, "The lesson is turned off");
+        assertEquals(0, school("CHANGE_LESSON", Map.of("lesson", lesson.get("id"))).get("lessons").size());
+    }
+
+    /** Those in the graveyard can have been discarded from a full hand. */
+    private static long swamps(GameRoom room, OwnRobot robot) {
+        return room.view(robot.name()).players().getFirst().battlefield().stream().filter(card -> card.name().equals("Swamp")).count();
+    }
+
+    @Test
+    void nobodyElseCanSeeOrTeachTheRobotAndItWaitsOnlyWhileTheOwnerLooks(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        connect("Bo", true);
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "MY_ROBOT", Map.of("looking", true)).code());
+        assertEquals(robot.name(), lobby.newsFor("Anna").views().get("Anna").ownRobot());
+        assertNull(lobby.newsFor("Bo").views().get("Bo").ownRobot());
+        GameRoom room = startOwn(robot);
+        Map.Entry<JsonNode, JsonNode> swamp = playUntilItCould(room, "PLAY_LAND", "Swamp");
+        Map<String, Object> lesson = Map.of("moment", swamp.getKey().get("id"), "verdict", "DO", "deed", swamp.getValue());
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "TEACH_ROBOT", lesson).code());
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "NOTE_ROBOT", Map.of("text", "Hello")).code());
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "ROBOT_DECK", Map.of()).code());
+        JsonNode closed = school("MY_ROBOT", Map.of("looking", false));
+        assertTrue(closed.get("moments").isEmpty(), "Its cards are only shown to somebody who asks to look");
+        // Only what the robot could do then can be taught.
+        assertEquals("ILLEGAL_ACTION", send("TEACH_ROBOT", null, null, Map.of("moment", swamp.getKey().get("id"), "verdict", "DO", "deed", Map.of("act", "CAST", "card", "Black Lotus"))).orElseThrow().code());
+        assertEquals("INVALID_PAYLOAD", send("TEACH_ROBOT", null, null, Map.of("moment", swamp.getKey().get("id"), "verdict", "DO", "deed", swamp.getValue(), "when", List.of(Map.of("what", "LANDS")))).orElseThrow().code());
+
+        List<PlayerDecision> refused = new ArrayList<>();
+        while (!room.waitsFor(robot.name())) annaActs(room, refused);
+        assertFalse(school("MY_ROBOT", Map.of("looking", true)).get("moments").isEmpty());
+        long revision = room.view("anna").revision();
+        for (int i = 0; i < 5; i++) robotActs();
+        assertEquals(revision, room.view("anna").revision(), "It waits while its owner looks");
+        school("NOTE_ROBOT", Map.of("moment", swamp.getKey().get("id"), "text", "Hold this one back"));
+        assertTrue(Files.readString(lessons.resolve("Robot-Proxy13-notes.jsonl")).contains("Hold this one back"));
+        now = now.plus(RobotSchool.WAITS);
+        for (int i = 0; i < 5; i++) robotActs();
+        assertNotEquals(revision, room.view("anna").revision(), "But not forever");
+    }
+
+    @Test
+    void theRobotNeverClaimsAWinFromAnOwnerWhoIsThere(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        GameRoom room = startOwn(robot);
+        List<PlayerDecision> refused = new ArrayList<>();
+        while (!room.waitsFor("anna") || room.view("anna").turn() < 3) if (room.waitsFor("anna")) annaActs(room, refused); else robotActs();
+        for (int i = 0; i < 60; i++) { now = now.plusSeconds(60); robots.act(); }
+        assertFalse(room.isFinished());
+        connect("anna", false);
+        for (int i = 0; i < 30; i++) { now = now.plusSeconds(60); robots.act(); }
+        assertTrue(room.isFinished(), "But it does not wait for somebody who has left");
     }
 
     @Test

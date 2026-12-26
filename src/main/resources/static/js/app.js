@@ -119,6 +119,7 @@ function handleMessage(message) {
   if (message.type === "DRAFT") { window.draft.received(message); return; }
   if (message.type === "ADD_NUMBER") { window.shuffle.add(message); return; }
   if (message.type === "SHUFFLE_PROOF") { window.shuffle.proof(message); return; }
+  if (message.type === "MY_ROBOT") { window.myRobot.received(message); return; }
   if (["GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.shuffle.watch(message);
   if (["GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type)) window.receipts.received(message.payload.view);
   // An update that waited for a movement comes here again, and the match can have gone on since then.
@@ -135,6 +136,7 @@ function handleMessage(message) {
     showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
     if (message.code === "STALE_REVISION") send("SYNC", { gameId: state.gameId });
     window.match.refused();
+    window.myRobot.refused(message);
     window.draft.refused();
     return;
   }
@@ -511,6 +513,7 @@ function renderGame(view, events = [], previous = null) {
   renderStopMode(view);
   setClock(view.clock, state.receivedAt);
   $("concede-button").hidden = view.phase === "FINISHED";
+  window.myRobot?.drawn(view);
   $("winner-banner").hidden = view.phase !== "FINISHED";
   if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
   window.ratings.result();

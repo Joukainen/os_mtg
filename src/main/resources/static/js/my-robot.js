@@ -1,0 +1,240 @@
+// For the owner of a robot: what it has learned, and, during a game against it, what it decided and what else it could have done, with lessons from that.
+// Nobody else gets this from the server. The robot waits while its owner looks.
+// Uses $, state, send and addActionButton from app.js. docs/PROTOCOL.md says what a lesson is.
+
+window.myRobot = (() => {
+  const REFRESH = 2 * 60_000, SHOWN_AT_FIRST = 12;
+  let school = null, chosen = null, lesson = null, dialog = null, timer = null, quiet = false, all = false;
+
+  const make = (name, className = "", text = "") => Object.assign(document.createElement(name), { className, textContent: text });
+  const named = kind => kind.toLowerCase().replaceAll("_", " ");
+  const stepText = step => ({ PRECOMBAT_MAIN: "first main phase", POSTCOMBAT_MAIN: "second main phase", MULLIGANS: "first hand" })[step] || named(step);
+  const robot = () => state.lobby?.ownRobot;
+
+  // Words
+
+  function deedText({ act, card, target, theirs, asked }, withTarget = true) {
+    const aim = !target || !withTarget ? "" : target === "PLAYER" ? theirs ? " on the opponent" : " on itself" : ` on ${target} (${theirs ? "the opponent's" : "its own"})`;
+    return ({ PLAY_LAND: `play ${card}`, CAST: `cast ${card}`, USE: `use ${card}`, ATTACK: `attack with ${card}`, BLOCK: `block with ${card}`, TAKE: `choose ${card} (${named(asked || "")})`,
+      KEEP: "keep the hand", MULLIGAN: "take a mulligan" })[act] + aim;
+  }
+
+  /** The name of a number, and how it is told in a sentence, with # for the number. */
+  const numbers = { LANDS: ["Its lands", "it has # lands"], THEIR_LANDS: ["The opponent's lands", "the opponent has # lands"], HAND: ["Its hand", "it holds # cards"],
+    THEIR_HAND: ["The opponent's hand", "the opponent holds # cards"], LIFE: ["Its life", "it has # life"], THEIR_LIFE: ["The opponent's life", "the opponent has # life"],
+    LANDS_IN_HAND: ["Lands in its hand", "it holds # lands"], TURN: ["Turn", "the turn is # "] };
+
+  const conditionText = ({ what, text, compare, number }) => numbers[what] ? numbers[what][1].replace("#", `${compare === "AT_MOST" ? "at most" : "at least"} ${number}`).trim() : ({
+    OWN_TURN: "it is its own turn", THEIR_TURN: "it is the opponent's turn", STEP: `it is the ${stepText(text || "")}`, OUT: `it has ${text} in play`, NOT_OUT: `it does not have ${text} in play`,
+    THEY_HAVE: `the opponent has ${text} in play`, THEY_LACK: `the opponent does not have ${text} in play`, IN_HAND: `it holds ${text}`, NOT_IN_HAND: `it does not hold ${text}` })[what];
+
+  const capital = text => text[0].toUpperCase() + text.slice(1);
+  const lessonText = ({ verdict, deed, when }) => `${verdict === "DO" ? capital(deedText(deed)) : `Do not ${deedText(deed)}`}${when.length ? ` when ${when.map(conditionText).join(", and ")}` : ", always"}.`;
+
+  // The page
+
+  function lessonList() {
+    const list = make("ul", "robot-lessons");
+    for (const one of school.lessons) {
+      const row = make("li"), label = make("label"), box = Object.assign(make("input"), { type: "checkbox", checked: one.on });
+      box.addEventListener("change", () => send("CHANGE_LESSON", { payload: { lesson: one.id, on: box.checked } }));
+      label.append(box, make("span", "", lessonText(one)));
+      row.append(label);
+      addActionButton(row, "Take away", () => send("CHANGE_LESSON", { payload: { lesson: one.id } }), "secondary");
+      list.append(row);
+    }
+    return list;
+  }
+
+  function drawPage() {
+    const root = $("robot-page");
+    if (!school) return;
+    const column = make("div", "home-column"), deck = make("label", "me-line", "It plays "), choice = make("select");
+    choice.append(new Option("its decks in turn", ""), ...school.decks.map(name => new Option(name, name)));
+    choice.value = school.deck || "";
+    choice.addEventListener("change", () => send("ROBOT_DECK", { payload: { deck: choice.value || null } }));
+    deck.append(choice);
+    column.append(make("h1", "", school.robot), make("p", "", "You teach it during a game: press \"Teach your robot\" beside the other buttons. It waits while you look, and does what you say from its next choice."), deck);
+    const results = make("ul", "robot-results");
+    for (const name of school.decks) {
+      const games = school.results.filter(result => result.deck === name), won = games.filter(result => result.won).length;
+      if (games.length) results.append(make("li", "", `${name}: ${won} won and ${games.length - won} lost against you`));
+    }
+    if (results.children.length) column.append(make("h2", "", "Results"), results);
+    column.append(make("h2", "", "What it has learned"));
+    column.append(school.lessons.length ? lessonList() : make("p", "", "Nothing yet. It plays as it was built."));
+    if (school.notes) column.append(make("p", "", `You have written ${school.notes} ${school.notes === 1 ? "note" : "notes"} to Claudia.`));
+    root.replaceChildren(column);
+  }
+
+  // The window during a game
+
+  function open() {
+    if (dialog) return;
+    all = false;
+    dialog = make("dialog", "question teach");
+    dialog.addEventListener("close", closed);
+    document.body.append(dialog);
+    dialog.append(make("p", "", "Asking the robot…"));
+    dialog.showModal();
+    send("MY_ROBOT", { payload: { looking: true } });
+    // The server lets it go on after a while, in case the window is gone.
+    timer = setInterval(() => { quiet = true; send("MY_ROBOT", { payload: { looking: true } }); }, REFRESH);
+  }
+
+  function closed() {
+    clearInterval(timer);
+    dialog.remove();
+    dialog = chosen = lesson = null;
+    send("MY_ROBOT", { payload: { looking: false } });
+  }
+
+  function draw(told = "") {
+    if (!dialog) return;
+    const top = make("div", "teach-top"), columns = make("div", "teach-columns"), moments = make("div", "teach-moments"), detail = make("div", "teach-detail"), line = make("p", "teach-told", told);
+    line.setAttribute("role", "status");
+    top.append(make("h2", "", `Teach ${school.robot}`));
+    addActionButton(top, "Back to the game", () => dialog.close());
+    if (!school.moments.length) detail.append(make("p", "", "It has not decided anything in this game yet."));
+    if (!school.moments.some(({ id }) => id === chosen)) chosen = (school.moments.find(({ did }) => did.length) || school.moments[0])?.id;
+    for (const moment of school.moments) {
+      const button = make("button", "teach-moment"), what = moment.did.map(deed => capital(deedText(deed))).join(". ") || "Did nothing";
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(moment.id === chosen));
+      button.append(make("small", "", `Turn ${moment.turn}, ${moment.ownTurn ? "its" : "your"} ${stepText(moment.step)}`), make("span", "", what));
+      button.addEventListener("click", () => { chosen = moment.id; lesson = null; all = false; draw(); });
+      moments.append(button);
+    }
+    const moment = school.moments.find(({ id }) => id === chosen);
+    if (moment) { if (lesson) drawLesson(detail, moment); else drawMoment(detail, moment); }
+    columns.append(moments, detail);
+    const at = dialog.querySelector(".teach-moments")?.scrollTop || 0;
+    dialog.replaceChildren(top, line, columns);
+    dialog.querySelector(".teach-moments").scrollTop = at;
+  }
+
+  function deedRow(moment, deeds) {
+    const row = make("li"), [first] = deeds, aims = deeds.length > 1 && make("select");
+    row.append(make("span", "teach-deed", capital(deedText(first, !aims))));
+    if (first.text) row.append(make("small", "", first.text));
+    if (aims) {
+      aims.setAttribute("aria-label", "What it is aimed at");
+      aims.append(...deeds.map((deed, index) => new Option(deedText(deed).slice(deedText(deed, false).length + 1), index)));
+      row.append(aims);
+    }
+    const buttons = make("div"), begin = verdict => () => {
+      const deed = deeds[aims ? aims.value : 0], one = moment.conditions.find(({ what }) => what.endsWith("_TURN")), step = moment.conditions.find(({ what }) => what === "STEP");
+      // Something to do is nearly always about when to do it.
+      const when = verdict === "DO" ? [["CAST", "USE"].includes(deed.act) && one, deed.act === "USE" && step].filter(Boolean) : [];
+      lesson = { verdict, deed, when: new Set(when), numbers: new Map(), added: [] };
+      draw();
+    };
+    addActionButton(buttons, "Do this", begin("DO"));
+    addActionButton(buttons, "Don't do this", begin("DONT"), "secondary");
+    row.append(buttons);
+    return row;
+  }
+
+  function deedList(moment, deeds) {
+    const list = make("ul", "teach-deeds");
+    const groups = [...Map.groupBy(deeds, ({ act, card, ability }) => `${act} ${card} ${ability}`).values()];
+    list.append(...groups.slice(0, all ? undefined : SHOWN_AT_FIRST).map(group => deedRow(moment, group)));
+    if (groups.length > SHOWN_AT_FIRST && !all) { const row = make("li"); addActionButton(row, `Show ${groups.length - SHOWN_AT_FIRST} more`, () => { all = true; draw(); }, "secondary"); list.append(row); }
+    return list;
+  }
+
+  function drawMoment(root, moment) {
+    root.append(make("p", "teach-hand", moment.hand.length ? `It held: ${moment.hand.join(", ")}` : "It held no cards."));
+    root.append(make("h3", "", moment.did.length ? "It did this" : "It did nothing"));
+    if (moment.did.length) root.append(deedList(moment, moment.did));
+    if (moment.could.length) root.append(make("h3", "", "It could also have done this"), deedList(moment, moment.could));
+    const note = make("textarea");
+    Object.assign(note, { maxLength: 1000, rows: 3, placeholder: "Something it cannot be told above? Write it in your own words. Claudia reads it together with what the robot saw, and builds it in." });
+    note.setAttribute("aria-label", "A note to Claudia");
+    root.append(make("h3", "", "In your own words"), note);
+    addActionButton(root, "Keep the note", () => { if (note.value.trim()) send("NOTE_ROBOT", { payload: { moment: moment.id, text: note.value } }); }, "secondary");
+  }
+
+  function drawLesson(root, moment) {
+    const { verdict, deed } = lesson, sentence = make("p", "teach-sentence");
+    const conditions = () => [...lesson.when, ...lesson.numbers.values(), ...lesson.added];
+    const retell = () => { sentence.textContent = lessonText({ verdict, deed, when: conditions() }); };
+    const tick = (list, text, on, change) => {
+      const label = make("label", "teach-tick"), box = Object.assign(make("input"), { type: "checkbox", checked: on });
+      box.addEventListener("change", () => { change(box.checked); retell(); });
+      label.append(box, make("span", "", text));
+      list.append(label);
+      return label;
+    };
+    root.append(sentence);
+    if (verdict === "DONT" && deed.target) {
+      tick(root, "Not whatever it is aimed at", false, on => { lesson.deed = on ? { ...deed, target: null, theirs: null } : deed; draw(); });
+    } else if (verdict === "DONT" && lesson.deed.target === null && moment.did.concat(moment.could).some(one => one.card === deed.card && one.ability === deed.ability && one.target)) {
+      root.append(make("p", "teach-hand", "This is about every target."));
+    }
+    root.append(make("h3", "", "Only when all of this is so. Tick nothing for always."));
+    const list = make("div", "teach-ticks");
+    for (const condition of moment.conditions) {
+      if (["NOT_OUT", "NOT_IN_HAND"].includes(condition.what)) continue;
+      if (!numbers[condition.what]) {
+        tick(list, capital(conditionText(condition)), lesson.when.has(condition), on => { if (on) lesson.when.add(condition); else lesson.when.delete(condition); });
+        continue;
+      }
+      const kept = lesson.numbers.get(condition.what), compare = make("select"), number = Object.assign(make("input"), { type: "number", min: -99, max: 999, value: kept?.number ?? condition.number });
+      compare.append(new Option("at least", "AT_LEAST"), new Option("at most", "AT_MOST"));
+      compare.value = kept?.compare || "AT_LEAST";
+      const change = on => { if (on) lesson.numbers.set(condition.what, { what: condition.what, compare: compare.value, number: Number(number.value) || 0 }); else lesson.numbers.delete(condition.what); };
+      const row = tick(list, `${numbers[condition.what][0]}:`, Boolean(kept), change), box = row.querySelector("input");
+      for (const field of [compare, number]) field.addEventListener("input", () => { box.checked = true; change(true); retell(); });
+      row.append(compare, number);
+    }
+    for (const [what, title] of [["NOT_OUT", "It does not have this in play…"], ["NOT_IN_HAND", "It does not hold this…"]]) {
+      const missing = make("select");
+      missing.setAttribute("aria-label", title);
+      const left = moment.conditions.filter(condition => condition.what === what && !lesson.added.includes(condition));
+      missing.append(new Option(title, ""), ...left.map((condition, index) => new Option(condition.text, index)));
+      missing.addEventListener("change", () => { if (missing.value !== "") { lesson.added.push(left[missing.value]); draw(); } });
+      list.append(missing);
+    }
+    for (const condition of lesson.added) tick(list, capital(conditionText(condition)), true, () => { lesson.added = lesson.added.filter(one => one !== condition); draw(); });
+    const buttons = make("div", "teach-buttons");
+    addActionButton(buttons, "Teach it this", () => send("TEACH_ROBOT", { payload: { moment: moment.id, verdict, deed: lesson.deed, when: conditions() } }));
+    addActionButton(buttons, "Back", () => { lesson = null; draw(); }, "secondary");
+    root.append(list, buttons);
+    retell();
+  }
+
+  // From the server
+
+  function received(message) {
+    const before = school;
+    school = message.payload;
+    if (quiet) { quiet = false; return; }
+    if (!$("robot-page").hidden) drawPage();
+    if (!dialog) return;
+    const learned = before && lesson && school.lessons.length > before.lessons.length, noted = before && school.notes > before.notes;
+    if (learned) lesson = null;
+    draw(learned ? `It has learned this: ${lessonText(school.lessons[0])}` : noted ? "The note is kept." : "");
+  }
+
+  function refused(message) {
+    if (!dialog) return;
+    const line = dialog.querySelector(".teach-told") || dialog.querySelector("p");
+    if (line) line.textContent = message.message || "The server refused that.";
+  }
+
+  /** Called with everything the lobby says. */
+  function lobby(news) {
+    $("robot-link").hidden = !news.ownRobot;
+    button.hidden = !isAgainstIt(state.view, news.ownRobot);
+  }
+
+  const isAgainstIt = (view, name) => Boolean(name && view?.players[1].name === name);
+
+  const button = make("button", "decision-button secondary", "Teach your robot");
+  Object.assign(button, { type: "button", id: "teach-button", hidden: true, title: "See what your robot has chosen, with its hand, and tell it what to do. It waits while you look" });
+  button.addEventListener("click", open);
+  $("concede-button").before(button);
+
+  return { received, refused, lobby, drawn: view => { button.hidden = !isAgainstIt(view, robot()); }, ask: () => send("MY_ROBOT", { payload: { looking: false } }) };
+})();

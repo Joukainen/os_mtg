@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -21,7 +22,8 @@ import java.util.function.BooleanSupplier;
 @Component
 public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
-    private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN");
+    private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN",
+            "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT");
 
     /**
      * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
@@ -143,16 +145,40 @@ public class GameCommandDispatcher {
         }
     }
 
+    /** The payload of {@code MY_ROBOT}. */
+    record LookPayload(Boolean looking) {}
+
+    /** The payload of {@code TEACH_ROBOT}. */
+    record TeachPayload(UUID moment, Lesson.Verdict verdict, Lesson.Deed deed, List<Lesson.Condition> when) {
+        TeachPayload {
+            if (moment == null || verdict == null || deed == null) throw new IllegalArgumentException("moment, verdict and deed are required");
+            if (when != null && when.stream().anyMatch(java.util.Objects::isNull)) throw new IllegalArgumentException("A condition is missing");
+        }
+    }
+
+    /** The payload of {@code CHANGE_LESSON}. @param on null to take it away */
+    record LessonPayload(UUID lesson, Boolean on) {}
+
+    /** The payload of {@code ROBOT_DECK}. @param deck null to take them in turn */
+    record RobotDeckPayload(String deck) {}
+
+    /** The payload of {@code NOTE_ROBOT}. @param moment may be null */
+    record NotePayload(UUID moment, String text) {}
+
     private final GameLobby lobby;
     private final JsonMapper jsonMapper;
     private final TrainingGames training;
+    private final RobotSchool school;
 
     @Autowired
-    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training) {
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school) {
+        this.school = school;
         this.lobby = lobby;
         this.jsonMapper = jsonMapper;
         this.training = training;
     }
+
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training) { this(lobby, jsonMapper, training, RobotSchool.NONE); }
 
     public GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper) { this(lobby, jsonMapper, TrainingGames.NONE); }
 
@@ -326,6 +352,26 @@ public class GameCommandDispatcher {
                     keepResult(room);
                     yield Optional.empty();
                 }
+                case "MY_ROBOT" -> Optional.of(myRobot(authenticatedPlayer, command, Boolean.TRUE.equals(payload(command, LookPayload.class).looking())));
+                case "TEACH_ROBOT" -> {
+                    TeachPayload lesson = payload(command, TeachPayload.class);
+                    school.teach(authenticatedPlayer, gameOf(authenticatedPlayer), lesson.moment(), lesson.verdict(), lesson.deed(), lesson.when());
+                    yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
+                }
+                case "CHANGE_LESSON" -> {
+                    LessonPayload lesson = payload(command, LessonPayload.class);
+                    school.change(authenticatedPlayer, lesson.lesson(), lesson.on());
+                    yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
+                }
+                case "ROBOT_DECK" -> {
+                    school.choose(authenticatedPlayer, payload(command, RobotDeckPayload.class).deck());
+                    yield Optional.of(myRobot(authenticatedPlayer, command, false));
+                }
+                case "NOTE_ROBOT" -> {
+                    NotePayload note = payload(command, NotePayload.class);
+                    school.note(authenticatedPlayer, gameOf(authenticatedPlayer), note.moment(), note.text());
+                    yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
+                }
                 default -> error(command, "UNKNOWN_COMMAND", "Unknown command type");
             };
         } catch (GameRoom.StaleRevision stale) {
@@ -342,6 +388,12 @@ public class GameCommandDispatcher {
             LOG.error("Command {} failed", command.type(), unexpected);
             return error(command, "INTERNAL_ERROR", "The server could not carry out the command");
         }
+    }
+
+    private UUID gameOf(String player) { return lobby.roomOf(player).map(GameRoom::gameId).orElse(null); }
+
+    private ServerMessage myRobot(String owner, ClientCommand command, boolean looking) {
+        return ServerMessage.game("MY_ROBOT", command.commandId(), null, null, jsonMapper.valueToTree(school.view(owner, gameOf(owner), looking)));
     }
 
     private void keepResult(GameRoom room) {

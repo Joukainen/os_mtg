@@ -64,6 +64,8 @@ class Robots {
         private DeckAdvice advice;
         /** How many decks it has chosen. */
         private int chosen;
+        /** The last game it has seen the end of. */
+        private UUID over;
     }
 
     private final GameLobby lobby;
@@ -72,6 +74,7 @@ class Robots {
     private final List<DeckLibrary.SharedDeck> decks;
     private final JsonMapper json;
     private final InstantSource time;
+    private final RobotSchool school;
     private final RandomGenerator random;
     private final Map<String, Seat> seats = new HashMap<>();
     /** By name. The other robots play any shared deck without advice. */
@@ -81,13 +84,14 @@ class Robots {
     private ScheduledExecutorService worker;
 
     @Autowired
-    Robots(@Value("${os-swe.robots}") int count, @Value("${os-swe.proxy13-deck}") String proxy13, GameLobby lobby, GameCommandDispatcher dispatcher, PlayerConnections connections, DeckLibrary library, JsonMapper json) {
-        this(count, lobby, dispatcher, connections::sendToPlayer, library.sharedDecks(), json, InstantSource.system(), new SecureRandom());
+    Robots(@Value("${os-swe.robots}") int count, @Value("${os-swe.proxy13-deck}") String proxy13, GameLobby lobby, GameCommandDispatcher dispatcher, PlayerConnections connections, DeckLibrary library, JsonMapper json, RobotSchool school) {
+        this(count, lobby, dispatcher, connections::sendToPlayer, library.sharedDecks(), json, InstantSource.system(), new SecureRandom(), school);
         if (!proxy13.isBlank()) add(OwnRobot.proxy13(Path.of(proxy13), decks));
     }
 
     Robots(int count, GameLobby lobby, GameCommandDispatcher dispatcher, BiConsumer<String, ServerMessage> push, List<DeckLibrary.SharedDeck> decks,
-           JsonMapper json, InstantSource time, RandomGenerator random) {
+           JsonMapper json, InstantSource time, RandomGenerator random, RobotSchool school) {
+        this.school = school;
         this.lobby = lobby;
         this.dispatcher = dispatcher;
         this.push = push;
@@ -101,6 +105,8 @@ class Robots {
     void add(OwnRobot robot) {
         own.put(robot.name(), robot);
         seats.put(robot.name(), new Seat());
+        school.enrol(robot);
+        lobby.addOwner(robot.name(), robot.owner());
     }
 
     /** They have a thread of their own, so that nobody waits for a robot that thinks. */
@@ -150,25 +156,31 @@ class Robots {
     private void pause(String robot, Seat seat) { if (!isAmongRobots(robot)) seat.next = time.instant().plus(PAUSE); }
 
     private void act(String robot, Seat seat) {
-        if (time.instant().isBefore(seat.next)) return;
+        if (time.instant().isBefore(seat.next) || school.waits(robot)) return;
         Optional<Terms> agreed = lobby.deckWanted(robot);
         if (agreed.isPresent()) {
             chooseDeck(robot, agreed.get(), seat);
             return;
         }
+        lobby.roomOf(robot).filter(game -> game.isFinished() && !game.gameId().equals(seat.over)).ifPresent(game -> {
+            seat.over = game.gameId();
+            if (school.isLesson(robot, game.players())) school.finished(robot, game.view(robot));
+        });
         GameRoom room = lobby.roomOf(robot).filter(game -> !game.isOver()).orElse(null);
         if (room == null) lobby.challengerOf(robot).ifPresent(challenger -> send(robot, "ACCEPT_CHALLENGE", null, null, Map.of("player", challenger)));
         else if (room.isFinished()) sideboard(robot, room, seat);
         else if (room.waitsFor(robot)) decide(robot, room, seat);
-        else if (room.canClaimWin(robot)) send(robot, "CLAIM_WIN", room.gameId(), null, null);
+        // Its owner can take the time they need to teach it, as long as they are there.
+        else if (room.canClaimWin(robot) && !(school.isLesson(robot, room.players()) && room.view(robot).clock().opponentConnected())) send(robot, "CLAIM_WIN", room.gameId(), null, null);
     }
 
     private void chooseDeck(String robot, Terms terms, Seat seat) {
         if (own.containsKey(robot)) {
             List<OwnRobot.Known> known = own.get(robot).decks().stream().filter(one -> one.deck().rulesets().contains(terms.ruleset())).toList();
             if (!known.isEmpty()) {
-                OwnRobot.Known next = known.get(seat.chosen++ % known.size());
-                seat.advice = next.advice();
+                Optional<OwnRobot.Known> wanted = known.stream().filter(one -> school.deckOf(robot).filter(one.deck().name()::equals).isPresent()).findFirst();
+                OwnRobot.Known next = wanted.isPresent() ? wanted.get() : known.get(seat.chosen++ % known.size());
+                seat.advice = school.taught(robot, next.advice());
                 choose(robot, next.deck());
                 return;
             }
@@ -201,7 +213,7 @@ class Robots {
     private void decide(String robot, GameRoom room, Seat seat) {
         GameView view = room.view(robot);
         if (view.decision() == null) return;
-        if (seat.advice == null) seat.advice = own.containsKey(robot) ? own.get(robot).adviceFor(view) : DeckAdvice.NONE;
+        if (seat.advice == null) seat.advice = own.containsKey(robot) ? school.taught(robot, own.get(robot).deckOf(view).advice()) : DeckAdvice.NONE;
         GameView.Automation stops = new GameView.Automation(seat.advice.stops(), false, null);
         if (seat.advice != DeckAdvice.NONE && !stops.stops().equals(view.automation().stops())) {
             send(robot, "SET_AUTOMATION", view.gameId(), null, stops);
@@ -233,6 +245,7 @@ class Robots {
             seat.refused.add(decision);
             return;
         }
+        if (school.isLesson(robot, room.players())) school.decided(robot, view, decision);
         if (RobotPlayer.isVisible(decision)) {
             seat.acted++;
             pause(robot, seat);

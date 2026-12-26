@@ -19,6 +19,7 @@ window.home = (() => {
     // The height of the list can only be measured when it is seen.
     if (name === "decks") updateDeckField(); else decks();
     if (name === "shuffle") window.shuffle.listChecks();
+    if (name === "robot") window.myRobot.ask();
     scrollTo(0, 0);
   }
 
@@ -35,6 +36,7 @@ window.home = (() => {
 
   /** Called with everything the lobby says, before it is kept as the latest. */
   function lobby(news) {
+    window.myRobot?.lobby(news);
     $("home-me").replaceChildren(faceOf(news.you));
     $("me-face").replaceChildren(faceOf(news.you));
     $("me-name").textContent = news.you.name;

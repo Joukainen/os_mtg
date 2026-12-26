@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/css/living-table.css">
   <link rel="stylesheet" href="/css/near.css">
   <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/my-robot.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/avatars.js" defer></script>
   <script src="/js/home.js" defer></script>
@@ -44,6 +45,7 @@
   <script src="/js/saved-decks.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
   <script src="/js/report.js" defer></script>
+  <script src="/js/my-robot.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
@@ -54,6 +56,7 @@
         <button type="button" data-to="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l9-2 3 14-9 2zM8 9l-5 2 5 11 5-2"/></svg>Decks</button>
         <button type="button" data-to="draft"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>Draft</button>
         <button type="button" data-to="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l9 10h5M3 17h4l2.6-2.9M13.4 9.9 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
+        <button type="button" data-to="robot" id="robot-link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9 13v1.5M15 13v1.5"/><circle cx="12" cy="4" r="1"/></svg>My robot</button>
       </nav>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
       <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><button type="button" class="login-link text-button" id="shuffle-link" title="The numbers that lock the shuffle of this match" hidden>Shuffle</button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
@@ -185,6 +188,8 @@
           <p><a class="login-link" href="/login">Password, log out or switch player</a></p>
         </div>
       </section>
+
+      <section class="home-page me-page" data-page="robot" id="robot-page" hidden></section>
 
       <p class="home-foot"><a class="login-link" href="/security">Safety and your data</a><button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
     </section>

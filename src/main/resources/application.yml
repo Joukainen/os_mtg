@@ -43,6 +43,8 @@ os-swe:
   robots: ${OS_SWE_ROBOTS:3}
   # The list of Dimir Parfait, for "Robot Proxy13", who plays Joukainen's decks with their advice. Without the file, that robot is not there.
   proxy13-deck: ${OS_SWE_PROXY13_DECK:}
+  # What the owner of that robot has taught it.
+  robot-school-folder: ${OS_SWE_DATA_DIR:./data/local}/robot-school
   # The channel at /tv, where robots play each other for anybody who watches.
   tv:
     enabled: ${OS_SWE_TV:false}

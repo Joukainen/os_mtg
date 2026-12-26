@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /** What somebody who knows a deck has told the robot that plays it. Everything it does not mention is left to the robot's rules of thumb. */
 interface DeckAdvice {
@@ -26,6 +27,15 @@ interface DeckAdvice {
 
     /** The answer to a question about which cards to take; empty to leave it to the rules of thumb. */
     default Optional<List<UUID>> pick(RobotPlayer robot, DecisionView asked) { return Optional.empty(); }
+
+    /** The action without the targets it must not choose; empty if it must not be done at all now. */
+    default Optional<LegalAction> allowed(RobotPlayer robot, LegalAction action) { return Optional.of(action); }
+
+    /** What is tried before everything else when the robot has priority. */
+    default Stream<PlayerDecision> first(RobotPlayer robot, List<LegalAction> actions) { return Stream.empty(); }
+
+    /** The last word on every answer to something else than priority. */
+    default PlayerDecision corrected(RobotPlayer robot, DecisionView asked, PlayerDecision usual) { return usual; }
 
     /** Where the robot wants to be asked, besides where every player is. */
     default PlayerStopPreferences stops() { return PlayerStopPreferences.none(); }

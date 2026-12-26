@@ -76,7 +76,7 @@ final class RobotPlayer {
             return refused.size() >= 5 || acted >= MOST_ACTIONS ? of(Action.PASS)
                     : actions(asked).filter(action -> refused.stream().noneMatch(earlier -> sameThing(earlier, action))).findFirst().orElseGet(() -> of(Action.PASS));
         }
-        if (refused.isEmpty()) return advice.pick(this, asked).map(RobotPlayer::chosen).orElseGet(() -> choose(asked));
+        if (refused.isEmpty()) return advice.corrected(this, asked, advice.pick(this, asked).map(RobotPlayer::chosen).orElseGet(() -> choose(asked)));
         return anything(asked);
     }
 
@@ -98,7 +98,7 @@ final class RobotPlayer {
     /** What it wants to do now, the best first. */
     private Stream<PlayerDecision> actions(DecisionView asked) {
         boolean myMain = isMyMain();
-        List<LegalAction> actions = asked.actions();
+        List<LegalAction> actions = asked.actions().stream().flatMap(action -> advice.allowed(this, action).stream()).toList();
         Stream<PlayerDecision> lands = !myMain ? Stream.empty() : actions.stream().filter(action -> action.kind() == ActionKind.PLAY_LAND)
                 .sorted(Comparator.comparingInt((LegalAction action) -> landWorth(known.get(action.cardId()))).reversed())
                 .flatMap(action -> advised(action, () -> Optional.of(new Move(Action.PLAY_LAND, action.cardId()).decision())));
@@ -106,7 +106,7 @@ final class RobotPlayer {
                 .sorted(Comparator.comparingInt((LegalAction action) -> castOrder(known.get(action.cardId()))).reversed())
                 .flatMap(action -> advised(action, () -> cast(action, myMain)));
         Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY).flatMap(action -> advised(action, () -> use(action, myMain)));
-        return Stream.of(lands, spells, abilities).flatMap(each -> each);
+        return Stream.of(advice.first(this, actions), lands, spells, abilities).flatMap(each -> each);
     }
 
     private Stream<PlayerDecision> advised(LegalAction action, Supplier<Optional<PlayerDecision>> usual) {
@@ -260,8 +260,10 @@ final class RobotPlayer {
 
     static PlayerDecision aimedAt(LegalAction action, CardView target) { return aimedAt(action, target.id(), null); }
 
-    static PlayerDecision aimedAt(LegalAction action, UUID target, Integer x) {
-        return new Move(action.kind() == ActionKind.CAST ? Action.CAST : Action.USE_ABILITY, action.cardId()).ability(action.ability()).x(x).targets(List.of(target)).decision();
+    static PlayerDecision aimedAt(LegalAction action, UUID target, Integer x) { return aimedAt(action, List.of(target), x); }
+
+    static PlayerDecision aimedAt(LegalAction action, List<UUID> targets, Integer x) {
+        return new Move(action.kind() == ActionKind.CAST ? Action.CAST : Action.USE_ABILITY, action.cardId()).ability(action.ability()).x(x).targets(targets).decision();
     }
 
     // Everything else the server asks
@@ -486,9 +488,9 @@ final class RobotPlayer {
 
     // Decisions
 
-    private static PlayerDecision of(Action action) { return new Move(action, null).decision(); }
+    static PlayerDecision of(Action action) { return new Move(action, null).decision(); }
 
-    private static PlayerDecision chosen(List<UUID> cards) { return new Move(Action.CHOOSE, null).cards(cards).decision(); }
+    static PlayerDecision chosen(List<UUID> cards) { return new Move(Action.CHOOSE, null).cards(cards).decision(); }
 
     /** Most of the fields of a decision are empty. */
     private static final class Move {
