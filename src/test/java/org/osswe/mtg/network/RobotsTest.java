@@ -440,6 +440,24 @@ class RobotsTest {
     }
 
     @Test
+    void theOwnerSetsHowEachDeckIsPlayed(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        assertEquals(Habit.values().length, school("MY_ROBOT", Map.of("looking", false)).get("habits").size());
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "SET_HABIT", Map.of("deck", "Dimir Parfait", "habit", "ATTACKS", "way", "MORE")).code());
+        assertEquals("ILLEGAL_ACTION", refused("anna", "SET_HABIT", Map.of("deck", "Another", "habit", "ATTACKS", "way", "MORE")).code());
+        assertEquals("ILLEGAL_ACTION", refused("anna", "SET_HABIT", Map.of("deck", "Dimir Parfait", "habit", "COUNTERS", "way", "MORE")).code());
+        school("SET_HABIT", Map.of("deck", "Dimir Parfait", "habit", "ATTACKS", "way", "MORE"));
+        school("SET_HABIT", Map.of("deck", "Dimir Parfait", "habit", "PACE", "way", "MORE"));
+        startServerWith(robot);
+        assertEquals("{\"Dimir Parfait\":{\"ATTACKS\":\"MORE\",\"PACE\":\"MORE\"}}", school("MY_ROBOT", Map.of("looking", false)).get("ways").toString());
+        GameRoom room = startOwn(robot);
+        playOn(room);
+        assertTrue(room.isFinished());
+        assertEquals("{\"Dimir Parfait\":{\"ATTACKS\":\"MORE\"}}", school("SET_HABIT", Map.of("deck", "Dimir Parfait", "habit", "PACE", "way", "USUAL")).get("ways").toString());
+    }
+
+    @Test
     void theOwnRobotCanPlayTheDecksItsOwnerHasSaved(@TempDir Path folder) throws IOException {
         SharedDeck red = DECKS.stream().filter(deck -> !deck.name().equals("Grixis Tempo Flying") && deck.rulesets().contains(Ruleset.SWEDISH)).findFirst().orElseThrow();
         savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "My own", red.main(), red.sideboard(), red.rulesets(), null));

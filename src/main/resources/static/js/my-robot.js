@@ -58,6 +58,25 @@ window.myRobot = (() => {
     return box;
   }
 
+  /** How it plays one deck. Every deck has its own. */
+  function habitList(deck) {
+    const list = make("div", "robot-habits");
+    for (const { id, title, choices } of school.habits) {
+      const row = make("div"), all = make("div", "robot-ways"), now = school.ways[deck]?.[id] || "USUAL";
+      all.setAttribute("role", "group");
+      all.setAttribute("aria-label", `${title}, ${deck}`);
+      for (const { way, text } of choices) {
+        const button = Object.assign(make("button", "", text), { type: "button", id: `habit ${id} ${way} ${deck}` });
+        button.setAttribute("aria-pressed", String(way === now));
+        button.addEventListener("click", () => { if (way !== now) send("SET_HABIT", { payload: { deck, habit: id, way } }); });
+        all.append(button);
+      }
+      row.append(make("span", "", title), all);
+      list.append(row);
+    }
+    return list;
+  }
+
   /** What it plays by from the beginning. Each part can be turned off, or answered in the owner's own words. */
   function conceptList() {
     const all = make("div", "robot-concepts");
@@ -108,6 +127,7 @@ window.myRobot = (() => {
   function drawPage(kept = false) {
     const root = $("robot-page");
     if (!school) return;
+    const focused = document.activeElement?.id?.startsWith("habit ") ? document.activeElement.id : null;
     const column = make("div", "home-column"), deck = make("label", "say robot-deck", "It plays "), choice = make("select");
     const group = (label, names) => { const all = Object.assign(document.createElement("optgroup"), { label }); all.append(...names.map(name => new Option(name, name))); return all; };
     choice.append(new Option(`${school.decks.join(" and ")} in turn`, ""), group("It has concepts for", school.decks));
@@ -118,6 +138,9 @@ window.myRobot = (() => {
     const about = make("p", "", school.savedDecks.includes(school.deck) ? "It plays this deck by simple rules until you have written concepts for it."
       : school.savedDecks.length ? "All the decks you have saved under Decks are in the list." : "Save a deck under Decks, and it can play that one too.");
     column.append(make("h1", "", school.robot), make("p", "", "You teach it during a game: press \"Teach your robot\" beside the other buttons. It waits while you look, and does what you say from its next choice."), deck, about);
+    column.append(make("h2", "", "How it plays"), make("p", "", "Each deck has its own settings. They hold from its next choice, also in a game that has begun, and go before the concepts."));
+    const set = school.deck ? [school.deck] : school.decks;
+    for (const name of set) column.append(make("h3", "", name), habitList(name));
     const results = make("ul", "robot-results");
     for (const name of [...new Set(school.results.map(result => result.deck))]) {
       const games = school.results.filter(result => result.deck === name), won = games.filter(result => result.won).length;
@@ -132,6 +155,7 @@ window.myRobot = (() => {
     column.append(make("h2", "", "Your drafts"), make("p", "", `${school.drafts ? `It has all your picks, the deck and the result from ${school.drafts} ${school.drafts === 1 ? "draft" : "drafts"}.` : "It has none of your drafts yet."} It gets them when a draft is over, never before. It does not copy you: they show what wins.`));
     root.replaceChildren(column);
     if (kept) $("robot-advice").focus();
+    else if (focused) $(focused)?.focus();
   }
 
   // The window during a game

@@ -40,6 +40,9 @@ interface DeckAdvice {
     /** All of the above in words, for the owner of the robot. A card is only in one of them. */
     default List<Concept> concepts() { return List.of(); }
 
+    /** How its owner wants it to play. */
+    default Habit.Way way(Habit habit) { return Habit.Way.USUAL; }
+
     /** Where the robot wants to be asked, besides where every player is. */
     default PlayerStopPreferences stops() { return PlayerStopPreferences.none(); }
 }

@@ -6,6 +6,12 @@
 :is(.robot-advice, .robot-notes) textarea { display: block; box-sizing: border-box; width: 100%; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #0b0908; color: var(--text); font: inherit; line-height: 1.45; resize: vertical; }
 #robot-page .home-column { grid-template-columns: minmax(0, 1fr); }
 .robot-deck select { max-width: 100%; }
+.robot-habits { display: grid; gap: 14px; }
+.robot-habits > div { display: grid; gap: 6px; }
+.robot-ways { display: flex; flex-wrap: wrap; gap: 6px; }
+.robot-ways button { padding: 7px 12px; border: 1px solid #efe4cb3d; border-radius: 4px; background: #0b0908b3; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.robot-ways button:hover { border-color: #e6b45a99; }
+.robot-ways button[aria-pressed="true"] { border-color: var(--brass, #e6b45a); background: #e6b45a; color: #1a120a; }
 .robot-advice .teach-told { min-height: 1.5em; margin: 6px 0 0; color: #8fd08a; }
 .robot-notes { display: grid; gap: 20px; margin: 18px 0 0; padding: 0; list-style: none; }
 .robot-notes p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }

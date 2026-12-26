@@ -28,7 +28,7 @@ import java.util.function.Predicate;
 public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
     private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN",
-            "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "CHANGE_NOTE", "TURN_CONCEPT");
+            "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "CHANGE_NOTE", "TURN_CONCEPT", "SET_HABIT");
 
     /**
      * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
@@ -173,6 +173,8 @@ public class GameCommandDispatcher {
     record ChangeNotePayload(UUID note, String text) {}
     /** The payload of {@code TURN_CONCEPT}. */
     record ConceptPayload(String concept, Boolean on) {}
+    /** The payload of {@code SET_HABIT}. */
+    record HabitPayload(String deck, Habit habit, Habit.Way way) {}
 
     private final GameLobby lobby;
     private final JsonMapper jsonMapper;
@@ -399,6 +401,11 @@ public class GameCommandDispatcher {
                 case "TURN_CONCEPT" -> {
                     ConceptPayload concept = payload(command, ConceptPayload.class);
                     school.turn(authenticatedPlayer, concept.concept(), Boolean.TRUE.equals(concept.on()));
+                    yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
+                }
+                case "SET_HABIT" -> {
+                    HabitPayload set = payload(command, HabitPayload.class);
+                    school.set(authenticatedPlayer, set.deck(), set.habit(), set.way());
                     yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
                 }
                 case "CHANGE_NOTE" -> {

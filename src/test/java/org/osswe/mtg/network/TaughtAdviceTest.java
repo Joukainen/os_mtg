@@ -108,6 +108,55 @@ class TaughtAdviceTest {
         assertEquals(List.of(bear.id()), decide(guarded, lesson(Verdict.DO, bears)).cards());
     }
 
+    private static PlayerDecision decide(GameView view, Habit habit, Habit.Way way) {
+        return new RobotPlayer(view, new Random(1), new TaughtAdvice(DeckAdvice.NONE, List::of, java.util.Set::of, () -> Map.of(habit, way))).decide(List.of(), 0);
+    }
+
+    @Test
+    void itsOwnerDecidesHowItFights() {
+        CardView giant = card("Hurloon Minotaur", "Creature — Minotaur", "", ME, "3");
+        DecisionView attack = new DecisionView("DECLARE_ATTACKERS", List.of(), List.of(giant.id()), 0, 1);
+        CardView small = card("Grizzly Bears", "Creature — Bear", "", THEM, "3");
+        GameView even = view(GameStep.DECLARE_ATTACKERS, true, List.of(giant), List.of(small), List.of(), attack);
+        assertEquals(List.of(), decide(even, Habit.ATTACKS, Habit.Way.LESS).cards());
+        assertEquals(List.of(giant.id()), decide(even, Habit.ATTACKS, Habit.Way.MORE).cards());
+    }
+
+    @Test
+    void itsOwnerDecidesWhereTheDamageGoes() {
+        CardView bolt = card("Lightning Bolt", "Instant", "Lightning Bolt deals 3 damage to any target.", ME, null), angel = card("Serra Angel", "Creature — Angel", "", THEM, "3");
+        LegalAction cast = new LegalAction(ActionKind.CAST, bolt.id(), List.of(THEM, angel.id()), null, null, false, 1, null, null, 1, List.of(), 0, null);
+        LegalAction alone = new LegalAction(ActionKind.CAST, bolt.id(), List.of(THEM), null, null, false, 1, null, null, 1, List.of(), 0, null);
+        GameView both = view(GameStep.PRECOMBAT_MAIN, true, List.of(), List.of(angel), List.of(bolt), new DecisionView("PRIORITY", List.of(cast), List.of(), 0, 0));
+        GameView empty = view(GameStep.PRECOMBAT_MAIN, true, List.of(), List.of(), List.of(bolt), new DecisionView("PRIORITY", List.of(alone), List.of(), 0, 0));
+        assertEquals(THEM, decide(both, Habit.DAMAGE, Habit.Way.MORE).targetId());
+        assertEquals(angel.id(), decide(both, Habit.DAMAGE, Habit.Way.LESS).targetId());
+        assertEquals(THEM, decide(empty).targetId());
+        assertEquals(Action.PASS, decide(empty, Habit.DAMAGE, Habit.Way.LESS).action(), "It saves it");
+    }
+
+    @Test
+    void itsOwnerDecidesHowItBegins() {
+        GameView dice = view(null, true, List.of(), List.of(), List.of(), new DecisionView("PLAY_OR_DRAW", List.of(), List.of(), 0, 0));
+        assertEquals(Action.PLAY_FIRST, decide(dice).action());
+        assertEquals(Action.DRAW_FIRST, decide(dice, Habit.START, Habit.Way.MORE).action());
+        List<CardView> five = java.util.stream.Stream.concat(java.util.stream.Stream.generate(() -> card("Swamp", "Basic Land — Swamp", "", ME, null)).limit(5), java.util.stream.Stream.of(tutor, lotus)).toList();
+        GameView hand = view(null, true, List.of(), List.of(), five, new DecisionView("KEEP_OR_MULLIGAN", List.of(), List.of(), 0, 0));
+        assertEquals(Action.KEEP, decide(hand).action());
+        assertEquals(Action.MULLIGAN, decide(hand, Habit.HANDS, Habit.Way.MORE).action());
+    }
+
+    @Test
+    void itsOwnerDecidesWhatToCounter() {
+        CardView counterspell = card("Counterspell", "Instant", "Counter target spell.", ME, null), small = card("Sol Ring", "Artifact", "", THEM, null);
+        GameView.StackView waiting = new GameView.StackView(UUID.randomUUID(), org.osswe.mtg.game.StackObjectKind.SPELL, THEM, small, List.of(), 0);
+        LegalAction cast = new LegalAction(ActionKind.CAST, counterspell.id(), List.of(waiting.id()), null, null, false, 1, null, null, 1, List.of(), 0, null);
+        GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, THEM, GameStep.PRECOMBAT_MAIN, ME, ME, null, List.of(player(ME, List.of()), player(THEM, List.of())), List.of(counterspell), List.of(waiting), List.of(),
+                new DecisionView("PRIORITY", List.of(cast), List.of(), 0, 0), null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
+        assertEquals(Action.CAST, decide(view).action());
+        assertEquals(Action.PASS, decide(view, Habit.COUNTERS, Habit.Way.LESS).action());
+    }
+
     @Test
     void itLearnsWhichCardToTakeForEachKindOfQuestion() {
         GameView search = view(GameStep.PRECOMBAT_MAIN, true, List.of(), List.of(), List.of(tutor, lotus), new DecisionView("SEARCH_LIBRARY", List.of(), List.of(tutor.id(), lotus.id()), 1, 1));

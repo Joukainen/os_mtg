@@ -146,7 +146,7 @@ class Robots {
     /** Nobody has given advice for a deck that is made at the table, but what a robot has been taught still counts. */
     private Seat drafter(String robot) {
         Seat seat = new Seat();
-        seat.advice = own.containsKey(robot) ? school.taught(robot, DeckAdvice.NONE) : DeckAdvice.NONE;
+        seat.advice = own.containsKey(robot) ? school.taught(robot, null, DeckAdvice.NONE) : DeckAdvice.NONE;
         return seat;
     }
 
@@ -163,7 +163,11 @@ class Robots {
         }
     }
 
-    private void pause(String robot, Seat seat) { if (!isAmongRobots(robot)) seat.next = time.instant().plus(PAUSE); }
+    private void pause(String robot, Seat seat) {
+        if (isAmongRobots(robot)) return;
+        Habit.Way pace = seat.advice == null ? Habit.Way.USUAL : seat.advice.way(Habit.PACE);
+        seat.next = time.instant().plus(pace == Habit.Way.MORE ? PAUSE.dividedBy(3) : pace == Habit.Way.LESS ? PAUSE.multipliedBy(2) : PAUSE);
+    }
 
     private void act(String robot, Seat seat) {
         if (time.instant().isBefore(seat.next) || school.waits(robot)) return;
@@ -190,7 +194,7 @@ class Robots {
             if (!known.isEmpty()) {
                 Optional<OwnRobot.Known> wanted = school.deckOf(robot).filter(one -> one.deck().rulesets().contains(terms.ruleset()));
                 OwnRobot.Known next = wanted.isPresent() ? wanted.get() : known.get(seat.chosen++ % known.size());
-                seat.advice = school.taught(robot, next.advice());
+                seat.advice = school.taught(robot, next.deck().name(), next.advice());
                 choose(robot, next.deck());
                 return;
             }
@@ -215,7 +219,7 @@ class Robots {
         MatchView match = room.view(robot).match();
         if (match == null || match.sideboarding() == null || match.sideboarding().ready()) return;
         Map<String, Object> cards = new HashMap<>(Map.of("deck", match.sideboarding().main(), "sideboard", match.sideboarding().sideboard()));
-        if (match.sideboarding().youChoose()) cards.put("begin", true);
+        if (match.sideboarding().youChoose()) cards.put("begin", seat.advice == null || seat.advice.way(Habit.START) != Habit.Way.MORE);
         send(robot, "SIDEBOARD", room.gameId(), null, cards);
         pause(robot, seat);
     }

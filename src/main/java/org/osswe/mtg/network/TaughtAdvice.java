@@ -27,8 +27,16 @@ import java.util.stream.Stream;
  *
  * @param lessons the newest first
  * @param off     the ids of the concepts that the owner has turned off
+ * @param ways    what the owner has set for this deck; without those that are as usual
  */
-record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Set<String>> off) implements DeckAdvice {
+record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Set<String>> off, Supplier<Map<Habit, Habit.Way>> ways) implements DeckAdvice {
+    private static final int LARGE = 3;
+
+    TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Set<String>> off) { this(deck, lessons, off, Map::of); }
+
+    @Override
+    public Habit.Way way(Habit habit) { return ways.get().getOrDefault(habit, Habit.Way.USUAL); }
+
     private boolean isOff(Predicate<Concept> which) {
         Set<String> turnedOff = off.get();
         return !turnedOff.isEmpty() && deck.concepts().stream().anyMatch(concept -> turnedOff.contains(concept.id()) && which.test(concept));
@@ -42,6 +50,10 @@ record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Se
     @Override
     public Optional<LegalAction> allowed(RobotPlayer robot, LegalAction action) {
         CardView card = robot.card(action.cardId());
+        if (way(Habit.COUNTERS) == Habit.Way.LESS && card != null && RobotPlayer.isCounterspell(action, card)) {
+            boolean large = robot.view.stack().stream().anyMatch(object -> action.targets().contains(object.id()) && object.card() != null && isLarge(object.card()));
+            if (!large) return Optional.empty();
+        }
         List<Deed> forbidden = that(robot, Verdict.DONT).map(Lesson::deed).filter(deed -> deed.fits(action, card)).toList();
         if (forbidden.stream().anyMatch(deed -> deed.target() == null)) return Optional.empty();
         if (forbidden.isEmpty()) return Optional.of(action);
@@ -49,6 +61,9 @@ record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Se
         return left.size() < Math.max(1, action.minimumTargets()) ? Optional.empty() : Optional.of(new LegalAction(action.kind(), action.cardId(), left, action.maximumX(), action.mana(), action.sacrifice(),
                 action.maximumTargets(), action.ability(), action.text(), action.minimumTargets(), action.taps(), action.divided(), action.changedCost()));
     }
+
+    /** With X in its cost, a spell is as large as somebody wants. */
+    private static boolean isLarge(CardView card) { return RobotPlayer.manaValue(card) >= LARGE || card.manaCost() != null && card.manaCost().contains("{X}"); }
 
     @Override
     public Stream<PlayerDecision> first(RobotPlayer robot, List<LegalAction> actions) {
@@ -125,7 +140,9 @@ record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Se
 
     @Override
     public Optional<PlayerDecision> choose(RobotPlayer robot, LegalAction action, CardView card, Supplier<Optional<PlayerDecision>> usual) {
-        return isOff(concept -> concept.isAbout(action, card)) ? usual.get() : deck.choose(robot, action, card, usual);
+        // Where the damage goes is one of the habits, so the concept does not decide it when the owner has.
+        boolean set = way(Habit.DAMAGE) != Habit.Way.USUAL && RobotPlayer.isDamageSpell(action, card);
+        return set || isOff(concept -> concept.isAbout(action, card)) ? usual.get() : deck.choose(robot, action, card, usual);
     }
 
     @Override

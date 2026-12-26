@@ -71,8 +71,11 @@ class RobotSchool {
 
     record Result(UUID game, Instant at, String deck, boolean won, int turns, int lessons) {}
 
-    /** What is kept in the file of a robot. The newest lesson is first. @param off the ids of the concepts that are turned off */
-    record Kept(String deck, List<Lesson> lessons, List<Result> results, int notes, Set<String> off) {}
+    /** What is kept in the file of a robot. The newest lesson is first. @param off the ids of the concepts that are turned off @param ways what is set for each deck, by its name */
+    record Kept(String deck, List<Lesson> lessons, List<Result> results, int notes, Set<String> off, Map<String, Map<Habit, Habit.Way>> ways) {}
+
+    /** One of the habits, in words. */
+    record HabitView(Habit id, String title, List<Habit.Choice> choices) {}
 
     /** What the robot knows about one of its decks, see {@link Concept}. */
     record Known(String id, String deck, String title, List<String> text, boolean on) {}
@@ -81,11 +84,12 @@ class RobotSchool {
     record Note(UUID id, Instant at, Instant changed, String text, String built) {}
 
     /** The payload of {@code MY_ROBOT}. @param decks those it has concepts for @param savedDecks the others of its owner @param notes the newest first @param moments the newest first; empty unless the owner is looking during a game against it */
-    record SchoolView(String robot, List<String> decks, List<String> savedDecks, String deck, List<Known> concepts, List<Lesson> lessons, List<Result> results, List<Note> notes, List<Moment> moments) {}
+    record SchoolView(String robot, List<String> decks, List<String> savedDecks, String deck, List<Known> concepts, List<HabitView> habits,
+                      Map<String, Map<Habit, Habit.Way>> ways, List<Lesson> lessons, List<Result> results, List<Note> notes, List<Moment> moments) {}
 
     private static final class Pupil {
         private final OwnRobot robot;
-        private Kept kept = new Kept(null, List.of(), List.of(), 0, Set.of());
+        private Kept kept = new Kept(null, List.of(), List.of(), 0, Set.of(), Map.of());
         /** The oldest first, as in the file, with what the robot saw. */
         private List<ObjectNode> notes = List.of();
         private final Deque<Moment> moments = new ArrayDeque<>();
@@ -120,8 +124,9 @@ class RobotSchool {
         if (Files.exists(file)) {
             try {
                 ObjectNode read = (ObjectNode) SavedGame.JSON.readTree(Files.readAllBytes(file));
-                // The first files were without it.
+                // The first files were without them.
                 if (!read.has("off")) read.putArray("off");
+                if (!read.has("ways")) read.putObject("ways");
                 pupil.kept = SavedGame.JSON.treeToValue(read, Kept.class);
             } catch (IOException | RuntimeException failure) {
                 // It must not be overwritten by the next lesson.
@@ -140,8 +145,10 @@ class RobotSchool {
 
     // For the robot
 
-    /** What the robot plays by: the advice for its deck, and what it has been taught. */
-    DeckAdvice taught(String robot, DeckAdvice deck) { return new TaughtAdvice(deck, () -> lessons(robot), () -> off(robot)); }
+    /** What the robot plays by: the advice for its deck, what its owner has set for that deck, and what it has been taught. */
+    DeckAdvice taught(String robot, String deck, DeckAdvice advice) { return new TaughtAdvice(advice, () -> lessons(robot), () -> off(robot), () -> ways(robot, deck)); }
+
+    private synchronized Map<Habit, Habit.Way> ways(String robot, String deck) { return deck != null && pupils.containsKey(robot) ? pupils.get(robot).kept.ways().getOrDefault(deck, Map.of()) : Map.of(); }
 
     private synchronized Set<String> off(String robot) { return pupils.containsKey(robot) ? pupils.get(robot).kept.off() : Set.of(); }
 
@@ -162,7 +169,7 @@ class RobotSchool {
     DeckAdvice adviceFor(String robot, GameView view) {
         Optional<OwnRobot.Known> deck;
         synchronized (this) { deck = playedBy(pupils.get(robot), view); }
-        return taught(robot, deck.map(OwnRobot.Known::advice).orElse(DeckAdvice.NONE));
+        return taught(robot, deck.map(known -> known.deck().name()).orElse(null), deck.map(OwnRobot.Known::advice).orElse(DeckAdvice.NONE));
     }
 
     /** Every deck has concepts of its own, so those its owner has saved are played by rules of thumb. One with the name of a deck it knows is that deck. */
@@ -211,7 +218,7 @@ class RobotSchool {
         if (pupil == null || view.winner() == null || pupil.kept.results().stream().anyMatch(result -> result.game().equals(view.gameId()))) return;
         List<Result> results = new ArrayList<>(pupil.kept.results());
         results.addFirst(new Result(view.gameId(), time.instant(), playedBy(pupil, view).map(known -> known.deck().name()).orElse("A deck from a draft"), view.winner().equals(view.you()), view.turn(), (int) pupil.kept.lessons().stream().filter(Lesson::on).count()));
-        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), results.stream().limit(MOST_RESULTS).toList(), pupil.kept.notes(), pupil.kept.off()));
+        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), results.stream().limit(MOST_RESULTS).toList(), pupil.kept.notes(), pupil.kept.off(), pupil.kept.ways()));
     }
 
     private static String stepOf(GameView view) { return view.step() == null ? view.phase().name() : view.step().name(); }
@@ -295,6 +302,7 @@ class RobotSchool {
         pupil.waitsUntil = sees ? time.instant().plus(WAITS) : Instant.EPOCH;
         return new SchoolView(pupil.robot.name(), names(pupil.robot.decks()), names(withSaved(pupil.robot).decks().stream().skip(pupil.robot.decks().size()).toList()),
                 deckOf(pupil.robot.name()).map(known -> known.deck().name()).orElse(null), known(pupil),
+                Stream.of(Habit.values()).map(habit -> new HabitView(habit, habit.title(), habit.choices())).toList(), pupil.kept.ways(),
                 pupil.kept.lessons(), pupil.kept.results(), pupil.notes.reversed().stream().map(RobotSchool::noteOf).toList(),
                 sees ? List.copyOf(pupil.moments) : List.of());
     }
@@ -313,7 +321,26 @@ class RobotSchool {
         Set<String> off = new java.util.HashSet<>(pupil.kept.off());
         if (on) off.remove(concept);
         else off.add(concept);
-        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), pupil.kept.results(), pupil.kept.notes(), off));
+        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), pupil.kept.results(), pupil.kept.notes(), off, pupil.kept.ways()));
+    }
+
+    /** Sets how the robot plays one of its decks. It holds from its next decision. */
+    synchronized void set(String owner, String deck, Habit habit, Habit.Way way) {
+        Pupil pupil = pupilOf(owner);
+        requireDeck(pupil, deck);
+        if (habit == null || habit.choices().stream().noneMatch(choice -> choice.way() == way)) throw new GameRuleViolation("The robot cannot do that");
+        Map<String, Map<Habit, Habit.Way>> ways = new java.util.TreeMap<>(pupil.kept.ways());
+        Map<Habit, Habit.Way> ofDeck = new java.util.EnumMap<>(Habit.class);
+        ofDeck.putAll(ways.getOrDefault(deck, Map.of()));
+        if (way == Habit.Way.USUAL) ofDeck.remove(habit);
+        else ofDeck.put(habit, way);
+        if (ofDeck.isEmpty()) ways.remove(deck);
+        else ways.put(deck, ofDeck);
+        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), pupil.kept.results(), pupil.kept.notes(), pupil.kept.off(), ways));
+    }
+
+    private void requireDeck(Pupil pupil, String deck) {
+        if (withSaved(pupil.robot).decks().stream().noneMatch(known -> known.deck().name().equals(deck))) throw new GameRuleViolation("The robot does not have that deck");
     }
 
     /** Whether the robot waits because its owner is looking. A lesson can also be changed when they are not. */
@@ -342,8 +369,8 @@ class RobotSchool {
     /** @param deck null to take them in turn */
     synchronized void choose(String owner, String deck) {
         Pupil pupil = pupilOf(owner);
-        if (deck != null && withSaved(pupil.robot).decks().stream().noneMatch(known -> known.deck().name().equals(deck))) throw new GameRuleViolation("The robot does not have that deck");
-        keep(pupil, new Kept(deck, pupil.kept.lessons(), pupil.kept.results(), pupil.kept.notes(), pupil.kept.off()));
+        if (deck != null) requireDeck(pupil, deck);
+        keep(pupil, new Kept(deck, pupil.kept.lessons(), pupil.kept.results(), pupil.kept.notes(), pupil.kept.off(), pupil.kept.ways()));
     }
 
     /** Words for whoever builds the robot, about what cannot be said as a lesson. They are kept with what the robot saw. @param moment may be null */
@@ -395,14 +422,14 @@ class RobotSchool {
             throw new GameRuleViolation("The note could not be kept");
         }
         pupil.notes = List.copyOf(notes);
-        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), pupil.kept.results(), notes.size(), pupil.kept.off()));
+        keep(pupil, new Kept(pupil.kept.deck(), pupil.kept.lessons(), pupil.kept.results(), notes.size(), pupil.kept.off(), pupil.kept.ways()));
     }
 
     private static Moment momentOf(Pupil pupil, UUID playing, UUID moment) {
         return pupil.moments.stream().filter(one -> playing != null && playing.equals(pupil.game) && one.id().equals(moment)).findFirst().orElseThrow(() -> new GameRuleViolation("That is too long ago"));
     }
 
-    private void keep(Pupil pupil, List<Lesson> lessons) { keep(pupil, new Kept(pupil.kept.deck(), List.copyOf(lessons), pupil.kept.results(), pupil.kept.notes(), pupil.kept.off())); }
+    private void keep(Pupil pupil, List<Lesson> lessons) { keep(pupil, new Kept(pupil.kept.deck(), List.copyOf(lessons), pupil.kept.results(), pupil.kept.notes(), pupil.kept.off(), pupil.kept.ways())); }
 
     /** The old file is only replaced by a whole new one. */
     private void replace(Path file, byte[] content) throws IOException {

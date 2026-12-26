@@ -143,6 +143,16 @@ final class RobotPlayer {
         return advice.castOrder(this, card, isManaArtifact(card) && cost <= 2 ? 100 - cost : cost);
     }
 
+    private static String textOf(LegalAction action, CardView card) { return action.text() == null ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT); }
+
+    static boolean isCounterspell(LegalAction action, CardView card) { return action.kind() == ActionKind.CAST && COUNTERS.matcher(textOf(action, card)).find(); }
+
+    static boolean isDamageSpell(LegalAction action, CardView card) { return action.kind() == ActionKind.CAST && !action.targets().isEmpty() && DAMAGE.matcher(textOf(action, card)).find(); }
+
+    private boolean less(Habit habit) { return advice.way(habit) == Habit.Way.LESS; }
+
+    private boolean more(Habit habit) { return advice.way(habit) == Habit.Way.MORE; }
+
     static boolean isManaArtifact(CardView card) { return card.typeLine().contains("Artifact") && lower(card).contains("{t}: add"); }
 
     private Optional<PlayerDecision> cast(LegalAction action, boolean myMain) {
@@ -208,8 +218,9 @@ final class RobotPlayer {
             if (!myMain && !lethal && !inCombat) return Optional.empty();
             Optional<CardView> kill = theirs(action.targets()).filter(target -> isCreature(target) && left(target) <= damage).max(Comparator.comparingInt(RobotPlayer::worth));
             boolean costsSomething = kind == Action.CAST || action.sacrifice() || !text.startsWith("{t}");
-            boolean goodKill = kill.isPresent() && worth(kill.get()) >= (kind == Action.CAST ? FEW_CARDS + 1 : 1);
-            if (lethal || face && !goodKill && (!costsSomething || kind == Action.CAST && (action.maximumX() == null || damage >= 4))) {
+            boolean spell = kind == Action.CAST, saved = spell && less(Habit.DAMAGE) && theirs(action.targets()).allMatch(RobotPlayer::isCreature);
+            boolean goodKill = kill.isPresent() && !(spell && face && more(Habit.DAMAGE)) && worth(kill.get()) >= (spell && !saved ? FEW_CARDS + 1 : 1);
+            if (lethal || face && !goodKill && !saved && (!costsSomething || kind == Action.CAST && (action.maximumX() == null || damage >= 4))) {
                 return Optional.of(move.x(action.maximumX()).targets(repeated(action, opponent.id())).decision());
             }
             return !goodKill ? Optional.empty() : Optional.of(move.x(action.maximumX() == null ? null : Math.max(1, left(kill.get()))).targets(repeated(action, kill.get().id())).decision());
@@ -270,7 +281,7 @@ final class RobotPlayer {
 
     private PlayerDecision choose(DecisionView asked) {
         return switch (asked.kind()) {
-            case "PLAY_OR_DRAW" -> of(Action.PLAY_FIRST);
+            case "PLAY_OR_DRAW" -> of(more(Habit.START) ? Action.DRAW_FIRST : Action.PLAY_FIRST);
             case "KEEP_OR_MULLIGAN" -> of(isGoodHand() ? Action.KEEP : Action.MULLIGAN);
             case "PUT_ON_BOTTOM" -> new Move(Action.PUT_ON_BOTTOM, null).cards(worstInHand(asked.options(), asked.minimum())).decision();
             case "DECLARE_ATTACKERS" -> chosen(attackers(asked));
@@ -346,6 +357,9 @@ final class RobotPlayer {
     private boolean isGoodHand() {
         long lands = view.hand().stream().filter(RobotPlayer::isLand).count();
         long cheapMana = view.hand().stream().filter(card -> isManaArtifact(card) && manaValue(card) <= 1).count();
+        if (less(Habit.HANDS)) return me.mulligans() >= 1 || lands >= 1 && lands <= 6;
+        long cheap = view.hand().stream().filter(card -> !isLand(card) && !isManaArtifact(card) && manaValue(card) <= 3).count();
+        if (more(Habit.HANDS) && me.mulligans() < 2) return lands >= 2 && lands <= 4 && cheap >= 2;
         return me.mulligans() >= 2 || lands >= 1 && lands + cheapMana >= 2 && lands <= 5;
     }
 
@@ -359,7 +373,7 @@ final class RobotPlayer {
         int through = able.stream().skip(defenders.size()).mapToInt(RobotPlayer::power).sum();
         boolean winsNow = through >= opponent.life();
         int threat = opponent.battlefield().stream().filter(RobotPlayer::isCreature).mapToInt(RobotPlayer::power).sum();
-        boolean staysHome = threat >= me.life();
+        boolean staysHome = threat * (less(Habit.ATTACKS) ? 2 : 1) >= me.life();
         List<UUID> attackers = new ArrayList<>(asked.required());
         for (CardView card : able) {
             if (attackers.contains(card.id()) || attackers.size() >= asked.maximum()) continue;
@@ -369,10 +383,10 @@ final class RobotPlayer {
         return attackers;
     }
 
-    private static boolean isGoodAttack(CardView attacker, CardView defender) {
+    private boolean isGoodAttack(CardView attacker, CardView defender) {
         if (attacker.abilities().contains("flying") && !defender.abilities().contains("flying") && !defender.abilities().contains("reach")) return true;
         boolean dies = power(defender) >= left(attacker), kills = power(attacker) >= left(defender);
-        return !dies || kills && worth(attacker) <= worth(defender);
+        return !dies || kills && !less(Habit.ATTACKS) && (more(Habit.ATTACKS) || worth(attacker) <= worth(defender));
     }
 
     private Map<UUID, UUID> blocks(DecisionView asked) {
@@ -383,7 +397,7 @@ final class RobotPlayer {
         for (CardView attacker : attackers) {
             boolean must = incoming >= me.life();
             Optional<CardView> blocker = asked.blocks().entrySet().stream().filter(entry -> entry.getValue().contains(attacker.id()) && !blocks.containsKey(entry.getKey()))
-                    .map(entry -> known.get(entry.getKey())).filter(card -> card != null && (must || blockWorth(card, attacker) > 0))
+                    .map(entry -> known.get(entry.getKey())).filter(card -> card != null && (must || !less(Habit.BLOCKS) && blockWorth(card, attacker) > 0))
                     .max(Comparator.comparingInt(card -> blockWorth(card, attacker)));
             if (blocker.isEmpty()) continue;
             blocks.put(blocker.get().id(), attacker.id());
@@ -395,10 +409,11 @@ final class RobotPlayer {
         return blocks;
     }
 
-    private static int blockWorth(CardView blocker, CardView attacker) {
+    private int blockWorth(CardView blocker, CardView attacker) {
         boolean dies = power(attacker) >= left(blocker), kills = power(blocker) >= left(attacker);
         if (!dies) return 100 + (kills ? 100 : 0) - worth(blocker);
-        return kills ? 1 + worth(attacker) - worth(blocker) : -worth(blocker);
+        int trade = 1 + worth(attacker) - worth(blocker);
+        return !kills ? -worth(blocker) : more(Habit.BLOCKS) ? Math.max(1, trade) : trade;
     }
 
     /** Lethal damage to each blocker in turn; what is left goes to the player with trample, or else to the last blocker. */

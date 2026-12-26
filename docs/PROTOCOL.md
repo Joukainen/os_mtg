@@ -38,7 +38,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 | `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
-| `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT`, `CHANGE_NOTE`, `TURN_CONCEPT` | see "Your own robot" | `MY_ROBOT` to you |
+| `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT`, `CHANGE_NOTE`, `TURN_CONCEPT`, `SET_HABIT` | see "Your own robot" | `MY_ROBOT` to you |
 | `SHUFFLE_PROOF` | `gameId` of the last game in a match that is over, see "Shuffles that can be checked" | `SHUFFLE_PROOF` to you |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -324,8 +324,9 @@ A server can have a robot that belongs to one player. `ownRobot` in `LOBBY` is i
 | `NOTE_ROBOT` | `{"moment": "<id>", "text": "..."}`, at most 3000 letters, for whoever builds the robot. `moment` may be left out |
 | `CHANGE_NOTE` | `{"note": "<id>", "text": "..."}`, or without `text` to take it away |
 | `TURN_CONCEPT` | `{"concept": "<id>", "on": false}` |
+| `SET_HABIT` | `{"deck": "Dimir Parfait", "habit": "ATTACKS", "way": "MORE"}`; `way` is one of those in `choices` |
 
-- All of them are answered by `MY_ROBOT` with `robot`, `decks` (those it has concepts for), `savedDecks` (the others you have saved), `deck`, `concepts` (`{"id", "deck", "title", "text": [...], "on"}`, everything that is built in), `drafts` (how many of yours it has), `lessons` (the newest first), `results` and `notes` (`{"id", "at", "changed", "text", "built"}`, the newest first).
+- All of them are answered by `MY_ROBOT` with `robot`, `decks` (those it has concepts for), `savedDecks` (the others you have saved), `deck`, `concepts` (`{"id", "deck", "title", "text": [...], "on"}`, everything that is built in), `habits` (`{"id", "title", "choices": [{"way", "text"}]}`), `ways` (by the name of a deck, what is set for each habit; one that is missing is `USUAL`), `drafts` (how many of yours it has), `lessons` (the newest first), `results` and `notes` (`{"id", "at", "changed", "text", "built"}`, the newest first).
 - While you look, there is also `moments`, its latest decisions, the newest first. The robot waits while you look, but at
   most five minutes since the last `MY_ROBOT`, so send it again for as long as the window is open. It never claims a win on time while you are connected.
 - A moment has `turn`, `step`, `ownTurn`, `hand` (the cards it held), `asked` (the kind of the decision), `did` and `could` (deeds), and `conditions`, what was true then.
