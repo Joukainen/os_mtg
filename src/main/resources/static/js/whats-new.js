@@ -2,12 +2,12 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-26 k",
+  version: "2026-12-26 l",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],
     ["A receipt for every match", "The server writes down everything that happens in a match, and both players get the same fingerprint of it when it is over: \"Your receipt\". If somebody is accused of cheating, nobody can change the record without it being seen. Your receipts are on your own page."],
-    ["Safer for everybody", "We spent a day looking for ways to break or cheat this server, and closed what we found. Nobody can use it up for the others, a slow connection no longer delays the opponent, and a creature under Illusionary Mask cannot be recognised by anything your browser gets. The check of the shuffle also notices a deck you did not choose and a game that is left out."],
+    ["Safer for everybody", "We have looked for ways to break or cheat this server, and closed the ones that mattered most. It is harder to use it up for the others, a slow connection no longer delays the opponent, and a creature under Illusionary Mask cannot be recognised by anything your browser gets. The check of the shuffle also notices a deck you did not choose and a game that is left out."],
     ["Summoning sickness", "Chrome waves from the middle of a card say that it came under your control this turn and cannot attack yet."],
     ["All ten dual lands", "Plateau, Taiga, Scrubland, Volcanic Island and Underground Sea are new tables, and Badlands has a new painting. A sea king has come to Tropical Island. Now there is a table for each dual land, and each has its own picture on the card. Leaves and feathers fall, embers rise from the wreck, and something large lives in the sea by the volcano. \"No animations\" at the top keeps them all still."],
     ["Straight rows", "The cards lie in straight rows with the same space between them, and are equally large on both sides. A card that is tapped keeps its place, and so do all the others."],
