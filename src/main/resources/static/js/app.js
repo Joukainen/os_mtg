@@ -120,6 +120,7 @@ function handleMessage(message) {
   if (message.type === "ADD_NUMBER") { window.shuffle.add(message); return; }
   if (message.type === "SHUFFLE_PROOF") { window.shuffle.proof(message); return; }
   if (["GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.shuffle.watch(message);
+  if (["GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type)) window.receipts.received(message.payload.view);
   // An update that waited for a movement comes here again, and the match can have gone on since then.
   if (["MATCH", "GAME_UPDATE", "GAME_SNAPSHOT"].includes(message.type) && !message.receivedAt) window.match.received(message);
   if (message.type === "MATCH") {
@@ -701,6 +702,7 @@ function renderDecision(decision, view) {
     if (view.phase !== "FINISHED") root.textContent = `${document.documentElement.dataset.table ? "" : whoStarts(view)}Waiting for the opponent…`;
     else if (!window.match.showResult(root, view)) root.textContent = "The game is over.";
     if (window.match.isOver(view)) window.shuffle.addButton(root, view);
+    if (window.match.isOver(view)) window.receipts.addButton(root, view);
     if (window.match.isOver(view)) addActionButton(root, window.draft.isActive() ? "Back to the draft" : "Back to start", resetForNewGame, "lead");
     $("end-button").disabled = true;
     $("pass-button").disabled = true;

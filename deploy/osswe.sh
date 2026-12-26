@@ -4,6 +4,9 @@
 #   osswe status                       tells whether somebody is playing, and how much the server has been used
 #   osswe reports                      lists the problems players have reported
 #   osswe report <name of the report>  shows one of them, with the game it is about
+#   osswe matches                      lists the records of the latest games
+#   osswe match <game>                 checks one of them, and shows everything that happened, also the hidden cards
+#   osswe match-lines <game>           shows the exact text that the receipts of the players are made from
 #   osswe training-games > <file>      packs the games that are kept for the training robot into a tar file
 set -euo pipefail
 umask 077
@@ -14,6 +17,7 @@ hours=48
 
 fail() { echo "osswe: $*" >&2; exit 1; }
 as_osswe() { runuser -u osswe -- "$@"; }
+records() { as_osswe env OS_SWE_DATA_DIR="$data" /opt/osswe/java/bin/java -Xmx256m -jar /opt/osswe/osswe.jar match-log "$@"; }
 sql() { as_osswe sqlite3 -bail "$data/accounts.db" ".timeout 10000" "$1"; }
 
 [[ $EUID -eq 0 ]] || fail "run this with sudo"
@@ -62,11 +66,19 @@ case "${1:-}" in
         tr -d '\000-\010\013-\037\177' < "$data/reports/$2.json"
         echo
         ;;
+    matches)
+        [[ $# -eq 1 ]] || fail "usage: osswe matches"
+        records list
+        ;;
+    match | match-lines)
+        [[ $# -eq 2 && $2 =~ ^[0-9a-f-]+$ ]] || fail "usage: osswe $1 <game from 'osswe matches'>"
+        if [[ $1 == match ]]; then records show "$2"; else records raw "$2"; fi
+        ;;
     training-games)
         [[ $# -eq 1 ]] || fail "usage: osswe training-games > <file>"
         [[ -d $data/training ]] || fail "no games are kept yet"
         [[ ! -t 1 ]] || fail "send this to a file: osswe training-games > games.tar"
         as_osswe tar -C "$data" -cf - training
         ;;
-    *) fail "usage: osswe new-password <player name> | status | reports | report <name> | training-games" ;;
+    *) fail "usage: osswe new-password <player name> | status | reports | report <name> | matches | match <game> | match-lines <game> | training-games" ;;
 esac

@@ -119,7 +119,7 @@ class EncryptedGameStore implements GameStore {
         return decode(Files.readString(file));
     }
 
-    private static byte[] decode(String text) {
+    static byte[] decode(String text) {
         byte[] key = Base64.getDecoder().decode(text.strip());
         if (key.length != KEY_BYTES) throw new IllegalArgumentException("The key for saved games must be " + KEY_BYTES + " bytes in Base64");
         return key;

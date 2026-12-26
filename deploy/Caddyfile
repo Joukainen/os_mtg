@@ -1,6 +1,17 @@
 # Used by deploy/install.sh. See docs/ONLINE.md. OS_SWE_DOMAIN is the address of the server, for example arena.example.org.
+{
+	servers {
+		# Only Cloudflare may say who a visitor is. Everybody else is the address they come from.
+		trusted_proxies static {$OS_SWE_PROXIES:127.0.0.1/32}
+		client_ip_headers Cf-Connecting-Ip
+	}
+}
+
 {$OS_SWE_DOMAIN} {
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:8080 {
+		# The game server limits how often each address can try a password.
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 www.{$OS_SWE_DOMAIN} {

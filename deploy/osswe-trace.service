@@ -1,0 +1,20 @@
+[Unit]
+Description=Send traces of the server to the owner
+After=network-online.target osswe.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/osswe/trace.sh
+StateDirectory=osswe-trace
+StateDirectoryMode=0700
+UMask=0077
+# It reads the journal and the settings of the computer, but can only write to its own folder.
+ProtectSystem=strict
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true

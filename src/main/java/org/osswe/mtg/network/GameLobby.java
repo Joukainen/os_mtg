@@ -84,6 +84,8 @@ public class GameLobby {
     private int gamesStarted;
     private final InstantSource time;
     private final GameClock.Limits limits;
+    /** Null to keep no records of the games. */
+    private MatchLogs logs;
 
     @Autowired
     GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
@@ -91,10 +93,11 @@ public class GameLobby {
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
-              @Value("${os-swe.developers}") List<String> developers) {
+              @Value("${os-swe.developers}") List<String> developers, MatchLogs logs) {
         this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
+        keepRecords(logs);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -161,6 +164,7 @@ public class GameLobby {
             rooms.put(player, room);
             stopLooking(player);
         }
+        record(room);
     }
 
     /** Remembers whether the player has a connection now, and returns the game that should know about it. */
@@ -542,6 +546,14 @@ public class GameLobby {
     }
 
     /** Call it before anybody is online. */
+    /** Keeps a record of every game with a person in it, also of those that go on after a restart. */
+    synchronized void keepRecords(MatchLogs logs) {
+        this.logs = logs;
+        rooms.values().stream().distinct().forEach(this::record);
+    }
+
+    private void record(GameRoom room) { if (logs != null && room.players().stream().anyMatch(this::isPerson)) room.record(logs.of(room.gameId())); }
+
     void developers(List<String> names) { developers = List.copyOf(names); }
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar(), rank(player)); }

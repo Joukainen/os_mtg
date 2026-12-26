@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Sends traces that can reveal something irregular to the Google Drive of the owner, where nobody on this server can change or delete them:
+# logins, commands run as root, changed files, errors, the fingerprint of the program, and the encrypted records of the games.
+# It does nothing until the owner has run "osswe drive". See docs/ONLINE.md. osswe-trace.timer runs it every 15 minutes.
+set -euo pipefail
+umask 077
+cd /
+
+address_file=/etc/osswe-drive.conf
+state=/var/lib/osswe-trace
+records=/var/lib/osswe/match-logs
+[[ -s $address_file ]] || exit 0
+address=$(<"$address_file")
+new=$(mktemp -d "$state/new.XXXXXX")
+trap 'rm -rf "$new"' EXIT
+
+# The address gives the right to add files, so it is not written where other users of this computer can see it.
+send() {
+    local answer
+    answer=$(base64 -w 0 "$2" | curl -sSL --max-time 120 -H 'Content-Type: text/plain' --data-binary @- --config <(printf 'url = "%s?name=%s"\n' "$address" "$1"))
+    [[ $answer == "OK $(sha256sum < "$2" | cut -d ' ' -f 1)" ]] || { echo "trace.sh: $1 was not received" >&2; return 1; }
+}
+
+# What should only change when the owner updates the server, or when Ubuntu updates itself.
+snapshot() {
+    local file
+    shopt -s nullglob globstar
+    for file in /opt/osswe/* /etc/osswe* /etc/caddy/* /etc/systemd/system/** /etc/ssh/sshd_config /etc/ssh/sshd_config.d/* /etc/ssh/*.pub /etc/sudoers /etc/sudoers.d/* \
+        /etc/passwd /etc/group /etc/shadow /etc/crontab /etc/cron.*/* /var/spool/cron/crontabs/* /etc/ufw/user.rules /etc/ufw/user6.rules /etc/ld.so.preload /etc/pam.d/* \
+        /root/.ssh/* /root/.bashrc /root/.profile /home/*/.ssh/authorized_keys /home/*/.bashrc /home/*/.profile /usr/sbin/sshd /usr/bin/sudo /usr/bin/caddy /usr/bin/bash; do
+        if [[ -f $file ]]; then sha256sum "$file"; fi
+    done | sort -k 2
+    getent group sudo admin | sed 's/^/can become root: /' || true
+    ss -ltnH | awk '{ print "listens on: " $4 }' | sort -u
+    printf 'program: %s\n' "$(curl -sf --max-time 10 http://127.0.0.1:8080/api/program || echo 'the game server does not answer')"
+}
+
+# What is new in the journal since the last time that was sent. The first time, it is the last 30 days.
+journal() {
+    local cursor=$1 since=()
+    shift
+    if [[ -f $state/$cursor ]]; then cp "$state/$cursor" "$new/$cursor"; else since=(--since '30 days ago'); fi
+    journalctl -q --no-pager -o short-iso --utc --cursor-file="$new/$cursor" "${since[@]}" "$@" || true
+}
+
+guessing='Failed password|[Ii]nvalid user|Connection (closed|reset)|Disconnect|disconnect|kex_|banner|authentication attempts|sshd:auth|authentication failure|Unable to negotiate|drop connection|Timeout before|Bad protocol|ssh_dispatch'
+journal logins SYSLOG_FACILITY=4 + SYSLOG_FACILITY=10 > "$new/all-logins"
+grep -vE "$guessing|CRON" "$new/all-logins" | sed -E 's/(new-password) .*/\1 (name left out)/' > "$new/logins.txt" || true
+guesses=$(grep -cE 'Failed password' "$new/all-logins" || true)
+journal game -u osswe.service > "$new/all-game"
+grep -E ' (WARN|ERROR) |Started |Stopped |Main process exited' "$new/all-game" | tail -n 300 > "$new/game.txt" || true
+snapshot > "$new/snapshot"
+touch "$state/snapshot"
+diff "$state/snapshot" "$new/snapshot" | grep '^[<>]' > "$new/changes.txt" || true
+now=$(date '+%F %T')
+if [[ -f $state/dpkg ]]; then since=$(<"$state/dpkg"); else since=0; fi
+awk -v since="$since" '$1 " " $2 >= since && ($3 == "install" || $3 == "upgrade" || $3 == "remove" || $3 == "purge")' /var/log/dpkg.log > "$new/packages.txt" 2>/dev/null || true
+
+# Sent when there is something to tell, and otherwise every six hours, so that silence is seen too.
+quiet=$(find "$state/last" -mmin -360 2>/dev/null || true)
+if [[ -s $new/logins.txt || -s $new/changes.txt || -s $new/game.txt || -s $new/packages.txt || -z $quiet ]]; then
+    {
+        echo "Trace of the server, $(date -u '+%F %T') UTC"
+        echo "The hash of the trace before this one: $(cat "$state/last" 2>/dev/null || echo none)"
+        printf '\n== Logins and commands as root\n'; cat "$new/logins.txt"
+        echo "Wrong passwords for the server since the last trace: $guesses"
+        printf '\n== Files and settings that have changed (< before, > now)\n'; cat "$new/changes.txt"
+        printf '\n== Programs that Ubuntu has installed or removed\n'; cat "$new/packages.txt"
+        printf '\n== Errors and restarts of the game server\n'; cat "$new/game.txt"
+        printf '\n== The program that runs\n'; grep '^program: ' "$new/snapshot"
+        printf '\n== The latest checks of the site by GitHub\n'
+        curl -sf --max-time 20 'https://api.github.com/repos/Joukainen/os_mtg/actions/workflows/site-watch.yml/runs?per_page=5' \
+            | grep -E '^ {6}"(created_at|conclusion|html_url)":' | sed 's/^ *//' || echo 'GitHub does not answer'
+    } | tr -d '\000-\010\013-\037\177' > "$new/trace.txt"
+    send "trace-$(date -u '+%Y%m%d-%H%M%S').txt" "$new/trace.txt"
+    sha256sum < "$new/trace.txt" | cut -d ' ' -f 1 > "$state/last"
+    mv "$new/snapshot" "$state/snapshot"
+    for cursor in logins game; do if [[ -f $new/$cursor ]]; then mv "$new/$cursor" "$state/$cursor"; fi; done
+    echo "$now" > "$state/dpkg"
+fi
+
+# The records are encrypted, and the key is never sent. A game that nobody has touched for a while is over, or waits for its players.
+touch "$state/sent"
+if [[ -d $records ]]; then
+    find "$records" -name '*.log' -mmin +15 -printf '%f %s\n' | sort | { grep -vxFf "$state/sent" || true; } | head -n 40 | while read -r file size; do
+        send "match-$file" "$records/$file"
+        echo "$file $size" >> "$state/sent"
+    done
+    # Forget those that are deleted here.
+    while read -r file size; do if [[ -f $records/$file ]]; then echo "$file $size"; fi; done < "$state/sent" > "$new/sent"
+    mv "$new/sent" "$state/sent"
+fi

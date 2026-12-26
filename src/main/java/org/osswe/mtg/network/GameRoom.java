@@ -15,6 +15,7 @@ import org.osswe.mtg.network.GameView.*;
 import org.osswe.mtg.network.SavedGame.PassingTurn;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.*;
@@ -83,6 +84,12 @@ final class GameRoom {
     private static final int REMEMBERED = 2_000;
     /** The latest that has happened, oldest first. Not saved: after a restart it begins again. */
     private final java.util.ArrayDeque<Happened> history = new java.util.ArrayDeque<>();
+    /** The record that is kept of the game, or null. */
+    private MatchLog log;
+    /** The cards whose names are in the record. */
+    private final Set<UUID> named = new HashSet<>();
+    /** The player the server is acting for, or null. */
+    private String actingFor;
     /** What the players receive when the current command is finished and saved. */
     private final List<Map.Entry<String, Update>> outbox = new ArrayList<>();
     /** Null once both players have kept their hands. */
@@ -337,6 +344,7 @@ final class GameRoom {
     synchronized void begin(BiConsumer<String, Update> publish) {
         requireDealt();
         keepShuffles();
+        if (log != null && log.isEmpty()) logTable("BEGAN");
         save();
         if (previousGame != null) forget(previousGame);
         seats.forEach((name, id) -> publish.accept(name, new Update(viewOf(id), EventView.ofOpening(firstDeal, null, id))));
@@ -346,6 +354,7 @@ final class GameRoom {
     synchronized void automate(String player, Automation settings, java.util.function.Consumer<GameView> publish) {
         requireDealt();
         automation.put(seats.get(player), settings);
+        logged(player, "SETTINGS", entry -> entry.set("settings", SavedGame.JSON.valueToTree(settings)));
         save();
         publish.accept(view(player));
     }
@@ -360,6 +369,7 @@ final class GameRoom {
         boolean now = connected.getAsBoolean();
         if (clock.isConnected(id) == now) return;
         clock.connected(id, now);
+        if (dealt) logged(player, now ? "CONNECTED" : "DISCONNECTED", entry -> { });
         if (dealt && !isFinished()) seats.forEach((name, other) -> { if (!other.equals(id)) publish.accept(name, clockView(other)); });
     }
 
@@ -369,7 +379,14 @@ final class GameRoom {
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         if (expectedRevision != state.revision()) throw new StaleRevision();
         remember(player, decision, List.of());
-        saveAndPublish(publish, () -> carryOut(actor, decision));
+        saveAndPublish(publish, () -> {
+            try {
+                carryOut(actor, decision);
+            } catch (GameRuleViolation refused) {
+                if (refusals++ < MOST_REFUSALS) log(player, "REFUSED", entry -> entry.put("because", refused.getMessage()).set("decision", brief(decision)));
+                throw refused;
+            }
+        });
     }
 
     private void carryOut(PlayerId actor, PlayerDecision decision) {
@@ -377,6 +394,10 @@ final class GameRoom {
         if (opening == null) {
             RulesSequencer.PendingChoice asked = sequencer.pendingChoice(state).orElse(null);
             EngineResult result = decideGame(actor, decision);
+            log(nameOf(actor), "DECIDED", entry -> {
+                entry.set("decision", brief(decision));
+                if (asked != null) entry.put("asked", asked.kind().name()).set("chosen", SavedGame.JSON.valueToTree(decision.cards().stream().map(asked.labels()::get).filter(java.util.Objects::nonNull).toList()));
+            });
             if (asked != null && asked.kind() == RulesSequencer.ChoiceKind.ORDER_TRIGGERS && Boolean.TRUE.equals(decision.always())) {
                 List<String> order = decision.cards().stream().map(asked.labels()::get).distinct().toList();
                 triggerOrders.computeIfAbsent(actor, player -> new HashMap<>()).put(Set.copyOf(order), order);
@@ -394,14 +415,18 @@ final class GameRoom {
             return;
         }
         GameOpening next = decideOpening(actor, decision);
+        log(nameOf(actor), "DECIDED", entry -> entry.set("decision", brief(decision)));
         if (next.isComplete()) {
             EngineResult started = sequencer.start(setup.finish(next));
             opening = null;
+            state = next.table();
+            logEvents(before, next.events());
             // The opening events already describe cards put back by this decision.
             finish(next.table(), next.events(), started);
         } else {
             opening = next;
             state = next.table();
+            logEvents(before, next.events());
             clock.waitFor(deciding());
             seats.forEach((name, id) -> outbox.add(Map.entry(name, new Update(viewOf(id), EventView.ofOpening(next.events(), before, id)))));
         }
@@ -411,6 +436,7 @@ final class GameRoom {
     synchronized void concede(String player, BiConsumer<String, Update> publish) {
         requireDealt();
         if (isFinished()) throw new GameRuleViolation("The game is finished");
+        log(player, "CONCEDED", entry -> { });
         saveAndPublish(publish, () -> lose(seats.get(player)));
     }
 
@@ -427,6 +453,7 @@ final class GameRoom {
         if (slow == null || slow.equals(seats.get(player)) || !clock.untilClaim().isZero()) {
             throw new GameRuleViolation("Your opponent still has time");
         }
+        log(player, "CLAIMED_WIN_ON_TIME", entry -> { });
         saveAndPublish(publish, () -> {
             if (match != null) match.forfeit(nameOf(slow));
             while (!isFinished()) lose(slow);
@@ -452,6 +479,7 @@ final class GameRoom {
             command.run();
         } finally {
             keepShuffles();
+            if (log != null) log.write();
             List<Map.Entry<String, Update>> updates = List.copyOf(outbox);
             outbox.clear();
             if (!updates.isEmpty() && (isFinished() || !seats.keySet().stream().allMatch(GameLobby::isRobot))) save();
@@ -485,6 +513,95 @@ final class GameRoom {
         return record;
     }
 
+    /** Keeps a record of the game from now on, and says how it stands when it has begun already. */
+    synchronized void record(MatchLog log) {
+        this.log = log;
+        if (dealt && !isFinished() && !log.isEmpty()) logTable("GOES_ON_AFTER_RESTART");
+    }
+
+    /** So that nobody can fill the disk of the server with commands that are refused. */
+    private static final int MOST_REFUSALS = 1_000;
+    private int refusals;
+
+    private void log(String player, String what, java.util.function.Consumer<ObjectNode> details) {
+        if (log == null) return;
+        // A game from before there were records.
+        if (log.isEmpty() && !what.equals("BEGAN")) logTable("RECORD_BEGINS");
+        ObjectNode entry = SavedGame.JSON.createObjectNode();
+        entry.put("what", what).put("turn", state.turnNumber()).put("step", state.step() == null ? null : state.step().name()).put("revision", state.revision());
+        if (player != null) entry.put("player", player);
+        details.accept(entry);
+        log.add(entry);
+    }
+
+    /** For what happens outside a command. */
+    private void logged(String player, String what, java.util.function.Consumer<ObjectNode> details) {
+        if (log == null || isFinished()) return;
+        log(player, what, details);
+        log.write();
+    }
+
+    /** Every card, and where it is. With the shuffles that can be checked, the rest of the game follows from this and the decisions. */
+    private void logTable(String what) {
+        ObjectNode entry = SavedGame.JSON.createObjectNode(), players = entry.putObject("players");
+        seats.forEach((name, id) -> players.put(id.value().toString(), name));
+        entry.put("what", what).put("game", gameId.toString()).put("turn", state.turnNumber()).put("revision", state.revision()).put("rules", ruleset.name());
+        if (match != null) entry.set("match", SavedGame.JSON.valueToTree(match.view(seats.keySet().iterator().next())));
+        if (shuffle != null) entry.put("shuffleLock", shuffle.lock());
+        entry.put("activePlayer", state.activePlayerId().value().toString());
+        nameCards(entry);
+        for (PlayerState player : state.players().values()) {
+            ObjectNode table = entry.putObject(nameOf(player.id()));
+            table.put("life", player.lifeTotal()).set("library", SavedGame.JSON.valueToTree(player.library()));
+            table.set("hand", SavedGame.JSON.valueToTree(player.hand()));
+        }
+        ObjectNode others = entry.putObject("others");
+        state.cardInstances().forEach((id, card) -> { if (card.zone() != Zone.LIBRARY && card.zone() != Zone.HAND) others.put(id.toString(), card.zone().name()); });
+        log.add(entry);
+        log.write();
+    }
+
+    private void nameCards(ObjectNode entry) {
+        ObjectNode cards = SavedGame.JSON.createObjectNode();
+        state.cardInstances().forEach((id, card) -> { if (named.add(id)) cards.put(id.toString(), state.cardDefinitions().get(card.cardDefinitionId()).name()); });
+        if (!cards.isEmpty()) entry.set("cards", cards);
+    }
+
+    /** What came of a command, or of what the server did for a player: the events, the cards that went somewhere, and the life totals that changed. */
+    private void logEvents(GameState before, List<EngineEvent> events) {
+        if (log == null) return;
+        log(actingFor, actingFor == null ? "HAPPENED" : "SERVER_ACTED_FOR", entry -> {
+            nameCards(entry);
+            if (!events.isEmpty()) entry.set("events", SavedGame.JSON.valueToTree(events.stream().map(GameRoom::brief).toList()));
+            ObjectNode moved = SavedGame.JSON.createObjectNode(), life = SavedGame.JSON.createObjectNode();
+            state.cardInstances().forEach((id, card) -> {
+                CardInstance old = before.cardInstances().get(id);
+                if (old == null || old.zone() != card.zone()) moved.put(id.toString(), (old == null ? "" : old.zone() + " to ") + card.zone());
+            });
+            state.players().forEach((id, player) -> { if (before.players().get(id).lifeTotal() != player.lifeTotal()) life.put(nameOf(id), player.lifeTotal()); });
+            if (!moved.isEmpty()) entry.set("moved", moved);
+            if (!life.isEmpty()) entry.set("life", life);
+        });
+    }
+
+    private void closeLog() {
+        if (log == null) return;
+        ObjectNode end = SavedGame.JSON.createObjectNode();
+        end.put("turn", state.turnNumber()).put("revision", state.revision()).set("lost", SavedGame.JSON.valueToTree(seats.entrySet().stream().filter(seat -> losers.contains(seat.getValue().value())).map(Map.Entry::getKey).toList()));
+        if (shuffle != null) end.set("shuffle", SavedGame.JSON.valueToTree(shuffle.saved()));
+        log.close(end);
+    }
+
+    /** Without the fields that say nothing. */
+    private static JsonNode brief(Object value) {
+        ObjectNode all = SavedGame.JSON.valueToTree(value);
+        List.copyOf(all.propertyNames()).forEach(name -> {
+            JsonNode field = all.get(name);
+            if (field.isNull() || field.isContainer() && field.isEmpty() || name.equals("amount") && field.asInt() == 0) all.remove(name);
+        });
+        return all;
+    }
+
     private void remember(String player, PlayerDecision decision, List<EngineEvent> events) {
         if (history.size() >= REMEMBERED) history.removeFirst();
         history.add(new Happened(state.revision(), state.turnNumber(), state.step(), player, decision, List.copyOf(events)));
@@ -501,7 +618,14 @@ final class GameRoom {
     /** Keeps the result of a command, and then of every step the server takes for the players. */
     private void finish(GameState before, List<EngineEvent> openingEvents, EngineResult result) {
         apply(before, openingEvents, result);
-        while (movingOn) apply(state, List.of(), moveOn());
+        while (movingOn) {
+            actingFor = nameOf(deciding());
+            try {
+                apply(state, List.of(), moveOn());
+            } finally {
+                actingFor = null;
+            }
+        }
     }
 
     private EngineResult moveOn() {
@@ -608,6 +732,7 @@ final class GameRoom {
         if (result.state().revision() <= before.revision()) throw new IllegalStateException("A change must increase the revision");
         state = result.state();
         if (!result.events().isEmpty()) remember(null, null, result.events());
+        logEvents(before, result.events());
         result.events().stream().filter(event -> event.type() == EventType.PLAYER_LOST).forEach(event -> losers.add(event.playerId()));
         int subgamesBefore = RulesSequencer.subgames(before);
         if (subgamesBefore != RulesSequencer.subgames(state)) {
@@ -616,6 +741,10 @@ final class GameRoom {
         }
         if (isFinished() && match != null) {
             match.gameEnded(losers.size() != 1 ? null : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).findFirst().orElseThrow().getKey());
+        }
+        if (isFinished()) {
+            keepShuffles();
+            closeLog();
         }
         undoableMana = sequencer.goOn(undoableMana, state);
         movingOn = shouldMoveOn();
@@ -740,7 +869,7 @@ final class GameRoom {
                 cards(state.players().get(viewer).hand(), derived, viewer),
                 state.stack().stream().map(object -> onStack(object, derived, viewer)).toList(), attacks(),
                 viewer.equals(deciding) ? decision(viewer) : null, blackjack(viewer), automation.get(viewer), RulesSequencer.subgames(state),
-                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)), shuffle == null ? null : shuffle.lock());
+                finished ? null : clockView(viewer), ruleset, match == null ? null : match.view(nameOf(viewer)), shuffle == null ? null : shuffle.lock(), log == null ? null : log.receipt());
     }
 
     private ClockView clockView(PlayerId viewer) {

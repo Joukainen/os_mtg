@@ -205,6 +205,20 @@ list rows from the top, columns from the left, the diagonal from the top left, a
 What this does not cover: who begins, cards that are discarded at random, coins, and Chaos Orb and Falling Star use other random numbers from the server, and
 they cannot be checked afterwards. It also does not show whether a player had help from somebody. The way of the shuffle is a choice for this server.
 
+## The record of a game
+
+The server writes down everything that happens in a game with a person in it. `view.receipt` is null until the game is over. Then both players have the same:
+`{"entries": 412, "fingerprint": "ab12..."}`. It is also null when the record is not whole. Each game of a match has its own.
+
+An entry is one JSON object on one line, with `entry` (from 1), `at` (UTC), `before` and `what`. `before` is SHA-256 of the whole text of the entry before it, in UTF-8 without the
+line break, and 64 zeros in the first one. The fingerprint is the same of the last entry. So whoever is given the text of a record can check it with the receipt, and no entry can be changed,
+left out or added. The entries have the hidden cards of both players, so the server never sends them.
+
+- `BEGAN` has the players, the names of all cards by id, each hand, and each library from the top. `GOES_ON_AFTER_RESTART` and `RECORD_BEGINS` tell the same in the middle of a game.
+- `DECIDED` is what a player chose, `REFUSED` is a choice the rules did not allow, and `CONCEDED`, `CLAIMED_WIN_ON_TIME`, `SETTINGS`, `CONNECTED` and `DISCONNECTED` are what they say.
+- `HAPPENED` and `SERVER_ACTED_FOR` have the events, the cards that moved and the new life totals.
+- `ENDED` is the last one, with who lost, and everything that decides the shuffles.
+
 ## Best of three
 
 Two games must be won to win the match. `view.match` is null in a single game, and otherwise:
@@ -298,6 +312,7 @@ The exact fields are in `GameView.java`. The most important ones:
 - `summoningSick` is also true for a land that came this turn and can become a creature, such as Mishra's Factory. It can be tapped for mana, but it could not attack.
 - `counters` of a card has the counters on it by kind. A color or land type that was chosen for a permanent is the last line of its `rulesText`.
 - `clock`: how much time is left, see "Time and lost connections". Null when the game is finished.
+- `receipt`: the fingerprint of the record of the game, when it is over. See "The record of a game".
 - `match`: the match this game belongs to, see "Best of three". Null for a single game.
 - `subgame`: how many games wait for this one because of Shahrazad; normally 0. See "Shahrazad".
 - A face-down creature (Illusionary Mask) looks like a 2/2 without a name. Only its controller gets its real name, in `rulesText`.

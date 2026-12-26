@@ -23,6 +23,9 @@ os-swe:
     key-file: ${OS_SWE_DATA_DIR:./data/local}/games.key
   # What players have reported, each with the game it is about.
   reports-folder: ${OS_SWE_DATA_DIR:./data/local}/reports
+  # Everything that happens in each game between people or with a robot, encrypted with the key for the games.
+  match-logs:
+    folder: ${OS_SWE_DATA_DIR:./data/local}/match-logs
   # The games of these players are kept for a training robot: what they saw and what they decided. Names with commas between; nobody without it.
   training:
     players: ${OS_SWE_TRAINING_PLAYERS:}

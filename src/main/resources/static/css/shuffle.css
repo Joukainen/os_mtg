@@ -56,3 +56,10 @@
 .shuffle-answer { min-height: 1.5em; text-align: center; }
 .shuffle-answer[data-ok="true"] { color: #8fd08a; }
 .shuffle-answer[data-ok="false"], .shuffle-wrong { color: #ff8f7a; }
+
+.question.receipt { width: min(480px, calc((100vw - 24px) / var(--zoom))); max-width: none; max-height: calc((100dvh - 24px) / var(--zoom)); overflow-y: auto; }
+.question.receipt p { margin: 0 0 14px; font-size: 15px; }
+.receipt-list { display: grid; gap: 14px; margin: 0 0 18px; padding: 0; list-style: none; }
+.receipt-list li { display: grid; gap: 3px; }
+.receipt-list small { color: var(--muted); }
+.receipt-list code { padding: 7px 9px; border-radius: 4px; background: #0b0908b3; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; user-select: all; }

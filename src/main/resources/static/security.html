@@ -21,6 +21,7 @@
       <li>Your password as a BCrypt hash, which cannot be read back. Still, use a password that you do not use anywhere else.</li>
       <li>The decks you save.</li>
       <li>Games and drafts that are not finished, encrypted. They are deleted when they are over.</li>
+      <li>A record of every game, encrypted, for 90 days: each choice and event with the time, also the hidden cards. It is there to find out what happened if somebody is accused of cheating, so it stays for those 90 days even if one of the players deletes their account. The owner of the server can read it.</li>
       <li>The avatar you choose.</li>
       <li>Your ratings, and how many matches you have won, lost and drawn. The others only see your rank. All of it is deleted with your account.</li>
       <li>Problems you report, with everything that happened in that game, for up to 90 days. The owner of the server reads them, also the hidden cards.</li>
@@ -38,6 +39,10 @@
     <p>The server shuffles, and it never sends your browser the cards in your opponent's hand or the order of a library, unless the rules let you see them.</p>
     <p>You can check the shuffle yourself. Before a match, the server locks a secret, and nine numbers from that lock are shown to both of you. Your browser and your opponent's each add a random number to every game, so neither the server nor a player can choose the order alone. When the whole match is over, press "Check the shuffle". The server then shows the secret, and your browser does every shuffle again and compares it with the cards you had.</p>
     <p>For this, the cards in both decks, and the shuffles, are shown to both players when the match is over. Who begins, discards at random, coins, and Chaos Orb and Falling Star are not part of the check. It cannot show whether a player had help from somebody. <a href="https://github.com/Joukainen/os_mtg/blob/feat/claude-painted-table/docs/PROTOCOL.md#shuffles-that-can-be-checked" rel="noopener">The whole recipe</a> is written down, so that anybody can check it with a program of their own.</p>
+
+    <h2>If somebody is accused of cheating</h2>
+    <p>When a game is over, both players get a receipt: the fingerprint of the record of that game. Each line in the record contains the fingerprint of the line before it, so nobody, not even the owner of the server, can change a line afterwards and still match your receipt. Your browser keeps the latest receipts under "Your receipts" on your own page, and you can save them as a file.</p>
+    <p>The record shows what each player chose, when, and what the server did. It cannot show whether a player had help from somebody.</p>
 
     <h2>See for yourself</h2>
     <p>All of the code is open to read at <a href="https://github.com/Joukainen/os_mtg" rel="noopener">github.com/Joukainen/os_mtg</a>. An automatic check looks for known kinds of security holes when it changes. Every hour, GitHub also compares the public files of this site with the code, and <a href="https://github.com/Joukainen/os_mtg/actions/workflows/site-watch.yml" rel="noopener">everybody can see the result</a>. The server also tells <a href="/api/program">the fingerprint of the program it runs</a>, and GitHub compares it with one it builds itself from the code. A few pictures that belong to the owner are not in the open code, and only their number is shown. That finds a wrong or changed program, but it is what the server says about itself: somebody who controls the server could let it say anything. This does not prove that the code has no faults, and nobody can see from the outside that a server runs exactly the code it shows. You also have to trust those who run it.</p>
