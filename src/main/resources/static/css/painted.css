@@ -81,13 +81,12 @@
     &:hover, &:focus-visible, &.selected { box-shadow: 0 0 0 3px var(--brass), 0 10px 18px #000a; }
   }
   & [data-kind="land"] .card-art::after { display: none; }
-  /* A creature that came this turn: waves in broken circles, from one point in the middle of the card. */
-  & .summoning-sick .card-art::after { opacity: .3; }
+  /* A creature that came this turn: waves in broken circles of chrome, from one point in the middle of the card. */
+  & .summoning-sick .card-art::after { opacity: .25; }
   & .waves {
-    position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: 96cqi; aspect-ratio: 1; pointer-events: none; overflow: visible;
-    fill: none; stroke: #c9f4ff; stroke-width: 2.6; filter: drop-shadow(0 0 1px #04161c) drop-shadow(0 0 2px #04161c);
-    & circle { opacity: .62; }
-    & .source { fill: #f4fdff; stroke: none; opacity: 1; }
+    position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: 96cqi; aspect-ratio: 1; pointer-events: none; overflow: visible; fill: none;
+    & .edge { stroke: #0b0f13; stroke-width: 6.4; } & .metal { stroke: url("#chrome"); stroke-width: 4; } & .shine { stroke: #fff; stroke-width: .8; }
+    & .source { fill: url("#chrome"); stroke: #0b0f13; stroke-width: 1.4; }
   }
   & [data-kind="creature"] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M9 3c5 10 5 22-1 34C5 25 5 13 9 3zM21 2c5 11 5 24-1 36-4-12-4-25 1-36zM33 4c4 10 3 21-3 32-3-11-2-22 3-32z'/%3E%3C/svg%3E"); }
   & [data-kind="instant"] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M24 1 8 23h10l-4 16 18-24H21z'/%3E%3C/svg%3E"); }
@@ -362,10 +361,11 @@
 }
 
 /* The beat starts in the middle and goes out through one layer after the other, slowly, so that it never flickers. */
-@keyframes wave { 0%, 62%, 100% { opacity: .28; scale: .95; } 22% { opacity: 1; scale: 1.03; } }
+@keyframes wave { 0%, 64%, 100% { opacity: .42; scale: .95; } 24% { opacity: 1; scale: 1.03; } }
+.chrome { position: absolute; }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .waves circle:not(.source) { animation: wave 2.8s ease-in-out infinite backwards; }
-  .waves circle:nth-child(3) { animation-delay: .28s !important; }
-  .waves circle:nth-child(4) { animation-delay: .56s !important; }
-  .waves circle:nth-child(5) { animation-delay: .84s !important; }
+  :root:not([data-motion="off"]) .waves g { animation: wave 2.8s ease-in-out infinite backwards; }
+  .waves g:nth-of-type(2) { animation-delay: .28s !important; }
+  .waves g:nth-of-type(3) { animation-delay: .56s !important; }
+  .waves g:nth-of-type(4) { animation-delay: .84s !important; }
 }

@@ -43,22 +43,36 @@ function changedForm(card) {
 /** The layers of the waves, from the middle: how far out, how many degrees are drawn, and how many are left open. Each goes up in a whole circle. */
 const waveLayers = [[14, 20, 20], [25, 20, 20], [36, 30, 30], [47, 40, 32]];
 
+const drawing = (tag, attributes, ...inside) => {
+  const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
+  made.append(...inside);
+  return made;
+};
+
+/** Polished chrome: light and dark metal close together, as when it mirrors the sky and the ground. All waves share it. */
+function chrome() {
+  if ($("chrome")) return;
+  const metal = [[0, "#ffffff"], [14, "#aab6c0"], [24, "#f7fbfd"], [38, "#5d6973"], [47, "#c3ced6"], [53, "#ffffff"], [64, "#6b7781"], [77, "#eef4f8"], [88, "#8996a1"], [100, "#ffffff"]];
+  document.body.append(drawing("svg", { class: "chrome", width: 0, height: 0, "aria-hidden": "true" }, drawing("linearGradient", { id: "chrome", gradientUnits: "userSpaceOnUse", x1: -34, y1: -46, x2: 34, y2: 46 },
+    ...metal.map(([place, color]) => drawing("stop", { offset: `${place}%`, "stop-color": color })))));
+}
+
 /** A creature that came this turn sends out waves from the middle of the card, for as long as it cannot attack. */
 function showWaves(element, card) {
   const shown = element.querySelector(".waves"), sick = Boolean(card.summoningSick) && /\bCreature\b/.test(card.typeLine || "");
   element.classList.toggle("summoning-sick", sick);
   if (!sick) shown?.remove();
   if (!sick || shown) return;
-  const make = (tag, attributes) => {
-    const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
-    return made;
-  };
-  const waves = make("svg", { class: "waves", viewBox: "-52 -52 104 104", "aria-hidden": "true" });
-  waves.append(make("circle", { class: "source", r: 4 }), ...waveLayers.map(([radius, drawn, open]) =>
-    // The arcs are turned so that one of them points straight up.
-    make("circle", { r: radius, pathLength: 360, "stroke-dasharray": `${drawn} ${open}`, "stroke-dashoffset": 90 + drawn / 2 })));
-  element.append(waves);
+  chrome();
+  // An arc of this many degrees, turned so that one of them points straight up.
+  const arc = (name, radius, drawn, open) => drawing("circle", { class: name, r: radius, pathLength: 360, "stroke-dasharray": `${drawn} ${open}`, "stroke-dashoffset": 90 + drawn / 2 });
+  element.append(drawing("svg", { class: "waves", viewBox: "-52 -52 104 104", "aria-hidden": "true" }, drawing("circle", { class: "source", r: 4.5 }),
+    ...waveLayers.map(([radius, drawn, open]) => {
+      // The dark edge is as wide at the ends of an arc as along it.
+      const edge = 2 * 57.3 / radius;
+      return drawing("g", {}, arc("edge", radius, drawn + edge, open - edge), arc("metal", radius, drawn, open), arc("shine", radius + .9, drawn, open));
+    })));
 }
 
 /** The cards are put on the table again at every change. The waves follow one clock, so they go on where they were and beat together. */
@@ -69,6 +83,7 @@ function keepWavesGoing() {
 window.painted = {
   namePlayers,
   fitWriting,
+  keepWavesGoing,
 
   /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
   card(element, card) {
@@ -108,7 +123,6 @@ window.painted = {
       element.classList.toggle("engaged", engaged.has(element.dataset.on || id));
     }
     showAttacked(view);
-    keepWavesGoing();
     $("game").dataset.choice = view.decision?.kind || "";
     const heading = $("decision-panel").querySelector("h3");
     // Kinds without a title of their own are shown as the server names them.

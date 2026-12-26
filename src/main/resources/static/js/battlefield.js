@@ -346,6 +346,7 @@ window.battlefield = (() => {
     }
     // What comes later lies on top.
     if (order.some((element, index) => board.children[index] !== element)) board.append(...order);
+    window.painted.keepWavesGoing();
     return largest;
   }
 
