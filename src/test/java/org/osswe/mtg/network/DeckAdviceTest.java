@@ -77,6 +77,16 @@ class DeckAdviceTest {
         assertNotEquals(with.stream().map(Used::card).toList(), off.stream().map(Used::card).toList());
     }
 
+    /** Whether Relic Barrier can tap Howling Mine instead of the own Winter Orb. */
+    @Test
+    void itStaysLockedWhenItHasEnoughMana() {
+        assertTrue(DimirParfaitAdvice.canStayLocked(1, 4, 2, List.of(3, 4)));
+        assertFalse(DimirParfaitAdvice.canStayLocked(0, 4, 1, List.of(3)));
+        assertTrue(DimirParfaitAdvice.canStayLocked(0, 4, 1, List.of(8, 2)), "It could not pay for the first one anyway");
+        assertFalse(DimirParfaitAdvice.canStayLocked(0, 4, 0, List.of()), "One mana is not enough to draw for");
+        assertTrue(DimirParfaitAdvice.canStayLocked(4, 4, 0, List.of(4)));
+    }
+
     /** Whether it casts Wheel of Fortune or Timetwister. */
     @Test
     void sevenNewCardsAreNotForAnOpponentWhoIsLocked() {

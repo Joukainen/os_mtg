@@ -38,6 +38,8 @@ class RobotsTest {
     private GameLobby lobby;
     private GameCommandDispatcher dispatcher;
     private Robots robots;
+    /** Anna's. */
+    private final List<org.osswe.mtg.deck.DeckLibrary.SavedDeck> savedDecks = new ArrayList<>();
 
     private final GameStore store = new GameStore() {
         @Override public void save(UUID gameId, byte[] game) { saved.put(gameId, game); }
@@ -78,7 +80,7 @@ class RobotsTest {
         latest.clear();
         lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now,
                 new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(10)));
-        RobotSchool school = new RobotSchool(lessons, () -> now);
+        RobotSchool school = new RobotSchool(lessons, () -> now, player -> player.equals("Anna") ? savedDecks : List.of());
         // The players here are much quicker than people.
         dispatcher = new GameCommandDispatcher(lobby, json, TrainingGames.NONE, school, player -> true);
         robots = new Robots(count, lobby, dispatcher, this::push, DECKS, json, () -> now, random, school);
@@ -435,6 +437,39 @@ class RobotsTest {
         playOn(room);
         assertTrue(room.isFinished(), "It can still play");
         assertTrue(school("TURN_CONCEPT", Map.of("concept", "dimir-lock", "on", true)).get("concepts").get(0).get("on").asBoolean());
+    }
+
+    @Test
+    void theOwnRobotCanPlayTheDecksItsOwnerHasSaved(@TempDir Path folder) throws IOException {
+        SharedDeck red = DECKS.stream().filter(deck -> !deck.name().equals("Grixis Tempo Flying") && deck.rulesets().contains(Ruleset.SWEDISH)).findFirst().orElseThrow();
+        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "My own", red.main(), red.sideboard(), red.rulesets(), null));
+        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Not ready", Map.of("Forest", 3), Map.of(), List.of(), "Too few cards"));
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        assertEquals("[{\"name\":\"My own\",\"like\":null}]", school("MY_ROBOT", Map.of("looking", false)).get("savedDecks").toString());
+        assertEquals("ILLEGAL_ACTION", refused("anna", "ROBOT_DECK", Map.of("deck", "Not ready")).code());
+        assertEquals("My own", school("ROBOT_DECK", Map.of("deck", "My own")).get("deck").asString());
+        GameRoom room = startOwn(robot);
+        assertTrue(plays(room, robot.name(), new OwnRobot.Known(red, DeckAdvice.NONE)));
+        startServerWith(robot);
+        room = lobby.roomOf("anna").orElseThrow();
+        playOn(room);
+        robotActs();
+        assertEquals("My own", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        Map<String, Integer> winter = new HashMap<>(robot.decks().getFirst().deck().main());
+        winter.put("Badlands", 1);
+        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Winter", winter, Map.of(), List.of(Ruleset.SWEDISH), null));
+        assertEquals("Dimir Parfait", school("ROBOT_DECK", Map.of("deck", "Winter")).get("savedDecks").get(1).get("like").asString());
+        dispatcher.tellNews(this::push);
+        room = startOwn(robot);
+        playOn(room);
+        robotActs();
+        assertEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops(), "It is played by the same concepts");
+        assertEquals("Winter", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        savedDecks.clear();
+        dispatcher.tellNews(this::push);
+        assertTrue(school("MY_ROBOT", Map.of("looking", false)).get("deck").isNull(), "It is gone, so it goes on with its own");
+        assertTrue(plays(startOwn(robot), robot.name(), robot.decks().getFirst()));
     }
 
     @Test

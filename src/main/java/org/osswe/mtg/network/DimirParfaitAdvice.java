@@ -43,6 +43,7 @@ final class DimirParfaitAdvice implements DeckAdvice {
                     "Winter Orb comes down when there is a Relic Barrier, when the opponent has at least three tapped lands, or when you have more mana artifacts than they do. Only one of them.",
                     "In the opponent's end step, Relic Barrier taps your own Winter Orb, so that all your lands untap. It is kept for that when you have at least two tapped lands.",
                     "In the opponent's upkeep, a free Relic Barrier taps their Moxen and other mana artifacts, or your own Howling Mine when it would only help them.",
+                    "With one Relic Barrier for both, it weighs them: when the lands and Moxen it has without untapping are enough for each card in its hand, it leaves Winter Orb on and taps Howling Mine instead.",
                     "Before their attack, a free Relic Barrier taps an artifact creature, such as Mishra's Factory. With 10 life or less, that is more important than the Orb."),
                     Set.of("Winter Orb", "Relic Barrier")),
             new Concept("dimir-dreams", "Underworld Dreams and seven new cards", List.of(
@@ -181,6 +182,10 @@ final class DimirParfaitAdvice implements DeckAdvice {
     private static Optional<PlayerDecision> tap(RobotPlayer robot, LegalAction action) {
         if (robot.isMyTurn()) return Optional.empty();
         List<CardView> orbs = targets(robot, action).filter(artifact -> artifact.name().equals(ORB)).toList();
+        // The last Barrier does one or the other: open the Orb, or keep a card from the opponent.
+        Optional<CardView> mine = hurtsToDraw(robot) || orbs.size() < barriers(robot) || !isHeldBack(robot) || !canStayLocked(robot) ? Optional.empty()
+                : targets(robot, action).filter(artifact -> artifact.name().equals(MINE)).findFirst();
+        if (!orbs.isEmpty() && mine.isPresent() && robot.view.step() == GameStep.UPKEEP) return mine.map(target -> RobotPlayer.aimedAt(action, target));
         boolean opens = !orbs.isEmpty() && orbs.size() <= barriers(robot) && isHeldBack(robot);
         int free = barriers(robot) - (opens ? orbs.size() : 0);
         return switch (robot.view.step()) {
@@ -190,6 +195,17 @@ final class DimirParfaitAdvice implements DeckAdvice {
                     : best(action, targets(robot, action).filter(artifact -> isTheirs(robot, artifact) && RobotPlayer.isCreature(artifact) && RobotPlayer.power(artifact) > 0), RobotPlayer::power);
             default -> Optional.empty();
         };
+    }
+
+    private static boolean canStayLocked(RobotPlayer robot) {
+        long free = robot.me.battlefield().stream().filter(card -> RobotPlayer.isLand(card) && !card.tapped()).count();
+        return canStayLocked((int) free, lands(robot.me), rocks(robot.me), robot.view.hand().stream().filter(card -> !RobotPlayer.isLand(card)).map(RobotPlayer::manaValue).toList());
+    }
+
+    /** Whether everything in the hand that all of its mana could pay for can also be paid for, one card at a time, when only one more land untaps. */
+    static boolean canStayLocked(int freeLands, int lands, int rocks, List<Integer> costs) {
+        int left = Math.min(lands, freeLands + 1) + rocks;
+        return left >= 2 && costs.stream().filter(cost -> cost <= lands + rocks).allMatch(cost -> cost <= left);
     }
 
     private static int worthOfTapping(RobotPlayer robot, CardView artifact) {

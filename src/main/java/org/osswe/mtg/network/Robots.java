@@ -188,7 +188,7 @@ class Robots {
         if (own.containsKey(robot)) {
             List<OwnRobot.Known> known = own.get(robot).decks().stream().filter(one -> one.deck().rulesets().contains(terms.ruleset())).toList();
             if (!known.isEmpty()) {
-                Optional<OwnRobot.Known> wanted = known.stream().filter(one -> school.deckOf(robot).filter(one.deck().name()::equals).isPresent()).findFirst();
+                Optional<OwnRobot.Known> wanted = school.deckOf(robot).filter(one -> one.deck().rulesets().contains(terms.ruleset()));
                 OwnRobot.Known next = wanted.isPresent() ? wanted.get() : known.get(seat.chosen++ % known.size());
                 seat.advice = school.taught(robot, next.advice());
                 choose(robot, next.deck());
@@ -223,7 +223,7 @@ class Robots {
     private void decide(String robot, GameRoom room, Seat seat) {
         GameView view = room.view(robot);
         if (view.decision() == null) return;
-        if (seat.advice == null) seat.advice = own.containsKey(robot) ? school.taught(robot, own.get(robot).deckOf(view).advice()) : DeckAdvice.NONE;
+        if (seat.advice == null) seat.advice = own.containsKey(robot) ? school.adviceFor(robot, view) : DeckAdvice.NONE;
         GameView.Automation stops = new GameView.Automation(seat.advice.stops(), false, null);
         if (seat.advice != DeckAdvice.NONE && !stops.stops().equals(view.automation().stops())) {
             send(robot, "SET_AUTOMATION", view.gameId(), null, stops);

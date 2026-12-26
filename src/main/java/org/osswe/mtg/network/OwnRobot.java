@@ -65,13 +65,22 @@ record OwnRobot(String name, String owner, List<Known> decks) {
         }
     }
 
-    /** After a restart of the server, the robot finds out from its own cards which deck it is playing. */
-    Known deckOf(GameView view) { return known(view).orElse(decks.getFirst()); }
+    /** Which of its decks the most of these cards are in, if that is at least two thirds of them. Then it is played by the same concepts. */
+    Optional<Known> alike(Map<String, Integer> main) {
+        int size = main.values().stream().mapToInt(Integer::intValue).sum();
+        java.util.function.ToIntFunction<Known> shared = known -> main.entrySet().stream().mapToInt(card -> Math.min(card.getValue(), known.deck().main().getOrDefault(card.getKey(), 0))).sum();
+        return decks.stream().max(java.util.Comparator.comparingInt(shared)).filter(known -> 3 * shared.applyAsInt(known) >= 2 * size);
+    }
 
-    /** Empty when it plays a deck from a draft. */
+    /** The same robot with more decks. */
+    OwnRobot with(List<Known> more) { return new OwnRobot(name, owner, Stream.concat(decks.stream(), more.stream()).toList()); }
+
+    /** It finds out from its own cards which deck it is playing. Empty when that is a deck from a draft. */
     Optional<Known> known(GameView view) {
         GameView.PlayerInfo me = view.players().getFirst();
         List<String> own = Stream.of(view.hand(), me.battlefield(), me.graveyard()).flatMap(List::stream).filter(card -> card.ownerId().equals(me.id())).map(CardView::name).toList();
+        // A drafted deck has 40 cards, and the others at least 60.
+        if (own.size() + me.librarySize() + me.exile().size() < 50) return Optional.empty();
         return decks.stream().filter(known -> own.stream().allMatch(name -> known.deck().main().containsKey(name) || known.deck().sideboard().containsKey(name)))
                 .findFirst();
     }

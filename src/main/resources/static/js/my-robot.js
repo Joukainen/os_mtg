@@ -108,14 +108,19 @@ window.myRobot = (() => {
   function drawPage(kept = false) {
     const root = $("robot-page");
     if (!school) return;
-    const column = make("div", "home-column"), deck = make("label", "me-line", "It plays "), choice = make("select");
-    choice.append(new Option("its decks in turn", ""), ...school.decks.map(name => new Option(name, name)));
+    const column = make("div", "home-column"), deck = make("label", "say robot-deck", "It plays "), choice = make("select");
+    const group = (label, names) => { const all = Object.assign(document.createElement("optgroup"), { label }); all.append(...names.map(name => new Option(name, name))); return all; };
+    choice.append(new Option(`${school.decks.join(" and ")} in turn`, ""), group("It has concepts for", school.decks));
+    if (school.savedDecks.length) choice.append(group("Your decks", school.savedDecks.map(({ name }) => name)));
     choice.value = school.deck || "";
     choice.addEventListener("change", () => send("ROBOT_DECK", { payload: { deck: choice.value || null } }));
-    deck.append(choice);
-    column.append(make("h1", "", school.robot), make("p", "", "You teach it during a game: press \"Teach your robot\" beside the other buttons. It waits while you look, and does what you say from its next choice."), deck);
+    deck.append(choice, ".");
+    const own = school.savedDecks.find(({ name }) => name === school.deck), about = make("p", "", own?.like ? `It plays this deck by the concepts for ${own.like}, since most of the cards are the same.`
+      : own ? "It plays this deck by simple rules until you have written concepts for it."
+      : school.savedDecks.length ? "All the decks you have saved under Decks are in the list." : "Save a deck under Decks, and it can play that one too.");
+    column.append(make("h1", "", school.robot), make("p", "", "You teach it during a game: press \"Teach your robot\" beside the other buttons. It waits while you look, and does what you say from its next choice."), deck, about);
     const results = make("ul", "robot-results");
-    for (const name of school.decks) {
+    for (const name of [...new Set(school.results.map(result => result.deck))]) {
       const games = school.results.filter(result => result.deck === name), won = games.filter(result => result.won).length;
       if (games.length) results.append(make("li", "", `${name}: ${won} won and ${games.length - won} lost against you`));
     }
