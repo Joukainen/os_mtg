@@ -393,8 +393,82 @@ class RobotsTest {
     @Test
     void theOwnerCanGiveAdviceWithoutAGame(@TempDir Path folder) throws IOException {
         startServerWith(annasRobot(folder));
-        assertEquals(1, school("NOTE_ROBOT", Map.of("text", "Tap your own Howling Mine")).get("notes").asInt());
+        assertEquals("Tap your own Howling Mine", school("NOTE_ROBOT", Map.of("text", "Tap your own Howling Mine")).get("notes").get(0).get("text").asString());
         assertTrue(Files.readString(lessons.resolve("Robot-Proxy13-notes.jsonl")).contains("Tap your own Howling Mine"));
+    }
+
+    @Test
+    void theOwnerCanReadChangeAndTakeAwayTheirAdvice(@TempDir Path folder) throws IOException {
+        Files.createDirectories(lessons);
+        Files.writeString(lessons.resolve("Robot-Proxy13-notes.jsonl"), "{\"at\":\"2026-12-26T20:01:00Z\",\"text\":\"The first one\"}\n");
+        startServerWith(annasRobot(folder));
+        JsonNode notes = school("NOTE_ROBOT", Map.of("text", "The second one")).get("notes");
+        assertEquals(List.of("The second one", "The first one"), notes.valueStream().map(note -> note.get("text").asString()).toList());
+        String first = notes.get(1).get("id").asString(), second = notes.get(0).get("id").asString();
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "CHANGE_NOTE", Map.of("note", first, "text", "Mine")).code());
+        assertEquals("ILLEGAL_ACTION", refused("anna", "CHANGE_NOTE", Map.of("note", UUID.randomUUID(), "text", "None")).code());
+        assertEquals("ILLEGAL_ACTION", refused("anna", "CHANGE_NOTE", Map.of("note", first, "text", " ")).code());
+        school("CHANGE_NOTE", Map.of("note", first, "text", "Better words"));
+        school("CHANGE_NOTE", Map.of("note", second));
+        startServerWith(annasRobot(folder));
+        notes = school("MY_ROBOT", Map.of("looking", false)).get("notes");
+        assertEquals(1, notes.size());
+        assertEquals(List.of(first, "Better words"), List.of(notes.get(0).get("id").asString(), notes.get(0).get("text").asString()));
+        assertFalse(notes.get(0).get("changed").isNull());
+    }
+
+    @Test
+    void theOwnerSeesEverythingThatIsBuiltInAndCanTurnItOff(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        JsonNode concepts = school("MY_ROBOT", Map.of("looking", false)).get("concepts");
+        assertEquals(Set.of("Dimir Parfait", "Grixis Tempo Flying"), concepts.valueStream().map(concept -> concept.get("deck").asString()).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(concepts.valueStream().allMatch(concept -> concept.get("on").asBoolean() && !concept.get("text").isEmpty()));
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "TURN_CONCEPT", Map.of("concept", "dimir-lock", "on", false)).code());
+        assertEquals("ILLEGAL_ACTION", refused("anna", "TURN_CONCEPT", Map.of("concept", "nonsense", "on", false)).code());
+        for (JsonNode concept : concepts) school("TURN_CONCEPT", Map.of("concept", concept.get("id").asString(), "on", false));
+        startServerWith(robot);
+        assertTrue(school("MY_ROBOT", Map.of("looking", false)).get("concepts").valueStream().noneMatch(concept -> concept.get("on").asBoolean()));
+        GameRoom room = startOwn(robot);
+        playOn(room);
+        assertTrue(room.isFinished(), "It can still play");
+        assertTrue(school("TURN_CONCEPT", Map.of("concept", "dimir-lock", "on", true)).get("concepts").get(0).get("on").asBoolean());
+    }
+
+    @Test
+    void theOwnRobotSitsAtTheDraftTableAndPlaysItsOwnerFirst(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder);
+        startServerWith(robot);
+        draftAlone(4, 1);
+        assertTrue(draft().get("players").valueStream().anyMatch(seat -> seat.get("name").asString().equals(robot.name())));
+        assertTrue(lobby.robotsAtDrafts().contains(robot.name()));
+        assertEquals("ILLEGAL_ACTION", refused("Bo", "CHALLENGE", Map.of("player", robot.name(), "bestOf", 1, "ruleset", Ruleset.SWEDISH)).code());
+        assertEquals(Optional.empty(), send("READY_FOR_MATCH", null, null, null));
+        GameRoom room = lobby.roomOf("anna").orElseThrow();
+        assertEquals(Set.of("anna", robot.name()), Set.copyOf(room.players()));
+        playOn(room);
+        dispatcher.tellNews(this::push);
+        robotsFinishTheRound(1);
+        assertEquals(2, playing().get("round").asInt());
+        assertTrue(playing().get("matches").valueStream().noneMatch(match -> match.toString().contains("anna") && match.toString().contains(robot.name())), "Then it is somebody else's turn");
+        assertEquals("A deck from a draft", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        assertEquals(Optional.empty(), send("LEAVE_DRAFT", null, null, null));
+        dispatcher.tellNews(this::push);
+        assertEquals(List.of(), lobby.robotsAtDrafts());
+        assertFalse(startOwn(robot).isFinished(), "It is free for other games again");
+    }
+
+    @Test
+    void theOwnRobotStaysWhereItIsWhenItPlaysAlready(@TempDir Path folder) throws IOException {
+        OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
+        startServerWith(new OwnRobot(robot.name(), "Bo", robot.decks()));
+        startOwn(robot);
+        connect("Bo", true);
+        lobby.openDraft("Bo", new org.osswe.mtg.draft.DraftTable.Options(4, true, false, 1));
+        lobby.startDraft("Bo");
+        dispatcher.tellNews(this::push);
+        assertTrue(latest.get("Bo").get("DRAFT").get("payload").get("players").valueStream().noneMatch(seat -> seat.get("name").asString().equals(robot.name())));
+        assertFalse(lobby.robotsAtDrafts().contains(robot.name()));
     }
 
     @Test

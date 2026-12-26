@@ -129,15 +129,25 @@ class Robots {
     }
 
     void act() {
-        seats.forEach(this::tryToAct);
-        List<String> playing = lobby.robotsAtDrafts(), quick = playing.stream().filter(this::isAmongRobots).toList();
+        List<String> playing = lobby.robotsAtDrafts();
+        seats.forEach((robot, seat) -> {
+            if (!playing.contains(robot)) tryToAct(robot, seat);
+        });
+        List<String> quick = playing.stream().filter(this::isAmongRobots).toList();
         drafters.keySet().retainAll(playing);
-        for (String robot : playing) if (!quick.contains(robot)) tryToAct(robot, drafters.computeIfAbsent(robot, any -> new Seat()));
+        for (String robot : playing) if (!quick.contains(robot)) tryToAct(robot, drafters.computeIfAbsent(robot, this::drafter));
         long end = System.nanoTime() + SHARE.toNanos();
         while (!quick.isEmpty() && System.nanoTime() < end) {
-            for (String robot : quick) tryToAct(robot, drafters.computeIfAbsent(robot, any -> new Seat()));
+            for (String robot : quick) tryToAct(robot, drafters.computeIfAbsent(robot, this::drafter));
             quick = quick.stream().filter(this::isAmongRobots).toList();
         }
+    }
+
+    /** Nobody has given advice for a deck that is made at the table, but what a robot has been taught still counts. */
+    private Seat drafter(String robot) {
+        Seat seat = new Seat();
+        seat.advice = own.containsKey(robot) ? school.taught(robot, DeckAdvice.NONE) : DeckAdvice.NONE;
+        return seat;
     }
 
     private boolean isAmongRobots(String robot) {

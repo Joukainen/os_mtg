@@ -4,7 +4,7 @@
 
 window.myRobot = (() => {
   const REFRESH = 2 * 60_000, SHOWN_AT_FIRST = 12;
-  let school = null, chosen = null, lesson = null, dialog = null, timer = null, quiet = false, all = false, advising = false;
+  let school = null, chosen = null, lesson = null, dialog = null, timer = null, quiet = false, all = false, advising = false, editing = null;
 
   const make = (name, className = "", text = "") => Object.assign(document.createElement(name), { className, textContent: text });
   const named = kind => kind.toLowerCase().replaceAll("_", " ");
@@ -48,14 +48,61 @@ window.myRobot = (() => {
 
   /** Where the owner writes advice at any time. What is being written stays when the page is drawn again. */
   function adviceField(kept) {
-    const before = $("robot-advice"), field = make("textarea"), box = make("div", "robot-advice"), told = make("p", "teach-told", kept ? "Kept. Claudia reads it and builds it in." : "");
-    Object.assign(field, { id: "robot-advice", maxLength: 1000, rows: 5, value: kept ? "" : before?.value || "", placeholder: "For example: hold Boomerang until the opponent has only one land under Winter Orb." });
+    const before = $("robot-advice"), field = make("textarea"), box = make("div", "robot-advice"), told = make("p", "teach-told", kept ? "Kept. You can write the next one." : "");
+    Object.assign(field, { id: "robot-advice", maxLength: 3000, rows: 6, value: kept ? "" : before?.value || "", placeholder: "For example: hold Boomerang until the opponent has only one land under Winter Orb." });
     field.setAttribute("aria-label", "Advice for your robot, in your own words");
     told.setAttribute("role", "status");
     box.append(field);
-    addActionButton(box, "Send the advice", () => { if (field.value.trim()) { advising = true; send("NOTE_ROBOT", { payload: { text: field.value } }); } });
+    addActionButton(box, "Keep it", () => { if (field.value.trim()) { advising = true; send("NOTE_ROBOT", { payload: { text: field.value } }); } });
     box.append(told);
     return box;
+  }
+
+  /** What it plays by from the beginning. Each part can be turned off, or answered in the owner's own words. */
+  function conceptList() {
+    const all = make("div", "robot-concepts");
+    for (const name of [...new Set(school.concepts.map(({ deck }) => deck))]) {
+      const list = make("ul", "robot-lessons");
+      for (const one of school.concepts.filter(({ deck }) => deck === name)) {
+        const row = make("li"), label = make("label"), box = Object.assign(make("input"), { type: "checkbox", checked: one.on }), told = make("ul");
+        box.addEventListener("change", () => send("TURN_CONCEPT", { payload: { concept: one.id, on: box.checked } }));
+        label.append(box, make("b", "", one.title));
+        told.append(...one.text.map(text => make("li", "", text)));
+        row.append(label);
+        addActionButton(row, "Say it better", () => {
+          const field = $("robot-advice");
+          field.value = `${name}, about "${one.title}": `;
+          field.focus();
+          field.scrollIntoView({ block: "center" });
+        }, "secondary");
+        row.append(told);
+        list.append(row);
+      }
+      all.append(make("h3", "", name), list);
+    }
+    return all;
+  }
+
+  /** Everything the owner has written. It can be changed or taken away at any time. */
+  function noteList() {
+    const list = make("ul", "robot-notes"), day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    for (const note of school.notes) {
+      const row = make("li"), buttons = make("div", "robot-note-buttons");
+      if (editing === note.id) {
+        const field = Object.assign(make("textarea"), { id: "robot-note-text", maxLength: 3000, rows: 6, value: $("robot-note-text")?.value ?? note.text });
+        field.setAttribute("aria-label", "Your advice");
+        addActionButton(buttons, "Save", () => { if (field.value.trim()) { editing = null; send("CHANGE_NOTE", { payload: { note: note.id, text: field.value } }); } });
+        addActionButton(buttons, "Cancel", () => { editing = null; drawPage(); }, "secondary");
+        row.append(field, buttons);
+      } else {
+        addActionButton(buttons, "Change", () => { editing = note.id; $("robot-note-text")?.remove(); drawPage(); $("robot-note-text").focus(); }, "secondary");
+        addActionButton(buttons, "Take away", () => send("CHANGE_NOTE", { payload: { note: note.id } }), "secondary");
+        row.append(make("p", "", note.text), make("small", "", note.changed ? `Changed ${day.format(new Date(note.changed))}` : day.format(new Date(note.at))),
+          make("p", "robot-built", note.built ? `Built in: ${note.built}` : "Not built in yet."), buttons);
+      }
+      list.append(row);
+    }
+    return list;
   }
 
   function drawPage(kept = false) {
@@ -73,11 +120,14 @@ window.myRobot = (() => {
       if (games.length) results.append(make("li", "", `${name}: ${won} won and ${games.length - won} lost against you`));
     }
     if (results.children.length) column.append(make("h2", "", "Results"), results);
-    column.append(make("h2", "", "Your advice"), make("p", "", "Write how the deck should be played. Claudia builds it into the robot. It does not change by itself."), adviceField(kept));
-    column.append(make("h2", "", "What it has learned"));
+    column.append(make("h2", "", "Your concepts"), make("p", "", "Write what you know works, in a deck or in a draft. One at a time, as many as you like. Claudia builds them into the robot. It does not change by itself."), adviceField(kept));
+    if (school.notes.length) column.append(noteList());
+    column.append(make("h2", "", "What it knows already"), make("p", "", "This is everything that is built in. Without a concept, it plays those cards by simple rules, like the other robots."), conceptList());
+    column.append(make("h2", "", "What you have taught it in games"));
     column.append(school.lessons.length ? lessonList() : make("p", "", "Nothing yet. It plays as it was built."));
-    if (school.notes) column.append(make("p", "", `You have written ${school.notes} ${school.notes === 1 ? "note" : "notes"} to Claudia.`));
+    column.append(make("h2", "", "Your drafts"), make("p", "", `${school.drafts ? `It has all your picks, the deck and the result from ${school.drafts} ${school.drafts === 1 ? "draft" : "drafts"}.` : "It has none of your drafts yet."} It gets them when a draft is over, never before. It does not copy you: they show what wins.`));
     root.replaceChildren(column);
+    if (kept) $("robot-advice").focus();
   }
 
   // The window during a game
@@ -162,7 +212,7 @@ window.myRobot = (() => {
     if (moment.did.length) root.append(deedList(moment, moment.did));
     if (moment.could.length) root.append(make("h3", "", "It could also have done this"), deedList(moment, moment.could));
     const note = make("textarea");
-    Object.assign(note, { maxLength: 1000, rows: 3, placeholder: "Something it cannot be told above? Write it in your own words. Claudia reads it together with what the robot saw, and builds it in." });
+    Object.assign(note, { maxLength: 3000, rows: 3, placeholder: "Something it cannot be told above? Write it in your own words. Claudia reads it together with what the robot saw, and builds it in." });
     note.setAttribute("aria-label", "A note to Claudia");
     root.append(make("h3", "", "In your own words"), note);
     addActionButton(root, "Keep the note", () => { if (note.value.trim()) send("NOTE_ROBOT", { payload: { moment: moment.id, text: note.value } }); }, "secondary");
@@ -223,10 +273,10 @@ window.myRobot = (() => {
     const before = school;
     school = message.payload;
     if (quiet) { quiet = false; return; }
-    if (!$("robot-page").hidden) drawPage(advising && Boolean(before) && school.notes > before.notes);
+    if (!$("robot-page").hidden) drawPage(advising && Boolean(before) && school.notes.length > before.notes.length);
     advising = false;
     if (!dialog) return;
-    const learned = before && lesson && school.lessons.length > before.lessons.length, noted = before && school.notes > before.notes;
+    const learned = before && lesson && school.lessons.length > before.lessons.length, noted = before && school.notes.length > before.notes.length;
     if (learned) lesson = null;
     draw(learned ? `It has learned this: ${lessonText(school.lessons[0])}` : noted ? "The note is kept." : "");
   }

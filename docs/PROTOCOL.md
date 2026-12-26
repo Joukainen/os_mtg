@@ -38,7 +38,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 | `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
-| `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT` | see "Your own robot" | `MY_ROBOT` to you |
+| `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT`, `CHANGE_NOTE`, `TURN_CONCEPT` | see "Your own robot" | `MY_ROBOT` to you |
 | `SHUFFLE_PROOF` | `gameId` of the last game in a match that is over, see "Shuffles that can be checked" | `SHUFFLE_PROOF` to you |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -297,6 +297,8 @@ eight, spread between the others. They take cards like robots, play no matches, 
   "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],
   "deck": {"Mountain": 9, ...}}`. `deck` is your own, and nobody else is told what is in it. `two` is null for a
   player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
+- The robot that belongs to a player at the table takes one of the empty seats if it is free, and plays its owner in the first round. It picks like the
+  other robots, and is told nothing about what its owner takes.
 - With `strong`, a pack of 15 has four strong cards first, then three uncommons, seven commons and a land, which is a strong one as long as
   there are any. The strong cards are in `cards/strong-cards.json`.
 - Otherwise, a pack of 15 has two rares first, then four uncommons, eight commons and a land that is not basic, all drawn at random from the cube,
@@ -319,9 +321,11 @@ A server can have a robot that belongs to one player. `ownRobot` in `LOBBY` is i
 | `TEACH_ROBOT` | `{"moment": "<id>", "verdict": "DO", "deed": {...}, "when": [...]}`; `verdict` is `DO` or `DONT` |
 | `CHANGE_LESSON` | `{"lesson": "<id>", "on": false}`, or without `on` to take it away |
 | `ROBOT_DECK` | `{"deck": "Dimir Parfait"}`, or null to take its decks in turn |
-| `NOTE_ROBOT` | `{"moment": "<id>", "text": "..."}`, at most 1000 letters, for whoever builds the robot. `moment` may be left out |
+| `NOTE_ROBOT` | `{"moment": "<id>", "text": "..."}`, at most 3000 letters, for whoever builds the robot. `moment` may be left out |
+| `CHANGE_NOTE` | `{"note": "<id>", "text": "..."}`, or without `text` to take it away |
+| `TURN_CONCEPT` | `{"concept": "<id>", "on": false}` |
 
-- All of them are answered by `MY_ROBOT` with `robot`, `decks`, `deck`, `lessons` (the newest first), `results` and `notes` (how many).
+- All of them are answered by `MY_ROBOT` with `robot`, `decks`, `deck`, `concepts` (`{"id", "deck", "title", "text": [...], "on"}`, everything that is built in), `drafts` (how many of yours it has), `lessons` (the newest first), `results` and `notes` (`{"id", "at", "changed", "text", "built"}`, the newest first).
 - While you look, there is also `moments`, its latest decisions, the newest first. The robot waits while you look, but at
   most five minutes since the last `MY_ROBOT`, so send it again for as long as the window is open. It never claims a win on time while you are connected.
 - A moment has `turn`, `step`, `ownTurn`, `hand` (the cards it held), `asked` (the kind of the decision), `did` and `could` (deeds), and `conditions`, what was true then.

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.random.RandomGenerator;
 
 /**
@@ -113,6 +114,8 @@ public final class DraftTable {
     private final CardCatalog catalog;
     private final RandomGenerator random;
     private final InstantSource time;
+    /** Whether a player has this robot. */
+    private final BiPredicate<String, String> owns;
     private Phase phase = Phase.OPEN;
     /** Those who sit at the table, in its order. The first one opened it. */
     private final List<Entrant> entrants = new ArrayList<>();
@@ -125,12 +128,17 @@ public final class DraftTable {
     private long revision;
 
     public DraftTable(CardCatalog catalog, Options options, Draft.Settings settings, String host, RandomGenerator random, InstantSource time) {
-        this(UUID.randomUUID(), options, settings, catalog, random, time);
+        this(catalog, options, settings, host, random, time, (player, robot) -> false);
+    }
+
+    public DraftTable(CardCatalog catalog, Options options, Draft.Settings settings, String host, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
+        this(UUID.randomUUID(), options, settings, catalog, random, time, owns);
         sit(host);
     }
 
-    private DraftTable(UUID id, Options options, Draft.Settings settings, CardCatalog catalog, RandomGenerator random, InstantSource time) {
+    private DraftTable(UUID id, Options options, Draft.Settings settings, CardCatalog catalog, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
         this.id = id;
+        this.owns = owns;
         this.options = options;
         this.settings = settings;
         this.catalog = catalog;
@@ -145,7 +153,11 @@ public final class DraftTable {
      * @param isPlayed whether these two have a match that is not over. A match that is gone is played again
      */
     public DraftTable(CardCatalog catalog, Saved saved, java.util.function.Predicate<Match> isPlayed, RandomGenerator random, InstantSource time) {
-        this(saved.id(), saved.options(), saved.draft().settings(), catalog, random, time);
+        this(catalog, saved, isPlayed, random, time, (player, robot) -> false);
+    }
+
+    public DraftTable(CardCatalog catalog, Saved saved, java.util.function.Predicate<Match> isPlayed, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
+        this(saved.id(), saved.options(), saved.draft().settings(), catalog, random, time, owns);
         phase = saved.phase();
         draft = new Draft(saved.draft(), catalog, time);
         entrants.addAll(saved.entrants());
@@ -369,7 +381,17 @@ public final class DraftTable {
             met.put(player, new HashSet<>());
             rounds.forEach(round -> round.stream().filter(match -> match.has(player)).forEach(match -> met.get(player).add(match.opponentOf(player))));
         }
-        rounds.add(new ArrayList<>(Pairings.next(players, points, met).stream()
+        List<Pairings.Pair> pairs = new ArrayList<>();
+        List<String> left = new ArrayList<>(players);
+        // Those who have a robot of their own want to play it, so that comes first.
+        if (rounds.isEmpty()) for (String player : players()) {
+            left.stream().filter(robot -> robots().contains(robot) && owns.test(player, robot)).findFirst().ifPresent(robot -> {
+                pairs.add(new Pairings.Pair(player, robot));
+                left.removeAll(List.of(player, robot));
+            });
+        }
+        pairs.addAll(Pairings.next(left, points, met));
+        rounds.add(new ArrayList<>(pairs.stream()
                 .map(pair -> new Match(pair.one(), pair.two(), false, pair.two() == null, pair.two() == null ? pair.one() : null)).toList()));
         entrants.replaceAll(entrant -> entrant.with(entrant.deck(), false));
         begin(Phase.PLAYING);

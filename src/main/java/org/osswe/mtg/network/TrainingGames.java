@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
@@ -34,6 +35,8 @@ import java.util.zip.GZIPOutputStream;
 @Component
 class TrainingGames {
     static final int MOST = 1_000;
+    /** How the line of a draft begins. */
+    private static final String DRAFT = "{\"draft\":";
     private static final Logger LOG = LoggerFactory.getLogger(TrainingGames.class);
     /** For servers and tests that keep nothing. */
     static final TrainingGames NONE = new TrainingGames(List.of(), Path.of(""));
@@ -82,6 +85,22 @@ class TrainingGames {
             write(player, table.id(), line, true);
         } catch (IOException failure) {
             LOG.error("Draft {} could not be kept for the robots", table.id(), failure);
+        }
+    }
+
+    /** How many drafts the player has let the robots learn from. */
+    synchronized int draftsOf(String player) {
+        if (this == NONE) return 0;
+        return (int) files().stream().filter(file -> file.getFileName().toString().startsWith(ProblemReports.mark(player) + "-")).filter(TrainingGames::isDraft).count();
+    }
+
+    /** The games are large, so only the beginning is read. */
+    private static boolean isDraft(Path file) {
+        try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(file))) {
+            return DRAFT.equals(new String(in.readNBytes(DRAFT.length()), StandardCharsets.UTF_8));
+        } catch (IOException failure) {
+            LOG.error("{} could not be read", file.getFileName(), failure);
+            return false;
         }
     }
 

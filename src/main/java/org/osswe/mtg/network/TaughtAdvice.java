@@ -15,7 +15,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -24,8 +26,17 @@ import java.util.stream.Stream;
  * is stronger than one to do it. The lessons are read again for every decision, so a new one is followed at once.
  *
  * @param lessons the newest first
+ * @param off     the ids of the concepts that the owner has turned off
  */
-record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons) implements DeckAdvice {
+record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons, Supplier<Set<String>> off) implements DeckAdvice {
+    private boolean isOff(Predicate<Concept> which) {
+        Set<String> turnedOff = off.get();
+        return !turnedOff.isEmpty() && deck.concepts().stream().anyMatch(concept -> turnedOff.contains(concept.id()) && which.test(concept));
+    }
+
+    @Override
+    public List<Concept> concepts() { return deck.concepts(); }
+
     private Stream<Lesson> that(RobotPlayer robot, Verdict verdict) { return lessons.get().stream().filter(lesson -> lesson.verdict() == verdict && lesson.applies(robot)); }
 
     @Override
@@ -113,13 +124,15 @@ record TaughtAdvice(DeckAdvice deck, Supplier<List<Lesson>> lessons) implements 
     }
 
     @Override
-    public Optional<PlayerDecision> choose(RobotPlayer robot, LegalAction action, CardView card, Supplier<Optional<PlayerDecision>> usual) { return deck.choose(robot, action, card, usual); }
+    public Optional<PlayerDecision> choose(RobotPlayer robot, LegalAction action, CardView card, Supplier<Optional<PlayerDecision>> usual) {
+        return isOff(concept -> concept.isAbout(action, card)) ? usual.get() : deck.choose(robot, action, card, usual);
+    }
 
     @Override
-    public int castOrder(RobotPlayer robot, CardView card, int usual) { return deck.castOrder(robot, card, usual); }
+    public int castOrder(RobotPlayer robot, CardView card, int usual) { return isOff(concept -> concept.cards().contains(card.name())) ? usual : deck.castOrder(robot, card, usual); }
 
     @Override
-    public Optional<List<UUID>> pick(RobotPlayer robot, DecisionView asked) { return deck.pick(robot, asked); }
+    public Optional<List<UUID>> pick(RobotPlayer robot, DecisionView asked) { return isOff(concept -> concept.cards().contains(Concept.SEARCH)) ? Optional.empty() : deck.pick(robot, asked); }
 
     @Override
     public PlayerStopPreferences stops() { return deck.stops(); }

@@ -62,6 +62,33 @@ class DeckAdviceTest {
     }
 
     @Test
+    void aCardIsOnlyInOneConceptAndADeckWithoutOneIsPlayedByRulesOfThumb() throws IOException {
+        for (DeckAdvice advice : List.of(new DimirParfaitAdvice(), new GrixisTempoAdvice())) {
+            List<String> cards = advice.concepts().stream().flatMap(concept -> concept.cards().stream()).toList();
+            assertEquals(cards.size(), Set.copyOf(cards).size());
+            assertTrue(cards.stream().filter(name -> !Set.of(Concept.LAND, Concept.SEARCH).contains(name)).allMatch(name -> CATALOG.find(name).isPresent()), cards::toString);
+        }
+        List<SharedDeck> decks = decks();
+        SharedDeck grixis = decks.stream().filter(deck -> deck.name().equals(GRIXIS)).findFirst().orElseThrow();
+        SharedDeck other = decks.stream().filter(deck -> deck != grixis).findFirst().orElseThrow();
+        DeckAdvice without = new TaughtAdvice(new GrixisTempoAdvice(), List::of, () -> Set.of("grixis-barrier"));
+        List<Used> with = new ArrayList<>(), off = new ArrayList<>();
+        for (long seed = 1; seed <= 4; seed++) { with.addAll(play(grixis, other, seed)); off.addAll(play(grixis, without, other, seed)); }
+        assertNotEquals(with.stream().map(Used::card).toList(), off.stream().map(Used::card).toList());
+    }
+
+    /** Whether it casts Wheel of Fortune or Timetwister. */
+    @Test
+    void sevenNewCardsAreNotForAnOpponentWhoIsLocked() {
+        assertTrue(DimirParfaitAdvice.wantsNewHands(false, 0, 2, 2, 20));
+        assertFalse(DimirParfaitAdvice.wantsNewHands(true, 0, 2, 2, 20));
+        assertTrue(DimirParfaitAdvice.wantsNewHands(true, 0, 1, 6, 20), "Unless they hardly gain anything");
+        assertTrue(DimirParfaitAdvice.wantsNewHands(true, 1, 4, 0, 20), "Or it hurts them");
+        assertTrue(DimirParfaitAdvice.wantsNewHands(true, 2, 7, 0, 14));
+        assertFalse(DimirParfaitAdvice.wantsNewHands(false, 1, 7, 0, 14));
+    }
+
+    @Test
     void proxy13FollowsTheAdvice() throws IOException {
         List<SharedDeck> decks = decks();
         SharedDeck grixis = decks.stream().filter(deck -> deck.name().equals(GRIXIS)).findFirst().orElseThrow();

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -65,10 +66,13 @@ record OwnRobot(String name, String owner, List<Known> decks) {
     }
 
     /** After a restart of the server, the robot finds out from its own cards which deck it is playing. */
-    Known deckOf(GameView view) {
+    Known deckOf(GameView view) { return known(view).orElse(decks.getFirst()); }
+
+    /** Empty when it plays a deck from a draft. */
+    Optional<Known> known(GameView view) {
         GameView.PlayerInfo me = view.players().getFirst();
         List<String> own = Stream.of(view.hand(), me.battlefield(), me.graveyard()).flatMap(List::stream).filter(card -> card.ownerId().equals(me.id())).map(CardView::name).toList();
         return decks.stream().filter(known -> own.stream().allMatch(name -> known.deck().main().containsKey(name) || known.deck().sideboard().containsKey(name)))
-                .findFirst().orElse(decks.getFirst());
+                .findFirst();
     }
 }

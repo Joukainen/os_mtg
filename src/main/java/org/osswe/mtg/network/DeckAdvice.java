@@ -37,6 +37,9 @@ interface DeckAdvice {
     /** The last word on every answer to something else than priority. */
     default PlayerDecision corrected(RobotPlayer robot, DecisionView asked, PlayerDecision usual) { return usual; }
 
+    /** All of the above in words, for the owner of the robot. A card is only in one of them. */
+    default List<Concept> concepts() { return List.of(); }
+
     /** Where the robot wants to be asked, besides where every player is. */
     default PlayerStopPreferences stops() { return PlayerStopPreferences.none(); }
 }

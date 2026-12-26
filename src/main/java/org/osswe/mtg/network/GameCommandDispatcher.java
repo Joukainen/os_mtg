@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -27,7 +28,7 @@ import java.util.function.Predicate;
 public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
     private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN",
-            "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT");
+            "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "CHANGE_NOTE", "TURN_CONCEPT");
 
     /**
      * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
@@ -168,6 +169,10 @@ public class GameCommandDispatcher {
 
     /** The payload of {@code NOTE_ROBOT}. @param moment may be null */
     record NotePayload(UUID moment, String text) {}
+    /** The payload of {@code CHANGE_NOTE}. @param text null to take the note away */
+    record ChangeNotePayload(UUID note, String text) {}
+    /** The payload of {@code TURN_CONCEPT}. */
+    record ConceptPayload(String concept, Boolean on) {}
 
     private final GameLobby lobby;
     private final JsonMapper jsonMapper;
@@ -391,6 +396,16 @@ public class GameCommandDispatcher {
                     school.note(authenticatedPlayer, gameOf(authenticatedPlayer), note.moment(), note.text());
                     yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
                 }
+                case "TURN_CONCEPT" -> {
+                    ConceptPayload concept = payload(command, ConceptPayload.class);
+                    school.turn(authenticatedPlayer, concept.concept(), Boolean.TRUE.equals(concept.on()));
+                    yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
+                }
+                case "CHANGE_NOTE" -> {
+                    ChangeNotePayload note = payload(command, ChangeNotePayload.class);
+                    school.changeNote(authenticatedPlayer, note.note(), note.text());
+                    yield Optional.of(myRobot(authenticatedPlayer, command, school.isLooking(authenticatedPlayer)));
+                }
                 default -> error(command, "UNKNOWN_COMMAND", "Unknown command type");
             };
         } catch (GameRoom.StaleRevision stale) {
@@ -412,12 +427,17 @@ public class GameCommandDispatcher {
     private UUID gameOf(String player) { return lobby.roomOf(player).map(GameRoom::gameId).orElse(null); }
 
     private ServerMessage myRobot(String owner, ClientCommand command, boolean looking) {
-        return ServerMessage.game("MY_ROBOT", command.commandId(), null, null, jsonMapper.valueToTree(school.view(owner, gameOf(owner), looking)));
+        ObjectNode view = jsonMapper.valueToTree(school.view(owner, gameOf(owner), looking));
+        return ServerMessage.game("MY_ROBOT", command.commandId(), null, null, view.put("drafts", training.draftsOf(owner)));
     }
 
     private void keepResult(GameRoom room) {
         if (!room.isFinished()) return;
-        for (String player : room.players()) if (training.keeps(player)) training.finished(player, room.gameId(), jsonMapper.valueToTree(room.view(player)));
+        for (String player : room.players()) {
+            if (training.keeps(player)) training.finished(player, room.gameId(), jsonMapper.valueToTree(room.view(player)));
+            // Its next match in a draft can begin before it has seen the end of this one.
+            if (school.isLesson(player, room.players())) school.finished(player, room.view(player));
+        }
     }
 
     /** Tells the opponent when a player loses their last connection or comes back. */

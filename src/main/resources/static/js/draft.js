@@ -95,6 +95,7 @@ window.draft = (() => {
       text = `${kindOf(view)}, ${view.bestOf === 3 ? "best of three" : "one game"} in each round. The seats are drawn when the draft starts.`;
       note = host ? (empty ? `${plural(empty, "robot")} ${empty === 1 ? "takes" : "take"} the empty ${empty === 1 ? "seat" : "seats"} if you start now.` : "The table is full.")
         : `${view.host} starts the draft.`;
+      if (state.lobby?.ownRobot && empty) note += ` ${state.lobby.ownRobot} sits down if it is free, and plays you in the first round.`;
       const ghosts = 8 - view.seats;
       if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
       if (host) main = "Start the draft";
@@ -130,6 +131,11 @@ window.draft = (() => {
     $("draft-leave").classList.toggle("alone", phase === "OVER");
     $("draft-learning").hidden = phase === "OVER";
     $("draft-learning-box").checked = view.learning;
+    if (state.lobby?.ownRobot) {
+      const words = $("draft-learning").querySelector("span");
+      words.firstChild.data = `Give ${state.lobby.ownRobot} and the other robots all my picks `;
+      words.querySelector("small").textContent = "They get them when the draft is over, not before: your picks, your deck and your result, without your name. You can change this until then. The others are not told.";
+    }
   }
 
   function winners(standings) {

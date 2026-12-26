@@ -12,9 +12,14 @@
   & #draft-time.soon { color: #f0906a; font-weight: 700; background-image: linear-gradient(var(--ember), var(--ember)); }
   & footer { grid-row: 6; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
   & #draft-note { flex: 1; color: #c9bda3; font-size: 15px; text-align: right; }
-  & #draft-main { min-width: 260px; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
+  /* The same buttons as on the start page, whatever table is chosen. */
+  & footer :is(#draft-main, #draft-leave) { width: auto; margin: 0; border: 0; border-radius: 99px; font-family: var(--plain-text); text-shadow: none; text-transform: none; letter-spacing: normal; }
+  & footer #draft-leave { padding: 10px 21px; background: #2a1f18; color: var(--bone); font-size: 15px; font-weight: 400; }
+  & footer #draft-leave:hover:not(:disabled) { background: #47362a; }
+  & footer :is(#draft-main, #draft-leave.alone) { min-width: 260px; padding: 13px 24px; background: radial-gradient(120% 160% at 30% 0, #f6cf74, #d99a35 60%, #b9702a); color: #1c120b; font-size: 17px; font-weight: 700; }
+  & footer :is(#draft-main, #draft-leave.alone):hover:not(:disabled) { filter: brightness(1.1); }
   & #draft-main:disabled { opacity: .45; }
-  & #draft-leave.alone { order: 2; padding: 13px 20px; background: var(--ember); border-color: var(--ember); color: #1a0d07; font-size: 17px; font-weight: 700; }
+  & #draft-leave.alone { order: 2; }
 }
 .draft-learning {
   grid-row: 5; justify-self: center; display: flex; align-items: baseline; gap: 8px; max-width: 620px; font-size: 15px; cursor: pointer;

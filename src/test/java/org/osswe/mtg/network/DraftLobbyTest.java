@@ -377,8 +377,25 @@ class DraftLobbyTest {
         assertTrue(lesson.get("wins").asInt() >= 1);
         for (String player : EVERYBODY) assertFalse(lesson.toString().contains("\"" + player + "\""), player);
 
+        assertEquals(List.of(1, 0), List.of(training.draftsOf("Anna"), training.draftsOf("Bo")));
+
         lobby.forget("anna", () -> training.deleteFrom("anna"));
         assertEquals(List.of(), lessons());
+    }
+
+    /** Those are named by the owner of the server, see TrainingGames. */
+    @Test
+    void whoeverHasTheirGamesKeptGivesTheirDraftsTooUnlessTheySayNo() {
+        training = new TrainingGames(List.of("Anna"), folder.resolve("training"));
+        lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(10)), SETTINGS, training);
+        lobby.openDraft("anna", new org.osswe.mtg.draft.DraftTable.Options(2, true, false, 1));
+        java.util.function.Function<String, Boolean> learning = player -> json.valueToTree(lobby.newsFor(player).drafts().get(player)).get("learning").asBoolean();
+        UUID table = lobby.newsFor("Bo").views().get("Bo").drafts().getFirst().id();
+        lobby.joinDraft("Bo", table);
+        assertTrue(learning.apply("anna"));
+        assertFalse(learning.apply("Bo"));
+        lobby.allowLearning("anna", false);
+        assertFalse(learning.apply("anna"));
     }
 
     @Test

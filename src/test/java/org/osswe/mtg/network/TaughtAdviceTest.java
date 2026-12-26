@@ -55,7 +55,7 @@ class TaughtAdviceTest {
     private static Lesson lesson(Verdict verdict, Deed deed, Condition... when) { return new Lesson(UUID.randomUUID(), true, verdict, deed, List.of(when)); }
 
     private static PlayerDecision decide(GameView view, Lesson... lessons) {
-        return new RobotPlayer(view, new Random(1), new TaughtAdvice(DeckAdvice.NONE, () -> List.of(lessons))).decide(List.of(), 0);
+        return new RobotPlayer(view, new Random(1), new TaughtAdvice(DeckAdvice.NONE, () -> List.of(lessons), java.util.Set::of)).decide(List.of(), 0);
     }
 
     private GameView withBarrier(GameStep step, boolean mine, CardView orb) {

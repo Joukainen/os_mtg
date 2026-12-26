@@ -28,6 +28,7 @@ final class DimirParfaitAdvice implements DeckAdvice {
     /** The opponent should never get past this much mana while the own side develops. */
     private static final int FEW_LANDS = 4;
     private static final int LARGE = 6;
+    private static final int CLEARLY_MORE = 3;
     private static final int LOW_LIFE = 10;
     /** What is worth a counterspell although it is cheap. */
     private static final Set<String> STRONG = Set.of("Ancestral Recall", "Time Walk", "Timetwister", "Wheel of Fortune", "Balance", "Mind Twist", "Demonic Tutor", "Disenchant", "Shatter",
@@ -35,6 +36,44 @@ final class DimirParfaitAdvice implements DeckAdvice {
     /** The cards of its own that City in a Bottle would destroy, and what other decks often have from the same set. */
     private static final Set<String> ARABIAN_NIGHTS = Set.of("City of Brass", "Library of Alexandria", "Juzám Djinn", "Erhnam Djinn", "Serendib Efreet", "Serendib Djinn", "Kird Ape",
             "Bazaar of Baghdad", "Desert", "Ali from Cairo", "Flying Men", "King Suleiman", "Old Man of the Sea", "Guardian Beast", "Island Fish Jasconius", "Oubliette", "Drop of Honey");
+
+    private static final List<Concept> CONCEPTS = List.of(
+            new Concept("dimir-lock", "The lock: Winter Orb and Relic Barrier", List.of(
+                    "Relic Barrier comes down before almost everything else, until there are two.",
+                    "Winter Orb comes down when there is a Relic Barrier, when the opponent has at least three tapped lands, or when you have more mana artifacts than they do. Only one of them.",
+                    "In the opponent's end step, Relic Barrier taps your own Winter Orb, so that all your lands untap. It is kept for that when you have at least two tapped lands.",
+                    "In the opponent's upkeep, a free Relic Barrier taps their Moxen and other mana artifacts, or your own Howling Mine when it would only help them.",
+                    "Before their attack, a free Relic Barrier taps an artifact creature, such as Mishra's Factory. With 10 life or less, that is more important than the Orb."),
+                    Set.of("Winter Orb", "Relic Barrier")),
+            new Concept("dimir-dreams", "Underworld Dreams and seven new cards", List.of(
+                    "Wheel of Fortune and Timetwister are cast after the rest of the hand, with at most three cards left, or at most five when Underworld Dreams is out. They come first when the damage wins the game.",
+                    "When Winter Orb and Relic Barrier are out, but not Underworld Dreams, the opponent only gets new cards if they hold at least three cards more than you.",
+                    "Howling Mine waits for Relic Barrier, or until drawing hurts the opponent. At most two.",
+                    "Ancestral Recall and Braingeyser are aimed at the opponent when the damage wins the game."),
+                    Set.of("Underworld Dreams", "Wheel of Fortune", "Timetwister", "Howling Mine", "Ancestral Recall", "Braingeyser")),
+            new Concept("dimir-lands", "Few lands for the opponent", List.of(
+                    "Sinkhole comes early while the opponent has at most four lands.",
+                    "Strip Mine is used while they have at most four lands, or Winter Orb is out, when you have at least three lands.",
+                    "Both take the only source of a color first, and Library of Alexandria before that. A Mishra's Factory is left alone unless you have 10 life or less, or they have at most two lands.",
+                    "Under Winter Orb, Boomerang returns their untapped land in their upkeep. Otherwise it returns a large creature, or a land when they have one or two."),
+                    Set.of("Sinkhole", "Strip Mine", "Boomerang")),
+            new Concept("dimir-counters", "What is worth a counterspell", List.of(
+                    "The strongest cards however cheap, what is aimed at a permanent of yours that matters, and everything that costs three or more.",
+                    "Not a creature that costs four or more when you hold Boomerang."),
+                    Set.of("Counterspell", "Mana Drain")),
+            new Concept("dimir-search", "What it looks for", List.of(
+                    "Demonic Tutor, Copy Artifact and Recall take what is missing now: lands first with fewer than three, The Abyss against a large creature, then Relic Barrier, and Winter Orb when there is a Barrier.",
+                    "Balance when the opponent has clearly more, Wheel of Fortune and Timetwister with an empty hand or with Underworld Dreams out, and Underworld Dreams when there is none."),
+                    Set.of("Demonic Tutor", "Copy Artifact", "Recall", Concept.SEARCH)),
+            new Concept("dimir-rest", "The other cards", List.of(
+                    "The Abyss when the opponent has a creature that matters and is not an artifact. Only one.",
+                    "Black Vise early when the opponent holds at least five cards.",
+                    "City in a Bottle when it hurts the opponent more than you.",
+                    "Chaos Orb when they have at most four sources of mana, or a permanent that matters."),
+                    Set.of("The Abyss", "Black Vise", "City in a Bottle", "Chaos Orb", "Time Walk")));
+
+    @Override
+    public List<Concept> concepts() { return CONCEPTS; }
 
     @Override
     public PlayerStopPreferences stops() { return new PlayerStopPreferences(Set.of(), Set.of(GameStep.UPKEEP, GameStep.BEGIN_COMBAT, GameStep.END_STEP), false); }
@@ -215,7 +254,18 @@ final class DimirParfaitAdvice implements DeckAdvice {
         return mana > 0 && mana <= FEW_LANDS || robot.opponent.battlefield().stream().anyMatch(card -> RobotPlayer.worth(card) >= LARGE - 1);
     }
 
-    private static boolean wantsNewHands(RobotPlayer robot) { return robot.me.handSize() <= 3 || 7 * dreams(robot) >= robot.opponent.life() || dreams(robot) > 0 && robot.me.handSize() <= 5; }
+    private static boolean wantsNewHands(RobotPlayer robot) {
+        return wantsNewHands(isOut(robot.me, ORB) && isOut(robot.me, BARRIER), dreams(robot), robot.me.handSize(), robot.opponent.handSize(), robot.opponent.life());
+    }
+
+    /**
+     * Without Underworld Dreams, seven new cards are what an opponent under Winter Orb and Relic Barrier needs the most. Then it must gain clearly more
+     * from them than they do.
+     */
+    static boolean wantsNewHands(boolean locked, int dreams, int hand, int theirHand, int theirLife) {
+        if (locked && dreams == 0) return theirHand - hand >= CLEARLY_MORE;
+        return hand <= 3 || 7 * dreams >= theirLife || dreams > 0 && hand <= 5;
+    }
 
     /** Then Howling Mine works against the opponent, who also lacks the mana to use the cards. */
     private static boolean hurtsToDraw(RobotPlayer robot) { return dreams(robot) > 0 || isOut(robot.me, VISE) && isOut(robot.me, ORB) && robot.opponent.handSize() >= 3; }

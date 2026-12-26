@@ -245,12 +245,14 @@ public class GameLobby {
 
     /** A robot at a draft table is only there, so it needs a name that no other robot has now. */
     synchronized void startDraft(String player) {
-        drafts.table(player).start(player, IntStream.iterate(1, number -> number + 1).mapToObj(number -> Robots.NAME + number)
+        drafts.start(player, robot -> robots.contains(robot) && !isBusy(robot), IntStream.iterate(1, number -> number + 1).mapToObj(number -> Robots.NAME + number)
                 .filter(name -> !robots.contains(name) && !drafts.hasRobot(name) && !isPlaying(name)).limit(Draft.MOST_SEATS).toList());
     }
 
-    /** The robots from the draft tables that have a match now. */
-    synchronized List<String> robotsAtDrafts() { return rooms.keySet().stream().filter(name -> isRobot(name) && !robots.contains(name) && isPlaying(name)).toList(); }
+    /** The robots from the draft tables that have a match now. The robot of a player is one of them during the whole draft. */
+    synchronized List<String> robotsAtDrafts() {
+        return java.util.stream.Stream.concat(robots.stream().filter(drafts::isBusy), rooms.keySet().stream().filter(name -> isRobot(name) && !robots.contains(name) && isPlaying(name))).toList();
+    }
 
     /** No account can have a name like this, see {@link Robots}. */
     static boolean isRobot(String name) { return name.startsWith(Robots.NAME); }
@@ -344,7 +346,10 @@ public class GameLobby {
         roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
     }
 
-    synchronized void addOwner(String robot, String owner) { ownRobots.put(AccountService.key(owner), robot); }
+    synchronized void addOwner(String robot, String owner) { 
+        ownRobots.put(AccountService.key(owner), robot);
+        drafts.addOwner(robot, owner);
+    }
 
     /** The one who has waited longest for an answer to a challenge. */
     synchronized Optional<String> challengerOf(String player) {

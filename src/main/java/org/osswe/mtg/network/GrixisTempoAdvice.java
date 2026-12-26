@@ -27,6 +27,32 @@ final class GrixisTempoAdvice implements DeckAdvice {
     private static final int ENOUGH_LIFE = 10;
     private static final int COST_OF_BOOMERANG = 2;
 
+    private static final List<Concept> CONCEPTS = List.of(
+            new Concept("grixis-lands", "Few lands for the opponent", List.of(
+                    "Sinkhole comes early while the opponent has at most four lands, and Strip Mine is used while they have at most five and you have at least three.",
+                    "Boomerang returns a large creature, or a land while they have at most four, or six with Ankh of Mishra out. One Boomerang is kept for each Ball Lightning in the hand.",
+                    "They take the only source of a color first. A Mishra's Factory is left alone while you have more than 10 life."),
+                    Set.of("Sinkhole", "Strip Mine", "Boomerang")),
+            new Concept("grixis-barrier", "Relic Barrier in their upkeep", List.of(
+                    "Each Relic Barrier taps another artifact in the opponent's upkeep: their mana artifacts while they have at most four lands, and later the creatures."),
+                    Set.of("Relic Barrier")),
+            new Concept("grixis-ball", "Ball Lightning", List.of(
+                    "It attacks when the opponent has at most one untapped source of mana, or at most 12 life.",
+                    "Boomerang takes it back in your end step, and two mana are kept for that."),
+                    Set.of("Ball Lightning")),
+            new Concept("grixis-damage", "Ankh of Mishra and Black Vise", List.of(
+                    "Ankh of Mishra comes down early, and Black Vise first of all when the opponent holds at least four cards.",
+                    "With your own Ankh out, you play no more lands when you have five."),
+                    Set.of("Ankh of Mishra", "Black Vise", Concept.LAND)),
+            new Concept("grixis-rest", "The other cards", List.of(
+                    "Wheel of Fortune and Timetwister after the rest of the hand, with at most three cards left, or four with Black Vise out.",
+                    "Lightning Bolt on an attacking Mishra's Factory.",
+                    "Chaos Orb when they have at most four sources of mana, or a permanent that matters."),
+                    Set.of("Wheel of Fortune", "Timetwister", "Lightning Bolt", "Chaos Orb")));
+
+    @Override
+    public List<Concept> concepts() { return CONCEPTS; }
+
     /** The upkeep of the opponent is for Relic Barrier. It holds priority to answer the trigger that sacrifices its own Ball Lightning. */
     @Override
     public PlayerStopPreferences stops() { return new PlayerStopPreferences(Set.of(), Set.of(GameStep.UPKEEP), true); }
