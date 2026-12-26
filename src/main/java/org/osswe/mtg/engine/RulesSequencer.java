@@ -380,6 +380,18 @@ public final class RulesSequencer {
         return afterCosts(new EngineResult(used.state(), events), actor);
     }
 
+    /**
+     * Whether a card has the ability or the effect that a player names. Ask this before anything else is done with a name from a player, since the
+     * abilities that have been read are remembered as long as the program runs.
+     */
+    public boolean hasAbility(GameState state, PlayerId actor, UUID cardId, String key) {
+        if (!state.cardInstances().containsKey(cardId)) return false;
+        if (state.players().get(actor).hand().contains(cardId) && SpellAbility.keys(Effects.definition(state, cardId).abilities()).contains(key)) return true;
+        List<ActivatedAbility> granted = SpellEngine.granted(state, actor, cardId);
+        if (!granted.isEmpty()) return granted.stream().anyMatch(ability -> ability.key().equals(key));
+        return state.cardInstances().get(cardId).zone() == Zone.BATTLEFIELD && ActivatedAbility.isKey(key) && project(state).characteristics(cardId).abilities().contains(key);
+    }
+
     /** The value X must have because of the targets of a spell or ability, if they decide it. */
     public OptionalInt impliedX(GameState state, UUID cardId, String key, List<UUID> targets) {
         SpellAbility step = key != null && ActivatedAbility.isKey(key) ? ActivatedAbility.parse(key).effect()

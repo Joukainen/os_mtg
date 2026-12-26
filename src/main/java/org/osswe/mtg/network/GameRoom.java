@@ -808,6 +808,9 @@ final class GameRoom {
                 yield undone.result();
             }
             case USE_ABILITY -> {
+                if (decision.ability() != null && !sequencer.hasAbility(state, actor, decision.cardId(), decision.ability())) {
+                    throw new GameRuleViolation("The permanent does not have such an ability");
+                }
                 List<UUID> targets = targets(decision);
                 int x = decision.x() != null ? decision.x() : decision.ability() == null || !state.cardInstances().containsKey(decision.cardId()) ? 0
                         : sequencer.impliedX(state, decision.cardId(), decision.ability(), targets).orElse(0);
@@ -830,6 +833,7 @@ final class GameRoom {
         if (!player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
         List<UUID> targets = targets(decision);
         String mode = decision.ability();
+        if (mode != null && !sequencer.hasAbility(state, actor, decision.cardId(), mode)) throw new GameRuleViolation("Choose one of the spell's effects");
         int x = decision.x() != null ? decision.x() : sequencer.impliedX(state, decision.cardId(), mode, targets).orElse(0);
         if (decision.mana() == null) return paid(actor, decision, targets, x, taps -> sequencer.castSpell(state, actor, decision.cardId(), mode, targets, x, taps));
         return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, ManaPool.of(decision.mana()), decision.moreTargets(), mode));

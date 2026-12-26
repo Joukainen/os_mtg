@@ -487,4 +487,78 @@ class DraftLobbyTest {
         assertEquals("OVER", phase("anna"));
         assertEquals("Bo", playing("anna").get("standings").get(0).get("player").asString());
     }
+
+    /** Four players who write their own messages: whatever they send in whatever order, the server answers and goes on, and it never takes long. */
+    @Test
+    void nonsenseToTheLobbyIsAnsweredAndNothingStumbles() {
+        List<String> types = List.of("PING", "CREATE_GAME", "JOIN_GAME", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "CHALLENGE", "WITHDRAW_CHALLENGE", "ACCEPT_CHALLENGE",
+                "DECLINE_CHALLENGE", "FIND_MATCH", "STOP_SEARCH", "CHOOSE_DECK", "LEAVE_MATCH", "SIDEBOARD", "OPEN_DRAFT", "JOIN_DRAFT", "LEAVE_DRAFT", "START_DRAFT", "PICK", "BUILD_DECK", "TRAIN_ROBOTS",
+                "READY_FOR_MATCH", "SET_PROFILE", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN", "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "DROP TABLE", "");
+        List<String> fields = List.of("deck", "sideboard", "bestOf", "ruleset", "player", "seats", "withPower", "strong", "draft", "card", "ready", "lock", "number", "allowed", "affiliation", "avatar", "hidden",
+                "kind", "begin", "action", "cardId", "looking", "moment", "verdict", "deed", "when", "lesson", "on", "text", "fullControl", "stops");
+        Map<String, Integer> wrong = new java.util.TreeMap<>();
+        int answered = 0, drafted = 0, played = 0;
+        for (int seed = 0; seed < Integer.getInteger("nonsense.seeds", 6); seed++) {
+            java.util.Random random = new java.util.Random(seed);
+            startServer();
+            drafts.clear();
+            games.clear();
+            for (int i = 0; i < 1_500; i++) {
+                String player = EVERYBODY.get(random.nextInt(4)), type = types.get(random.nextInt(types.size()));
+                Map<String, Object> payload = new HashMap<>();
+                for (String field : fields) if (random.nextInt(3) == 0) payload.put(field, nonsense(random, player));
+                // Often one that is almost right, so that they get into drafts and games.
+                switch (random.nextInt(3) == 0 ? "" : type) {
+                    case "OPEN_DRAFT" -> { payload.put("seats", 2 + random.nextInt(4)); payload.put("withPower", true); payload.put("strong", false); payload.put("bestOf", 1); }
+                    case "CREATE_GAME", "JOIN_GAME", "CHOOSE_DECK", "FIND_MATCH", "BUILD_DECK", "SIDEBOARD" -> {
+                        payload.put("deck", Map.of("Mountain", 60));
+                        payload.put("sideboard", Map.of());
+                        payload.put("bestOf", random.nextBoolean() ? 1 : 3);
+                        payload.put("ruleset", "SWEDISH");
+                        payload.put("kind", random.nextBoolean() ? "RANKED" : "CASUAL");
+                        payload.put("ready", true);
+                    }
+                    case "CHALLENGE", "ACCEPT_CHALLENGE", "DECLINE_CHALLENGE" -> { payload.put("player", EVERYBODY.get(random.nextInt(4))); payload.put("bestOf", 1); payload.put("ruleset", "SWEDISH"); }
+                    case "JOIN_DRAFT" -> { JsonNode open = lobbies.get(player); if (open != null && open.path("drafts").size() > 0) payload.put("draft", open.get("drafts").get(0).get("id").asString()); }
+                    case "PICK" -> { if (drafts.containsKey(player) && drafts.get(player).hasNonNull("picking") && !pack(player).isEmpty()) payload.put("card", pack(player).getFirst()); }
+                    default -> { }
+                }
+                long start = System.nanoTime();
+                try {
+                    JsonNode answer = send(player, type, random.nextInt(12) == 0 ? nonsense(random, player) : payload);
+                    if (answer != null) answered++;
+                    if (answer != null && answer.path("code").asString("").equals("INTERNAL_ERROR")) wrong.merge("Stumbled over " + type, 1, Integer::sum);
+                    if (random.nextInt(20) == 0) waitFor(Duration.ofSeconds(random.nextInt(40)));
+                    if (random.nextInt(40) == 0) connect(player, random.nextBoolean());
+                } catch (RuntimeException escaped) {
+                    wrong.merge(type + " threw " + escaped, 1, Integer::sum);
+                }
+                long millis = (System.nanoTime() - start) / 1_000_000;
+                if (millis > 3_000) wrong.merge(type + " took " + millis + " ms", 1, Integer::sum);
+            }
+            if (drafts.values().stream().anyMatch(draft -> draft.hasNonNull("picking") || draft.hasNonNull("building"))) drafted++;
+            if (!games.isEmpty()) played++;
+        }
+        assertEquals(Map.of(), wrong);
+        assertTrue(answered > 1_000 && drafted > 0 && played > 0, answered + " answers, drafts in " + drafted + " and games in " + played);
+    }
+
+    private Object nonsense(java.util.Random random, String player) {
+        return switch (random.nextInt(14)) {
+            case 0 -> -1;
+            case 1 -> Integer.MAX_VALUE;
+            case 2 -> "";
+            case 3 -> "\u0000\u202e<script>";
+            case 4 -> "x".repeat(5_000);
+            case 5 -> List.of();
+            case 6 -> List.of(Map.of("a", 1), "b");
+            case 7 -> Map.of("Mountain", -5);
+            case 8 -> Map.of("Mountain", Integer.MAX_VALUE, "Forest", Integer.MAX_VALUE);
+            case 9 -> Map.of("No such card", 4);
+            case 10 -> true;
+            case 11 -> UUID.randomUUID().toString();
+            case 12 -> player;
+            default -> 1.5e300;
+        };
+    }
 }

@@ -35,10 +35,13 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
         CHOOSE, BLOCK, ASSIGN_DAMAGE
     }
 
+    /** Longer than the key of any ability. The longest names every choice of colors. */
+    static final int LONGEST_ABILITY = 4_000;
+
     public PlayerDecision {
         if (action == null) throw new IllegalArgumentException("An action is required");
         // Everything is written in the record of the game, so nobody may fill it with nonsense.
-        if (mana != null && mana.length() > 200 || ability != null && ability.length() > 500) throw new IllegalArgumentException("The decision is too long");
+        if (mana != null && mana.length() > 1_000 || ability != null && ability.length() > LONGEST_ABILITY) throw new IllegalArgumentException("The decision is too long");
         cards = cards == null ? List.of() : cards;
         moreTargets = moreTargets == null ? List.of() : moreTargets;
         blocks = blocks == null ? Map.of() : blocks;

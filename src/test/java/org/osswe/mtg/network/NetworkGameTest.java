@@ -831,6 +831,177 @@ class NetworkGameTest {
         assertTrue(seen && events.contains("TURNED_FACE_UP"), events.toString());
     }
 
+    @Test
+    void theLimitOnADecisionHasRoomForEveryAbility() {
+        int longest = CATALOG.all().stream().flatMap(card -> card.abilities().stream()).mapToInt(String::length).max().orElseThrow();
+        assertTrue(longest * 2 < PlayerDecision.LONGEST_ABILITY, "The longest has " + longest);
+        assertThrows(IllegalArgumentException.class, () -> new PlayerDecision(PlayerDecision.Action.USE_ABILITY, null, null, null, null, null, null, null,
+                "x".repeat(PlayerDecision.LONGEST_ABILITY + 1), null, null, null, null, null));
+    }
+
+    /**
+     * The strongest test of secrecy: in the middle of a game, all cards that a player cannot see become other cards. If anything at all changes
+     * in what is sent to the player, it tells something about them.
+     */
+    @Test
+    void nothingAPlayerIsSentDependsOnCardsTheyCannotSee() throws Exception {
+        List<Set<String>> colors = List.of(Set.of("U", "B", "R"), Set.of("W", "G", "R"), Set.of("U", "W", "B"), Set.of("B", "G", "U"));
+        List<String[]> lands = List.of(new String[]{"Island", "Swamp"}, new String[]{"Plains", "Forest"}, new String[]{"Plains", "Island"}, new String[]{"Swamp", "Forest"});
+        java.lang.reflect.Field field = GameRoom.class.getDeclaredField("state");
+        field.setAccessible(true);
+        int compared = 0, games = Integer.getInteger("secrecy.games", 4);
+        Map<String, Integer> found = new TreeMap<>();
+        for (int seed = Integer.getInteger("secrecy.from", 0), end = seed + games; seed < end; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            int one = seed % 4, two = (seed + 1) % 4;
+            startAutomatic(deck(colors.get(one), lands.get(one)[0], lands.get(one)[1]), deck(colors.get(two), lands.get(two)[0], lands.get(two)[1]));
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && commands < 1_500; commands++) {
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                GameRoom room = lobby.roomOf("anna").orElseThrow();
+                GameState real = (GameState) field.get(room);
+                for (String viewer : List.of("anna", "bo")) {
+                    String before = json.writeValueAsString(withoutClock(room.view(viewer)));
+                    field.set(room, withOtherHiddenCards(real, room.view(viewer), before, random));
+                    String after = json.writeValueAsString(withoutClock(room.view(viewer)));
+                    field.set(room, real);
+                    compared++;
+                    if (!before.equals(after)) found.merge(difference(json.readTree(before), json.readTree(after), ""), 1, Integer::sum);
+                }
+            }
+        }
+        assertEquals(Map.of(), found);
+        assertTrue(compared > 100, "Compared " + compared);
+    }
+
+    /** Somebody who writes their own messages gets no further than somebody who uses the page: what is refused changes nothing, and nothing makes the server stumble. */
+    @Test
+    void messagesFromACheaterAreRefusedAndChangeNothing() throws Exception {
+        List<Set<String>> colors = List.of(Set.of("U", "B", "R"), Set.of("W", "G", "R"), Set.of("U", "W", "B"), Set.of("B", "G", "U"));
+        List<String[]> lands = List.of(new String[]{"Island", "Swamp"}, new String[]{"Plains", "Forest"}, new String[]{"Plains", "Island"}, new String[]{"Swamp", "Forest"});
+        java.lang.reflect.Field field = GameRoom.class.getDeclaredField("state");
+        field.setAccessible(true);
+        Map<String, Integer> wrong = new TreeMap<>();
+        int refused = 0, accepted = 0, games = Integer.getInteger("cheater.games", 2);
+        for (int seed = Integer.getInteger("cheater.from", 0), end = seed + games; seed < end; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            int one = seed % 4, two = (seed + 1) % 4;
+            startAutomatic(deck(colors.get(one), lands.get(one)[0], lands.get(one)[1]), deck(colors.get(two), lands.get(two)[0], lands.get(two)[1]));
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && commands < 600; commands++) {
+                GameRoom room = lobby.roomOf("anna").orElseThrow();
+                for (int tries = 0; tries < 4 && !view("anna").get("phase").asString().equals("FINISHED"); tries++) {
+                    GameState before = (GameState) field.get(room);
+                    String cheater = random.nextBoolean() ? "anna" : "bo";
+                    Map<String, Object> message = nonsense(before, view(cheater).get("decision"), random);
+                    long start = System.nanoTime();
+                    JsonNode answer = decide(cheater, message);
+                    long millis = (System.nanoTime() - start) / 1_000_000;
+                    if (millis > 3_000) wrong.merge("Took " + millis + " ms: " + message.get("action"), 1, Integer::sum);
+                    GameState after = (GameState) field.get(room);
+                    if (answer != null && answer.get("type").asString().equals("ERROR")) {
+                        refused++;
+                        if (answer.get("code").asString().equals("INTERNAL_ERROR")) wrong.merge("Stumbled over " + message, 1, Integer::sum);
+                        if (before != after) wrong.merge("Changed by a refused " + message.get("action"), 1, Integer::sum);
+                    } else {
+                        accepted++;
+                    }
+                    for (PlayerId player : after.players().keySet()) {
+                        long cards = after.cardInstances().values().stream().filter(card -> card.ownerId().equals(player) && !card.token()).count();
+                        long first = before.cardInstances().values().stream().filter(card -> card.ownerId().equals(player) && !card.token()).count();
+                        if (cards != first) wrong.merge("Cards went from " + first + " to " + cards + " by " + message.get("action"), 1, Integer::sum);
+                    }
+                }
+                if (view("anna").get("phase").asString().equals("FINISHED")) break;
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+            }
+        }
+        // Abilities that have been read are remembered for good, so nobody may add their own.
+        java.lang.reflect.Field parsed = Class.forName("org.osswe.mtg.engine.ActivatedAbility").getDeclaredField("PARSED");
+        parsed.setAccessible(true);
+        for (Object key : ((Map<?, ?>) parsed.get(null)).keySet()) if (key.toString().contains("draw:77:")) wrong.merge("Remembered " + key, 1, Integer::sum);
+        assertEquals(Map.of(), wrong);
+        assertTrue(refused > 200 && accepted > 0, refused + " refused, " + accepted + " accepted");
+    }
+
+    /** A decision put together at random, often with the ids of real cards, also those that the sender should not know. */
+    private static Map<String, Object> nonsense(GameState state, JsonNode decision, Random random) {
+        List<String> ids = new ArrayList<>(state.cardInstances().keySet().stream().map(UUID::toString).sorted().toList());
+        state.stack().forEach(object -> ids.add(object.objectId().toString()));
+        state.players().keySet().forEach(player -> ids.add(player.value().toString()));
+        ids.add(new UUID(random.nextLong(), random.nextLong()).toString());
+        java.util.function.Supplier<String> id = () -> pick(ids, random);
+        List<String> numbers = List.of("-1", "0", "1", "2", "7", "2147483647", "-2147483648");
+        List<String> texts = List.of("", "{G}", "{R}{R}{R}", "{X}", "{T}: Add {G}.", "W", "}{", "{1000000000}", "\u0000", "{T}: Draw three cards.",
+                "activated:tap::draw:77:", "spell:damage:any:20", "spell:draw:77:", "spell:x");
+        // Abilities that are really there, for another card.
+        List<String> abilities = state.cardDefinitions().values().stream().flatMap(card -> card.abilities().stream()).sorted().toList();
+        Map<String, Object> message = new HashMap<>();
+        message.put("action", pick(List.of(PlayerDecision.Action.values()), random).name());
+        if (random.nextInt(5) > 0) message.put("cardId", id.get());
+        if (random.nextInt(2) == 0) message.put("targetId", id.get());
+        if (random.nextInt(3) == 0) message.put("x", Integer.valueOf(pick(numbers, random)));
+        if (random.nextInt(4) == 0) message.put("mana", pick(texts, random));
+        if (random.nextInt(3) == 0) message.put("ability", abilities.isEmpty() || random.nextInt(3) == 0 ? pick(texts, random) : pick(abilities, random));
+        if (random.nextInt(2) == 0) message.put("cards", Stream.generate(id).limit(random.nextInt(4)).toList());
+        if (random.nextInt(4) == 0) message.put("moreTargets", Stream.generate(id).limit(random.nextInt(4)).toList());
+        if (random.nextInt(5) == 0) message.put("bands", List.of(Stream.generate(id).limit(random.nextInt(4)).toList()));
+        if (random.nextInt(4) == 0) message.put("blocks", Map.of(id.get(), id.get()));
+        if (random.nextInt(5) == 0) message.put("moreBlocks", Map.of(id.get(), Stream.generate(id).limit(random.nextInt(4)).toList()));
+        if (random.nextInt(4) == 0) message.put("damage", Map.of(id.get(), Map.of(id.get(), Integer.valueOf(pick(numbers, random)))));
+        if (random.nextInt(6) == 0) message.put("always", random.nextBoolean());
+        // Half of them are about something that could be chosen right now, so that they get further in.
+        if (decision != null && !decision.isNull() && random.nextBoolean()) {
+            List<String> close = new ArrayList<>();
+            java.util.regex.Matcher found = java.util.regex.Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}").matcher(decision.toString());
+            while (found.find()) close.add(found.group());
+            if (!close.isEmpty()) {
+                message.put("cardId", pick(close, random));
+                if (random.nextBoolean()) message.put("targetId", pick(close, random));
+                if (random.nextBoolean()) message.put("cards", List.of(pick(close, random), pick(close, random)));
+            }
+        }
+        return message;
+    }
+
+    private JsonNode withoutClock(GameView view) {
+        tools.jackson.databind.node.ObjectNode tree = json.valueToTree(view);
+        tree.remove("clock");
+        // It belongs to the very state that the mana was made in, which this test has replaced.
+        if (tree.get("decision") instanceof tools.jackson.databind.node.ObjectNode decision) decision.remove("undoMana");
+        return tree;
+    }
+
+    private static String difference(JsonNode one, JsonNode two, String path) {
+        if (one.isObject() && two.isObject()) for (String name : one.propertyNames()) if (!one.get(name).equals(two.get(name))) return difference(one.get(name), two.path(name), path + "." + name);
+        if (one.isArray() && two.isArray() && one.size() == two.size()) for (int i = 0; i < one.size(); i++) if (!one.get(i).equals(two.get(i))) return difference(one.get(i), two.get(i), path + "[]");
+        return path + ": " + one.toString().substring(0, Math.min(200, one.toString().length())) + " / " + two.toString().substring(0, Math.min(200, two.toString().length()));
+    }
+
+    /** Every card in the opponent's hand and in both libraries becomes a random other card, unless the player is shown it just now. */
+    private static GameState withOtherHiddenCards(GameState state, GameView view, String shown, Random random) {
+        List<UUID> definitions = state.cardDefinitions().values().stream().filter(card -> card.manaCost() != null && !card.typeLine().startsWith("Token") && !card.name().equals("Face-down creature"))
+                .map(CardDefinition::oracleId).sorted().toList();
+        PlayerId viewer = new PlayerId(view.you());
+        // Whoever searches their library may know which cards in it cannot be chosen.
+        boolean searches = view.decision() != null && !view.decision().cards().isEmpty();
+        Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        state.players().forEach((id, player) -> Stream.concat(id.equals(viewer) ? Stream.of() : player.hand().stream(), searches ? Stream.of() : player.library().stream())
+                .filter(card -> !shown.contains(card.toString())).forEach(card -> {
+                    CardInstance old = cards.get(card);
+                    cards.put(card, new CardInstance(card, pick(definitions, random), old.ownerId(), old.controllerId(), old.zone(), false, 0, old.counters(), old.zoneChangeCount()));
+                }));
+        return new GameState(state.gameId(), state.revision(), state.turnNumber(), state.activePlayerId(), state.step(), state.status(), state.players(), state.cardDefinitions(), cards, state.stack(),
+                state.priority(), state.normalDrawPerformedThisTurn(), state.turnStartRevisions(), state.combat(), state.untilEndOfTurn(), state.scheduled());
+    }
+
     /** A card in a hand must not be named by the attack it was taken out of. */
     @Test
     void anAttackerThatIsReturnedToTheHandIsNoLongerShownAsAttacking() {
