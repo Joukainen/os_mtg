@@ -45,10 +45,13 @@ window.blackjack = (() => {
     return row;
   }
 
+  /** Whether it is a sure miss to stand now. Against an opponent, a low hand can still win. */
+  const tooLow = round => (!round.gentleman || round.aimIds.length > 1) && round.totals[round.flipperId] < round.lowestHit;
+
   /** What the player is asked, or what has happened. */
   function words(round, view) {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
-    if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.`;
+    if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.${tooLow(round) ? ` ${round.totals[round.flipperId]} is too low: ${yours ? "you" : "they"} needed ${range(round.lowestHit)}.` : ""}`;
     if (kind === "ORB_GENTLEMAN") {
       return yours ? `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`
         : `${opponent} suggests gentleman blackjack against you. If you win or tie, it misses.${round.aimIds.length > 1 ? ` They need ${range(round.lowestHit)} to hit so many.` : ""}`;
@@ -98,9 +101,10 @@ window.blackjack = (() => {
       row.querySelectorAll("button").forEach(button => { button.disabled = true; });
       decide({ action: "CHOOSE", cards });
     };
-    const [yes, no] = kind === "ORB_DRAW" ? ["Draw a card", "Stand"] : ["Gentleman blackjack", yours ? "Play alone" : "No, let them play alone"];
-    addActionButton(row, yes, answer(options), kind === "ORB_DRAW" ? "secondary" : "");
-    addActionButton(row, no, answer([]), kind === "ORB_DRAW" ? "" : "secondary");
+    const misses = kind === "ORB_DRAW" && yours && tooLow(round);
+    const [yes, no] = kind === "ORB_DRAW" ? ["Draw a card", misses ? "Stand and miss" : "Stand"] : ["Gentleman blackjack", yours ? "Play alone" : "No, let them play alone"];
+    addActionButton(row, yes, answer(options), kind === "ORB_DRAW" && !misses ? "secondary" : "");
+    addActionButton(row, no, answer([]), kind === "ORB_DRAW" && !misses ? "" : "secondary");
     return row;
   }
 

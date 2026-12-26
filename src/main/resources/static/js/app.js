@@ -159,6 +159,8 @@ function handleMessage(message) {
     return;
   }
   if (message.type === "GAME_UPDATE" && window.painted?.hold(message)) return;
+  // A whole new table comes after a stop is changed, too. What had not been shown yet still belongs in the list of what has happened.
+  const unseen = message.type === "GAME_SNAPSHOT" && message.payload?.view ? window.painted?.unseen(message.payload.view.gameId, message.payload.view.revision) || [] : [];
   if (message.type === "GAME_SNAPSHOT") window.painted?.forget();
   if (message.type === "GAME_SNAPSHOT" || message.type === "GAME_UPDATE") {
     const view = message.payload?.view;
@@ -176,7 +178,7 @@ function handleMessage(message) {
     state.view = view;
     state.receivedAt = message.receivedAt ?? performance.now();
     clearError();
-    renderGame(view, message.type === "GAME_UPDATE" ? (message.payload.events || []) : [], previous);
+    renderGame(view, message.type === "GAME_UPDATE" ? (message.payload.events || []) : unseen, previous);
   }
 }
 

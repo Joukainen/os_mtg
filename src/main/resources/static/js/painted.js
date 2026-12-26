@@ -467,6 +467,9 @@ window.painted.forget = () => {
   showBusy();
 };
 
+/** What has happened in a game but has not been shown, when a whole new table comes instead of the updates that wait. */
+window.painted.unseen = (gameId, revision) => waiting.updates.map(update => update.payload).filter(({ view }) => view.gameId === gameId && view.revision <= revision).flatMap(({ events = [] }) => events);
+
 /** Called before the table is drawn again: remembers where everything was. */
 window.painted.before = () => {
   motion.planned = [];

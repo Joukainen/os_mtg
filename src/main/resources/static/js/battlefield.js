@@ -47,10 +47,11 @@ window.battlefield = (() => {
     return { start: groups.filter(({ card }) => !moved.on[card.id]), alone: groups.filter(({ card }) => moved.spots[card.id]), riders };
   }
 
-  /** Lays one of the player's own cards where it was let go. Returns false if that is not a place on their side. */
+  /** Lays one of the player's own cards where it was let go, or at the nearest edge when that is just outside. Returns false if it is not near their side. */
   function drop(id, event) {
-    const board = $("own-board"), box = board.getBoundingClientRect(), { clientX: x, clientY: y } = event;
-    if (!painted() || !large.matches || !state.view || x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
+    const board = $("own-board"), box = board.getBoundingClientRect(), near = box.height * .2;
+    const x = Math.max(box.left, Math.min(event.clientX, box.right)), y = Math.max(box.top, Math.min(event.clientY, box.bottom));
+    if (!painted() || !large.matches || !state.view || Math.hypot(x - event.clientX, y - event.clientY) > near) return false;
     const under = document.elementsFromPoint(x, y).map(element => element.closest("#own-board .game-card")).find(element => element && ![element.dataset.cardId, element.dataset.on].includes(id));
     const host = under && (under.dataset.on || under.dataset.cardId);
     delete moved.spots[id];
