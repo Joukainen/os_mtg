@@ -41,6 +41,8 @@ os-swe:
   developers: ${OS_SWE_DEVELOPERS:Joukainen}
   # How many robots anyone can play against, "Robot 1" and so on. Each plays one game at a time.
   robots: ${OS_SWE_ROBOTS:3}
+  # The list of Dimir Parfait, for "Robot Proxy13", who plays Joukainen's decks with their advice. Without the file, that robot is not there.
+  proxy13-deck: ${OS_SWE_PROXY13_DECK:}
   # The channel at /tv, where robots play each other for anybody who watches.
   tv:
     enabled: ${OS_SWE_TV:false}

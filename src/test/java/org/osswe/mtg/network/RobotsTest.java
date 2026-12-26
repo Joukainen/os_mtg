@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.osswe.mtg.card.CardCatalog;
@@ -13,6 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -207,6 +210,75 @@ class RobotsTest {
             robots.act();
         }
         assertEquals(Optional.of(ROBOT), room.winner());
+    }
+
+    private static final String LIST = """
+            4 Relic Barrier
+            4 Winter Orb
+            2 Howling Mine
+            4 Underworld Dreams
+            4 Sinkhole
+            4 Boomerang
+            4 Counterspell
+            1 Mox Jet
+            1 Sol Ring
+            4 Underground Sea
+            14 Swamp
+            14 Island
+
+            SIDEBOARD:
+            2 Gloom
+            """;
+
+    private GameRoom startOwn(OwnRobot robot) {
+        assertEquals(Optional.empty(), send("CHALLENGE", null, null, Map.of("player", robot.name(), "bestOf", 1, "ruleset", Ruleset.SWEDISH)));
+        robotActs();
+        assertEquals(Optional.empty(), send("CHOOSE_DECK", null, null, Map.of("deck", DECKS.getFirst().main(), "sideboard", DECKS.getFirst().sideboard())));
+        robotActs();
+        return lobby.roomOf("anna").orElseThrow();
+    }
+
+    /** Which deck it is, by one of its cards that no other deck it has contains. */
+    private static boolean plays(GameRoom room, String robot, OwnRobot.Known known) {
+        GameView view = room.view(robot);
+        return Stream.of(view.hand(), view.players().getFirst().battlefield(), view.players().getFirst().graveyard()).flatMap(List::stream)
+                .allMatch(card -> known.deck().main().containsKey(card.name()));
+    }
+
+    @Test
+    void joukainensRobotTakesItsDecksInTurnAndGoesOnWithTheSameAdviceAfterARestart(@TempDir Path folder) throws IOException {
+        Path list = Files.writeString(folder.resolve("dimir.txt"), LIST);
+        OwnRobot robot = OwnRobot.proxy13(list, DECKS);
+        assertEquals(List.of("Dimir Parfait", "Grixis Tempo Flying"), robot.decks().stream().map(known -> known.deck().name()).toList());
+        startServer(1);
+        robots.add(robot);
+        robots.enter();
+        dispatcher.tellNews(this::push);
+        for (OwnRobot.Known known : robot.decks()) {
+            GameRoom room = startOwn(robot);
+            robotActs();
+            assertTrue(plays(room, robot.name(), known));
+            playOn(room);
+            assertEquals(known.advice().stops(), room.view(robot.name()).automation().stops());
+            robotActs();
+            dispatcher.tellNews(this::push);
+        }
+        UUID game = startOwn(robot).gameId();
+        startServer(1);
+        robots.add(robot);
+        robots.enter();
+        GameRoom room = lobby.roomOf("anna").orElseThrow();
+        assertEquals(game, room.gameId());
+        playOn(room);
+        assertEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops());
+    }
+
+    @Test
+    void aMistakeInTheListIsToldAtOnce(@TempDir Path folder) throws IOException {
+        Path nonsense = Files.writeString(folder.resolve("nonsense.txt"), LIST + "Relic Barrier four\n"), illegal = Files.writeString(folder.resolve("illegal.txt"), LIST + "4 Ancestral Recall\n");
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> OwnRobot.proxy13(nonsense, DECKS)).getMessage().contains("Relic Barrier four"));
+        assertThrows(RuntimeException.class, () -> OwnRobot.proxy13(illegal, DECKS));
+        assertThrows(IllegalArgumentException.class, () -> OwnRobot.proxy13(folder.resolve("missing.txt"), DECKS));
     }
 
     private JsonNode draft() { return latest.get("anna").get("DRAFT").get("payload"); }

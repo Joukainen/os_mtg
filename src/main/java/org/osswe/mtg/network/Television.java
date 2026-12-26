@@ -54,7 +54,7 @@ class Television {
     /** The results are also shown during a long game. */
     private static final int TURNS_BETWEEN_RESULTS = 6;
     /** Change it when the robots play differently, so that the table begins again. */
-    private static final int ROBOTS = 1;
+    private static final int ROBOTS = 2;
     /** How long the games without a picture work, and rest, at a time. */
     private static final Duration WORK = Duration.ofMillis(200), REST = Duration.ofMillis(200);
     private static final List<String> NAMES = List.of("Ask", "Embla", "Frode", "Gyda", "Hauk", "Idunn", "Kark", "Liv", "Orm", "Ragna", "Skade", "Tora");

@@ -12,6 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -59,6 +60,10 @@ class Robots {
         private int acted;
         private final List<PlayerDecision> refused = new ArrayList<>();
         private Instant next = Instant.EPOCH;
+        /** What it plays by; null until it is known. */
+        private DeckAdvice advice;
+        /** How many decks it has chosen. */
+        private int chosen;
     }
 
     private final GameLobby lobby;
@@ -69,13 +74,16 @@ class Robots {
     private final InstantSource time;
     private final RandomGenerator random;
     private final Map<String, Seat> seats = new HashMap<>();
+    /** By name. The other robots play any shared deck without advice. */
+    private final Map<String, OwnRobot> own = new HashMap<>();
     /** The same for the robots at the draft tables, which come and go. */
     private final Map<String, Seat> drafters = new HashMap<>();
     private ScheduledExecutorService worker;
 
     @Autowired
-    Robots(@Value("${os-swe.robots}") int count, GameLobby lobby, GameCommandDispatcher dispatcher, PlayerConnections connections, DeckLibrary library, JsonMapper json) {
+    Robots(@Value("${os-swe.robots}") int count, @Value("${os-swe.proxy13-deck}") String proxy13, GameLobby lobby, GameCommandDispatcher dispatcher, PlayerConnections connections, DeckLibrary library, JsonMapper json) {
         this(count, lobby, dispatcher, connections::sendToPlayer, library.sharedDecks(), json, InstantSource.system(), new SecureRandom());
+        if (!proxy13.isBlank()) add(OwnRobot.proxy13(Path.of(proxy13), decks));
     }
 
     Robots(int count, GameLobby lobby, GameCommandDispatcher dispatcher, BiConsumer<String, ServerMessage> push, List<DeckLibrary.SharedDeck> decks,
@@ -88,6 +96,11 @@ class Robots {
         this.time = time;
         this.random = random;
         IntStream.rangeClosed(1, count).forEach(number -> seats.put(NAME + number, new Seat()));
+    }
+
+    void add(OwnRobot robot) {
+        own.put(robot.name(), robot);
+        seats.put(robot.name(), new Seat());
     }
 
     /** They have a thread of their own, so that nobody waits for a robot that thinks. */
@@ -140,7 +153,7 @@ class Robots {
         if (time.instant().isBefore(seat.next)) return;
         Optional<Terms> agreed = lobby.deckWanted(robot);
         if (agreed.isPresent()) {
-            chooseDeck(robot, agreed.get());
+            chooseDeck(robot, agreed.get(), seat);
             return;
         }
         GameRoom room = lobby.roomOf(robot).filter(game -> !game.isOver()).orElse(null);
@@ -150,14 +163,27 @@ class Robots {
         else if (room.canClaimWin(robot)) send(robot, "CLAIM_WIN", room.gameId(), null, null);
     }
 
-    private void chooseDeck(String robot, Terms terms) {
+    private void chooseDeck(String robot, Terms terms, Seat seat) {
+        if (own.containsKey(robot)) {
+            List<OwnRobot.Known> known = own.get(robot).decks().stream().filter(one -> one.deck().rulesets().contains(terms.ruleset())).toList();
+            if (!known.isEmpty()) {
+                OwnRobot.Known next = known.get(seat.chosen++ % known.size());
+                seat.advice = next.advice();
+                choose(robot, next.deck());
+                return;
+            }
+        }
+        seat.advice = DeckAdvice.NONE;
         List<DeckLibrary.SharedDeck> fitting = new ArrayList<>(decks.stream().filter(deck -> deck.rulesets().contains(terms.ruleset())).toList());
         if (fitting.isEmpty()) {
             send(robot, "LEAVE_MATCH", null, null, null);
             return;
         }
         Collections.shuffle(fitting, java.util.Random.from(random));
-        DeckLibrary.SharedDeck deck = fitting.getFirst();
+        choose(robot, fitting.getFirst());
+    }
+
+    private void choose(String robot, DeckLibrary.SharedDeck deck) {
         send(robot, "CHOOSE_DECK", null, null, Map.of("deck", deck.main(), "sideboard", deck.sideboard()))
                 .ifPresent(refusal -> LOG.error("{} may not play {}: {}", robot, deck.name(), refusal.payload()));
     }
@@ -175,6 +201,13 @@ class Robots {
     private void decide(String robot, GameRoom room, Seat seat) {
         GameView view = room.view(robot);
         if (view.decision() == null) return;
+        if (seat.advice == null) seat.advice = own.containsKey(robot) ? own.get(robot).adviceFor(view) : DeckAdvice.NONE;
+        GameView.Automation stops = new GameView.Automation(seat.advice.stops(), false, null);
+        if (seat.advice != DeckAdvice.NONE && !stops.stops().equals(view.automation().stops())) {
+            send(robot, "SET_AUTOMATION", view.gameId(), null, stops);
+            // It can have changed whom the game waits for.
+            return;
+        }
         if (!view.gameId().equals(seat.game) || view.revision() != seat.revision) seat.refused.clear();
         if (!view.gameId().equals(seat.game) || view.turn() != seat.turn) seat.acted = 0;
         seat.game = view.gameId();
@@ -189,7 +222,7 @@ class Robots {
             send(robot, "CONCEDE", room.gameId(), null, null);
             return;
         }
-        PlayerDecision decision = new RobotPlayer(view, random).decide(seat.refused, seat.acted);
+        PlayerDecision decision = new RobotPlayer(view, random, seat.advice).decide(seat.refused, seat.acted);
         Optional<ServerMessage> answer = send(robot, "DECIDE", view.gameId(), view.revision(), decision);
         if (answer.filter(message -> message.type().equals("CONFIRM_PAYMENT")).isPresent()) {
             GameView.PaymentView payment = json.treeToValue(answer.get().payload(), GameView.PaymentView.class);

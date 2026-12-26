@@ -76,7 +76,7 @@ final class RobotPlayer {
             return refused.size() >= 5 || acted >= MOST_ACTIONS ? of(Action.PASS)
                     : actions(asked).filter(action -> refused.stream().noneMatch(earlier -> sameThing(earlier, action))).findFirst().orElseGet(() -> of(Action.PASS));
         }
-        if (refused.isEmpty()) return choose(asked);
+        if (refused.isEmpty()) return advice.pick(this, asked).map(RobotPlayer::chosen).orElseGet(() -> choose(asked));
         return anything(asked);
     }
 
@@ -251,10 +251,17 @@ final class RobotPlayer {
 
     private static boolean isHarmful(String text) { return HARMFUL.matcher(text).find(); }
 
-    static PlayerDecision plain(Action kind, LegalAction action) { return new Move(kind, action.cardId()).ability(action.ability()).x(action.maximumX()).decision(); }
+    /** A card that the robot can see; null for others. */
+    CardView card(UUID id) { return known.get(id); }
 
-    static PlayerDecision aimedAt(LegalAction action, CardView target) {
-        return new Move(action.kind() == ActionKind.CAST ? Action.CAST : Action.USE_ABILITY, action.cardId()).ability(action.ability()).targets(List.of(target.id())).decision();
+    static PlayerDecision plain(Action kind, LegalAction action) { return plain(kind, action, action.maximumX()); }
+
+    static PlayerDecision plain(Action kind, LegalAction action, Integer x) { return new Move(kind, action.cardId()).ability(action.ability()).x(x).decision(); }
+
+    static PlayerDecision aimedAt(LegalAction action, CardView target) { return aimedAt(action, target.id(), null); }
+
+    static PlayerDecision aimedAt(LegalAction action, UUID target, Integer x) {
+        return new Move(action.kind() == ActionKind.CAST ? Action.CAST : Action.USE_ABILITY, action.cardId()).ability(action.ability()).x(x).targets(List.of(target)).decision();
     }
 
     // Everything else the server asks
@@ -277,7 +284,8 @@ final class RobotPlayer {
             case "ORB_GENTLEMAN" -> chosen(asked.options());
             case "ORB_DRAW" -> chosen(view.blackjack().totals().getOrDefault(view.you(), 0) < view.blackjack().lowestHit() ? asked.options() : List.of());
             case "CHOOSE_OPTION" -> chosen(some(asked.options(), Math.max(1, asked.minimum())));
-            case "CHOOSE_UPKEEP_TARGET", "UNTAP_ONE_LAND", "UNTAP_ONLY_ONE", "CHOOSE_SOURCE" -> chosen(theirsFirst(asked.options()).subList(0, Math.min(asked.options().size(), Math.max(1, asked.minimum()))));
+            case "UNTAP_ONE_LAND", "UNTAP_ONLY_ONE" -> chosen(best(asked.options(), Math.max(1, asked.minimum()), card -> isLand(card) ? 1 + colorsOf(card).size() : worth(card)));
+            case "CHOOSE_UPKEEP_TARGET", "CHOOSE_SOURCE" -> chosen(theirsFirst(asked.options()).subList(0, Math.min(asked.options().size(), Math.max(1, asked.minimum()))));
             case "CHOOSE_TARGET", "CHOOSE_PERMANENTS", "CHOOSE_CARDS" -> chosen(byPrompt(asked));
             // What it has to give up.
             default -> chosen(best(asked.options(), asked.minimum(), card -> -worth(card)));

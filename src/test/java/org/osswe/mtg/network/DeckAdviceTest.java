@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** What Proxy13 does with the advice for Grixis Tempo Flying, in whole games against the other shared decks. */
+/** What Proxy13 does with the advice for its decks, in whole games against the other shared decks. */
 class DeckAdviceTest {
     private static final CardCatalog CATALOG = CardCatalog.load();
     private static final String PROXY = Robots.NAME + "Proxy13", OTHER = Robots.NAME + "Ask", GRIXIS = "Grixis Tempo Flying";
@@ -41,9 +41,11 @@ class DeckAdviceTest {
         return cards;
     }
 
-    private static List<Used> play(SharedDeck grixis, SharedDeck other, long seed) {
+    private static List<Used> play(SharedDeck grixis, SharedDeck other, long seed) { return play(grixis, new GrixisTempoAdvice(), other, seed); }
+
+    private static List<Used> play(SharedDeck deck, DeckAdvice advice, SharedDeck other, long seed) {
         List<Used> used = new ArrayList<>();
-        RobotGame game = new RobotGame(new RobotGame.Pilot(PROXY, grixis, new GrixisTempoAdvice()), new RobotGame.Pilot(OTHER, other, DeckAdvice.NONE), CATALOG,
+        RobotGame game = new RobotGame(new RobotGame.Pilot(PROXY, deck, advice), new RobotGame.Pilot(OTHER, other, DeckAdvice.NONE), CATALOG,
                 InstantSource.system(), new Random(seed), (robot, update) -> {
             if (!robot.equals(PROXY)) return;
             GameView view = update.view();
@@ -76,5 +78,26 @@ class DeckAdviceTest {
         List<Used> denials = used.stream().filter(each -> each.cast() && Set.of("Sinkhole", "Boomerang").contains(each.card()) && each.target() != null && each.target().typeLine().contains("Land")).toList();
         assertFalse(denials.isEmpty());
         assertTrue(denials.stream().allMatch(each -> !each.target().name().equals("Mishra's Factory") || each.life() <= 10), denials::toString);
+    }
+
+    /** Not the real list, only enough of it for the cards to meet. */
+    private static final Map<String, Integer> DIMIR = Map.of("Relic Barrier", 4, "Winter Orb", 4, "Howling Mine", 4, "Underworld Dreams", 4, "Boomerang", 4, "Sinkhole", 4, "Mox Jet", 1,
+            "Underground Sea", 4, "Swamp", 21, "Island", 10);
+
+    @Test
+    void proxy13OpensItsOwnWinterOrbInTheEndStepOfTheOpponent() throws IOException {
+        SharedDeck dimir = new SharedDeck(UUID.randomUUID(), "Dimir Parfait", null, DIMIR, Map.of(), List.of(Ruleset.SWEDISH));
+        List<Used> used = decks().stream().flatMap(other -> Stream.of(1L, 2L).flatMap(seed -> play(dimir, new DimirParfaitAdvice(), other, seed).stream())).toList();
+
+        List<Used> barriers = used.stream().filter(each -> each.card().equals("Relic Barrier") && !each.cast()).toList();
+        assertTrue(barriers.stream().noneMatch(Used::ownTurn), barriers::toString);
+        assertFalse(barriers.stream().filter(each -> each.target() != null && each.target().name().equals("Winter Orb")).toList().isEmpty());
+        assertTrue(barriers.stream().filter(each -> each.step() == GameStep.END_STEP).allMatch(each -> each.target().name().equals("Winter Orb")), barriers::toString);
+        assertTrue(barriers.stream().filter(each -> each.target() != null && Set.of("Winter Orb", "Howling Mine").contains(each.target().name()))
+                .allMatch(each -> each.step() == (each.target().name().equals("Winter Orb") ? GameStep.END_STEP : GameStep.UPKEEP)), barriers::toString);
+
+        List<Used> taken = used.stream().filter(each -> each.card().equals("Boomerang") && each.target() != null && each.target().typeLine().contains("Land") && !each.ownTurn()).toList();
+        assertFalse(taken.isEmpty());
+        assertTrue(taken.stream().allMatch(each -> each.step() == GameStep.UPKEEP), taken::toString);
     }
 }
