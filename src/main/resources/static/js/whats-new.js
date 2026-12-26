@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-26 m",
+  version: "2026-12-26 n",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],

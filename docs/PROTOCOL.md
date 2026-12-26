@@ -65,7 +65,8 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 
 ## Players online
 
-`LOBBY` has everything a player sees outside the games. It never says anything about the decks or games of others.
+`LOBBY` has everything a player sees outside the games. It never says anything about the decks or games of others. The news usually
+come at once. After somebody has done more than 20 things in 10 seconds, the others are told within a second instead.
 
 ```json
 {"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false,

@@ -79,7 +79,8 @@ class RobotsTest {
         lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now,
                 new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(10)));
         RobotSchool school = new RobotSchool(lessons, () -> now);
-        dispatcher = new GameCommandDispatcher(lobby, json, TrainingGames.NONE, school);
+        // The players here are much quicker than people.
+        dispatcher = new GameCommandDispatcher(lobby, json, TrainingGames.NONE, school, player -> true);
         robots = new Robots(count, lobby, dispatcher, this::push, DECKS, json, () -> now, random, school);
         robots.enter();
         connect("anna", true);

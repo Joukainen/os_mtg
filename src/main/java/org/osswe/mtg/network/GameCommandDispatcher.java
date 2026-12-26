@@ -1,5 +1,6 @@
 package org.osswe.mtg.network;
 
+import org.osswe.mtg.account.AttemptLimiter;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -10,6 +11,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 /** Carries out client commands. The messages are described in {@code docs/PROTOCOL.md}. */
 @Component
@@ -169,16 +173,26 @@ public class GameCommandDispatcher {
     private final JsonMapper jsonMapper;
     private final TrainingGames training;
     private final RobotSchool school;
+    /** Whether everybody is told at once about what this player did. Otherwise only the player is, and the others within a second, together with all other news. */
+    private final Predicate<String> toldAtOnce;
 
     @Autowired
     GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school) {
+        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()));
+    }
+
+    /** Nobody who plays does so many things in the lobby. Somebody who does it on purpose would otherwise make work for the server for everybody who is online. */
+    static Predicate<String> fewAtOnce(Clock clock) { return new AttemptLimiter(20, Duration.ofSeconds(10), clock)::allow; }
+
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce) {
+        this.toldAtOnce = toldAtOnce;
         this.school = school;
         this.lobby = lobby;
         this.jsonMapper = jsonMapper;
         this.training = training;
     }
 
-    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training) { this(lobby, jsonMapper, training, RobotSchool.NONE); }
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training) { this(lobby, jsonMapper, training, RobotSchool.NONE, player -> true); }
 
     public GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper) { this(lobby, jsonMapper, TrainingGames.NONE); }
 
@@ -192,7 +206,10 @@ public class GameCommandDispatcher {
         // Something that was refused, or only a sign of life, has changed nothing, and telling everybody takes time.
         boolean changed = answer.map(ServerMessage::type).filter(type -> type.equals("ERROR") || type.equals("PONG")).isEmpty();
         if (changed && authenticatedPlayer != null && command != null && command.type() != null
-                && (!GAME_COMMANDS.contains(command.type()) || lobby.roomOf(authenticatedPlayer).map(GameRoom::isFinished).orElse(true))) tellNews(push);
+                && (!GAME_COMMANDS.contains(command.type()) || lobby.roomOf(authenticatedPlayer).map(GameRoom::isFinished).orElse(true))) {
+            if (toldAtOnce.test(authenticatedPlayer)) tellNews(push);
+            else send(lobby.newsFor(authenticatedPlayer), push);
+        }
         return answer;
     }
 
@@ -407,7 +424,7 @@ public class GameCommandDispatcher {
     void connectionChanged(String player, BooleanSupplier connected, BiConsumer<String, ServerMessage> push) {
         lobby.connectionChanged(player, connected).ifPresent(room -> room.connected(player, connected,
                 (opponent, clock) -> push.accept(opponent, ServerMessage.game("CLOCK", null, room.gameId(), null, jsonMapper.valueToTree(clock)))));
-        tellNews(push);
+        if (toldAtOnce.test(player)) tellNews(push);
     }
 
     /**

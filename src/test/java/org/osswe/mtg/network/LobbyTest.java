@@ -87,6 +87,28 @@ class LobbyTest {
     }
 
     @Test
+    void somebodyWhoChangesSomethingAllTheTimeDoesNotMakeWorkForEverybody() {
+        java.time.Clock clock = new java.time.Clock() {
+            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public Instant instant() { return now; }
+        };
+        GameCommandDispatcher limited = new GameCommandDispatcher(players, json, TrainingGames.NONE, RobotSchool.NONE, GameCommandDispatcher.fewAtOnce(clock));
+        sent.clear();
+        for (int i = 0; i < 301; i++) {
+            limited.dispatch("anna", new ClientCommand("SET_PROFILE", UUID.randomUUID(), null, null, json.valueToTree(Map.of("hidden", i % 2 == 0))), this::push);
+        }
+        long toOthers = sent.stream().filter(message -> !message.startsWith("anna ")).count();
+        assertTrue(toOthers <= 20 * 2, toOthers + " messages");
+        assertEquals(300 % 2 == 0, lobby("anna").get("hidden").asBoolean(), "Anna sees her own change at once");
+        // Nobody else has to wait, and the last change is told with the other news.
+        limited.dispatch("Bo", new ClientCommand("CHALLENGE", UUID.randomUUID(), null, null, json.valueToTree(to("cilla"))), this::push);
+        assertEquals(List.of("Bo"), names("cilla", "incoming"));
+        limited.tellNews(this::push);
+        assertTrue(names("Bo", "players").stream().noneMatch(name -> name.startsWith("anna")), "Anna is hidden");
+    }
+
+    @Test
     void aPlayerWhoDeletesTheAccountIsForgottenButNotInTheMiddleOfAGame() {
         List<String> deleted = new ArrayList<>();
         agree();
