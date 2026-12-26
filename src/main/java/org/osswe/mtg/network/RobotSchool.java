@@ -69,13 +69,8 @@ class RobotSchool {
 
     record Result(UUID game, Instant at, String deck, boolean won, int turns, int lessons) {}
 
-    /** What is kept in the file of a robot. The newest lesson is first. */
-    record Kept(String deck, List<Lesson> lessons, List<Result> results, int notes, Set<String> off) {
-        Kept {
-            // The first files were without it.
-            off = off == null ? Set.of() : Set.copyOf(off);
-        }
-    }
+    /** What is kept in the file of a robot. The newest lesson is first. @param off the ids of the concepts that are turned off */
+    record Kept(String deck, List<Lesson> lessons, List<Result> results, int notes, Set<String> off) {}
 
     /** What the robot knows about one of its decks, see {@link Concept}. */
     record Known(String id, String deck, String title, List<String> text, boolean on) {}
@@ -117,7 +112,10 @@ class RobotSchool {
         Path file = file(robot);
         if (Files.exists(file)) {
             try {
-                pupil.kept = SavedGame.JSON.readValue(Files.readAllBytes(file), Kept.class);
+                ObjectNode read = (ObjectNode) SavedGame.JSON.readTree(Files.readAllBytes(file));
+                // The first files were without it.
+                if (!read.has("off")) read.putArray("off");
+                pupil.kept = SavedGame.JSON.treeToValue(read, Kept.class);
             } catch (IOException | RuntimeException failure) {
                 // It must not be overwritten by the next lesson.
                 throw new IllegalStateException("The lessons of " + robot.name() + " cannot be read from " + file, failure);

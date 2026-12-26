@@ -400,6 +400,8 @@ class RobotsTest {
     @Test
     void theOwnerCanReadChangeAndTakeAwayTheirAdvice(@TempDir Path folder) throws IOException {
         Files.createDirectories(lessons);
+        // The files as they were before concepts could be turned off.
+        Files.writeString(lessons.resolve("Robot-Proxy13.json"), "{\"deck\":\"Dimir Parfait\",\"lessons\":[],\"results\":[],\"notes\":1}");
         Files.writeString(lessons.resolve("Robot-Proxy13-notes.jsonl"), "{\"at\":\"2026-12-26T20:01:00Z\",\"text\":\"The first one\"}\n");
         startServerWith(annasRobot(folder));
         JsonNode notes = school("NOTE_ROBOT", Map.of("text", "The second one")).get("notes");
