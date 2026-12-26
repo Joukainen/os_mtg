@@ -40,6 +40,32 @@ function changedForm(card) {
   return (now.kinds.filter(kind => !was.kinds.includes(kind)).join(" ") || now.types.filter(type => !was.types.includes(type)).join(" "));
 }
 
+/** The layers of the waves, from the middle: how far out, how many degrees are drawn, and how many are left open. Each goes up in a whole circle. */
+const waveLayers = [[14, 20, 20], [25, 20, 20], [36, 30, 30], [47, 40, 32]];
+
+/** A creature that came this turn sends out waves from the middle of the card, for as long as it cannot attack. */
+function showWaves(element, card) {
+  const shown = element.querySelector(".waves"), sick = Boolean(card.summoningSick) && /\bCreature\b/.test(card.typeLine || "");
+  element.classList.toggle("summoning-sick", sick);
+  if (!sick) shown?.remove();
+  if (!sick || shown) return;
+  const make = (tag, attributes) => {
+    const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
+    return made;
+  };
+  const waves = make("svg", { class: "waves", viewBox: "-52 -52 104 104", "aria-hidden": "true" });
+  waves.append(make("circle", { class: "source", r: 4 }), ...waveLayers.map(([radius, drawn, open]) =>
+    // The arcs are turned so that one of them points straight up.
+    make("circle", { r: radius, pathLength: 360, "stroke-dasharray": `${drawn} ${open}`, "stroke-dashoffset": 90 + drawn / 2 })));
+  element.append(waves);
+}
+
+/** The cards are put on the table again at every change. The waves follow one clock, so they go on where they were and beat together. */
+function keepWavesGoing() {
+  for (const waves of document.querySelectorAll(".waves")) for (const animation of waves.getAnimations({ subtree: true })) animation.startTime = 0;
+}
+
 window.painted = {
   namePlayers,
   fitWriting,
@@ -59,6 +85,7 @@ window.painted = {
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
     if (itself) element.querySelector(".card-name").textContent = itself;
     if (note) element.dataset.note = note; else delete element.dataset.note;
+    showWaves(element, card);
   },
 
   /** Called when the whole game has been drawn. */
@@ -81,6 +108,7 @@ window.painted = {
       element.classList.toggle("engaged", engaged.has(element.dataset.on || id));
     }
     showAttacked(view);
+    keepWavesGoing();
     $("game").dataset.choice = view.decision?.kind || "";
     const heading = $("decision-panel").querySelector("h3");
     // Kinds without a title of their own are shown as the server names them.
