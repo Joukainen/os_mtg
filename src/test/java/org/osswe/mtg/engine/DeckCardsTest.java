@@ -615,17 +615,17 @@ class DeckCardsTest {
             state = state.next(state.players(), state.cardInstances(), state.stack(), state.step(), PriorityState.forPlayer(table.one));
             state = game.activateAbility(state, table.one, orb, null).state();
             state = game.pass(game.pass(state, table.one).state(), table.two).state();
-            boolean asks = seed % 3 != 0, accepts = seed % 3 == 1;
+            boolean gentleman = seed % 2 == 1;
             assertEquals(ChoiceKind.ORB_AIM, game.pendingChoice(state).orElseThrow().kind());
             assertEquals(table.one, game.pendingChoice(state).orElseThrow().playerId());
             assertEquals(List.of(giant), game.pendingChoice(state).orElseThrow().options());
             state = game.choose(state, table.one, List.of(giant)).state();
             assertEquals(List.of(giant), state.scheduled().blackjack().aims(), "Both players know what is at stake before they choose how to play");
             assertEquals(ChoiceKind.ORB_GENTLEMAN, game.pendingChoice(state).orElseThrow().kind());
-            state = game.choose(state, table.one, asks ? List.of(orb) : List.of()).state();
-            if (asks) state = game.choose(state, table.two, accepts ? List.of(orb) : List.of()).state();
-            assertEquals(accepts, state.scheduled().blackjack().gentleman());
+            state = game.choose(state, table.one, gentleman ? List.of(orb) : List.of()).state();
+            assertEquals(gentleman, state.scheduled().blackjack().gentleman(), "The player who flips decides");
             var choice = game.pendingChoice(state);
+            assertTrue(choice.stream().allMatch(next -> next.kind() == ChoiceKind.ORB_DRAW), "The opponent is not asked");
             while (choice.isPresent() && choice.get().kind() == ChoiceKind.ORB_DRAW) {
                 boolean draws = state.scheduled().blackjack().total(choice.get().playerId()) < 16;
                 state = game.choose(state, choice.get().playerId(), draws ? List.of(orb) : List.of()).state();
@@ -633,14 +633,14 @@ class DeckCardsTest {
             }
             Blackjack round = state.scheduled().blackjack();
             int own = round.total(table.one), other = round.total(table.two);
-            boolean hit = own <= 21 && (accepts ? other > 21 || own > other : own >= 16);
+            boolean hit = own <= 21 && (gentleman ? other > 21 || own > other : own >= 16);
             assertEquals(hit ? Blackjack.Result.HIT : Blackjack.Result.MISS, round.result());
             assertTrue(choice.isEmpty(), "Nothing is chosen after the cards");
             assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, state.cardInstances().get(giant).zone());
             assertEquals(Zone.GRAVEYARD, state.cardInstances().get(orb).zone());
             assertTrue(state.stack().isEmpty());
             assertEquals(table.one, holder(state));
-            seen.add(accepts + " " + round.result());
+            seen.add(gentleman + " " + round.result());
         }
         assertEquals(4, seen.size(), seen.toString());
     }

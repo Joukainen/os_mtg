@@ -1072,12 +1072,10 @@ function renderBlackjackChoice(root, decision, view) {
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
-    hint.textContent = flipping
-      ? `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)} and also beat them` : "beat them without passing 21"}.`
-      : `Your opponent aims ${name} at ${aim} and suggests blackjack against you. If you win or tie, it misses.`;
+    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)} and also beat them` : "beat them without passing 21"}.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
-    addActionButton(root, flipping ? "Play alone" : "No, let them play alone", no, "secondary");
+    addActionButton(root, "Play alone", no, "secondary");
     return;
   }
   const round = view.blackjack;

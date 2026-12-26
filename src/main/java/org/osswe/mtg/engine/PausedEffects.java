@@ -257,10 +257,8 @@ final class PausedEffects {
             case ORB_AIM -> state.withScheduled(state.scheduled().withBlackjack(Blackjack.start(Effects.definition(state, orb(state)).name(), player, chosen))
                     .pause(PauseReason.ORB_GENTLEMAN, player, 0));
             case ORB_GENTLEMAN -> {
+                // The player who flips decides. The opponent plays along without being asked.
                 PlayerId flipper = top.controllerId();
-                if (!chosen.isEmpty() && player.equals(flipper)) {
-                    yield state.withScheduled(state.scheduled().pause(PauseReason.ORB_GENTLEMAN, Effects.opponentOf(state, flipper), 0));
-                }
                 yield advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().withGentleman(!chosen.isEmpty()))
                         .pause(PauseReason.ORB_DRAW, flipper, 0)), events);
             }

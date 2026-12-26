@@ -11,7 +11,7 @@ import java.util.random.RandomGenerator;
  * A quick blackjack that replaces the physical flip of Chaos Orb and Falling Star. This is a house rule of this game, decided by the
  * project owner on 2026-12-21. It is not from the card or from any tournament rules.
  *
- * <p>Alone, the flipping player hits with 16 to 21. In "gentleman blackjack", which needs a yes from both players, they
+ * <p>Alone, the flipping player hits with 16 to 21. In "gentleman blackjack", which the flipping player may choose, they
  * must beat the opponent; a tie misses. More than 21 always loses. One deck of 52 cards is used for each flip.
  *
  * <p>Falling Star can be aimed at up to {@value #MOST_AIMS} creatures that are laid together, as the Swedish rules allow. Each creature after

@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-26 o",
+  version: "2026-12-26 p",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],
@@ -42,7 +42,7 @@ const whatsNew = {
       "\"Tap all mana\" leaves out what costs you something. Z or Undo takes back your last choice, and mana you have not used.",
       "Cards in your hand show their mana cost, also when Gloom or Power Artifact changes it.",
       "Basalt Monolith with Power Artifact: after three rounds you can choose how much more mana to make, up to 1000. Your opponent can stop you in any round.",
-      "Chaos Orb and Falling Star are played as blackjack. You choose what to hit first. Falling Star can take up to six creatures, and gets harder with each."
+      "Chaos Orb and Falling Star are played as blackjack. You choose what to hit first, and whether the opponent draws too. Falling Star can take up to six creatures, and gets harder with each."
     ]],
     ["The turn", [
       "The large button and the space bar always move the game on.",

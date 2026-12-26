@@ -66,8 +66,7 @@ window.blackjack = (() => {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.${tooLow(round) ? ` ${round.totals[round.flipperId]} is too low: ${yours ? "you" : "they"} needed ${range(round.lowestHit)}.` : ""}`;
     if (kind === "ORB_GENTLEMAN") {
-      return yours ? `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`
-        : `${opponent} suggests gentleman blackjack against you. If you win or tie, it misses.${round.aimIds.length > 1 ? ` They need ${range(round.lowestHit)} to hit so many.` : ""}`;
+      return `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`;
     }
     if (kind === "ORB_DRAW") {
       if (!yours) return `Now it is your turn to draw. You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
@@ -121,7 +120,7 @@ window.blackjack = (() => {
       decide({ action: "CHOOSE", cards });
     };
     const misses = kind === "ORB_DRAW" && yours && tooLow(round);
-    const [yes, no] = kind === "ORB_DRAW" ? ["Draw a card", misses ? "Stand and miss" : "Stand"] : ["Gentleman blackjack", yours ? "Play alone" : "No, let them play alone"];
+    const [yes, no] = kind === "ORB_DRAW" ? ["Draw a card", misses ? "Stand and miss" : "Stand"] : ["Gentleman blackjack", "Play alone"];
     addActionButton(row, yes, answer(options), kind === "ORB_DRAW" && !misses ? "secondary" : "");
     addActionButton(row, no, answer([]), kind === "ORB_DRAW" && !misses ? "" : "secondary");
     return row;

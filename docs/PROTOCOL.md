@@ -479,7 +479,7 @@ it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` 
 1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and one to six creatures for Falling Star, `maximum` in the decision. It is chosen
    when the card resolves and is not a target, so nobody can respond to it. Without anything to hit there is no blackjack.
 2. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
-   recommend; none means "play alone". If they choose the option, the opponent gets the same question and must also agree.
+   recommend; none means "play alone". The opponent is not asked, and plays along.
 3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.
