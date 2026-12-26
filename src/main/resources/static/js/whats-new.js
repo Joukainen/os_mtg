@@ -2,14 +2,14 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-26 h",
+  version: "2026-12-26 i",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["All ten dual lands", "Plateau, Taiga, Scrubland, Volcanic Island and Underground Sea are new tables, and Badlands has a new painting. A sea king has come to Tropical Island. Now there is a table for each dual land, and each has its own picture on the card. Leaves and feathers fall, embers rise from the wreck, and something large lives in the sea by the volcano. \"No animations\" at the top keeps them all still."],
     ["Straight rows", "The cards lie in straight rows with the same space between them, and are equally large on both sides. A card that is tapped keeps its place, and so do all the others."],
     ["Attacks", "Creatures attack you, and a red note on your portrait says how many. They keep their distance to your creatures until you have chosen what to block, and the note counts down when you do. A Mishra's Factory has to become a creature before blockers are chosen: press \"Block with Mishra's Factory\", double-click it, or drag it to the attacker."],
     ["Check the shuffle", "When a match begins, you and your opponent see the same nine numbers. Take a screenshot of them. They lock the shuffle before any card is dealt, and your browser adds a random number of its own. When the match is over, press \"Check the shuffle\": every shuffle is done again and compared with the cards you had, and you can type the line that lights up. Both decks can then be seen by both players. Shuffle in the menu explains how it works."],
-    ["Open code, checked every hour", "GitHub compares the public files of this site with the open code every hour, and everybody can see the result. There is a link on the login page, and more under Safety and your data."],
+    ["Open code, checked every hour", "GitHub compares the public files of this site with the open code every hour, and everybody can see the result. The server also tells the fingerprint of the program it runs, which GitHub compares with a program it builds from the open code. There is a link on the login page, and more under Safety and your data."],
     ["The opponent's hand", "Your opponent holds their cards behind the portrait. Point at them, or tap them on a phone, and they come further out so that you can count them."],
     ["Stops in one click", "Click a small arc in the ring around a portrait, and the game always stops in that step, or no longer does. Point at it to see its name. The large ring opens when you click the portrait itself, and on a phone."],
     ["See battlefield", "When you search your library, the button above the cards lays them aside, so that you can look at the table and both graveyards before you choose."],

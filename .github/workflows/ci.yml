@@ -28,3 +28,10 @@ jobs:
         if: failure()
         run: |
           grep -hE '^(java|org)\.|<<< (FAILURE|ERROR)!' target/surefire-reports/*.txt | cut -c 1-300 | head -n 20 | sed 's/^/::error::/'
+      - name: Tell the fingerprint of the program
+        # The same code has to give the same program on every computer. See ProgramFingerprint.java.
+        run: |
+          OS_SWE_DATA_DIR="$RUNNER_TEMP/data" java -jar "$(ls target/*.jar | head -n 1)" > server.log 2>&1 &
+          for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/api/program -o program.json; then break; fi; sleep 1; done
+          echo "::notice title=Program::$(cat program.json)"
+          grep -E '"fingerprint":"[0-9a-f]{64}".*"privateFiles":0' program.json

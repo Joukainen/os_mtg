@@ -8,6 +8,7 @@ everything: it tells the client which choices exist, and the client answers with
 This is version 1. Say which version your client follows when it connects: `/ws/games?protocol=1`. Without it, the server takes it for version 1.
 
 - `GET /api/protocol` answers `{"version": 1, "oldest": 1}` without a login: the version of the server, and the oldest one that still works.
+- `GET /api/program` answers `{"fingerprint": "…", "files": 600, "privateFiles": 3}` without a login: which program the server was started from, counted as in `ProgramFingerprint.java`. The fingerprint is `null` when it was not started from a packed program.
 - A connection with a version the server does not speak is closed at once, with code 4001 if the client is too old and 4002 if it is newer than the
   server. Tell the player, and do not connect again.
 - The version goes up when a client that follows the one before would no longer work. New fields and new types of messages do not count, so a client

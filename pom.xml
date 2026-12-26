@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
     <groupId>org.osswe</groupId>
@@ -14,7 +14,11 @@
     <version>0.1.0-SNAPSHOT</version>
     <name>os_swe_mtg</name>
     <description>Online 1v1 Swedish Old School Magic rules engine and client</description>
-    <properties><java.version>21</java.version></properties>
+    <properties>
+        <java.version>21</java.version>
+        <!-- The same time in every file of the program, so that everybody who builds the same code gets the same program. -->
+        <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
+    </properties>
     <dependencies>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-websocket</artifactId></dependency>
