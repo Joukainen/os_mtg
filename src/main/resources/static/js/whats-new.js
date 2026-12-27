@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-27 i",
+  version: "2026-12-27 j",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],
@@ -11,7 +11,7 @@ const whatsNew = {
     ["Dice for who begins", "Two dice each before the first game, and nobody has seen a card yet. The higher sum chooses to play first or draw first. The dice come from the same locked numbers as the shuffle, so you can check them after the match."],
     ["Chaos Orb in the air", "When the blackjack is over, Chaos Orb or Falling Star is flipped high over the table. It lands on what it was aimed at, or beside it."],
     ["A ship in Underground Sea", "Underground Sea has a new painting, with a ship that has lost its way and a stone woman by her pearl. The table is only darker where the cards lie. Open the Inspector to hear what is told about her."],
-    ["Every table has its own sound", "Each of the ten dual lands has a quiet background: fire and iron in Badlands, frogs in Bayou, a waterfall in Tropical Island. Open Sound at the top to turn it down or off."],
+    ["Every table has its own sound", "Each of the ten dual lands has a quiet background: fire and iron in Badlands, frogs in Bayou, a waterfall in Tropical Island. Open Sound at the top to turn it down or off. Stay long enough in Underground Sea, and you may hear what the stone woman asks."],
     ["Trample you can see", "Splinters fly from the blocker, and the rest of the damage goes on in a glowing arc, with the number on it, into the life of the player. It has its own sound, and a small bell rings one step higher for each thing that resolves from the stack."],
     ["Room for a full table", "Many lands no longer push your creatures over each other. The writing on the table is also easier to read on the light paintings."],
     ["Summoning sickness", "Chrome waves from the middle of a card say that it came under your control this turn and cannot attack yet."],

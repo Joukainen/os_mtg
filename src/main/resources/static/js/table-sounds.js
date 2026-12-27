@@ -5,6 +5,8 @@
 window.tableSounds = (() => {
   const KEY = "table-sounds", FROM = .5, ROUND = 144;
   const known = ["badlands", "bayou", "plateau", "savannah", "scrubland", "taiga", "tropical-island", "tundra", "underground-sea", "volcanic-island"];
+  /** Somebody asks for Joukainen, softly, where nobody sings: this many seconds into a round, but not in every round. */
+  const CALL = { table: "underground-sea", file: "joukainen", at: 60, loud: .8 };
   let context = null, volume = 60, asked = "", playing = null;
   try { volume = Math.min(100, Math.max(0, Number(localStorage.getItem(KEY) ?? 60))) || 0; } catch { }
   let before = volume || 60;
@@ -34,13 +36,25 @@ window.tableSounds = (() => {
     return made;
   }
 
+  /** Lays the call on one of the next rounds. It goes on for as long as the table is heard. */
+  function callLater(table, buffer, rounds = 0) {
+    if (playing !== table) return;
+    const at = CALL.at - FROM + Math.random() * 8, round = Math.ceil((context.currentTime - table.began - at) / ROUND) + rounds;
+    const quiet = context.createGain(), call = source(buffer, quiet);
+    quiet.gain.value = CALL.loud;
+    quiet.connect(table.loudness);
+    call.start(table.began + round * ROUND + at);
+    call.addEventListener("ended", () => callLater(table, buffer, Math.floor(Math.random() * 2)));
+    table.calls = [call];
+  }
+
   async function begin(table) {
     try {
       // The files hold no more than this, and it takes half the memory.
       context ??= new AudioContext({ sampleRate: 24000 });
       // Until the player has clicked something, the browser may keep it waiting here.
       if (context.state !== "running") await context.resume();
-      const buffer = await load(table);
+      const [buffer, call] = await Promise.all([load(table), table === CALL.table ? load(CALL.file) : null]);
       if (asked !== table) return;
       const loudness = context.createGain(), round = source(buffer, loudness);
       loudness.gain.value = 0;
@@ -49,17 +63,18 @@ window.tableSounds = (() => {
       round.loopStart = FROM;
       round.loopEnd = FROM + ROUND;
       round.start(context.currentTime, FROM);
-      playing = { table, round, loudness, began: context.currentTime };
+      playing = { table, round, loudness, began: context.currentTime, calls: [] };
       fade(loudness.gain, (volume / 100) ** 2, 3);
+      if (call) callLater(playing, call);
     } catch { if (asked === table) asked = ""; /* A table without sound can still be played on. */ }
   }
 
   function end() {
     if (!playing) return;
-    const { round, loudness } = playing;
+    const { round, loudness, calls } = playing;
     playing = null;
     fade(loudness.gain, 0, 1);
-    round.stop(context.currentTime + 1.1);
+    for (const sound of [round, ...calls]) sound.stop(context.currentTime + 1.1);
     setTimeout(() => { loudness.disconnect(); if (!asked) context.suspend(); }, 1300);
   }
 
@@ -111,5 +126,5 @@ window.tableSounds = (() => {
   new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ["data-table"] });
   check();
 
-  return { now: () => playing && { table: playing.table, seconds: context.currentTime - playing.began } };
+  return { now: () => playing && { table: playing.table, calls: playing.calls.length, seconds: context.currentTime - playing.began } };
 })();
