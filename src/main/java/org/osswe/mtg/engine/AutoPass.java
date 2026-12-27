@@ -21,8 +21,8 @@ public final class AutoPass {
      */
     public boolean passes(GameState state, PlayerId player, PlayerStopPreferences stops, StopMode mode, boolean hasActed) {
         if (!state.stack().isEmpty()) {
-            // Your own spell or ability resolves unless you hold priority to respond to it.
-            return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() : !choices.canActUsefully(state, player);
+            // Your own spell or ability resolves unless you hold priority to respond to it, or it would cost you something that you can save.
+            return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() && !choices.canAnswerOwnSacrifice(state, player) : !choices.canActUsefully(state, player);
         }
         boolean ownTurn = player.equals(state.activePlayerId());
         if (stops.wantsStop(ownTurn, state.step())) return false;
@@ -52,7 +52,7 @@ public final class AutoPass {
 
     /** The same question for a player who has chosen to pass the rest of the turn. */
     public boolean passesRestOfTurn(GameState state, PlayerId player) {
-        return state.stack().isEmpty() || topIsControlledBy(state, player) || !choices.canActUsefully(state, player);
+        return state.stack().isEmpty() || topIsControlledBy(state, player) && !choices.canAnswerOwnSacrifice(state, player) || !choices.canActUsefully(state, player);
     }
 
     private static boolean topIsControlledBy(GameState state, PlayerId player) {

@@ -36,7 +36,8 @@ import java.util.stream.Collectors;
  * {@code blocking=} and {@code blocked_this_turn_by=}. {@code attached_to_yours=<type>} is about Auras on a permanent you control.
  *
  * <p>{@code spell}, {@code card_in_your_graveyard}, {@code card_in_graveyard} and {@code ability} can have words after them that
- * describe the card. An {@code ability} is an activated one on the stack. {@code opponent} is a player.
+ * describe the card. An {@code ability} is an activated one on the stack, and {@code any_ability} an activated or triggered one.
+ * {@code opponent} is a player. {@code uses_abilities} is what has an activated ability that isn't a mana ability.
  */
 final class Targets {
     private static final Map<String, String> COLORS = Map.of("white", "W", "blue", "U", "black", "B", "red", "R", "green", "G");
@@ -44,7 +45,7 @@ final class Targets {
     private static final String SPELL = "spell";
     private static final String IN_GRAVEYARD = "card_in_your_graveyard";
     private static final String ANY_GRAVEYARD = "card_in_graveyard ";
-    private static final String ABILITY = "ability ";
+    private static final String ABILITY = "ability ", ANY_ABILITY = "any_ability";
 
     private Targets() {}
 
@@ -68,6 +69,11 @@ final class Targets {
             return state.stack().stream().filter(o -> o.objectId().equals(id) && o.kind() == StackObjectKind.ACTIVATED_ABILITY)
                     .filter(o -> matches(filter.substring(ABILITY.length()), controller, source, state, o.sourceCardInstanceId(),
                             Amounts.characteristics(state, derived, o.sourceCardInstanceId())))
+                    .findFirst().map(o -> new TargetReference("spell", id));
+        }
+        // Mana abilities do not use the stack, so none of them is ever there for a player to answer.
+        if (filter.equals(ANY_ABILITY)) {
+            return state.stack().stream().filter(o -> o.objectId().equals(id) && (o.kind() == StackObjectKind.ACTIVATED_ABILITY || o.kind() == StackObjectKind.TRIGGERED_ABILITY))
                     .findFirst().map(o -> new TargetReference("spell", id));
         }
         if (filter.startsWith(ANY_GRAVEYARD)) {
@@ -103,7 +109,7 @@ final class Targets {
                 : matches(word, controller, source, state, card, c));
     }
 
-    private static boolean isNotForPermanents(String option) { return option.startsWith(SPELL) || option.startsWith(IN_GRAVEYARD) || option.startsWith(ABILITY); }
+    private static boolean isNotForPermanents(String option) { return option.startsWith(SPELL) || option.startsWith(IN_GRAVEYARD) || option.startsWith(ABILITY) || option.equals(ANY_ABILITY); }
 
     /** All permanents that match a filter right now, without targeting them. */
     static Set<CardObjectReference> all(String filter, PlayerId controller, UUID source, GameState state, DerivedGameState derived) {
@@ -197,6 +203,9 @@ final class Targets {
                     case "attached_to_this" -> state.cardInstances().get(id).attachedTo() != null
                             && state.cardInstances().get(id).attachedTo().instanceId().equals(source);
                     case "has_mana" -> hasManaAbility(c);
+                    // Cycling is an activated ability too, also on the battlefield, where it can never be used.
+                    case "uses_abilities" -> c.abilities().stream().anyMatch(key -> key.startsWith("cycling:")
+                            || ActivatedAbility.isKey(key) && !ActivatedAbility.parse(key).makesMana());
                     case "has_rampage" -> c.abilities().stream().anyMatch(key -> key.startsWith("rampage_"));
                     case "chosen_by_this" -> state.cardInstances().get(source).counters().containsKey("note:" + id);
                     default -> {

@@ -54,5 +54,35 @@
       "Shattering Pulse": 2,
       "Sulfuric Vortex": 3
     }
+  },
+  {
+    "name": "Stiflenought",
+    "creator": "PieGonti",
+    "main": {
+      "Accumulated Knowledge": 4,
+      "Chain of Vapor": 2,
+      "Counterspell": 4,
+      "Flash of Insight": 2,
+      "Foil": 4,
+      "Gush": 4,
+      "Impulse": 3,
+      "Island": 17,
+      "Opt": 3,
+      "Phyrexian Dreadnought": 4,
+      "Portent": 4,
+      "Stifle": 4,
+      "Thwart": 1,
+      "Vision Charm": 4
+    },
+    "sideboard": {
+      "Annul": 3,
+      "Brain Freeze": 1,
+      "Dominate": 2,
+      "Essence Flare": 2,
+      "Hibernation": 1,
+      "Hydroblast": 3,
+      "Powder Keg": 1,
+      "Tsabo's Web": 2
+    }
   }
 ]

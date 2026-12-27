@@ -3,6 +3,7 @@ package org.osswe.mtg.network;
 import org.osswe.mtg.engine.LegalChoices.ActionKind;
 import org.osswe.mtg.engine.LegalChoices.DamageDivision;
 import org.osswe.mtg.engine.LegalChoices.LegalAction;
+import org.osswe.mtg.game.StackObjectKind;
 import org.osswe.mtg.network.GameView.CardView;
 import org.osswe.mtg.network.GameView.DecisionView;
 import org.osswe.mtg.network.GameView.PlayerInfo;
@@ -107,7 +108,7 @@ final class RobotPlayer {
                 .sorted(Comparator.comparingInt((LegalAction action) -> castOrder(known.get(action.cardId()))).reversed())
                 .flatMap(action -> advised(action, () -> cast(action, myMain)));
         Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY).flatMap(action -> advised(action, () -> use(action, myMain)));
-        return Stream.of(advice.first(this, actions), lands, spells, abilities).flatMap(each -> each);
+        return Stream.of(savesOwn(actions), advice.first(this, actions), lands, spells, abilities).flatMap(each -> each);
     }
 
     private Stream<PlayerDecision> advised(LegalAction action, Supplier<Optional<PlayerDecision>> usual) {
@@ -164,10 +165,48 @@ final class RobotPlayer {
         if (card == null) return Optional.empty();
         String text = textOf(action, card);
         boolean permanent = !card.typeLine().contains("Instant") && !card.typeLine().contains("Sorcery");
+        if (isWasted(action, card, text)) return Optional.empty();
         if (!action.targets().isEmpty()) return aimed(Action.CAST, action, card, text, myMain);
         if (!myMain || !worthCasting(card, text, permanent)) return Optional.empty();
         if (action.maximumX() != null && action.maximumX() < 2) return Optional.empty();
         return Optional.of(new Move(Action.CAST, card.id()).ability(action.ability()).x(action.maximumX()).decision());
+    }
+
+    /** What makes its controller sacrifice something large, such as Phyrexian Dreadnought, and what can stop that. */
+    private static boolean isTooExpensive(CardView card) { return lower(card).contains("sacrifice it unless you sacrifice any number of creatures"); }
+
+    private static boolean savesFromTrigger(CardView card) {
+        return lower(card).contains("counter target activated or triggered ability") || lower(card).contains("target artifact phases out");
+    }
+
+    /** Counters its own trigger that would cost it a large creature, or lets the creature phase out until that is over. */
+    private Stream<PlayerDecision> savesOwn(List<LegalAction> actions) {
+        StackView top = view.stack().isEmpty() ? null : view.stack().getLast();
+        if (top == null || !top.controllerId().equals(view.you()) || top.card() == null || top.kind() != StackObjectKind.TRIGGERED_ABILITY || !isTooExpensive(top.card())) return Stream.empty();
+        List<LegalAction> spells = actions.stream().filter(action -> action.kind() == ActionKind.CAST && known.containsKey(action.cardId()) && savesFromTrigger(known.get(action.cardId()))).toList();
+        return Stream.concat(spells.stream().filter(action -> action.targets().contains(top.id())).map(action -> aimedAt(action, top.id(), null)),
+                spells.stream().filter(action -> action.targets().contains(top.card().id()) && textOf(action, known.get(action.cardId())).contains("phases out"))
+                        .map(action -> aimedAt(action, top.card().id(), null)));
+    }
+
+    /** Spells that do nothing good alone, or cost more cards than they are worth now. */
+    private boolean isWasted(LegalAction action, CardView card, String text) {
+        List<CardView> lands = me.battlefield().stream().filter(RobotPlayer::isLand).toList();
+        if (isTooExpensive(card)) return view.hand().stream().noneMatch(RobotPlayer::savesFromTrigger) || lands.stream().filter(land -> !land.tapped()).count() < manaValue(card) + 1;
+        // Its own artifacts, its own library and its own lands are best left alone.
+        if (lower(card).contains("target artifact phases out") || lower(card).contains("\nstorm")) return true;
+        if (action.text() == null || !action.text().startsWith("You may") || !OTHER_COST.matcher(action.text()).find()) return false;
+        if (COUNTERS.matcher(text).find()) return view.stack().stream().noneMatch(object -> action.targets().contains(object.id()) && worthOfFight(object) > FEW_CARDS);
+        return action.text().contains("return two Islands") && lands.size() <= FEW_CARDS && me.handSize() > 2;
+    }
+
+    /** What the players fight about when one counterspell answers another: the first spell. */
+    private int worthOfFight(StackView object) {
+        if (object.card() == null) return 0;
+        Optional<StackView> answered = !COUNTERS.matcher(lower(object.card())).find() ? Optional.empty()
+                : view.stack().stream().filter(other -> other != object && object.targets().contains(other.id())).findFirst();
+        // What is answered always lies lower on the stack, so this ends.
+        return answered.isPresent() ? worthOfFight(answered.get()) : worth(object.card());
     }
 
     /** For spells without targets. */
@@ -176,6 +215,7 @@ final class RobotPlayer {
         if (card.typeLine().contains("Legendary") && me.battlefield().stream().anyMatch(own -> own.name().equals(card.name()))) return false;
         if (text.contains("destroy all creatures") || text.contains("damage to each creature") || text.contains("destroys all creatures")
                 || text.contains("upkeep, destroy target nonartifact creature")) return theirs > mine + FEW_CARDS;
+        if (text.contains("return all green permanents")) return green(opponent) > green(me) + 1;
         if (text.contains("destroy all lands")) return mine > theirs + FEW_CARDS;
         if (text.contains("chooses a number of lands")) return resources(opponent) > resources(me) + 2;
         if (text.contains("hand") && text.contains("seven cards")) return me.handSize() <= FEW_CARDS;
@@ -186,6 +226,8 @@ final class RobotPlayer {
         // Mana that is not used is lost.
         return permanent || !text.contains("add {") && !text.contains("you may pay 1 life");
     }
+
+    private static int green(PlayerInfo player) { return (int) player.battlefield().stream().filter(card -> card.colors().contains("G")).count(); }
 
     private static int nonbasicLands(PlayerInfo player) { return (int) player.battlefield().stream().filter(card -> isLand(card) && !card.typeLine().startsWith("Basic")).count(); }
 
@@ -201,6 +243,10 @@ final class RobotPlayer {
         if (text.contains("tap target land")) return Optional.empty();
         if (!action.targets().isEmpty()) return isHarmful(text) ? aimed(Action.USE_ABILITY, action, card, text, myMain) : Optional.empty();
         if (myMain && isLand(card) && text.contains("search your library for") && me.life() > FEW_CARDS) return Optional.of(plain(Action.USE_ABILITY, action));
+        if (text.contains("mana value equal to the number of fuse counters")) {
+            int fuses = card.counters().getOrDefault("fuse", 0);
+            return burns(opponent, fuses) > burns(me, fuses) + FEW_CARDS ? Optional.of(plain(Action.USE_ABILITY, action)) : Optional.empty();
+        }
         // The cost can also be another permanent, which is seldom worth it.
         if (!myMain || action.sacrifice() || text.split(":", 2)[0].contains("sacrifice")) return Optional.empty();
         PlayerDecision plain = new Move(Action.USE_ABILITY, card.id()).ability(action.ability()).x(action.maximumX()).decision();
@@ -212,15 +258,21 @@ final class RobotPlayer {
         return DRAWS.matcher(text).find() || MAKES_TOKEN.matcher(text).find() ? Optional.of(plain) : Optional.empty();
     }
 
+    /** What a Powder Keg with this many counters is worth against this player. */
+    private static int burns(PlayerInfo player, int fuses) {
+        return player.battlefield().stream().filter(card -> (isCreature(card) || card.typeLine().contains("Artifact")) && manaValue(card) == fuses).mapToInt(RobotPlayer::worth).sum();
+    }
+
     /** A spell or an ability with targets. */
     private Optional<PlayerDecision> aimed(Action kind, LegalAction action, CardView card, String text, boolean myMain) {
-        boolean harmful = isHarmful(text), counters = COUNTERS.matcher(text).find(), inCombat = FOR_ATTACKERS.matcher(text).find();
+        boolean harmful = isHarmful(text) || text.contains("put a -0/-1 counter on that creature"), counters = COUNTERS.matcher(text).find(), inCombat = FOR_ATTACKERS.matcher(text).find();
         Move move = new Move(kind, card.id()).ability(action.ability());
-        // Pyroblast can be aimed at anything, but only does something to what is blue.
-        if (text.contains("if it's blue")) {
-            Stream<UUID> blue = counters ? view.stack().stream().filter(object -> !object.controllerId().equals(view.you()) && isBlue(object.card())).map(GameView.StackView::id)
-                    : theirs(action.targets()).filter(RobotPlayer::isBlue).sorted(Comparator.comparingInt(RobotPlayer::worth).reversed()).map(CardView::id);
-            return blue.filter(action.targets()::contains).findFirst().map(id -> move.targets(List.of(id)).decision());
+        // Pyroblast can be aimed at anything, but only does something to what is blue, and Hydroblast to what is red.
+        if (text.contains("if it's blue") || text.contains("if it's red")) {
+            String color = text.contains("if it's blue") ? "U" : "R";
+            Stream<UUID> hit = counters ? view.stack().stream().filter(object -> !object.controllerId().equals(view.you()) && has(object.card(), color)).map(GameView.StackView::id)
+                    : theirs(action.targets()).filter(target -> has(target, color)).sorted(Comparator.comparingInt(RobotPlayer::worth).reversed()).map(CardView::id);
+            return hit.filter(action.targets()::contains).findFirst().map(id -> move.targets(List.of(id)).decision());
         }
         if (counters && view.stack().stream().anyMatch(object -> action.targets().contains(object.id()))) {
             return view.stack().stream().filter(object -> action.targets().contains(object.id()) && !object.controllerId().equals(view.you()))
@@ -312,7 +364,9 @@ final class RobotPlayer {
             case "ORDER_CARDS", "ORDER_TRIGGERS" -> chosen(asked.options());
             case "LOOK_AT_CARDS", "NEW_TARGETS" -> chosen(List.of());
             // Paying to untap something is seldom worth the whole turn.
-            case "MAY", "PAY_COST" -> chosen(asked.prompt() != null && asked.prompt().contains("If you do, untap") ? List.of() : asked.options().subList(0, 1));
+            case "MAY", "PAY_COST" -> chosen(asked.prompt() != null && (asked.prompt().contains("If you do, untap") || asked.prompt().startsWith("Portent:")) ? List.of() : asked.options().subList(0, 1));
+            // Opt: a land it does not need, or something it cannot pay for yet.
+            case "SCRY" -> chosen(asked.options().stream().filter(id -> known.containsKey(id) && worthFinding(known.get(id)) <= 1).toList());
             case "ORB_AIM" -> chosen(theirsFirst(asked.options()).subList(0, 1));
             case "ORB_GENTLEMAN" -> chosen(asked.options());
             case "ORB_DRAW" -> chosen(view.blackjack().totals().getOrDefault(view.you(), 0) < view.blackjack().lowestHit() ? asked.options() : List.of());
@@ -511,7 +565,7 @@ final class RobotPlayer {
 
     static boolean isCreature(CardView card) { return card.typeLine().contains("Creature"); }
 
-    private static boolean isBlue(CardView card) { return card != null && card.colors().contains("U"); }
+    private static boolean has(CardView card, String color) { return card != null && card.colors().contains(color); }
 
     static boolean isLand(CardView card) { return card.typeLine().contains("Land"); }
 

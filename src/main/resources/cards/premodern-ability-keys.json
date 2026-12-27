@@ -1,5 +1,19 @@
 [
   {
+    "name": "Accumulated Knowledge",
+    "oracleText": "Draw a card, then draw cards equal to the number of cards named Accumulated Knowledge in all graveyards.",
+    "abilities": [
+      "spell:draw:1:&draw:graves=name=Accumulated_Knowledge:"
+    ]
+  },
+  {
+    "name": "Annul",
+    "oracleText": "Counter target artifact or enchantment spell.",
+    "abilities": [
+      "spell:counter::spell artifact|spell enchantment"
+    ]
+  },
+  {
     "name": "Barbarian Ring",
     "oracleText": "{T}: Add {R}. This land deals 1 damage to you.\nThreshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.",
     "abilities": [
@@ -15,6 +29,21 @@
     ]
   },
   {
+    "name": "Brain Freeze",
+    "oracleText": "Target player mills three cards.\nStorm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies.)",
+    "abilities": [
+      "spell:mill:3:player",
+      "storm"
+    ]
+  },
+  {
+    "name": "Chain of Vapor",
+    "oracleText": "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land of their choice. If the player does, they may copy this spell and may choose a new target for that copy.",
+    "abilities": [
+      "spell:return_to_hand::permanent nonland&choose:0-1:@controller land you_control&[chosen>0]sacrifice::@chosen&[chosen>0]unique:copy_this:@controller&[chosen>0]new_targets::@controller"
+    ]
+  },
+  {
     "name": "Clickslither",
     "oracleText": "Haste\nSacrifice a Goblin: This creature gets +2/+2 and gains trample until end of turn.",
     "abilities": [
@@ -27,6 +56,21 @@
     "oracleText": "{3}, {T}: Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, this artifact deals 2 damage to any target.",
     "abilities": [
       "activated:3_tap::choose_name::&unique:reveal_named:&[yes]damage:2:any"
+    ]
+  },
+  {
+    "name": "Dominate",
+    "oracleText": "Gain control of target creature with mana value X or less.",
+    "abilities": [
+      "spell:gain_control:forever:creature mv<=X"
+    ]
+  },
+  {
+    "name": "Essence Flare",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+0.\nAt the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature.",
+    "abilities": [
+      "enchanted_pt:+2/+0",
+      "when:upkeep enchanted::add_counters:1 -0/-1:@enchanted"
     ]
   },
   {
@@ -51,6 +95,22 @@
     "abilities": [
       "flashback:{R}",
       "spell:fact:unpreventable:"
+    ]
+  },
+  {
+    "name": "Flash of Insight",
+    "oracleText": "Look at the top X cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.\nFlashback—{1}{U}, Exile X blue cards from your graveyard. (You may cast this card from your graveyard for its flashback cost, then exile it. You can't exile Flash of Insight to pay for its own flashback cost.)",
+    "abilities": [
+      "flashback:{1}{U}_grave(X*blue)",
+      "spell:unique:take_from X:&choose_among:1:&return_to_hand::@chosen&unique:rest:&order::&put_on_top:bottom:@chosen"
+    ]
+  },
+  {
+    "name": "Foil",
+    "oracleText": "You may discard an Island card and another card rather than pay this spell's mana cost.\nCounter target spell.",
+    "abilities": [
+      "alternative:discard(island)_discard(permanent)",
+      "spell:counter::spell"
     ]
   },
   {
@@ -116,6 +176,36 @@
     ]
   },
   {
+    "name": "Gush",
+    "oracleText": "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.",
+    "abilities": [
+      "alternative:return(2*island)",
+      "spell:draw:2:"
+    ]
+  },
+  {
+    "name": "Hibernation",
+    "oracleText": "Return all green permanents to their owners' hands.",
+    "abilities": [
+      "spell:return_to_hand::@all permanent green"
+    ]
+  },
+  {
+    "name": "Hydroblast",
+    "oracleText": "Choose one —\n• Counter target spell if it's red.\n• Destroy target permanent if it's red.",
+    "abilities": [
+      "spell:[target=red]counter::spell",
+      "spell:[target=red]destroy::permanent"
+    ]
+  },
+  {
+    "name": "Impulse",
+    "oracleText": "Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+    "abilities": [
+      "spell:unique:take_from 4:&choose_among:1:&return_to_hand::@chosen&unique:rest:&order::&put_on_top:bottom:@chosen"
+    ]
+  },
+  {
     "name": "Incinerate",
     "oracleText": "Incinerate deals 3 damage to any target. A creature dealt damage this way can't be regenerated this turn.",
     "abilities": [
@@ -134,6 +224,36 @@
     "oracleText": "Sacrifice this creature: It deals 1 damage to any target.",
     "abilities": [
       "activated:sacrifice::damage:1:any"
+    ]
+  },
+  {
+    "name": "Opt",
+    "oracleText": "Scry 1. (Look at the top card of your library. You may put that card on the bottom.)\nDraw a card.",
+    "abilities": [
+      "spell:scry:1:&draw:1:"
+    ]
+  },
+  {
+    "name": "Phyrexian Dreadnought",
+    "oracleText": "Trample\nWhen this creature enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.",
+    "abilities": [
+      "trample",
+      "when:enters this::[present,total_power=creature you_control another>11]choose:0-*:creature you_control another&[chosen>0,chosen_power<12]again::&remember:chosen_power:left&[left<12]sacrifice::@this&[left>11]sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Portent",
+    "oracleText": "Look at the top three cards of target player's library, then put them back in any order. You may have that player shuffle.\nDraw a card at the beginning of the next turn's upkeep.",
+    "abilities": [
+      "spell:choose_top:3:&put_on_top::@chosen&may::&[yes]shuffle::player&later:next_upkeep:draw:1:"
+    ]
+  },
+  {
+    "name": "Powder Keg",
+    "oracleText": "At the beginning of your upkeep, you may put a fuse counter on this artifact.\n{T}, Sacrifice this artifact: Destroy each artifact and creature with mana value equal to the number of fuse counters on this artifact.",
+    "abilities": [
+      "when:upkeep you::may::&[yes]add_counters:1 fuse:@this",
+      "activated:tap_sacrifice::destroy_all::artifact mv=fuses|creature mv=fuses"
     ]
   },
   {
@@ -191,11 +311,43 @@
     ]
   },
   {
+    "name": "Stifle",
+    "oracleText": "Counter target activated or triggered ability. (Mana abilities can't be targeted.)",
+    "abilities": [
+      "spell:counter::any_ability"
+    ]
+  },
+  {
     "name": "Sulfuric Vortex",
     "oracleText": "At the beginning of each player's upkeep, this enchantment deals 2 damage to that player.\nIf a player would gain life, that player gains no life instead.",
     "abilities": [
       "upkeep:each:damage:2",
       "nobody_gains_life"
+    ]
+  },
+  {
+    "name": "Thwart",
+    "oracleText": "You may return three Islands you control to their owner's hand rather than pay this spell's mana cost.\nCounter target spell.",
+    "abilities": [
+      "alternative:return(3*island)",
+      "spell:counter::spell"
+    ]
+  },
+  {
+    "name": "Tsabo's Web",
+    "oracleText": "When this artifact enters, draw a card.\nEach land with an activated ability that isn't a mana ability doesn't untap during its controller's untap step.",
+    "abilities": [
+      "when:enters this::draw:1:",
+      "untap_forbidden=land uses_abilities"
+    ]
+  },
+  {
+    "name": "Vision Charm",
+    "oracleText": "Choose one —\n• Target player mills four cards.\n• Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type until end of turn.\n• Target artifact phases out. (While it's phased out, it's treated as though it doesn't exist. It phases in before its controller untaps during their next untap step.)",
+    "abilities": [
+      "spell:mill:4:player",
+      "spell:remember:0:from&choose_option:land_types:&remember:option:from&choose_option:Plains|Island|Swamp|Mountain|Forest:&unique:change_lands:",
+      "spell:unique:phase_out_artifact:artifact"
     ]
   },
   {

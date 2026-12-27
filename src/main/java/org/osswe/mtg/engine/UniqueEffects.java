@@ -114,6 +114,7 @@ final class UniqueEffects {
         List<UUID> chosen = object.memory().chosen();
         boolean present = object.source() != null && state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
         if (step.amount().startsWith(REVEAL_FOUR)) return revealFour(state, derived, you, step.amount().substring(REVEAL_FOUR.length()), events);
+        if (step.amount().startsWith(TAKE_FROM)) return takeFrom(state, object, step.amount().substring(TAKE_FROM.length()));
         return switch (name(step)) {
             // Shahrazad. RulesSequencer starts the subgame.
             case "subgame" -> state.withScheduled(state.scheduled().pause(Scheduled.PauseReason.SUBGAME, you, 0));
@@ -167,6 +168,11 @@ final class UniqueEffects {
                 for (UUID id : rest) next = Zones.toLibrary(next, id, false);
                 yield next;
             }
+            // What is left of "take_from", so that the player can put it in an order.
+            case "rest" -> {
+                List<UUID> held = Effects.held(object, "held ");
+                yield Effects.remember(state, memory -> memory.withChosen(state.players().get(you).library().stream().filter(held::contains).toList()));
+            }
             case "from_outside" -> Effects.fromOutside(state, object);
             case "next_draw" -> fact(state, new Fact("next_draw", you, Effects.reference(state, source), null, object.chosenX()));
 
@@ -177,6 +183,20 @@ final class UniqueEffects {
                 yield original == null ? state : copySpell(state, original, you, Set.of(TextChange.letter(word(step))));
             }
             case "copy_this" -> copySpell(state, object, new PlayerId(first), null);
+            // Storm. The spells before this one are counted in the order they were cast, whoever cast them.
+            case "storm_count" -> {
+                List<Fact> cast = state.scheduled().facts("cast");
+                int before = 0;
+                for (int i = 0; i < cast.size(); i++) if (object.source().object().equals(cast.get(i).card())) before = i;
+                int count = before, aims = cast(state, object).targets().size();
+                yield Effects.remember(state, memory -> memory.with("copies", count).with("aims", aims));
+            }
+            case "copy_cast", "copy_cast_all" -> {
+                int left = object.memory().numbers().get("copies"), now = step.amount().equals("copy_cast") ? 1 : left;
+                GameState next = state;
+                for (int i = 0; i < now; i++) next = copySpell(next, cast(state, object), you, null);
+                yield Effects.remember(next, memory -> memory.with("copies", left - now).with("copied", memory.numbers().getOrDefault("copied", 0) + now));
+            }
             case "token_copy" -> {
                 if (first == null) yield state;
                 CardDefinition original = TextChange.original(state, first);
@@ -228,7 +248,8 @@ final class UniqueEffects {
             case "sacrifice_this" -> Effects.remember(present ? Effects.sacrifice(state, derived, source) : state, memory -> memory.with("yes", present ? 1 : 0));
             case "coffin" -> first == null ? state : closeCoffin(state, object, first);
             case "open_coffin" -> openCoffin(state, object);
-            case "phase_out" -> first == null || !present ? state : phaseOut(state, object, first);
+            case "phase_out" -> first == null || !present ? state : phaseOut(state, link(object), first);
+            case PHASE_OUT_ARTIFACT -> first == null ? state : phaseOut(state, UNTIL_UNTAP, first);
             case "phase_in" -> phaseIn(state, object);
             case "scream" -> {
                 CardInstance hallow = state.cardInstances().get(source);
@@ -341,6 +362,14 @@ final class UniqueEffects {
             }
 
             // Lands and mana
+            // Vision Charm. Only the lands that have the type now are changed, and not those that come later this turn.
+            case "change_lands" -> {
+                String from = landTypes(state, derived).get(object.memory().numbers().get("from")), to = TextChange.LANDS.get(object.memory().numbers().getOrDefault("option", 0));
+                Set<CardObjectReference> lands = new HashSet<>();
+                state.players().values().forEach(player -> player.battlefield().stream().filter(id -> derived.characteristics(id).isLand()
+                        && derived.characteristics(id).subtypes().contains(from)).forEach(id -> lands.add(Effects.reference(state, id))));
+                yield TemporaryEffects.add(state, "land=" + to, Integer::parseInt, lands);
+            }
             case "forget_spared" -> without(state, Set.of("spared"));
             case "spare_active", "spare_other" -> {
                 PlayerId payer = step.amount().equals("spare_active") ? state.activePlayerId() : Effects.opponentOf(state, state.activePlayerId());
@@ -462,6 +491,50 @@ final class UniqueEffects {
             else rest.add(id);
         }
         return Effects.remember(next, memory -> memory.withChosen(rest));
+    }
+
+    private static final String TAKE_FROM = "take_from ";
+
+    /** Looks at this many cards from the top of the library, or X of them, before one of them is chosen. */
+    private static GameState takeFrom(GameState state, StackObject object, String count) {
+        List<UUID> library = state.players().get(object.controllerId()).library();
+        List<UUID> top = library.subList(0, Math.min(library.size(), count.equals("X") ? object.chosenX() : Integer.parseInt(count)));
+        return Effects.remember(state, memory -> {
+            Memory all = memory.withChosen(top);
+            for (UUID id : top) all = all.with("held " + id, 1);
+            return all;
+        });
+    }
+
+    /** The basic land types, and the others that a land has now. Any other choice would do nothing. */
+    static List<String> landTypes(GameState state, DerivedGameState derived) {
+        SequencedSet<String> types = new LinkedHashSet<>(TextChange.LANDS);
+        state.players().values().stream().flatMap(player -> player.battlefield().stream()).map(derived::characteristics).filter(DerivedCharacteristics::isLand)
+                .flatMap(land -> land.subtypes().stream()).filter(ContinuousEffectEngine.LAND_TYPES::contains).sorted().forEach(types::add);
+        return List.copyOf(types);
+    }
+
+    private static final String CAST_WITH_X = "cast_x", CAST_AS = "cast_as ", CAST_AT = "cast_at ";
+
+    /** What a spell was when it was cast, for an ability that copies it after it may have left the stack. */
+    static Memory remembering(Memory memory, StackObject spell) {
+        Memory all = memory.with(CAST_WITH_X, spell.chosenX());
+        if (spell.abilityKey() != null) all = all.with(CAST_AS + spell.abilityKey(), 1);
+        for (int i = 0; i < spell.targets().size(); i++) {
+            TargetReference target = spell.targets().get(i);
+            all = all.with("%s%03d %s %s %s".formatted(CAST_AT, i, target.targetType(), target.targetId(), target.expectedZoneChangeCount()), 1);
+        }
+        return all;
+    }
+
+    /** The spell that the ability was triggered by, or what is remembered of it. */
+    private static StackObject cast(GameState state, StackObject trigger) {
+        UUID id = trigger.memory().event().targetId();
+        Set<String> names = trigger.memory().numbers().keySet();
+        return state.stack().stream().filter(one -> one.objectId().equals(id)).findFirst().orElseGet(() -> new StackObject(id, StackObjectKind.SPELL, trigger.controllerId(),
+                trigger.sourceCardInstanceId(), null, names.stream().filter(name -> name.startsWith(CAST_AS)).map(name -> name.substring(CAST_AS.length())).findFirst().orElse(null),
+                names.stream().filter(name -> name.startsWith(CAST_AT)).sorted().map(name -> name.split(" ")).map(words -> new TargetReference(words[2], UUID.fromString(words[3]),
+                        words[4].equals("null") ? null : Long.valueOf(words[4]))).toList(), null, null, trigger.memory().numbers().get(CAST_WITH_X)));
     }
 
     private static String name(SpellAbility step) { return TextChange.WORD_LAST.matcher(step.amount()).replaceFirst(""); }
@@ -598,15 +671,20 @@ final class UniqueEffects {
     // Phasing (CR 702.26). The card is kept in exile, but nothing sees it leave or enter, and it is the same object afterwards.
 
     private static final String CONTROLLER = "note:phase_controller=", TAPPED = "note:phase_tapped", TIME = "note:phase_time", HOST = "note:phase_host=";
+    /** On what phases in again by itself before its controller untaps, and what was attached to it. */
+    private static final String UNTIL_UNTAP = "note:phase_until_untap";
+    /** Vision Charm. */
+    static final String PHASE_OUT_ARTIFACT = "phase_out_artifact";
 
-    private static GameState phaseOut(GameState state, StackObject object, UUID creature) {
-        List<CardInstance> all = new ArrayList<>(attachedTo(state, creature));
-        all.add(state.cardInstances().get(creature));
+    /** @param link the note that says when it comes back */
+    private static GameState phaseOut(GameState state, String link, UUID permanent) {
+        List<CardInstance> all = new ArrayList<>(attachedTo(state, permanent));
+        all.add(state.cardInstances().get(permanent));
         GameState next = state;
         for (CardInstance card : all) {
             Map<String, Integer> counters = new HashMap<>(card.counters());
             counters.put(StateBasedActionEngine.PHASED, 1);
-            counters.put(link(object), 1);
+            counters.put(link, 1);
             counters.put(CONTROLLER + card.controllerId().value(), 1);
             counters.put(TIME, (int) card.battlefieldTimestamp());
             if (card.tapped()) counters.put(TAPPED, 1);
@@ -618,19 +696,33 @@ final class UniqueEffects {
         return next;
     }
 
-    private static GameState phaseIn(GameState state, StackObject object) {
+    /** Oubliette: only the creature that was the target is tapped. */
+    private static GameState phaseIn(GameState state, StackObject object) { return phaseIn(state, linked(state, object), link(object), true); }
+
+    /** The first thing in the untap step (CR 502.1): what the active player controlled when it phased out comes back, with the Auras on it. */
+    static GameState phaseInBeforeUntap(GameState state) {
+        List<CardInstance> all = state.cardInstances().values().stream().filter(card -> card.zone() == Zone.EXILE && card.counters(UNTIL_UNTAP) > 0)
+                .sorted(Comparator.comparing(CardInstance::instanceId)).toList();
+        if (all.isEmpty()) return state;
+        List<UUID> back = new ArrayList<>(all.stream().filter(card -> StaticEffects.note(card, HOST).isEmpty()
+                && StaticEffects.note(card, CONTROLLER).equals(state.activePlayerId().value().toString())).map(CardInstance::instanceId).toList());
+        back.addAll(all.stream().filter(card -> !StaticEffects.note(card, HOST).isEmpty() && back.contains(UUID.fromString(StaticEffects.note(card, HOST).split("#")[0])))
+                .map(CardInstance::instanceId).toList());
+        return phaseIn(state, back, UNTIL_UNTAP, false);
+    }
+
+    private static GameState phaseIn(GameState state, List<UUID> cards, String link, boolean taps) {
         GameState next = state;
-        for (UUID id : linked(state, object)) {
+        for (UUID id : cards) {
             CardInstance card = state.cardInstances().get(id);
             if (card.counters(StateBasedActionEngine.PHASED) == 0) continue;
             PlayerId controller = new PlayerId(UUID.fromString(StaticEffects.note(card, CONTROLLER)));
             String host = StaticEffects.note(card, HOST);
             Map<String, Integer> counters = new HashMap<>(card.counters());
-            counters.keySet().removeIf(kind -> kind.startsWith("note:phase") || kind.equals(link(object)));
+            counters.keySet().removeIf(kind -> kind.startsWith("note:phase") || kind.equals(link));
             counters.put(TriggeredAbilities.PHASED_IN, 1);
             next = Zones.move(next, id, Zone.BATTLEFIELD, controller, next.stack());
-            // Only the creature that was the target is tapped.
-            next = Zones.withCard(next, new CardInstance(id, card.cardDefinitionId(), card.ownerId(), controller, Zone.BATTLEFIELD, host.isEmpty() || card.counters(TAPPED) > 0, 0, counters,
+            next = Zones.withCard(next, new CardInstance(id, card.cardDefinitionId(), card.ownerId(), controller, Zone.BATTLEFIELD, taps && host.isEmpty() || card.counters(TAPPED) > 0, 0, counters,
                     card.zoneChangeCount(), host.isEmpty() ? null : new CardObjectReference(UUID.fromString(host.split("#")[0]), Long.parseLong(host.split("#")[1])),
                     Math.max(0, card.counters(TIME)), card.token(), card.ownDefinitionId()));
         }

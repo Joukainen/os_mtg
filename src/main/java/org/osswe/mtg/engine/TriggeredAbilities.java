@@ -68,6 +68,11 @@ final class TriggeredAbilities {
     private static final String SACRIFICE_WITH = "sacrifice_with:";
     /** With a number after it: "Whenever this becomes blocked, it gets +N/+N for each creature blocking it beyond the first." */
     private static final String RAMPAGE = "rampage_";
+    /**
+     * "When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies." (CR 702.40)
+     * The player first says whether every copy keeps the target, so that a long turn does not end in twenty questions.
+     */
+    private static final String STORM = "storm";
     /** The cost after the colon is paid in the first upkeep, or the permanent is sacrificed (CR 702.30). */
     private static final String ECHO = "echo:";
     /** When the player's last upkeep began, as a revision of the game. It is only kept in games with {@link #ECHO}. */
@@ -139,6 +144,8 @@ final class TriggeredAbilities {
             case DAMAGE_WHEN_TAPPED -> "when:tapped this::damage:1:@you";
             case UPKEEP_DAMAGE_ABOVE_FOUR_CARDS -> "when:upkeep " + CHOSEN_OPPONENT + "::damage:hand-4:@active";
             case ENTERS_TAP_ENCHANTED -> "when:enters this::tap::@enchanted";
+            case STORM -> "when:you_cast this::[copied<1]unique:storm_count:&[copied<1,copies>0,aims>0]choose_option:Same target for every copy|Choose for each copy:"
+                    + "&[copies>0,option<1]unique:copy_cast_all:&[copies>0,option>0]unique:copy_cast:&[option>0]new_targets::&[copies>0]again::";
             default -> null;
         };
     }
@@ -309,6 +316,9 @@ final class TriggeredAbilities {
                         fire("cast", card, spell.objectId(), player, value);
                         // "When you cast this spell" is the only kind of ability here that works on the stack.
                         fire(Map.of(card, new LastSeen(state.cardInstances().get(card), derived.characteristics(card))), "you_cast", card, spell.objectId(), player, value);
+                        // Storm makes its copies even if the spell has been countered by then.
+                        triggers.replaceAll(trigger -> trigger.abilityKey().equals(STORM) && card.equals(trigger.sourceCardInstanceId())
+                                ? trigger.withMemory(UniqueEffects.remembering(trigger.memory(), spell)) : trigger);
                     });
                 }
                 case ATTACKER_DECLARED -> {

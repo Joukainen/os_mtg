@@ -961,6 +961,10 @@ final class GameRoom {
         UUID card = asking == null ? null : asking.cardInstanceId() != null ? asking.cardInstanceId() : asking.sourceCardInstanceId();
         if (card == null || state.cardInstances().get(card).zone() == Zone.HAND || state.cardInstances().get(card).zone() == Zone.LIBRARY) return null;
         if (choice.kind() == RulesSequencer.ChoiceKind.CHOOSE_CARDS && asking.memory().numbers().containsKey("command_lands")) return "Choose the lands that are tapped to pay for the spell. If you choose too few, others are added.";
+        // Vision Charm asks two times in a row, and must say which question this is.
+        if (choice.kind() == RulesSequencer.ChoiceKind.CHOOSE_OPTION && asking.abilityKey() != null && asking.abilityKey().contains("choose_option:land_types")) {
+            return definition(card).name() + (asking.memory().numbers().containsKey("option") ? ": What do those lands become until end of turn?" : ": Which lands are to change? Choose their type.");
+        }
         return definition(card).name() + ": " + definition(card).oracleText();
     }
 
@@ -1058,12 +1062,13 @@ final class GameRoom {
         return "This is " + own.name() + " " + symbols(own) + ". " + own.typeLine() + ". " + own.oracleText();
     }
 
-    /** The color or land type that was chosen for a permanent. Both players know it. */
+    /** The color or land type that was chosen for a permanent, and whether it has phased out. Both players know it. */
     private static String chosen(CardInstance card) {
         StringBuilder text = new StringBuilder();
         for (String kind : new TreeSet<>(card.counters().keySet())) {
             if (kind.startsWith("note:color=")) text.append("\nChosen color: ").append(List.of("white", "blue", "black", "red", "green").get("WUBRG".indexOf(kind.substring("note:color=".length())))).append('.');
             if (kind.startsWith("note:land=")) text.append("\nChosen land type: ").append(kind.substring("note:land=".length())).append('.');
+            if (kind.equals("note:phase_until_untap")) text.append("\nPhased out. It comes back just before its controller untaps.");
         }
         return text.toString();
     }

@@ -21,7 +21,8 @@ import java.util.regex.Pattern;
  * is only one way to pay: {@code sac(<filter>)}, {@code exile(<filter>)}, {@code discard(<filter>)} and {@code grave(<filter>)}
  * for exiling a card from your graveyard, all with a count and {@code *} in front if it is not one. {@code discard(random)},
  * {@code discard(self)}, {@code exile(self)} and {@code remove(<number> <kind of counter>)} need none. The steps are as in {@link SpellAbility}.
- * {@code hand(<filter>)}, for exiling a card from your hand, is for the costs of spells; see {@link Casting}.
+ * {@code hand(<filter>)}, for exiling a card from your hand, and {@code return(<filter>)}, for returning a permanent you control to
+ * its owner's hand, are for the costs of spells; see {@link Casting}. There the count can also be {@code X}.
  *
  * <p>Conditions have {@code ,} between them, and are explained in {@link #unmet}. Examples: Strip Mine
  * {@code activated:tap_sacrifice::destroy::land}, Atog {@code activated:sac(artifact)::until_end_of_turn:+2/+2:}.
@@ -31,11 +32,16 @@ import java.util.regex.Pattern;
 record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap, boolean sacrifice, int life, List<Choice> choices,
                         String counters, boolean exileSelf, boolean discardSelf, boolean discardRandom, String condition, List<SpellAbility> steps) {
     private static final String PREFIX = "activated:", CYCLING = "cycling:";
-    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|hand|remove)\\(([^)]*)\\))(_|$)");
+    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|hand|return|remove)\\(([^)]*)\\))(_|$)");
     private static final Map<String, ActivatedAbility> PARSED = new ConcurrentHashMap<>();
 
-    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard}, {@code grave} or {@code hand}. A negative count is any number. */
-    record Choice(String how, int count, String filter) {}
+    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard}, {@code grave}, {@code hand} or {@code return}. A negative count is any number, or {@link #X}. */
+    record Choice(String how, int count, String filter) {
+        /** The count is the chosen value of X. */
+        static final int X = Integer.MIN_VALUE;
+
+        Choice with(int x) { return count == X ? new Choice(how, x, filter) : this; }
+    }
 
     static boolean isKey(String key) { return key.startsWith(PREFIX); }
 
@@ -73,12 +79,18 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
             else if (part.equals("discard(random)")) discardRandom = true;
             else {
                 int star = argument.indexOf('*');
-                choices.add(new Choice(cost.group(2), star < 0 ? 1 : argument.startsWith("any*") ? -1 : Integer.parseInt(argument.substring(0, star)), argument.substring(star + 1)));
+                choices.add(new Choice(cost.group(2), star < 0 ? 1 : argument.startsWith("any*") ? -1 : argument.startsWith("X*") ? Choice.X : Integer.parseInt(argument.substring(0, star)), argument.substring(star + 1)));
             }
         }
         if (end != parts[0].length() || end == 0) throw new IllegalStateException("Malformed cost: " + key);
         return new ActivatedAbility(key, ManaCost.parse(mana), mana, tap, sacrifice, life, List.copyOf(choices), counters, exileSelf, discardSelf, discardRandom,
                 parts[1], SpellAbility.steps(parts[2]));
+    }
+
+    /** The same cost when X has this value. */
+    ActivatedAbility with(int x) {
+        return choices.stream().noneMatch(choice -> choice.count() == Choice.X) ? this : new ActivatedAbility(key, manaCost, mana, tap, sacrifice, life,
+                choices.stream().map(choice -> choice.with(x)).toList(), counters, exileSelf, discardSelf, discardRandom, condition, steps);
     }
 
     /** The step that has the target. */

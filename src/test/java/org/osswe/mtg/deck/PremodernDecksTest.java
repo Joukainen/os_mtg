@@ -21,7 +21,7 @@ class PremodernDecksTest {
     void theSharedDecksOfPremodernAreOnlyForPremodern() {
         assertTrue(catalog.find("Goblin Lackey").isPresent());
         List<DeckLibrary.SharedDeck> premodern = library.sharedDecks().stream().filter(deck -> deck.rulesets().contains(Ruleset.PREMODERN)).toList();
-        assertEquals(List.of("Goblins", "Sligh"), premodern.stream().map(DeckLibrary.SharedDeck::name).sorted().toList());
+        assertEquals(List.of("Goblins", "Sligh", "Stiflenought"), premodern.stream().map(DeckLibrary.SharedDeck::name).sorted().toList());
         premodern.forEach(deck -> assertEquals(List.of(Ruleset.PREMODERN), deck.rulesets(), deck.name()));
     }
 

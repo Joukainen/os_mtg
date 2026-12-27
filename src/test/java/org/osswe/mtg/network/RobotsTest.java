@@ -181,18 +181,44 @@ class RobotsTest {
     void robotsPlayPremodernWhenItIsOpen() {
         catalog = CardCatalog.load(true);
         decks = sharedDecks("/decks/premodern-decks.json", catalog);
-        assertEquals(List.of("Goblins", "Sligh"), decks.stream().map(SharedDeck::name).toList());
+        assertEquals(List.of("Goblins", "Sligh", "Stiflenought"), decks.stream().map(SharedDeck::name).toList());
         startServer(1);
         Set<String> seen = new TreeSet<>();
-        for (int game = 0; game < 6; game++) {
-            assertEquals(List.of(Ruleset.PREMODERN), decks.get(game % 2).rulesets());
-            GameRoom room = start(1, Ruleset.PREMODERN, decks.get(game % 2));
+        for (int game = 0; game < 9; game++) {
+            assertEquals(List.of(Ruleset.PREMODERN), decks.get(game % 3).rulesets());
+            GameRoom room = start(1, Ruleset.PREMODERN, decks.get(game % 3));
             playOn(room);
             for (GameView.PlayerInfo player : room.view("anna").players()) {
                 Stream.of(player.battlefield(), player.graveyard(), player.exile()).flatMap(List::stream).forEach(card -> seen.add(card.name()));
             }
         }
-        assertTrue(seen.contains("Goblin Lackey") && seen.contains("Jackal Pup"), seen::toString);
+        assertTrue(seen.contains("Goblin Lackey") && seen.contains("Jackal Pup") && seen.contains("Portent"), seen::toString);
+    }
+
+    /** A robot never throws Phyrexian Dreadnought away: it waits for Stifle or Vision Charm, and uses them in time. */
+    @Test
+    void robotsKnowHowToKeepPhyrexianDreadnought() {
+        catalog = CardCatalog.load(true);
+        decks = sharedDecks("/decks/premodern-decks.json", catalog).stream().filter(deck -> deck.name().equals("Stiflenought")).toList();
+        startServer(1);
+        Set<UUID> tried = new HashSet<>(), kept = new HashSet<>();
+        for (int game = 0; game < 8; game++) {
+            GameRoom room = start(1, Ruleset.PREMODERN, decks.getFirst());
+            List<PlayerDecision> refused = new ArrayList<>();
+            for (int steps = 0; !room.isFinished(); steps++) {
+                assertTrue(steps < 20_000, "The game never ends");
+                if (room.waitsFor("anna")) annaActs(room, refused);
+                else robotActs();
+                GameView view = room.view("anna");
+                boolean settled = view.stack().isEmpty();
+                view.players().stream().flatMap(player -> player.battlefield().stream()).filter(card -> card.name().equals("Phyrexian Dreadnought")).forEach(card -> {
+                    tried.add(card.id());
+                    if (settled) kept.add(card.id());
+                });
+            }
+        }
+        assertTrue(kept.size() >= 4, () -> kept.size() + " of " + tried.size());
+        assertTrue(kept.size() * 2 >= tried.size(), () -> kept.size() + " of " + tried.size());
     }
 
     @Test

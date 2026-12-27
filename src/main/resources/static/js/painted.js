@@ -831,7 +831,8 @@ function pileCard(item, mine) {
   element.className = `game-card piled ${mine ? "mine" : "theirs"}${window.sounds?.isLegendary(item.card) && item.kind === "SPELL" ? " legendary" : ""}`;
   if (item.kind !== "SPELL") element.append(Object.assign(document.createElement("div"), { className: "pile-label", textContent: item.kind === "SPELL_COPY" ? "Copy" : "Ability" }));
   element.addEventListener("click", () => {
-    if (state.pendingAction?.action?.targets?.includes(item.id)) submitTarget(item.id);
+    const target = targetOnStack(item);
+    if (target) submitTarget(target);
     else if (!state.pendingAction && item.card) inspectCard(item.card, "stack");
   });
   return element;

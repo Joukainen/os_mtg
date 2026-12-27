@@ -4,7 +4,7 @@ import java.util.*;
 /** Pure projection of characteristics through layers 1-7. */
 public final class ContinuousEffectEngine {
  /** Land types that a land loses when it becomes another type. */
- private static final Set<String> LAND_TYPES=Set.of("Plains","Island","Swamp","Mountain","Forest","Desert","Urza's","Mine","Power-Plant","Tower");
+ public static final Set<String> LAND_TYPES=Set.of("Plains","Island","Swamp","Mountain","Forest","Desert","Urza's","Mine","Power-Plant","Tower","Lair");
  private record Types(CardDefinition definition,Set<String> supertypes,Set<String> types,Set<String> subtypes){}
  /** Type lines are read once for each card, because the table is projected very often. */
  private static final Map<UUID,Types> TYPES=new java.util.concurrent.ConcurrentHashMap<>();

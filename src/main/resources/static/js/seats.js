@@ -178,7 +178,7 @@ window.seats = (() => {
     number.textContent = cards.length || "";
     stair.disabled = !cards.length;
     stair.dataset.label = `Graveyard${cards.length ? ` ${cards.length}` : ""}`;
-    exiled.dataset.label = `Exiled ${out.length}`;
+    exiled.dataset.label = `${out.length && out.every(isPhasedOut) ? "Phased out" : "Exiled"} ${out.length}`;
     stair.setAttribute("aria-label", many(cards.length, "graveyard"));
     const key = `${view.gameId} ${view.subgame} ${cards.map(card => card.id)}`;
     if (list.dataset.key !== key) {

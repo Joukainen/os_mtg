@@ -86,7 +86,10 @@ window.gameLog = (() => {
         say(from("HAND", "GRAVEYARD"), (names, player) => `${who(player)} discarded ${listOf(names)}`);
         say(gone.filter(isCreature), names => `${listOf(names)} died`);
         say(gone.filter(other => !isCreature(other)), names => `${listOf(names)} went to the graveyard`);
-        say(from("BATTLEFIELD", "EXILE"), names => `${listOf(names)} ${names.length > 1 ? "were" : "was"} exiled`);
+        const wasAway = new Set((previous?.players || []).flatMap(player => player.exile || []).filter(isPhasedOut).map(card => card.id)), away = other => isPhasedOut(cards.get(other.cardId));
+        say(from("BATTLEFIELD", "EXILE").filter(away), names => `${listOf(names)} phased out`);
+        say(from("EXILE", "BATTLEFIELD").filter(other => wasAway.has(other.cardId)), names => `${listOf(names)} phased in`);
+        say(from("BATTLEFIELD", "EXILE").filter(other => !away(other)), names => `${listOf(names)} ${names.length > 1 ? "were" : "was"} exiled`);
         say(from("BATTLEFIELD", "HAND"), names => `${listOf(names)} went back to the hand`);
         say(from("GRAVEYARD", "BATTLEFIELD"), names => `${listOf(names)} came back from the graveyard`);
         say(from("GRAVEYARD", "HAND"), names => `${listOf(names)} went from the graveyard to the hand`);

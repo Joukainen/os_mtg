@@ -192,11 +192,14 @@ public final class SpellEngine {
         return step.targeted() ? step : null;
     }
 
+    /** Whether the target decides X. With "mana value X or less" more could be paid, but that would only be a waste. */
+    static boolean isDecided(SpellAbility step) { return step.targetFilter().contains("mv=X") || step.targetFilter().contains("mv<=X"); }
+
     /** The value X must have because of the targets, or null if the player decides. */
     static Integer impliedX(GameState state, DerivedGameState derived, SpellAbility step, List<UUID> targets) {
         if (step == null) return null;
         if (step.targetCount().equals("X")) return targets.size();
-        if (!step.targetFilter().contains("mv=X") || targets.isEmpty()) return null;
+        if (!isDecided(step) || targets.isEmpty()) return null;
         UUID id = targets.getFirst();
         StackObject spell = state.stack().stream().filter(object -> object.objectId().equals(id)).findFirst().orElse(null);
         int times = step.targetFilter().contains("half_mv=X") ? 2 : 1;
@@ -293,7 +296,7 @@ public final class SpellEngine {
             }
         }
         int x = request.chosenX();
-        if (x < 0 || x > 0 && casting.manaCost(card).xSymbols() == 0) throw new GameRuleViolation("Invalid value for X");
+        if (x < 0 || x > 0 && !casting.choosesX(card)) throw new GameRuleViolation("Invalid value for X");
         if (Casting.of(card, request.mode()).isEmpty()) throw new GameRuleViolation("Choose one of the spell's effects");
 
         StackObject unaimed = casting.remembered(StackObject.spell(actor, request.cardId(), casting.effect(), List.of(), x));
@@ -302,12 +305,12 @@ public final class SpellEngine {
         List<TargetReference> targets = chooseTargets(state, derived, unaimed, targetStep(card, request.mode()), request.targets());
         ManaPool payment = request.payment();
         // Comparing X with the payment first keeps an absurd X from overflowing the cost calculation.
-        if (!available(state, actor, request.cardId(), derived).contains(payment) || x > payment.total()
+        if (!available(state, actor, request.cardId(), derived).contains(payment) || x > payment.total() && casting.manaCost(card).xSymbols() > 0
                 || spellCosts(state, derived, actor, request.cardId(), request.mode(), targets.size(), x).stream().noneMatch(cost -> payment.paysExactly(cost, 0))) {
             throw new GameRuleViolation("The payment does not match the cost or the available mana");
         }
         ActivatedAbility cost = casting.extraCost(card);
-        if (cost != null) requireCostOptions(state, derived, unaimed, cost);
+        if (cost != null) requireCostOptions(state, derived, unaimed, cost.with(x));
 
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(unaimed.withTargets(targets));
@@ -328,7 +331,9 @@ public final class SpellEngine {
     // Costs with a choice
 
     private ActivatedAbility costOf(GameState state, StackObject object) {
-        return object.kind() == StackObjectKind.SPELL ? Casting.of(object).extraCost(definition(state, object.cardInstanceId())) : ActivatedAbility.parse(object.abilityKey());
+        if (object.kind() != StackObjectKind.SPELL) return ActivatedAbility.parse(object.abilityKey());
+        ActivatedAbility cost = Casting.of(object).extraCost(definition(state, object.cardInstanceId()));
+        return cost == null ? null : cost.with(object.chosenX());
     }
 
     /** The part of the cost that a paused game waits for. */
@@ -355,8 +360,19 @@ public final class SpellEngine {
     }
 
     private void requireCostOptions(GameState state, DerivedGameState derived, StackObject object, ActivatedAbility cost) {
-        for (ActivatedAbility.Choice choice : cost.choices()) {
-            if (costOptions(state, derived, object, choice).size() < choice.count()) throw new GameRuleViolation("The cost cannot be paid");
+        // One card cannot pay for two parts: Foil needs an Island card and another card. What has the fewest options takes its cards first.
+        List<List<UUID>> options = new ArrayList<>();
+        List<Integer> counts = new ArrayList<>();
+        cost.choices().stream().filter(choice -> choice.count() > 0).map(choice -> Map.entry(choice.count(), costOptions(state, derived, object, choice)))
+                .sorted(Comparator.comparingInt(entry -> entry.getValue().size())).forEach(entry -> {
+                    counts.add(entry.getKey());
+                    options.add(entry.getValue());
+                });
+        Set<UUID> used = new HashSet<>();
+        for (int i = 0; i < options.size(); i++) {
+            List<UUID> free = options.get(i).stream().filter(id -> !used.contains(id)).limit(counts.get(i)).toList();
+            if (free.size() < counts.get(i)) throw new GameRuleViolation("The cost cannot be paid");
+            used.addAll(free);
         }
     }
 
@@ -368,10 +384,10 @@ public final class SpellEngine {
             StackObject object = next.stack().getLast();
             ActivatedAbility.Choice choice = cost.choices().get(i);
             List<UUID> options = costOptions(next, derived, object, choice);
-            if (choice.count() < 0 ? !options.isEmpty() : options.size() > choice.count()) {
+            if (choice.count() < 0 ? !options.isEmpty() : choice.count() > 0 && options.size() > choice.count()) {
                 return closed(next.withScheduled(next.scheduled().pause(PauseReason.COST, object.controllerId(), i)));
             }
-            next = payWith(next, derived, choice, options, events);
+            next = payWith(next, derived, choice, choice.count() == 0 ? List.of() : options, events);
         }
         return next;
     }
@@ -392,7 +408,7 @@ public final class SpellEngine {
         }
         GameState next = Effects.withTop(state, object.withMemory(memory.withChosen(chosen)));
         if (choice.how().equals("discard")) return Zones.discard(next, object.controllerId(), chosen, events);
-        for (UUID id : chosen) next = choice.how().equals("sac") ? Effects.sacrifice(next, derived, id) : Zones.move(next, id, Zone.EXILE, null, next.stack());
+        for (UUID id : chosen) next = choice.how().equals("sac") ? Effects.sacrifice(next, derived, id) : Zones.move(next, id, choice.how().equals("return") ? Zone.HAND : Zone.EXILE, null, next.stack());
         return next;
     }
 

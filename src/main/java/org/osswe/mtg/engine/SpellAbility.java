@@ -111,6 +111,8 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
         CHOOSE_NAME,
         /** New targets for the spell that was just copied; none to keep them. */
         NEW_TARGETS,
+        /** Looks at that many cards from the top of the library, and puts those that are chosen on the bottom (CR 701.22). The rest keep their order, so it is only for one card yet. */
+        SCRY,
         CHOOSE_SOURCE,
 
         /** Resolved by {@link PausedEffects}, because players make choices. */

@@ -19,7 +19,8 @@ import java.util.UUID;
  * <li>{@code hand} or {@code library}, the cards of the player the step is about; {@code life} for their life
  * <li>{@code count=<filter>}, the permanents that match, where "you" is the controller
  * <li>{@code theirs=<filter>}, the same where "you" is the player the step is about
- * <li>{@code grave=<filter>}, matching cards in the controller's graveyard
+ * <li>{@code grave=<filter>}, matching cards in the controller's graveyard, and {@code graves=<filter>} in all of them
+ * <li>{@code total_power=<filter>}, the power of the permanents that match, and {@code chosen_power} that of what was chosen
  * <li>{@code counters=<kind>} on the source, or {@code target_counters=<kind>} on the target
  * <li>{@code fact=<key>}, the total of what the player the step is about has had happen this turn
  * <li>{@code hand=<filter>}, only the matching cards, and {@code opponent_life}
@@ -36,7 +37,7 @@ import java.util.UUID;
 final class Amounts {
     /** Numbers that are zero until something sets them. */
     private static final Set<String> FROM_ZERO = Set.of("yes", "chosen", "destroyed", "moved", "dealt", "paid_power", "noted", "noted_mv", "aura", "moves",
-            "price", "able", "left", "took", "number", "option");
+            "price", "able", "left", "took", "number", "option", "copies", "copied");
 
     private Amounts() {}
 
@@ -100,6 +101,11 @@ final class Amounts {
             case "theirs" -> Targets.all(rest, player, source, state, derived).size();
             case "grave" -> (int) state.players().get(object.controllerId()).graveyard().stream()
                     .filter(id -> Targets.matches(rest, object.controllerId(), source, state, id, derived.characteristics(id))).count();
+            case "graves" -> (int) state.players().values().stream().flatMap(owner -> owner.graveyard().stream())
+                    .filter(id -> Targets.matches(rest, object.controllerId(), source, state, id, derived.characteristics(id))).count();
+            case "total_power" -> Targets.all(rest, object.controllerId(), source, state, derived).stream().mapToInt(one -> number(derived.characteristics(one.instanceId()).power())).sum();
+            case "chosen_power" -> object.memory().chosen().stream().map(derived::characteristics).filter(java.util.Objects::nonNull).mapToInt(c -> number(c.power())).sum();
+            case "fuses" -> counters(state, source, "fuse");
             case "counters" -> counters(state, source, rest);
             case "target_counters" -> counters(state, subject, rest);
             case "fact" -> state.scheduled().facts(rest).stream().filter(fact -> fact.player().equals(player)).mapToInt(Scheduled.Fact::amount).sum();
@@ -143,7 +149,9 @@ final class Amounts {
         }
         if (condition.equals("your_turn")) return state.activePlayerId().equals(object.controllerId());
         UUID source = source(object);
-        if (condition.equals("present")) return state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
+        // What has phased out is treated as though it does not exist (CR 702.26b).
+        if (condition.equals("present")) return state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object())
+                && state.cardInstances().get(source).counters(StateBasedActionEngine.PHASED) == 0;
         for (String word : new String[] {"any=", "none=", "this=", "target=", "enchanted=", "chosen="}) {
             if (!condition.startsWith(word)) continue;
             String filter = Effects.fill(condition.substring(word.length()), state, derived, object);

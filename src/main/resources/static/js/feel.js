@@ -328,7 +328,7 @@ window.feel = (() => {
       if (!text && former.name && main.textContent !== former.name) main.textContent = former.name;
       main.disabled = Boolean(aiming);
     } else if (state.view.decision) {
-      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.view.phase === "OPENING_HANDS" ? "Click a card" : window.near?.isOn() && panel.querySelector("[data-near]") ? "Choose a card" : state.pendingAction?.onCard ? "Choose on the table" : "Choose above";
+      const where = window.blackjack.isOpen() ? "Choose in the middle" : state.view.phase === "OPENING_HANDS" ? "Click a card" : window.near?.isOn() && panel.querySelector("[data-near]") ? "Choose a card" : state.pendingAction?.onCard && state.view.decision.kind !== "CHOOSE_OPTION" ? "Choose on the table" : "Choose above";
       if (main.textContent !== where) main.textContent = where;
       main.disabled = true;
     }

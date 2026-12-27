@@ -614,6 +614,11 @@ function renderPlayer(player, prefix) {
   }
 }
 
+/** What a click on this spell or ability aims at now. An ability can lie in front of the permanent it comes from, so there it stands for that too. */
+function targetOnStack(item, targets = state.pendingAction?.action?.targets || []) {
+  return [item.id, item.kind === "SPELL" ? null : item.card?.id].find(id => id && targets.includes(id));
+}
+
 function renderStack(stack) {
   const root = $("stack-list");
   root.replaceChildren();
@@ -630,16 +635,20 @@ function renderStack(stack) {
     row.dataset.stackId = item.id;
     row.textContent = item.card?.name || item.kind;
     row.addEventListener("click", () => {
-      if (state.pendingAction?.action?.targets?.includes(item.id)) submitTarget(item.id);
+      const target = targetOnStack(item);
+      if (target) submitTarget(target);
     });
     root.append(row);
   }
 }
 
+/** What has phased out lies with the exiled cards, but it comes back by itself. */
+const isPhasedOut = card => /\nPhased out/.test(card?.rulesText || "");
+
 /** Cards that both players may see, but that have no place on the table yet. */
 function renderShown(view) {
   const lines = view.players.flatMap((player, index) => [["Revealed", player.revealed || []], ["Top of library", player.topCard ? [player.topCard] : []], ["Exile", player.exile || []]]
-    .filter(([, cards]) => cards.length).map(([zone, cards]) => [`${player.name}, ${zone}: ${cards.map(card => card.name).join(", ")}`, zone === "Exile" ? Object.assign(() => showPlayersPile(index, "exile"), { exiled: true })
+    .filter(([, cards]) => cards.length).map(([zone, cards]) => [`${player.name}, ${zone}: ${cards.map(card => card.name + (isPhasedOut(card) ? " (phased out)" : "")).join(", ")}`, zone === "Exile" ? Object.assign(() => showPlayersPile(index, "exile"), { exiled: true })
       : Object.assign(() => { state.pile = null; inspectCard(cards[0], zone); }, { exiled: zone === "Top of library" })]));
   $("shown-panel").hidden = !lines.length;
   // At the painted table, what is exiled lies beside the graveyard, and a top card that is turned up lies on the library.
@@ -686,7 +695,7 @@ const choiceTitles = {
   CHOOSE_PERMANENTS: "Choose permanents", CHOOSE_CARDS: "Choose cards", ORDER_CARDS: "Choose the order, top card first",
   LOOK_AT_CARDS: "Look at these cards", CHOOSE_OPTION: "Choose one", CHOOSE_SOURCE: "Choose a source of damage",
   NEW_TARGETS: "Choose new targets for the copy?", KEEP_TAPPED: "Choose what stays tapped", UNTAP_ONLY_ONE: "Choose the one that untaps",
-  ORDER_TRIGGERS: "Choose which happens first"
+  ORDER_TRIGGERS: "Choose which happens first", SCRY: "Your top card: keep it on top?"
 };
 
 /** What the button for choosing nothing says; other choices say "None". */
@@ -1051,6 +1060,13 @@ function renderChoice(root, decision, view) {
   const options = decision.options || [];
   const choose = cards => decide({ action: decision.kind === "PUT_ON_BOTTOM" ? "PUT_ON_BOTTOM" : "CHOOSE", cards });
   if (decision.kind === "NEW_TARGETS" && decision.maximum === 1 && renderCopyTarget(root, decision, view, choose)) return;
+  if (decision.kind === "SCRY") {
+    addActionButton(root, "Keep it on top", () => choose([]), "lead");
+    addActionButton(root, "Put it on the bottom", () => choose(options), "secondary");
+    const top = (decision.cards || []).find(card => card.id === options[0]);
+    if (top) root.append(drawnCard(top));
+    return;
+  }
   if (decision.prompt) addHint(root, decision.prompt);
   if (decision.kind === "ORB_AIM" && decision.maximum === 1) {
     // What waits on the stack cannot be hit, and that is easily forgotten when the Orb answers a creature.
@@ -1391,8 +1407,8 @@ function chooseTarget(action, label, chosen = []) {
   const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1), divided = action.divided || 0;
   state.pendingAction = { action, label, chosen, minimum, maximum, divided };
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
-    const id = element.dataset.cardId || element.dataset.stackId;
-    if (action.targets.includes(id)) element.classList.add("target-available");
+    const item = element.dataset.stackId && state.view.stack.find(one => one.id === element.dataset.stackId);
+    if (item ? targetOnStack(item, action.targets) : action.targets.includes(element.dataset.cardId)) element.classList.add("target-available");
   });
   const root = startPanel();
   addHint(root, label);
@@ -1499,6 +1515,8 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", options.includes(element.dataset.cardId)));
   } else if (decision.kind === "ORDER_TRIGGERS") addHint(root, "These happen at the same time. Click the one that should happen first, or confirm the order as it is.");
   else addHint(root, `Select ${minimum === maximum ? minimum : `${minimum}–${maximum}`}, then confirm.${ordered ? " The order counts." : ""}${required.length ? " Some must attack." : ""}`);
+  // Often the order does not matter, as at the bottom of a library.
+  if (decision.kind === "ORDER_CARDS") addActionButton(root, "Leave them as they are", () => decide({ action: "CHOOSE", cards: options }), "secondary");
   const buttons = new Map();
   for (const id of options) {
     buttons.set(id, addActionButton(root, "", () => toggleSelected(id), "secondary"));

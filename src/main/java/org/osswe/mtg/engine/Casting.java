@@ -56,6 +56,11 @@ record Casting(String way, String effect) {
     /** How the choices of a player name it: null for a card that has only the printed way. */
     String mode() { return way == null ? effect : effect == null ? way : way + " " + effect; }
 
+    /** Whether the player chooses a value for X. A cost of its own has its own X, or none (CR 107.3b). */
+    boolean choosesX(CardDefinition card) {
+        return manaCost(card).xSymbols() > 0 || way != null && cost().choices().stream().anyMatch(choice -> choice.count() == ActivatedAbility.Choice.X);
+    }
+
     /** The zone that the card is cast from. */
     Zone from() { return is(FLASHBACK) ? Zone.GRAVEYARD : Zone.HAND; }
 

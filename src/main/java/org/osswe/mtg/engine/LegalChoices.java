@@ -130,6 +130,19 @@ public final class LegalChoices {
                 || !ActivatedAbility.parse(action.ability()).makesCreature() || isTimeToMakeCreature(state, derived, actor, action));
     }
 
+    /**
+     * Whether the triggered ability on top of the stack makes its controller sacrifice something, and they can counter it or let its source
+     * phase out: Phyrexian Dreadnought with Stifle or Vision Charm. The game must not go past that, although the ability is their own.
+     */
+    boolean canAnswerOwnSacrifice(GameState state, PlayerId actor) {
+        StackObject top = state.stack().getLast();
+        if (top.kind() != StackObjectKind.TRIGGERED_ABILITY || !top.controllerId().equals(actor)
+                || top.sourceCardInstanceId() == null || state.cardInstances().get(top.sourceCardInstanceId()).zone() != Zone.BATTLEFIELD
+                || Effects.steps(state, top).stream().noneMatch(step -> step.operation() == SpellAbility.Operation.SACRIFICE)) return false;
+        return canAct(state, actor, action -> action.targets().contains(top.objectId())
+                || action.ability() != null && action.ability().contains(UniqueEffects.PHASE_OUT_ARTIFACT) && action.targets().contains(top.sourceCardInstanceId()));
+    }
+
     /** Whether the player has something that is no creature yet, such as Mishra's Factory, and could make it one and attack with it this turn. */
     boolean canMakeAttacker(GameState state, PlayerId actor) {
         if (!actor.equals(state.activePlayerId())) return false;
@@ -282,8 +295,9 @@ public final class LegalChoices {
             spells.cast(paid.state(), paid.derived(), player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
                     targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
         };
-        return action(spells, state, derived, step, SpellEngine.isAura(definition), cost.xSymbols() > 0,
-                x -> StackObject.spell(player.id(), card, casting.effect(), List.of(), x), trial, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
+        return action(spells, state, derived, step, SpellEngine.isAura(definition), casting.choosesX(definition),
+                x -> StackObject.spell(player.id(), card, casting.effect(), List.of(), x), trial,
+                cost.xSymbols() > 0 ? player.manaPool().total() + (tapper == null ? 0 : tapper.most()) : player.graveyard().size())
                 .flatMap(found -> stillThere(found, tapper, trial))
                 .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, casting.sacrifices(), found.maximum(), mode, casting.text(definition), found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
@@ -353,7 +367,7 @@ public final class LegalChoices {
             if (!isLegal(() -> trial.perform(List.of(), 0)) && !(choosesX && isLegal(() -> trial.perform(List.of(), 1)))) return Optional.empty();
             return Optional.of(new Found(List.of(), choosesX ? highestX(x -> trial.perform(List.of(), x), highestX) : null, 0, 0));
         }
-        boolean perX = !aura && step.targetCount().equals("X"), decided = !aura && step.targetFilter().contains("mv=X");
+        boolean perX = !aura && step.targetCount().equals("X"), decided = !aura && SpellEngine.isDecided(step);
         List<UUID> targets = SpellEngine.targetsOnTable(state).stream().filter(id -> {
             Integer x = decided ? SpellEngine.impliedX(state, derived, step, List.of(id)) : Integer.valueOf(0);
             return x != null && spells.findTarget(state, derived, object.apply(x), id).isPresent()

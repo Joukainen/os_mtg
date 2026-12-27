@@ -1,6 +1,6 @@
 # Premodern: sources, counts and a plan
 
-Status on 2026-12-27: steps 0 and 1 of [the order](#the-order) are built, so Sligh and Goblins can be played. Premodern is closed unless the server is started with `OS_SWE_PREMODERN=true`. The counts below are from before step 1.
+Status on 2026-12-27: steps 0, 1 and 2 of [the order](#the-order) are built, so Sligh, Goblins and Stiflenought can be played. Premodern is closed unless the server is started with `OS_SWE_PREMODERN=true`. The counts below are from before step 1.
 
 "Uverifisert" marks what could not be confirmed at its source.
 
@@ -132,11 +132,11 @@ How Old School stays safe:
 
 **The cards.** `cards/premodern-ability-keys.json` is written by hand. `scripts/premodern_cards.py` fills in the rules text and the card data from Scryfall's bulk file, and stops if a rules text has changed since the keys were written. The browser fetches `data/premodern-cards.json` only when the server is open for Premodern. `cards/premodern-names.json` is the list of the 499 cards that both formats have.
 
-**The mechanics.** Alternative costs, buyback, flashback (`Casting`), cycling, echo, threshold, and damage divided as the player chooses. Each way to cast a card is sent to the client as a choice of its own, with its text.
+**The mechanics.** Alternative costs, buyback, flashback (`Casting`), cycling, echo, threshold, and damage divided as the player chooses. Step 2 added storm, scry for one card, triggered abilities as targets, phasing out an artifact until its controller untaps, costs that return lands or discard two different cards, and X as a number of cards in a cost. Each way to cast a card is sent to the client as a choice of its own, with its text.
 
-**The two decks** in `decks/premodern-decks.json` are the lists of Sligh and Goblins in the [official gallery](https://premodernmagic.com/decks), read 2026-12-27.
+**The three decks** in `decks/premodern-decks.json` are the lists of Sligh and Goblins in the [official gallery](https://premodernmagic.com/decks), read 2026-12-27, and the Stiflenought list named under [the order](#the-order).
 
-**Tested.** `PremodernCardsTest` has the rules of the new cards. Random players and the robots play whole games with both decks. A person has not played it yet.
+**Tested.** `PremodernCardsTest` and `StiflenoughtCardsTest` have the rules of the new cards. Random players and the robots play whole games with all three decks. A person has not played it yet.
 
 Choices that were made without asking, and that can be undone:
 
@@ -144,6 +144,13 @@ Choices that were made without asking, and that can be undone:
 - A card in the hand is never cycled by a double click. It takes a click on "Cycling", because the card is gone afterwards.
 - Fireblast is played by the robots only for the last points of damage, and they do not use Rishadan Port's second ability.
 - Television shows only Old School decks, as before.
+- The game stops for a player whose own Phyrexian Dreadnought is about to be sacrificed, if they hold something that can save it. Otherwise their own ability would resolve by itself, as it does in Old School.
+- Too few creatures for Phyrexian Dreadnought is asked again. Choosing none gives it up.
+- The player is not asked for X in Dominate. It is the mana value of the creature they point at.
+- Storm first asks whether every copy keeps the target. Only then does it ask for each copy.
+- What has phased out lies with the exiled cards, and is called "phased out" there and in the log.
+- A robot casts Phyrexian Dreadnought only with Stifle or Vision Charm in hand and the mana for it. It never casts Vision Charm for anything else, nor Brain Freeze.
+- "Leave them as they are" is a new button wherever cards are put in an order, also in Old School.
 
 ## The order
 

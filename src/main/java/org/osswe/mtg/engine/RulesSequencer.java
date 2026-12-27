@@ -62,6 +62,8 @@ public final class RulesSequencer {
         CHOOSE_OPTION,
         /** New targets for a copy of a spell, in the order of the old ones; none to keep them. */
         NEW_TARGETS,
+        /** The top card of your library, to put it on the bottom, or none to leave it. */
+        SCRY,
         /** A source of damage: a permanent, or a card on the stack. */
         CHOOSE_SOURCE,
         /** In the untap step: permanents that you want to stay tapped. */
@@ -519,7 +521,7 @@ public final class RulesSequencer {
         EventLog events = new EventLog();
         GameState next = switch (choice.kind()) {
             case SEARCH_LIBRARY, PAY_COST, COPY_ARTIFACT, SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES, RETURN_TO_HAND,
-                 ORB_GENTLEMAN, ORB_DRAW, ORB_AIM, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
+                 ORB_GENTLEMAN, ORB_DRAW, ORB_AIM, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, SCRY, CHOOSE_SOURCE ->
                     // Whoever makes mana keeps priority.
                     proceed(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
             case CHOOSE_COST -> {
@@ -740,7 +742,7 @@ public final class RulesSequencer {
         events.add(EngineEvent.stepBegan(active.value(), step));
         switch (step) {
             case UNTAP -> {
-                return untap(state, 0, events);
+                return untap(UniqueEffects.phaseInBeforeUntap(state), 0, events);
             }
             case UPKEEP -> {
                 state = without(state, "upkeep", active);

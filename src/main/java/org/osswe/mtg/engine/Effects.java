@@ -43,6 +43,9 @@ final class Effects {
         this.project = project;
     }
 
+    /** What {@link #fill} replaces with a number, at the end of a word in a filter. */
+    private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("(?<==)(X|this_[a-z]+|least_power|fuses)(-\\d+)?(?=[ |]|$)");
+
     /** The question a step asks. An option can have a label when it is not a card. */
     record Question(PlayerId player, List<UUID> options, int minimum, int maximum, Map<UUID, String> labels) {}
 
@@ -331,6 +334,10 @@ final class Effects {
             return remember(state, memory -> memory.with(step.operation() == SpellAbility.Operation.CHOOSE_NUMBER ? "number" : "option", number));
         }
         if (step.operation() == SpellAbility.Operation.NEW_TARGETS) return retarget(state, chosen);
+        if (step.operation() == SpellAbility.Operation.SCRY) {
+            for (UUID id : chosen) state = Zones.toLibrary(state, id, false);
+            return state;
+        }
         if (step.operation() == SpellAbility.Operation.MAY || step.operation() == SpellAbility.Operation.PAY) return next;
         if (step.operation() == SpellAbility.Operation.CHOOSE_OPTION) {
             int answer = chosen.isEmpty() ? 0 : question(state, project.apply(state), top(state), step).options().indexOf(chosen.getFirst());
@@ -431,6 +438,10 @@ final class Effects {
             int all = object.memory().chosen().size();
             return new Question(player, object.memory().chosen(), all, all, Map.of());
         }
+        if (step.operation() == SpellAbility.Operation.SCRY) {
+            List<UUID> top = chooser.library().subList(0, Math.min(chooser.library().size(), amount(step.amount(), state, derived, object, player)));
+            return new Question(player, top, 0, top.size(), Map.of());
+        }
         UUID source = Amounts.source(object);
         String described = fill(rest, state, derived, object);
         List<UUID> options = switch (step.operation()) {
@@ -472,7 +483,7 @@ final class Effects {
      * What can be chosen in a {@code choose_option} step. {@code mana} is for the mana abilities of the land that is
      * remembered, and {@code hack} and {@code sleight} for the words of the target that can be changed, and
      * {@code command_mode} for the effects of a spell that Word of Command makes somebody cast, and {@code outside} for the
-     * names of the cards that the player owns outside the game.
+     * names of the cards that the player owns outside the game, and {@code land_types} for the land types that can matter now.
      */
     private static List<String> optionLabels(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, PlayerId player) {
         return switch (step.amount()) {
@@ -480,6 +491,7 @@ final class Effects {
             case "hack", "sleight" -> TextChange.options(state, firstTarget(object), step.amount());
             case "command_mode" -> Command.modeLabels(state, derived, object);
             case "outside" -> outside(state, player);
+            case "land_types" -> UniqueEffects.landTypes(state, derived);
             default -> List.of(step.amount().split("\\|"));
         };
     }
@@ -546,13 +558,7 @@ final class Effects {
         }
         if (filter.contains("active_player")) filter = filter.replace("active_player", state.activePlayerId().value().toString());
         if (filter.contains("noted_id")) filter = filter.replace("noted_id", noted(object) == null ? "null" : noted(object).toString());
-        if (!filter.matches(".*[<>=](X|this_[a-z]+|least_power)\\b.*")) return filter;
-        return Arrays.stream(filter.split(" ")).map(word -> {
-            int at = word.lastIndexOf('=');
-            String number = at < 0 ? "" : word.substring(at + 1);
-            return !number.matches("(X|this_[a-z]+|least_power)(-\\d+)?") ? word
-                    : word.substring(0, at + 1) + Amounts.value(number, state, derived, object, null, object.controllerId());
-        }).collect(Collectors.joining(" "));
+        return NUMBER.matcher(filter).replaceAll(found -> Integer.toString(Amounts.value(found.group(), state, derived, object, null, object.controllerId())));
     }
 
     /** The card that {@code unique:note_card} remembers. */
@@ -1100,7 +1106,7 @@ final class Effects {
 
     /**
      * Sets up steps for later. The amount says when: {@code end_step}, {@code end_of_combat}, or {@code upkeep},
-     * {@code draw_step} and {@code upkeep_after_next} of the controller; with {@code target_} in front, of the target's controller.
+     * {@code draw_step} and {@code upkeep_after_next} of the controller, and {@code next_upkeep} of whoever has the next turn; with {@code target_} in front, of the target's controller.
      */
     private GameState later(GameState state, StackObject object, SpellAbility step) {
         String moment = step.amount();
@@ -1110,14 +1116,14 @@ final class Effects {
         GameStep when = switch (moment) {
             case "end_step" -> GameStep.END_STEP;
             case "end_of_combat" -> GameStep.END_COMBAT;
-            case "upkeep" -> GameStep.UPKEEP;
+            case "upkeep", "next_upkeep" -> GameStep.UPKEEP;
             case "draw_step" -> GameStep.DRAW;
             default -> throw new IllegalStateException("Unknown moment: " + moment);
         };
-        boolean anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT;
+        boolean nextTurn = moment.equals("next_upkeep"), anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT || nextTurn;
         StackObject ability = afterwards(state, object, step.targetFilter());
         // "The next end step" is the one of a later turn if this turn's has already begun.
-        boolean passed = state.step().ordinal() >= when.ordinal() && (anyone || state.activePlayerId().equals(player));
+        boolean passed = nextTurn || state.step().ordinal() >= when.ordinal() && (anyone || state.activePlayerId().equals(player));
         return state.withScheduled(state.scheduled().with(edit -> edit.delayed.add(new Scheduled.Delayed(when, anyone ? null : player, ability, state.turnNumber(), passed))));
     }
 

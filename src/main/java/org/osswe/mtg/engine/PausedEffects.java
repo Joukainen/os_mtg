@@ -204,6 +204,7 @@ final class PausedEffects {
                     case CHOOSE_OPTION, CHOOSE_NUMBER, CHOOSE_NAME -> ChoiceKind.CHOOSE_OPTION;
                     case ORDER -> ChoiceKind.ORDER_CARDS;
                     case NEW_TARGETS -> ChoiceKind.NEW_TARGETS;
+                    case SCRY -> ChoiceKind.SCRY;
                     case CHOOSE_SOURCE -> ChoiceKind.CHOOSE_SOURCE;
                     default -> ChoiceKind.CHOOSE_CARDS;
                 }, player, question.options(), question.minimum(), question.maximum(), question.labels());
