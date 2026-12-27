@@ -18,3 +18,11 @@ find "$folder" -maxdepth 1 -name 'accounts-*.db' -mtime +14 -delete
 # Made by "osswe start-over".
 find "$folder" -maxdepth 1 -name 'before-start-over-*' -mtime +14 -exec rm -rf {} +
 echo "Saved $copy"
+
+# What the robots have been taught by their owners.
+if [[ -d /var/lib/osswe/robot-school ]]; then
+    lessons=$folder/robot-school-$(date -u +%Y%m%dT%H%M%SZ).tar.gz
+    tar -C /var/lib/osswe -czf "$lessons" robot-school
+    find "$folder" -maxdepth 1 -name 'robot-school-*.tar.gz' -mtime +14 -delete
+    echo "Saved $lessons"
+fi

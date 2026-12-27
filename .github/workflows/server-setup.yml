@@ -252,6 +252,36 @@ jobs:
           sudo systemctl kill -s KILL osswe.service
           sleep 25
           curl -sSf http://127.0.0.1:8080/actuator/health
+      - name: Take in a robot with an owner, and never write over what it has learned
+        run: |
+          set -x
+          ready() { for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/actuator/health; then return; fi; sleep 1; done; return 1; }
+          if sudo grep OS_SWE_PROXY13_DECK /etc/osswe.env; then exit 1; fi
+          mkdir upload/proxy13
+          echo '60 Swamp' > upload/proxy13/deck.txt
+          echo '{"deck":null,"lessons":[],"results":[],"notes":1,"off":[],"ways":{}}' > upload/proxy13/Robot-Proxy13.json
+          echo '{"at":"2026-12-26T20:01:34Z","text":"The first note"}' > upload/proxy13/Robot-Proxy13-notes.jsonl
+          sudo bash upload/install.sh osswe.localhost upload/server.jar Tester < /dev/null
+          ready
+          sudo grep -x 'OS_SWE_PROXY13_DECK=/opt/osswe/proxy13-deck.txt' /etc/osswe.env
+          notes=/var/lib/osswe/robot-school/Robot-Proxy13-notes.jsonl
+          test "$(sudo stat -c '%U %a' /var/lib/osswe/robot-school)" = "osswe 700"
+          test "$(sudo stat -c '%U %a' $notes)" = "osswe 600"
+          echo '{"at":"2026-12-27T20:01:34Z","text":"Learned here"}' | sudo -u osswe tee -a $notes
+          sudo bash upload/install.sh osswe.localhost upload/server.jar Tester < /dev/null
+          test "$(sudo grep -c 'Learned here' $notes)" = 1
+          # An update without the folder keeps the robot.
+          rm -r upload/proxy13
+          sudo bash upload/install.sh osswe.localhost upload/server.jar Tester < /dev/null
+          ready
+          sudo grep -x 'OS_SWE_PROXY13_DECK=/opt/osswe/proxy13-deck.txt' /etc/osswe.env
+          test "$(sudo grep -c 'Learned here' $notes)" = 1
+          sudo systemctl start osswe-backup.service
+          newest=$(sudo find /var/backups/osswe -name 'robot-school-*.tar.gz' | sort | tail -n 1)
+          sudo tar -xOf "$newest" robot-school/Robot-Proxy13-notes.jsonl | grep 'Learned here'
+          sudo osswe training-games > games.tar
+          tar -tf games.tar | grep 'robot-school/Robot-Proxy13-notes.jsonl'
+          if sudo journalctl -u osswe.service --no-pager | grep 'could not go on'; then exit 1; fi
       - name: Show the logs
         if: always()
         run: sudo journalctl -u osswe.service -u caddy -u osswe-backup.service -u osswe-trace.service --no-pager | tail -n 150

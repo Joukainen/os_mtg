@@ -158,7 +158,10 @@ case "${1:-}" in
         [[ $# -eq 1 ]] || fail "usage: osswe training-games > <file>"
         [[ -d $data/training ]] || fail "no games are kept yet"
         [[ ! -t 1 ]] || fail "send this to a file: osswe training-games > games.tar"
-        as_osswe tar -C "$data" -cf - training
+        folders=(training)
+        # With what the owners of robots have written about them.
+        if [[ -d $data/robot-school ]]; then folders+=(robot-school); fi
+        as_osswe tar -C "$data" -cf - "${folders[@]}"
         ;;
     *) fail "usage: osswe new-password <player name> | status | reports | report <name> | matches | match <game> | match-lines <game> | mail | drive | drive-off | only-cloudflare on|off | start-over | developer-code <name> | training-games" ;;
 esac
