@@ -3,7 +3,8 @@ package org.osswe.mtg.engine;
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
-import org.osswe.mtg.card.Deck;
+import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.game.*;
 import tools.jackson.databind.JsonNode;
@@ -21,12 +22,17 @@ class SharedDecksGamesTest {
 
     /** Each pair plays once. More games can be played with {@code -Dosswe.games=<count> -Dosswe.firstSeed=<seed>}. */
     @Test
-    void everyPairOfSharedDecksReachesALegalEnd() throws IOException {
-        Map<String, List<CardDefinition>> decks = decks();
+    void everyPairOfSharedDecksReachesALegalEnd() throws IOException { playAll(decks("/decks/shared-decks.json", CardCatalog.load(), Ruleset.SWEDISH), 1); }
+
+    /** There are few of these decks, so each pair plays several games. */
+    @Test
+    void thePremodernDecksReachALegalEnd() throws IOException { playAll(decks("/decks/premodern-decks.json", CardCatalog.load(true), Ruleset.PREMODERN), 20); }
+
+    private void playAll(Map<String, List<CardDefinition>> decks, int each) {
         List<String> names = List.copyOf(decks.keySet());
         List<List<String>> pairs = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) for (int j = i + 1; j < names.size(); j++) pairs.add(List.of(names.get(i), names.get(j)));
-        int first = Integer.getInteger("osswe.firstSeed", 0), games = Integer.getInteger("osswe.games", pairs.size());
+        int first = Integer.getInteger("osswe.firstSeed", 0), games = Integer.getInteger("osswe.games", each * pairs.size());
         Map<String, Integer> results = new TreeMap<>();
         for (int seed = first; seed < first + games; seed++) {
             List<String> pair = pairs.get(seed % pairs.size());
@@ -75,14 +81,13 @@ class SharedDecksGamesTest {
         for (int i = 0; i < deck.size(); i++) table.card(player, i < 7 ? Zone.HAND : Zone.LIBRARY, deck.get(i));
     }
 
-    private static Map<String, List<CardDefinition>> decks() throws IOException {
-        CardCatalog catalog = CardCatalog.load();
+    private static Map<String, List<CardDefinition>> decks(String file, CardCatalog catalog, Ruleset ruleset) throws IOException {
         Map<String, List<CardDefinition>> decks = new LinkedHashMap<>();
-        try (InputStream input = SharedDecksGamesTest.class.getResourceAsStream("/decks/shared-decks.json")) {
+        try (InputStream input = SharedDecksGamesTest.class.getResourceAsStream(file)) {
             for (JsonNode deck : JsonMapper.shared().readTree(input)) {
                 Map<String, Integer> counts = new TreeMap<>();
                 deck.get("main").properties().forEach(card -> counts.put(card.getKey(), card.getValue().asInt()));
-                decks.put(deck.get("name").asString(), Deck.of(catalog, counts).cards());
+                decks.put(deck.get("name").asString(), DeckList.of(catalog, ruleset, counts, Map.of()).deck(catalog).cards());
             }
         }
         return decks;

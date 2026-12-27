@@ -120,7 +120,8 @@ final class Amounts {
      * about what the source is attached to, {@code chosen=<filter>} about what was chosen, {@code by_opponent} about the player of
      * the event, and {@code shares_color} asks whether the spell shares a color with a creature the controller has. {@code ~} in
      * front of a trigger's condition says that it is not checked again when the ability resolves. {@code noted_player} asks
-     * whether it is the turn of the player that the source remembers.
+     * whether it is the turn of the player that the source remembers, and {@code new_since_upkeep} whether the source has come under
+     * its controller's control since the beginning of their last upkeep.
      */
     static boolean holds(String text, GameState state, DerivedGameState derived, StackObject object, UUID target, PlayerId player) {
         String condition = text.startsWith("~") ? text.substring(1) : text;
@@ -136,6 +137,10 @@ final class Amounts {
         if (condition.equals("by_opponent")) return !object.controllerId().equals(player);
         if (condition.equals("shares_color")) return sharesColor(state, derived, object);
         if (condition.equals("noted_player")) return state.cardInstances().get(source(object)).counters("note:player=" + state.activePlayerId().value()) > 0;
+        if (condition.equals("new_since_upkeep")) {
+            long since = state.cardInstances().get(source(object)).battlefieldTimestamp();
+            return state.scheduled().facts(TriggeredAbilities.LAST_UPKEEP).stream().noneMatch(fact -> fact.player().equals(object.controllerId()) && since <= fact.amount());
+        }
         if (condition.equals("your_turn")) return state.activePlayerId().equals(object.controllerId());
         UUID source = source(object);
         if (condition.equals("present")) return state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
@@ -148,6 +153,10 @@ final class Amounts {
             UUID id = word.equals("this=") ? source : word.equals("chosen=") ? object.memory().chosen().stream().findFirst().orElse(null)
                     : word.equals("enchanted=") ? aura == null || aura.attachedTo() == null ? null : aura.attachedTo().instanceId() : target != null ? target : object.memory().event() == null ? null : object.memory().event().targetId();
             if (id == null) return false;
+            UUID on = id;
+            // A spell is described by its card.
+            StackObject spell = state.stack().stream().filter(one -> one.objectId().equals(on) && source(one) != null).findFirst().orElse(null);
+            if (spell != null) return Targets.matches(filter, object.controllerId(), source, state, source(spell), derived.characteristics(source(spell)));
             CardInstance card = state.cardInstances().get(id);
             if (card == null || word.equals("this=") && !card.matches(object.source().object())) return false;
             return Targets.matches(filter, object.controllerId(), source, state, id, derived.characteristics(id));

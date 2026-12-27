@@ -51,7 +51,7 @@ record OwnRobot(String name, String owner, List<Known> decks) {
         }
         Map<String, Integer> side = Map.copyOf(sideboard);
         CardCatalog catalog = CardCatalog.load();
-        List<Ruleset> rulesets = Stream.of(Ruleset.values()).filter(ruleset -> isLegal(catalog, ruleset, main, side)).toList();
+        List<Ruleset> rulesets = catalog.rulesets().stream().filter(ruleset -> isLegal(catalog, ruleset, main, side)).toList();
         if (rulesets.isEmpty()) DeckList.of(catalog, Ruleset.SWEDISH, main, side);
         return new SharedDeck(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name, null, Map.copyOf(main), side, rulesets);
     }

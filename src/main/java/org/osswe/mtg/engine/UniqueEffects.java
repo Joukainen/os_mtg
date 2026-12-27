@@ -1,6 +1,5 @@
 package org.osswe.mtg.engine;
 
-import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.game.*;
@@ -114,6 +113,7 @@ final class UniqueEffects {
         UUID source = Amounts.source(object), first = about.isEmpty() ? null : about.getFirst(), noted = Effects.noted(object);
         List<UUID> chosen = object.memory().chosen();
         boolean present = object.source() != null && state.cardInstances().get(source) != null && state.cardInstances().get(source).matches(object.source().object());
+        if (step.amount().startsWith(REVEAL_FOUR)) return revealFour(state, derived, you, step.amount().substring(REVEAL_FOUR.length()), events);
         return switch (name(step)) {
             // Shahrazad. RulesSequencer starts the subgame.
             case "subgame" -> state.withScheduled(state.scheduled().pause(Scheduled.PauseReason.SUBGAME, you, 0));
@@ -402,6 +402,15 @@ final class UniqueEffects {
             }
             case "discard_noted" -> noted == null || state.cardInstances().get(noted).zone() != Zone.HAND ? state
                     : effects.discard(state, state.cardInstances().get(noted).ownerId(), List.of(noted), events);
+            // Cursed Scroll
+            case "reveal_named" -> {
+                List<UUID> hand = state.players().get(you).hand();
+                if (hand.isEmpty()) yield Effects.remember(state, memory -> memory.with("yes", 0));
+                UUID card = hand.get(random.nextInt(hand.size()));
+                events.add(EngineEvent.of(EventType.CARD_REVEALED, you.value(), card));
+                boolean named = derived.characteristics(card).name().equals(GameSetup.pool(state).names().get(object.memory().numbers().getOrDefault("option", 0)));
+                yield Effects.remember(state, memory -> memory.with("yes", named ? 1 : 0));
+            }
             case "nebuchadnezzar" -> {
                 if (first == null) yield state;
                 PlayerId player = new PlayerId(first);
@@ -409,14 +418,14 @@ final class UniqueEffects {
                 Collections.shuffle(hand, random);
                 List<UUID> revealed = hand.subList(0, Math.min(hand.size(), object.chosenX()));
                 revealed.forEach(id -> events.add(EngineEvent.of(EventType.CARD_REVEALED, first, id)));
-                String name = CardCatalog.names().get(object.memory().numbers().getOrDefault("option", 0));
+                String name = GameSetup.pool(state).names().get(object.memory().numbers().getOrDefault("option", 0));
                 yield effects.discard(state, player, revealed.stream().filter(id -> derived.characteristics(id).name().equals(name)).toList(), events);
             }
             case "sphinx" -> {
                 List<UUID> library = first == null ? List.of() : state.players().get(new PlayerId(first)).library();
                 if (library.isEmpty()) yield state;
                 events.add(EngineEvent.of(EventType.CARD_REVEALED, first, library.getFirst()));
-                String name = CardCatalog.names().get(object.memory().numbers().getOrDefault("option", 0));
+                String name = GameSetup.pool(state).names().get(object.memory().numbers().getOrDefault("option", 0));
                 yield Zones.move(state, library.getFirst(), derived.characteristics(library.getFirst()).name().equals(name) ? Zone.HAND : Zone.GRAVEYARD, null, state.stack());
             }
             case "remove_enchantments" -> {
@@ -440,6 +449,20 @@ final class UniqueEffects {
     }
 
     // Helpers
+
+    private static final String REVEAL_FOUR = "reveal_four ";
+
+    /** Reveals the top four cards and puts those that match into the hand. The rest are chosen, so that the player can put them in an order. */
+    private static GameState revealFour(GameState state, DerivedGameState derived, PlayerId you, String filter, List<EngineEvent> events) {
+        List<UUID> library = state.players().get(you).library(), rest = new ArrayList<>();
+        GameState next = state;
+        for (UUID id : List.copyOf(library.subList(0, Math.min(library.size(), 4)))) {
+            events.add(EngineEvent.of(EventType.CARD_REVEALED, you.value(), id));
+            if (Targets.matches(filter, you, id, state, id, derived.characteristics(id))) next = Zones.move(next, id, Zone.HAND, null, next.stack());
+            else rest.add(id);
+        }
+        return Effects.remember(next, memory -> memory.withChosen(rest));
+    }
 
     private static String name(SpellAbility step) { return TextChange.WORD_LAST.matcher(step.amount()).replaceFirst(""); }
 

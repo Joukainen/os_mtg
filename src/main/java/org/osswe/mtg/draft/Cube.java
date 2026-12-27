@@ -2,6 +2,7 @@ package org.osswe.mtg.draft;
 
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.CardPool;
 import org.osswe.mtg.card.Deck;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +40,7 @@ public record Cube(List<CardDefinition> cards) {
             if (!names.add(card.name())) throw new IllegalArgumentException(card.name() + " is in the cube twice");
             if (isBasicLand(card)) throw new IllegalArgumentException("Everybody gets as many " + card.name() + " as they want after the draft");
             if (card.abilities().contains(Deck.ONLY_FOR_ANTE)) throw new IllegalArgumentException(card.name() + " can only be played for ante");
+            if (!CardPool.OLD_SCHOOL.contains(card.name())) throw new IllegalArgumentException(card.name() + " is not an Old School card");
         }
     }
 
@@ -47,10 +49,10 @@ public record Cube(List<CardDefinition> cards) {
         return new Cube(names.stream().map(name -> catalog.find(name).orElseThrow(() -> new IllegalArgumentException("Unknown card: " + name))).toList());
     }
 
-    /** Every card that can be played, until there is a list of chosen ones. */
+    /** Every Old School card that can be played, until there is a list of chosen ones. */
     public static Cube ofAll(CardCatalog catalog, boolean withPower) {
         return new Cube(catalog.all().stream().filter(card -> !isBasicLand(card) && !card.abilities().contains(Deck.ONLY_FOR_ANTE))
-                .filter(card -> withPower || !POWER.contains(card.name())).toList());
+                .filter(card -> CardPool.OLD_SCHOOL.contains(card.name()) && (withPower || !POWER.contains(card.name()))).toList());
     }
 
     /** What a place in a pack is for. */

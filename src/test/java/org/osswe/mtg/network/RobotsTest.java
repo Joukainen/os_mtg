@@ -52,7 +52,7 @@ class RobotsTest {
             List<SharedDeck> decks = new ArrayList<>();
             for (JsonNode deck : JsonMapper.builder().build().readTree(input)) {
                 Map<String, Integer> main = cards(deck.get("main")), sideboard = cards(deck.get("sideboard"));
-                List<Ruleset> rulesets = Stream.of(Ruleset.values()).filter(ruleset -> isLegal(ruleset, main, sideboard)).toList();
+                List<Ruleset> rulesets = CATALOG.rulesets().stream().filter(ruleset -> isLegal(ruleset, main, sideboard)).toList();
                 decks.add(new SharedDeck(UUID.randomUUID(), deck.get("name").asString(), "", main, sideboard, rulesets));
             }
             return decks;

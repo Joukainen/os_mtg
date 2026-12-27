@@ -29,7 +29,10 @@ final class Protection {
     static boolean canBeTargeted(GameState state, DerivedCharacteristics object, UUID id, UUID source, DerivedCharacteristics from) {
         if (isProtected(object, from.colors()) || object.abilities().contains("shroud")) return false;
         Zone zone = state.cardInstances().get(source).zone();
-        if (zone == Zone.HAND || zone == Zone.STACK) {
+        // A spell with flashback is still in the graveyard when its targets are looked for. Only an ability has a trace of the card on the stack.
+        boolean flashback = zone == Zone.GRAVEYARD && state.stack().stream().noneMatch(one -> source.equals(one.sourceCardInstanceId()))
+                && state.cardDefinitions().get(state.cardInstances().get(source).cardDefinitionId()).abilities().stream().anyMatch(key -> key.startsWith("flashback:"));
+        if (zone == Zone.HAND || zone == Zone.STACK || flashback) {
             return !object.abilities().contains("no_spell_targets") && !(object.abilities().contains("no_aura_targets") && from.subtypes().contains("Aura"));
         }
         return object.abilities().stream().filter(key -> key.startsWith("no_ability_targets_from="))

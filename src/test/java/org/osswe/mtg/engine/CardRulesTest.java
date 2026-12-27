@@ -16,10 +16,13 @@ abstract class CardRulesTest {
     final RulesSequencer sequencer = new RulesSequencer(new Random(5));
     final TestTable t = new TestTable();
 
+    /** The cards that the table can have. */
+    CardCatalog catalog() { return CATALOG; }
+
     UUID mine(String name) { return add(t.one, Zone.BATTLEFIELD, name); }
     UUID theirs(String name) { return add(t.two, Zone.BATTLEFIELD, name); }
     UUID hand(PlayerId player, String name) { return add(player, Zone.HAND, name); }
-    UUID add(PlayerId player, Zone zone, String name) { return t.card(player, zone, CATALOG.find(name).orElseThrow(() -> new AssertionError(name))); }
+    UUID add(PlayerId player, Zone zone, String name) { return t.card(player, zone, catalog().find(name).orElseThrow(() -> new AssertionError(name))); }
 
     /** The first main phase of the first player's third turn, with everything on the table since before. */
     GameState main() {

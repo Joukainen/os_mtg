@@ -107,7 +107,7 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
         CHOOSE_AMONG, ORDER,
         /** A number from zero to the amount, remembered as {@code number}. Words after the amount say what is counted. */
         CHOOSE_NUMBER,
-        /** The name of any card, remembered as {@code option}, its place in {@code CardCatalog.names}. */
+        /** The name of any card, remembered as {@code option}, its place in {@code CardPool.names}. */
         CHOOSE_NAME,
         /** New targets for the spell that was just copied; none to keep them. */
         NEW_TARGETS,

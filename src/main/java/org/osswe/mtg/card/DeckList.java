@@ -23,6 +23,7 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
      * @param sideboard null if there is none
      */
     public static DeckList of(CardCatalog catalog, Ruleset ruleset, Map<String, Integer> main, Map<String, Integer> sideboard) {
+        requireOpen(catalog, ruleset);
         List<String> problems = new ArrayList<>();
         Map<String, Integer> side = sideboard == null ? Map.of() : sideboard;
         new TreeMap<>(side).forEach((name, count) -> {
@@ -35,6 +36,11 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
         }
         if (!problems.isEmpty()) throw new IllegalArgumentException(String.join(". ", problems));
         return new DeckList(main, side, Deck.Kind.CONSTRUCTED, ruleset);
+    }
+
+    /** Refuses rules that the catalog does not have the cards for. */
+    public static void requireOpen(CardCatalog catalog, Ruleset ruleset) {
+        if (!catalog.rulesets().contains(ruleset)) throw new IllegalArgumentException("Nobody can play by the " + ruleset.title() + " rules here yet");
     }
 
     /** A deck of drafted cards and basic lands. */

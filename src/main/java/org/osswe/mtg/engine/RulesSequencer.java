@@ -339,17 +339,22 @@ public final class RulesSequencer {
         DerivedGameState derived = project(state);
         if (x < 0 || x > 1000 || !state.cardInstances().containsKey(cardId)) return AutoTap.Plan.NONE;
         AutoTap tapper = new AutoTap(spells, this::project, state, derived, actor);
-        if (state.players().get(actor).hand().contains(cardId)) {
+        if (isSpell(state, actor, cardId, key)) {
             return Effects.definition(state, cardId).isLand() ? AutoTap.Plan.NONE
                     : tapper.plan(SpellEngine.spellCosts(state, derived, actor, cardId, key, targets.size(), x), cardId, null, targets).orElse(AutoTap.Plan.NONE);
         }
-        List<ActivatedAbility> granted = SpellEngine.granted(state, actor, cardId);
-        List<ActivatedAbility> abilities = (granted.isEmpty() ? ActivatedAbility.all(derived.characteristics(cardId).abilities()) : granted).stream()
-                .filter(ability -> key == null || ability.key().equals(key)).toList();
+        List<ActivatedAbility> abilities = SpellEngine.abilities(state, derived, actor, cardId).stream().filter(ability -> key == null || ability.key().equals(key)).toList();
         if (abilities.size() != 1 || AutoTap.isLeftToThePlayer(abilities.getFirst())) return AutoTap.Plan.NONE;
         ActivatedAbility ability = abilities.getFirst();
         int paidX = ability.fixedX() ? state.cardInstances().get(cardId).counters("pin") : x;
         return tapper.plan(SpellEngine.abilityCosts(state, derived, actor, cardId, ability, paidX), null, cardId, targets).orElse(AutoTap.Plan.NONE);
+    }
+
+    /** Whether the key says how the player casts a card, and not which ability of it they use. */
+    private static boolean isSpell(GameState state, PlayerId actor, UUID cardId, String key) {
+        PlayerState player = state.players().get(actor);
+        return player.hand().contains(cardId) ? key == null || !ActivatedAbility.isKey(key)
+                : player.graveyard().contains(cardId) && Casting.of(Effects.definition(state, cardId), key).filter(casting -> casting.from() == Zone.GRAVEYARD).isPresent();
     }
 
     /** Uses mana abilities and casts a spell with the mana. Abilities that trigger go on the stack above the spell (CR 601.2g, 603.3). */
@@ -386,10 +391,9 @@ public final class RulesSequencer {
      */
     public boolean hasAbility(GameState state, PlayerId actor, UUID cardId, String key) {
         if (!state.cardInstances().containsKey(cardId)) return false;
-        if (state.players().get(actor).hand().contains(cardId) && SpellAbility.keys(Effects.definition(state, cardId).abilities()).contains(key)) return true;
-        List<ActivatedAbility> granted = SpellEngine.granted(state, actor, cardId);
-        if (!granted.isEmpty()) return granted.stream().anyMatch(ability -> ability.key().equals(key));
-        return state.cardInstances().get(cardId).zone() == Zone.BATTLEFIELD && ActivatedAbility.isKey(key) && project(state).characteristics(cardId).abilities().contains(key);
+        Zone zone = state.players().get(actor).hand().contains(cardId) ? Zone.HAND : state.players().get(actor).graveyard().contains(cardId) ? Zone.GRAVEYARD : null;
+        if (key != null && zone != null && Casting.of(Effects.definition(state, cardId), key).filter(casting -> casting.from() == zone).isPresent()) return true;
+        return SpellEngine.abilities(state, project(state), actor, cardId).stream().anyMatch(ability -> ability.key().equals(key));
     }
 
     /** The value X must have because of the targets of a spell or ability, if they decide it. */

@@ -43,22 +43,29 @@ public class DeckLibrary {
 
     private final JdbcClient database;
     private final JsonMapper json;
-    private final CardCatalog catalog = CardCatalog.load();
-    private final List<SharedDeck> shared = readShared();
+    private final CardCatalog catalog;
+    private final List<SharedDeck> shared;
 
-    public DeckLibrary(JdbcClient database, JsonMapper json) {
+    public DeckLibrary(JdbcClient database, JsonMapper json, CardCatalog catalog) {
         this.database = database;
         this.json = json;
+        this.catalog = catalog;
+        List<SharedDeck> all = new ArrayList<>(readShared("shared-decks.json"));
+        if (rulesets().contains(Ruleset.PREMODERN)) all.addAll(readShared("premodern-decks.json"));
+        shared = List.copyOf(all);
     }
 
-    /** The decks from {@code /decks/shared-decks.json}, in the order of the file. Nobody can change them in the game. */
+    /** The rules that decks can be made for here. */
+    public List<Ruleset> rulesets() { return catalog.rulesets(); }
+
+    /** The decks from {@code /decks/shared-decks.json}, and those for Premodern if it is open, in the order of the files. Nobody can change them in the game. */
     public List<SharedDeck> sharedDecks() { return shared; }
 
-    private List<SharedDeck> readShared() {
+    private List<SharedDeck> readShared(String file) {
         // A mistake in the file must stop the start of the server, not a player who wants to use the deck.
         JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
-        try (InputStream input = DeckLibrary.class.getResourceAsStream("/decks/shared-decks.json")) {
-            if (input == null) throw new IllegalStateException("Missing file: shared-decks.json");
+        try (InputStream input = DeckLibrary.class.getResourceAsStream("/decks/" + file)) {
+            if (input == null) throw new IllegalStateException("Missing file: " + file);
             return Arrays.stream(mapper.readValue(input, DeckInFile[].class)).map(deck -> {
                 Map<String, Integer> main = checked(deck.main()), sideboard = checked(deck.sideboard());
                 String problem = problem(main, sideboard);
@@ -67,7 +74,7 @@ public class DeckLibrary {
                 return new SharedDeck(id, deck.name(), deck.creator(), main, sideboard, rulesets(main, sideboard));
             }).toList();
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read shared-decks.json", e);
+            throw new UncheckedIOException("Cannot read " + file, e);
         }
     }
 
@@ -129,12 +136,15 @@ public class DeckLibrary {
     }
 
     private List<Ruleset> rulesets(Map<String, Integer> main, Map<String, Integer> sideboard) {
-        return Arrays.stream(Ruleset.values()).filter(ruleset -> Deck.problems(catalog, ruleset, main, sideboard).isEmpty()).toList();
+        return rulesets().stream().filter(ruleset -> Deck.problems(catalog, ruleset, main, sideboard).isEmpty()).toList();
     }
 
-    /** Null if there are rules that the deck can be played by. Otherwise what the first rules say about it. */
+    /** Null if there are rules that the deck can be played by. Otherwise what the first rules say about it, or those that have all of its cards. */
     private String problem(Map<String, Integer> main, Map<String, Integer> sideboard) {
-        return rulesets(main, sideboard).isEmpty() ? String.join(". ", Deck.problems(catalog, Ruleset.SWEDISH, main, sideboard)) : null;
+        if (!rulesets(main, sideboard).isEmpty()) return null;
+        Ruleset closest = rulesets().stream().filter(ruleset -> java.util.stream.Stream.concat(main.keySet().stream(), sideboard.keySet().stream()).allMatch(ruleset.pool()::contains))
+                .findFirst().orElse(Ruleset.SWEDISH);
+        return String.join(". ", Deck.problems(catalog, closest, main, sideboard));
     }
 
     private Map<String, Integer> cards(String text) { return json.readValue(text, new TypeReference<TreeMap<String, Integer>>() {}); }

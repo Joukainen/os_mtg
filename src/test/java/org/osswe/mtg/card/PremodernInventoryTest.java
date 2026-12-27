@@ -32,7 +32,7 @@ class PremodernInventoryTest {
     private static final CardCatalog CATALOG = CardCatalog.load();
 
     /** https://premodernmagic.com/rules, read 2026-12-27. The latest change was on 2026-01-18, when Parallax Tide was banned. */
-    private static final Set<String> BANNED = Set.of("Amulet of Quoz", "Balance", "Brainstorm", "Bronze Tablet", "Channel", "Demonic Consultation", "Earthcraft",
+    static final Set<String> BANNED = Set.of("Amulet of Quoz", "Balance", "Brainstorm", "Bronze Tablet", "Channel", "Demonic Consultation", "Earthcraft",
             "Entomb", "Flash", "Force of Will", "Goblin Recruiter", "Grim Monolith", "Jeweled Bird", "Land Tax", "Mana Vault", "Memory Jar", "Mind Twist", "Mind's Desire",
             "Mystical Tutor", "Necropotence", "Parallax Tide", "Rebirth", "Strip Mine", "Tempest Efreet", "Tendrils of Agony", "Time Spiral", "Timmerian Fiends",
             "Tolarian Academy", "Vampiric Tutor", "Windfall", "Worldgorger Dragon", "Yawgmoth's Bargain", "Yawgmoth's Will");
