@@ -86,3 +86,22 @@ CREATE TABLE IF NOT EXISTS signup (
     email_hash    CHAR(64)     NOT NULL,
     valid_until   BIGINT       NOT NULL
 );
+
+-- Decks that a player has sent to another, until the other keeps it or throws it away. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS sent_deck (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    from_key  VARCHAR(40)  NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    main      TEXT         NOT NULL,
+    sideboard TEXT         NOT NULL,
+    text      VARCHAR(200) NOT NULL,
+    sent_at   BIGINT       NOT NULL
+);
+
+-- Players that the owner of the row does not want anything from.
+CREATE TABLE IF NOT EXISTS blocked_player (
+    owner_key   VARCHAR(40) NOT NULL,
+    blocked_key VARCHAR(40) NOT NULL,
+    PRIMARY KEY (owner_key, blocked_key)
+);
