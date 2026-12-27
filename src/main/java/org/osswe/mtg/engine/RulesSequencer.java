@@ -566,7 +566,7 @@ public final class RulesSequencer {
         return unlessPaused(state, receiver, events);
     }
 
-    private static final String TURN_IS_OVER = "turn_is_over", SKIPS_TURN = "skips_turn", SKIPPED = "skipped_turn";
+    private static final String TURN_IS_OVER = "turn_is_over", SKIPS_TURN = "skips_turn", REGULAR_TURN = "kept:regular_turn";
 
     /**
      * Asks what permanents of the player say with an ability key that starts with the prefix, once for each. What follows the
@@ -632,16 +632,19 @@ public final class RulesSequencer {
                 edit.facts.add(new Scheduled.Fact(TURN_IS_OVER, given.activePlayerId(), null, null, 1))));
         while (true) {
             List<PlayerId> extraTurns = state.scheduled().extraTurns();
-            List<Scheduled.Fact> skipped = state.scheduled().facts(SKIPPED);
-            // Players can only give themselves extra turns in their own turn, so the opponent is still next afterwards.
-            PlayerId next = !extraTurns.isEmpty() ? extraTurns.getFirst() : opponentOf(state, skipped.isEmpty() ? state.activePlayerId() : skipped.getLast().player());
+            // Whose regular turn it was last, if that is not the turn that ends now. An extra turn does not change whose turn comes after it: a player who
+            // takes one after a turn of the opponent then has the regular turn too.
+            List<Scheduled.Fact> regular = state.scheduled().facts(REGULAR_TURN);
+            PlayerId last = regular.isEmpty() ? state.activePlayerId() : regular.getLast().player();
+            boolean extra = !extraTurns.isEmpty();
+            PlayerId next = extra ? extraTurns.getFirst() : opponentOf(state, last);
             state = askFirst(state, "before_turn:", state.players().get(next).battlefield(), next, events);
             if (state.scheduled().paused() != null) return closed(state);
             boolean skips = !state.scheduled().facts(SKIPS_TURN).isEmpty();
             state = state.withScheduled(state.scheduled().with(edit -> {
-                if (!extraTurns.isEmpty()) edit.extraTurns.removeFirst();
-                edit.facts.removeIf(fact -> skips ? fact.key().equals(SKIPS_TURN) : !fact.key().startsWith("kept:"));
-                if (skips && extraTurns.isEmpty()) edit.facts.add(new Scheduled.Fact(SKIPPED, next, null, null, 1));
+                if (extra) edit.extraTurns.removeFirst();
+                edit.facts.removeIf(fact -> fact.key().equals(REGULAR_TURN) || (skips ? fact.key().equals(SKIPS_TURN) : !fact.key().startsWith("kept:")));
+                if (extra || skips) edit.facts.add(new Scheduled.Fact(REGULAR_TURN, extra ? last : next, null, null, 1));
             }));
             if (!skips) return beginStep(state.startNextTurn(next, state.players()), GameStep.UNTAP, events);
         }

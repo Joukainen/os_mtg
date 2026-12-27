@@ -1066,6 +1066,29 @@ class LastCardsRulesTest extends CardRulesTest {
     }
 
     @Test
+    void timeVaultInTheTurnOfTheOpponentGivesTwoTurnsInARow() {
+        UUID vault = mine("Time Vault");
+        GameState state = nextTurn(main());
+        assertEquals(t.two, state.activePlayerId());
+        state = passUntil(state, GameStep.UPKEEP);
+        while (!state.priority().playerWithPriority().orElseThrow().equals(t.one)) state = pass(state);
+        state = untilChoice(resolve(use(state, t.one, vault, null)), ChoiceKind.MAY);
+        assertEquals(t.two, state.activePlayerId());
+        // Whoever skips the extra turn still has the regular one, and then it is the opponent's turn again.
+        GameState onlyRegular = answer(state, 1);
+        assertEquals(List.of(t.one, t.two), List.of(onlyRegular.activePlayerId(), nextTurn(onlyRegular).activePlayerId()));
+        // The extra turn, and then the regular turn, which can be skipped as well.
+        state = answer(state, 0);
+        assertEquals(t.one, state.activePlayerId());
+        int extra = state.turnNumber();
+        state = untilChoice(state, ChoiceKind.MAY);
+        GameState kept = answer(state, 0), skipped = answer(state, 1);
+        assertEquals(List.of(t.one, t.two), List.of(kept.activePlayerId(), skipped.activePlayerId()));
+        assertEquals(List.of(extra + 1, extra + 1), List.of(kept.turnNumber(), skipped.turnNumber()));
+        assertEquals(t.two, nextTurn(kept).activePlayerId());
+    }
+
+    @Test
     void voodooDollNeedsItsPins() {
         UUID doll = mine("Voodoo Doll");
         GameState state = resolve(upkeep());
