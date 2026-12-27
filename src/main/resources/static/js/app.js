@@ -529,6 +529,7 @@ function renderGame(view, events = [], previous = null) {
   showTableAvatar("own-name", you);
   renderPlayer(opponent, "opponent");
   renderPlayer(you, "own");
+  window.lifeDice.show(view);
   renderCards($("opponent-board"), cardsOnSide(opponent, view), "opponent battlefield");
   renderCards($("own-board"), cardsOnSide(you, view), "your battlefield");
   renderCards($("hand"), view.hand || [], "your hand");
