@@ -9,7 +9,7 @@
   /* The lower right corner: mana, name, what does not belong to a card, and the one button that moves the game on. */
   & .decision-dock { grid-area: my-cards-start / my-cards-start / hand-end / my-cards-end; place-self: end; z-index: 4; width: var(--side); max-height: 100%; margin: 0 18px 14px 0; border: 0; overflow: visible; pointer-events: none; align-items: stretch; gap: 7px; }
   & .decision-dock > * { pointer-events: auto; }
-  & .decision-dock > div:has(> #own-name) { display: block; max-width: none; margin: 0; text-align: right; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+  & .decision-dock > div:has(> #own-name) { display: block; max-width: none; margin: 0; text-align: right; text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 5px #000, 0 0 9px #000; }
   & #own-name { margin: 0; font: 600 20px var(--storybook); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .decision-dock > div > .avatar, & .decision-dock > div > .eyebrow { display: none; }
   & .mana-row { place-self: auto; display: flex; justify-content: flex-end; flex-wrap: wrap; width: auto; margin: 0; gap: 5px; }
@@ -25,12 +25,12 @@
 
   & .decision-heading { padding: 0; border: 0; }
   & .game-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 14px; }
-  & .clock { flex: 0 0 100%; order: 9; text-align: right; font-size: 12px; line-height: 1.35; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+  & .clock { flex: 0 0 100%; order: 9; text-align: right; color: #efe4cb; font-size: 12.5px; line-height: 1.35; text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 5px #000, 0 0 9px #000; }
   & #pass-button, & #claim-button { flex: 0 0 100%; min-height: 54px; padding: 10px 18px; border: 0; border-radius: 99px; font: 600 20px/1.15 var(--storybook); box-shadow: 0 6px 18px #000a; }
   & #pass-button:not(:disabled) { background: linear-gradient(#ffb75e, #dd6b2c); color: #1a0d07; }
   & #pass-button:not(:disabled):hover { background: linear-gradient(#ffc77d, #e97a39); }
   & #pass-button:disabled { opacity: 1; background: #17110ed9; color: #cbbd9f; box-shadow: inset 0 0 0 1px #efe4cb40; }
-  & :is(#pass-turn-button, .near-button) { display: inline-block; min-height: 30px; padding: 3px 4px; border: 0; background: none; color: #efe4cb; font: 600 14px var(--plain-text); text-decoration: underline; text-decoration-color: #efe4cb70; text-underline-offset: 3px; text-shadow: 0 1px 3px #000, 0 0 8px #000; cursor: pointer; }
+  & :is(#pass-turn-button, .near-button) { display: inline-block; min-height: 30px; padding: 3px 4px; border: 0; background: none; color: #efe4cb; font: 600 14px var(--plain-text); text-decoration: underline; text-decoration-color: #efe4cb70; text-underline-offset: 3px; text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 5px #000, 0 0 9px #000; cursor: pointer; }
   & #pass-turn-button:disabled { opacity: .45; }
   & #undo-button { display: none; }
   & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button) { display: none; }
@@ -47,7 +47,7 @@
   & #named-players button.you, & #named-players button.you:not(:only-child) { position: static; padding: 7px 24px 9px; font-size: 24px; }
 
   /* The free part of the left side: whose turn it is, and the last that happened. */
-  & .middle-rail { grid-area: their-cards; place-self: end start; z-index: 2; width: calc(max(var(--column) + 34px, min(var(--inset) - 8px, 300px))); max-height: calc(100% - 128px); padding: 0 0 6px 16px; gap: 8px; overflow: visible; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+  & .middle-rail { grid-area: their-cards; place-self: end start; z-index: 2; width: calc(max(var(--column) + 34px, min(var(--inset) - 8px, 300px))); max-height: calc(100% - 128px); padding: 0 0 6px 16px; gap: 8px; overflow: visible; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 4px #000, 0 0 6px #000, 0 0 10px #000, 0 0 14px #000; }
   & .game-view[data-log] .middle-rail { z-index: 9; }
   & .turn-line { display: block; font-size: max(13px, clamp(14px, 2.2dvh / var(--zoom), 24px) * var(--fit, 1)); line-height: 1.25; color: #efe4cb; & > * { display: block; } }
   & #turn-whose { font-size: max(18px, clamp(20px, 3.4dvh / var(--zoom), 38px) * var(--fit, 1)); line-height: 1.1; }

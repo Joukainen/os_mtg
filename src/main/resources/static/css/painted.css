@@ -29,8 +29,10 @@
 :root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-serpent.jpg"); }
 /* A photo of a real playmat with much going on in it, so it lies darker under the cards. The server only sends it to those who own one. */
 :root[data-table="playmat"] { --painting: url("/api/playmats/playmat"); --shade: #17110e80; }
-/* The painting is lighter than the others, and the writing on it is light too. */
+/* These paintings are lighter than the others, and the writing on them is light too. */
 :root[data-table="scrubland"] { --shade: #17110e73; }
+:root[data-table="tundra"] { --shade: #17110e5c; }
+:root[data-table="savannah"] { --shade: #17110e52; }
 /* A phone held upright shows a quarter of the painting. It is the part with somebody in it. */
 @media (orientation: portrait) and (max-width: 760px) {
   :root[data-table="underground-sea"] { --look: 80%; }
@@ -224,7 +226,8 @@
     & #decision-panel summary { padding: 6px 0; cursor: pointer; color: var(--muted); }
     & #decision-panel details .decision-button { margin: 0 6px 6px 0; }
     & #decision-panel h3 { font-size: 19px; color: var(--bone); }
-    & .catching-up .decision-dock { opacity: .55; pointer-events: none; }
+    /* The buttons rest while the table catches up. The name and the clock can still be read. */
+    & .catching-up .decision-dock { pointer-events: none; & .game-controls > button { opacity: .55; } }
     & .decision-heading { order: 2; margin: 0; padding: 10px 16px 14px; border-top: 1px solid #efe4cb26; }
     & .game-controls { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     & .clock, & #pass-button, & #claim-button { grid-column: 1 / -1; }
@@ -276,7 +279,11 @@
   & #effects #target-lines path { fill: none; stroke-width: 5; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 1px 2px #000); }
   & #effects .block { stroke: var(--brass); fill: var(--brass); } & #effects .mine { stroke: var(--ember); fill: var(--ember); } & #effects .theirs { stroke: var(--verdigris); fill: var(--verdigris); }
   & #effects marker { stroke: none !important; }
-  & #effects :is(.number, .bolt, .turn-mark, .turn-banner) { z-index: 50; }
+  & #effects :is(.number, .bolt, .turn-mark, .turn-banner, .trample, .splinter) { z-index: 50; }
+  /* Trample: what goes through a blocker. */
+  & .trample path { fill: none; stroke: #ffb04a; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1 1; filter: drop-shadow(0 0 5px #ff6a1e) drop-shadow(0 0 13px #ff4a12); }
+  & .number.surge { z-index: 51; color: #ffe27a; font-size: 44px; text-shadow: 0 0 4px #000, 0 0 12px #e0360c, 0 0 20px #e0360c; }
+  & .splinter { width: 40px; height: 9px; filter: drop-shadow(0 0 4px #ff6a1e); background: linear-gradient(90deg, #fff0c4, #e0672b); clip-path: polygon(0 50%, 30% 0, 100% 40%, 40% 100%); }
   & .number { font: 700 38px/1 var(--storybook); text-shadow: 0 0 3px #000, 0 2px 6px #000; white-space: nowrap; }
   & .number.loss { color: #ff8a5c; } & .number.gain { color: #b9e08f; }
   & .bolt { width: 90px; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #d8602f00, var(--ember) 60%, #fff3d0); transform-origin: 100% 50%; }

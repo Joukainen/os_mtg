@@ -235,28 +235,37 @@ window.battlefield = (() => {
   function layTable({ lands, notable, mana, effects, creatures }, asked, height, from, to, hole, above, most) {
     const artifacts = withPartners(effects.filter(({ zone }) => zone === "artifacts")).reverse(), enchantments = [...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments"))];
     const makers = byName(mana), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
-    return squeeze(tight => {
-      // First the air goes, then the cards get smaller, and only at last do they lie over each other.
-      const part = (from, to) => Math.max(0, Math.min(1, (tight - from) / (to - from))), over = part(.65, 1), step = 1 + AIR - .1 * part(0, .15) - .46 * over, fighters = rowOf(ranks, step), left = rowOf(artifacts, step), right = rowOf(enchantments, step), others = rowOf(makers, step - .17 * over);
-      const full = Math.min(230, height / (2 * TALL + .08), above / TALL), small = Math.min(1, 78 / full), size = Math.min(most, full * (1 - (1 - small) * part(.15, .65)) * (1 - .4 * over)), gap = size * (AIR - .08 * part(0, .15)), placed = [];
-      const put = (row, x, near = false) => { if (row.cells.length) placed.push({ ...row, x, size, near }); };
-
+    const part = (tight, from, to) => Math.max(0, Math.min(1, (tight - from) / (to - from)));
+    // First the air goes, then the cards get smaller, and only at last do they lie over each other.
+    const stepAt = tight => 1 + AIR - .1 * part(tight, 0, .15) - .46 * part(tight, .65, 1), nearStepAt = tight => stepAt(tight) - .17 * part(tight, .65, 1);
+    const frontAt = (tight, size) => {
+      const step = stepAt(tight), fighters = rowOf(ranks, step), left = rowOf(artifacts, step), right = rowOf(enchantments, step), gap = size * (AIR - .08 * part(tight, 0, .15));
       // The middle is kept free for creatures, so that nothing has to move when the first one comes.
       const middle = Math.max(fighters.width * size + 2 * gap, hole.to - hole.from), before = left.width * size, after = right.width * size;
-      const start = Math.max(from + before, Math.min(to - after - middle, chair - middle / 2)), front = before + middle + after;
-      put(left, start - before);
-      put(right, start + middle);
-      put(fighters, start + (middle - fighters.width * size) / 2);
-
-      // All lands lie together in one row to the left of the portrait, so that they can be counted at a glance. The first lies nearest it. What else makes mana lies to the right.
-      const ground = rowOf([...lands].reverse(), step - .17 * over, pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1)));
-      const shore = hole.from - ground.width * size;
-      put(ground, shore, true);
-      put(others, hole.to, true);
-      return { fits: front <= to - from && hole.to + others.width * size <= to && shore >= from, placed, size };
+      const start = Math.max(from + before, Math.min(to - after - middle, chair - middle / 2));
+      return { fits: before + middle + after <= to - from, rows: [[left, start - before], [right, start + middle], [fighters, start + (middle - fighters.width * size) / 2]] };
+    };
+    // All lands lie together in one row to the left of the portrait, so that they can be counted at a glance. The first lies nearest it. What else makes mana lies to the right.
+    const groundAt = (tight, size) => {
+      const ground = rowOf([...lands].reverse(), nearStepAt(tight), pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1))), shore = hole.from - ground.width * size;
+      return { fits: shore >= from, rows: [[ground, shore, true]] };
+    };
+    const othersAt = (tight, size) => {
+      const others = rowOf(makers, nearStepAt(tight));
+      return { fits: hole.to + others.width * size <= to, rows: [[others, hole.to, true]] };
+    };
+    const parts = [frontAt, groundAt, othersAt];
+    const { size, tight } = squeeze(tight => {
+      const full = Math.min(230, height / (2 * TALL + .08), above / TALL), small = Math.min(1, 78 / full), size = Math.min(most, full * (1 - (1 - small) * part(tight, .15, .65)) * (1 - .4 * part(tight, .65, 1)));
+      return { fits: parts.every(at => at(tight, size).fits), size, tight };
     });
+    // The cards are equally large everywhere, but a row that is full must not push the cards in another row over each other.
+    const loosest = at => {
+      for (let loose = 0; loose < tight; loose += .05) { const row = at(loose, size); if (row.fits) return row; }
+      return at(tight, size);
+    };
+    return { size, placed: parts.flatMap(at => loosest(at).rows).filter(([row]) => row.cells.length).map(([row, x, near = false]) => ({ ...row, x, size, near })) };
   }
-
   function layFront({ enchantments, creatures, artifacts, mana }, wide, from, to) {
     return squeeze(tight => {
       const size = wide * (1 - .6 * Math.max(0, tight - .5));

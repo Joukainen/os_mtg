@@ -102,6 +102,20 @@ window.sounds = (() => {
         tone(audio, hall, "triangle", pitch * 2.01, pitch * 2, .035, start + .12 + i * .07, .008, start + .5 + i * .1);
       });
     },
+    /** What was on the stack happens: a small bell, one step higher for each one after the other. */
+    resolve(audio, out, start, step = 0) {
+      const hall = room(audio, out, 1, .3), pitch = 440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(step, 7)] / 12);
+      [1, 2.76, 5.4].forEach((part, i) => tone(audio, hall, "sine", pitch * part, pitch * part, .11 / (i * 1.8 + 1), start, .004, start + .75 - i * .22));
+    },
+    /** A creature tramples: its blocker is crushed, and what is left hits the player this many seconds later. */
+    trample(audio, out, start, later = .4) {
+      const hall = room(audio, out, 1.1, .25);
+      tone(audio, hall, "sine", 120, 34, .9, start, .005, start + .5);
+      for (let i = 0; i < 11; i++) { const time = start + i * .022 + Math.random() * .014; rush(audio, hall, 500 + Math.random() * 1500, 2600, .5 * .86 ** i, time, .002, time + .04); }
+      rush(audio, hall, 180, 1100, .4, start + .06, later, start + later + .1);
+      tone(audio, hall, "sine", 170, 42, .8, start + later, .005, start + later + .45);
+      rush(audio, hall, 300, 1300, .5, start + later, .004, start + later + .16);
+    },
     /** A heavy blow, a growl under it and struck iron that rings for a long time. */
     legendary(audio, out, start) {
       const hall = room(audio, out, 3.2, .5), growl = audio.createWaveShaper(), dark = audio.createBiquadFilter();
@@ -130,16 +144,16 @@ window.sounds = (() => {
   addEventListener("pointerdown", wake, true);
   addEventListener("keydown", wake, true);
 
-  function make(name, audio, level = volume) {
+  function make(name, audio, level = volume, more = undefined, wait = 0) {
     const loudness = audio.createGain(), limit = audio.createDynamicsCompressor();
     loudness.gain.value = (level / 100) ** 2;
     limit.threshold.value = -14;
     limit.ratio.value = 12;
     limit.connect(loudness).connect(audio.destination);
-    made[name](audio, limit, audio.currentTime + .01);
+    made[name](audio, limit, audio.currentTime + .01 + wait, more);
   }
 
-  function play(name) { if (volume && context?.state === "running") make(name, context); }
+  function play(name, more, wait) { if (volume && context?.state === "running") make(name, context, volume, more, wait); }
 
   const menu = document.createElement("details");
   menu.id = "sound-menu";
@@ -166,10 +180,15 @@ window.sounds = (() => {
   choose(volume);
   document.querySelector(".top-actions").prepend(menu);
 
+  /** How many have resolved since the stack was empty. */
+  let resolved = 0;
+
   /** What the table heard: a legendary spell sounds heavier than the others. Only what the player may see counts. */
   function hear(events, view, previous) {
     if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) play(view.activePlayer === view.you ? "yourTurn" : "theirTurn");
     if (previous.phase === "PLAYING" && events.some(event => ["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type))) play("shuffle");
+    if (events.some(event => ["SPELL_RESOLVED", "ABILITY_RESOLVED"].includes(event.type))) play("resolve", resolved++);
+    if (!view.stack?.length) resolved = 0;
     const cast = events.filter(event => event.type === "SPELL_CAST");
     if (!cast.length) return;
     play(cast.some(event => isLegendary(cardOnStack(event.cardId, view))) ? "legendary" : "spell");
@@ -180,5 +199,5 @@ window.sounds = (() => {
   /** Something else than a game needs the player. */
   const call = () => play("yourTurn");
 
-  return { hear, call, dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
+  return { hear, call, trample: (wait, later) => play("trample", later, wait), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
 })();

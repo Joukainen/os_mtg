@@ -23,7 +23,7 @@
 
 .library { position: relative; flex: none; display: grid; place-items: center; }
 .library i { position: absolute; inset: 0; }
-.library b { position: relative; color: #fff6e0; font: 700 17px var(--storybook); text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.library b { position: relative; padding: 0 5px; border-radius: 9px; background: #17110ea6; color: #fff6e0; font: 700 17px var(--storybook); text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 4px #000, 0 0 6px #000, 0 0 10px #000, 0 0 14px #000; }
 .library.empty i { opacity: .15; }
 .library .game-card { display: none; }
 .stair, .exiled { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -88,7 +88,7 @@
       & .player-stats .life small { display: none; }
 
       /* The free corners: the opponent's name and hand at the top left, and your own name and mana at the bottom right. */
-      & .player-bar > div:first-child { z-index: 2; max-width: calc(var(--column) + 90px); text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+      & .player-bar > div:first-child { z-index: 2; max-width: calc(var(--column) + 90px); text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 4px #000, 0 0 6px #000, 0 0 10px #000, 0 0 14px #000; }
       & .player-bar h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       & .opponent-zone .player-bar > div:first-child { grid-area: their-cards; place-self: start; margin: 10px 0 0 14px; }
       /* The opponent's hand hangs behind the portrait, in the air beside it. In front of the portrait it never catches the pointer, so that the player can still be aimed at. */
@@ -130,7 +130,7 @@
       & .stair .mana-cost { display: none; }
       & .stair > b { display: none; }
       /* What the pile is, also before the first card lies there. */
-      & :is(.stair, .exiled)::before { content: attr(data-label); color: #efe4cb; font: 600 max(12px, calc(var(--pile) * .19))/1.25 var(--storybook); text-align: left; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 9px #000; }
+      & :is(.stair, .exiled)::before { content: attr(data-label); color: #efe4cb; font: 600 max(12px, calc(var(--pile) * .19))/1.25 var(--storybook); text-align: left; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 4px #000, 0 0 6px #000, 0 0 10px #000, 0 0 14px #000; }
       & .stair::before { flex: 0 0 auto; margin-bottom: calc(var(--pile) * .06); }
       & .opponent-zone .stair::before { text-align: right; }
       & .stair:disabled::after { content: ""; box-sizing: border-box; width: var(--pile); height: calc(var(--pile) * 1.4); border: 1.5px dashed #efe4cb55; border-radius: 5px; background: #17110e44; }

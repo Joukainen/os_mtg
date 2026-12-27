@@ -560,8 +560,12 @@ window.painted.play = (events, view, previous) => {
 
   // Combat first: each creature strikes what it damages. Everything that follows from it waits for the hit.
   const fighters = new Set(events.filter(event => event.type === "COMBAT_DAMAGE_DEALT").map(event => event.cardId));
-  const strikes = events.filter(event => event.type === "DAMAGE_DEALT" && fighters.has(event.cardId) && event.targetId && event.amount);
-  const hit = strikes.length ? pace(210) : 0, gone = strikes.length ? pace(420) : 0;
+  const isPlayer = id => view.players.some(player => player.id === id);
+  // A creature that tramples strikes its blocker first, and what is left goes on to the player.
+  const strikes = events.filter(event => event.type === "DAMAGE_DEALT" && fighters.has(event.cardId) && event.targetId && event.amount).sort((one, two) => isPlayer(one.targetId) - isPlayer(two.targetId));
+  const blockerOf = event => isPlayer(event.targetId) ? strikes.findLast(other => other.cardId === event.cardId && !isPlayer(other.targetId)) : undefined;
+  const trampled = new Set(strikes.filter(blockerOf).map(event => event.targetId)), surge = pace(380);
+  const hit = strikes.length ? pace(210) : 0, gone = strikes.length ? pace(420) + (trampled.size ? surge / 2 : 0) : 0;
   if (strikes.length) motion.struckUntil = performance.now() + gone;
   // A countered spell is struck and leaves first, and then the one that countered it.
   const countered = new Set(events.filter(event => event.type === "SPELL_COUNTERED" && motion.before.get(event.cardId)?.onStack).map(event => event.cardId));
@@ -612,6 +616,7 @@ window.painted.play = (events, view, previous) => {
     back.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
   });
 
+  if (trampled.size) window.sounds?.trample(hit / 1000, surge * .9 / 1000);
   const struck = new Set();
   for (const event of strikes) {
     const start = motion.before.get(event.cardId), end = motion.before.get(event.targetId) || placeOf(event.targetId, view);
@@ -629,7 +634,9 @@ window.painted.play = (events, view, previous) => {
       }
     }
     struck.add(event.cardId);
-    if (!view.players.some(player => player.id === event.targetId)) showNumber(end, `−${event.amount}`, "loss", hit);
+    if (!isPlayer(event.targetId)) showNumber(end, `−${event.amount}`, "loss", hit);
+    const blocker = blockerOf(event), through = blocker && (motion.before.get(blocker.targetId) || placeOf(blocker.targetId, view));
+    if (through) showTrample(through, end, event.amount, hit, surge);
   }
   for (const event of events) {
     if (event.type === "DAMAGE_DEALT" && event.amount && event.targetId && !fighters.has(event.cardId)) {
@@ -639,7 +646,7 @@ window.painted.play = (events, view, previous) => {
       if (!view.players.some(player => player.id === event.targetId)) showNumber(end, `−${event.amount}`, "loss", pace(220));
     }
     if (event.type === "LIFE_CHANGED") {
-      const life = $(event.playerId === view.you ? "own-life" : "opponent-life"), place = middleOf(life), delay = hit || (events.some(other => other.type === "DAMAGE_DEALT") ? pace(220) : 0);
+      const life = $(event.playerId === view.you ? "own-life" : "opponent-life"), place = middleOf(life), delay = trampled.has(event.playerId) ? hit + surge * .85 : hit || (events.some(other => other.type === "DAMAGE_DEALT") ? pace(220) : 0);
       showNumber({ x: place.x, y: place.y + (event.playerId === view.you ? -34 : 52) }, event.amount > 0 ? `+${event.amount}` : `−${-event.amount}${events.some(other => other.type === "MANA_BURNED" && other.playerId === event.playerId) ? " mana burn" : ""}`, event.amount > 0 ? "gain" : "loss", delay);
       life.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)", offset: .3 }, { transform: "scale(1)" }], { duration: pace(420), delay });
     }
@@ -664,6 +671,26 @@ function showShuffle(owner) {
     playOnce(back, [{ transform: together, opacity: 0 }, { transform: together, opacity: 1, offset: .06 }, { transform: apart, offset: .22 }, { transform: together, offset: .34 + late }, { transform: apart, offset: .52 },
       { transform: together, offset: .64 + late }, { transform: together, opacity: 1, offset: .8, easing: "ease-in" }, { transform: `translate(calc(-50% + ${end.x - place.x}px), calc(-50% + ${end.y - place.y}px)) scale(.2)`, opacity: .3 }], { duration: pace(900), easing: "ease-in-out" });
   }
+}
+
+/** What a blocker could not stop: splinters fly from it, and a glowing arc with the rest of the damage goes on into the life of the player. */
+function showTrample(start, end, amount, delay, duration) {
+  const across = end.x - start.x, down = end.y - start.y, far = Math.hypot(across, down) || 1, side = across < 0 ? -1 : 1, bend = Math.min(110, far * .4) * side;
+  const middle = { x: (start.x + end.x) / 2 + down / far * bend, y: (start.y + end.y) / 2 - across / far * bend };
+  const along = (from, by, to, part) => (1 - part) ** 2 * from + 2 * part * (1 - part) * by + part * part * to;
+  for (let i = 0; i < 9; i++) {
+    const way = Math.atan2(down, across) + (i - 4) * .33, out = 90 + i * 37 % 70;
+    playOnce(addEffect("splinter", start), [{ transform: `translate(-50%, -50%) rotate(${way}rad)`, opacity: 0 }, { opacity: 1, offset: .02 }, { opacity: 1, offset: .55 }, { transform: `translate(calc(-50% + ${Math.cos(way) * out}px), calc(-50% + ${Math.sin(way) * out}px)) rotate(${way + 2}rad) scale(.5)`, opacity: 0 }], { duration: duration * .9, delay, easing: "ease-out" });
+  }
+  const trail = addEffect("trample", { x: 0, y: 0 }), drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", `M${start.x} ${start.y}Q${middle.x} ${middle.y} ${end.x} ${end.y}`);
+  path.setAttribute("pathLength", "1");
+  drawing.append(path);
+  trail.append(drawing);
+  path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: .6 }, { strokeDashoffset: 0 }], { duration: duration * 1.6, delay, fill: "backwards", easing: "linear" });
+  playOnce(trail, [{ opacity: 0 }, { opacity: 1, offset: .02 }, { opacity: 1, offset: .62 }, { opacity: 0 }], { duration: duration * 1.6, delay });
+  const steps = Array.from({ length: 13 }, (_, step) => ({ transform: `translate(calc(-50% + ${along(start.x, middle.x, end.x, step / 12) - start.x}px), calc(-50% + ${along(start.y, middle.y, end.y, step / 12) - start.y}px)) scale(${.75 + step / 30})`, opacity: step ? 1 : 0 }));
+  playOnce(addEffect("number surge", start, String(amount)), steps, { duration: duration * .96, delay, easing: "linear" });
 }
 
 function throwBolt(start, end) {
