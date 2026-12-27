@@ -419,9 +419,32 @@ function manaSigns(manaCost) {
 
 /** Shows what a card costs on the card itself. On the battlefield it has been paid, so there it is taken away. */
 function showCost(element, card, shown = true) {
-  element.querySelector(".mana-cost")?.remove();
-  const cost = card.manaCost ?? cardData(card).manaCost;
-  if (shown && cost) element.append(manaSigns(cost));
+  const cost = shown && (card.manaCost ?? cardData(card).manaCost) || "", signs = element.querySelector(".mana-cost");
+  if (signs && signs.dataset.cost === cost) return;
+  signs?.remove();
+  if (!cost) return;
+  element.append(manaSigns(cost));
+  element.querySelector(".mana-cost").dataset.cost = cost;
+}
+
+/** Writes only what is new. Writing the same again makes the browser measure the whole table once more, and with many cards that can be seen as a jerk. */
+function write(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+/** The cards that were laid in each row last, and what each of them lay on. */
+const laidIn = new WeakMap();
+
+/** On a painted table js/battlefield.js decides the order, so there only the cards that have come or gone are touched. */
+function putInRow(root, cards, nodes) {
+  const before = laidIn.get(root), now = new Map(cards.map(card => [card.id, card.attachedTo || ""]));
+  laidIn.set(root, now);
+  const same = before && document.documentElement.dataset.table && root.classList.contains("card-row") && root.id !== "hand"
+    && [...now].every(([id, on]) => before.has(id) ? before.get(id) === on && state.cards.get(id).parentElement === root : !on);
+  if (!same) { root.replaceChildren(...nodes); return; }
+  const stay = new Set(nodes);
+  for (const element of root.querySelectorAll(":scope > .game-card")) if (!stay.has(element)) element.remove();
+  root.append(...nodes.filter(node => node.parentElement !== root));
 }
 
 function renderCards(root, cards, zone, previousElements) {
@@ -440,12 +463,12 @@ function renderCards(root, cards, zone, previousElements) {
       showActionsOf(card);
     };
     element.ondblclick = event => doubleClickCard(card, event);
-    element.querySelector(".card-name").textContent = card.name;
-    element.querySelector(".card-type").textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
-    element.querySelector(".card-rules").textContent = card.rulesText || cardData(card).oracleText || "";
+    write(element.querySelector(".card-name"), document.documentElement.dataset.table && copiedBy(card) || card.name);
+    write(element.querySelector(".card-type"), [card.typeLine || "", ...cardNotes(card)].join(" · "));
+    write(element.querySelector(".card-rules"), card.rulesText || cardData(card).oracleText || "");
     const stats = element.querySelector(".card-stats");
     if (card.power != null && card.toughness != null) {
-      if (stats) stats.textContent = `${card.power}/${card.toughness}`;
+      if (stats) write(stats, `${card.power}/${card.toughness}`);
       else {
         const badge = document.createElement("span");
         badge.className = "card-stats";
@@ -459,7 +482,7 @@ function renderCards(root, cards, zone, previousElements) {
     return element;
   });
   layAttached(cards);
-  root.replaceChildren(...nodes);
+  putInRow(root, cards, nodes);
   // The row only grows while a card is moved out of it.
   root.classList.toggle("has-raised", cards.some(isAnimatedLand));
 }
@@ -1344,6 +1367,30 @@ function whyNot(card, otherwise = `${card.name} cannot be played now.`) {
   if (!counters) return inHand ? [otherwise, ...limitsOn(card)].join(" ") : otherwise;
   if (stack.some(item => /^SPELL/.test(item.kind))) return otherwise;
   return stack.length ? `${card.name} can only stop a spell, and this is an ability.` : `There is no spell for ${card.name} to stop now.`;
+}
+
+/**
+ * What keeps the player from the cards still in hand, for a turn that ended by itself because nothing more could be played: a color that is missing,
+ * or too little mana. Says nothing about a card when neither is certain.
+ */
+function whyNothingMore(view) {
+  const colors = { W: "white", U: "blue", B: "black", R: "red", G: "green" }, textOf = card => card.rulesText || cardData(card).oracleText || "";
+  // The five basic lands have no text, so what they make comes from the type.
+  const basic = { Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" };
+  const makes = card => (textOf(card).match(/: Add [^.\n]*/g) || Object.keys(basic).filter(type => new RegExp(`Land.*\\b${type}\\b`).test(card.typeLine || "")).map(type => `: Add {${basic[type]}}`)).join(" or ");
+  const sources = view.players[0].battlefield.filter(makes), untapped = sources.filter(card => !card.tapped);
+  const plain = card => /^(: Add |\{[WUBRGC]\}|, | or )+$/.test(makes(card)) && !/\badd\b[^.]*\b(instead|additional)\b/.test(textOf(card));
+  const gives = (card, color) => makes(card).includes(`{${color}}`) || !plain(card);
+  // A Sol Ring makes two. Where the texts do not say plainly how much there is, such as with Mana Flare, nothing is said about the amount.
+  const more = view.players.some(player => player.battlefield.some(card => /for mana[^.]*\badds?\b/.test(textOf(card))));
+  const amounts = untapped.map(card => more || !plain(card) ? Infinity : / or /.test(makes(card)) ? 1 : makes(card).match(/\{[WUBRGC]\}/g).length), mana = amounts.reduce((sum, amount) => sum + amount, 0);
+  const reasons = (view.hand || []).filter(card => !/\bLand\b/.test(card.typeLine || "")).map(card => {
+    const symbols = (card.manaCost || "").match(/\{[^}]+\}/g) || [], cost = symbols.reduce((sum, symbol) => sum + (Number(symbol.slice(1, -1)) || (/\{[WUBRGC]\}/.test(symbol) ? 1 : 0)), 0);
+    const missing = Object.keys(colors).find(color => symbols.includes(`{${color}}`) && !untapped.some(source => gives(source, color)));
+    if (missing) return { cost, text: `No ${colors[missing]} mana${sources.some(source => gives(source, missing)) ? " left" : ""} for ${card.name}.` };
+    return cost > mana ? { cost, text: `Not enough mana for ${card.name}.` } : null;
+  }).filter(Boolean).sort((a, b) => a.cost - b.cost);
+  return [...new Set(reasons.map(reason => reason.text))].slice(0, 2);
 }
 
 /** Only needed when the permanent has several abilities. */

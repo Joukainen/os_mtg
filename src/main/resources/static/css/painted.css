@@ -286,7 +286,7 @@
   & #effects #target-lines path { fill: none; stroke-width: 5; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 1px 2px #000); }
   & #effects .block { stroke: var(--brass); fill: var(--brass); } & #effects .mine { stroke: var(--ember); fill: var(--ember); } & #effects .theirs { stroke: var(--verdigris); fill: var(--verdigris); }
   & #effects marker { stroke: none !important; }
-  & #effects :is(.number, .bolt, .turn-mark, .turn-banner, .trample, .splinter) { z-index: 50; }
+  & #effects :is(.number, .bolt, .turn-mark, .turn-banner, .turn-why, .trample, .splinter) { z-index: 50; }
   /* Trample: what goes through a blocker. */
   & .trample path { fill: none; stroke: #ffb04a; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1 1; filter: drop-shadow(0 0 5px #ff6a1e) drop-shadow(0 0 13px #ff4a12); }
   & .number.surge { z-index: 51; color: #ffe27a; font-size: 44px; text-shadow: 0 0 4px #000, 0 0 12px #e0360c, 0 0 20px #e0360c; }
@@ -295,6 +295,7 @@
   & .number.loss { color: #ff8a5c; } & .number.gain { color: #b9e08f; }
   & .bolt { width: 90px; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #d8602f00, var(--ember) 60%, #fff3d0); transform-origin: 100% 50%; }
   & .turn-banner { padding: 8px 70px 10px; font: 600 34px/1.1 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(24px 0, calc(100% - 24px) 0, 100% 50%, calc(100% - 24px) 100%, 24px 100%, 0 50%); background: var(--brass); }
+  & .turn-why { width: max-content; max-width: min(460px, 86vw); padding: 12px 26px 14px; border-radius: 14px; text-align: center; font: 600 22px/1.25 var(--storybook); color: var(--bone); background: #17110ee6; box-shadow: 0 10px 34px #000a; & span { display: block; margin-top: 4px; font: 16px/1.4 var(--plain-text); color: #efe4cb; } }
   & .turn-banner.opponent, & .turn-mark.opponent { background: var(--verdigris); }
   & .turn-mark { padding: 6px 26px 7px 18px; font: 600 18px/1.2 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); background: var(--brass); }
 }

@@ -2,12 +2,13 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-27 n",
+  version: "2026-12-27 o",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],
     ["A receipt for every match", "The server writes down everything that happens in a match, and both players get the same fingerprint of it when it is over: \"Your receipt\". If somebody is accused of cheating, nobody can change the record without it being seen. Your receipts are on your own page."],
     ["Safer for everybody", "We have looked for ways to break or cheat this server, and closed the ones that mattered most. It is harder to use it up for the others, a slow connection no longer delays the opponent, and a creature under Illusionary Mask cannot be recognised by anything your browser gets. The check of the shuffle also notices a deck you did not choose and a game that is left out."],
+    ["The table says why", "When your turn ends by itself because nothing more can be played, the table tells you, for example \"No blue mana for Copy Artifact\". The opponent's next move waits until you have had time to read it. A table full of cards also moves more smoothly."],
     ["Dice for who begins", "Two dice each before the first game, and nobody has seen a card yet. The higher sum chooses to play first or draw first. The dice come from the same locked numbers as the shuffle, so you can check them after the match."],
     ["Chaos Orb in the air", "When the blackjack is over, Chaos Orb or Falling Star is flipped high over the table. It lands on what it was aimed at, or beside it."],
     ["A ship in Underground Sea", "Underground Sea has a new painting, with a ship that has lost its way and a stone woman by her pearl. The table is only darker where the cards lie. Open the Inspector to hear what is told about her."],

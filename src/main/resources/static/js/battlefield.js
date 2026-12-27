@@ -287,15 +287,14 @@ window.battlefield = (() => {
   }
 
   /** Lays one side with cards that are no wider than this, and answers how wide they became. */
-  function laySide(view, side, most = Infinity) {
-    const own = side === "own", board = $(`${side}-board`), seat = $(`${side}-seat`), width = board.clientWidth, height = board.clientHeight;
-    for (const label of board.querySelectorAll(".pile-count")) label.remove();
-    if (!painted() || !width || !height) return most;
+  function laySide(view, side, { width, height, column, inset, seatWide, seatHigh, stackWide, dockWide }, most = Infinity) {
+    const own = side === "own", board = $(`${side}-board`), labels = new Map([...board.querySelectorAll(".pile-count")].map(label => [label.dataset.cards, label]));
+    if (!painted() || !width || !height) { labels.forEach(label => label.remove()); return most; }
     const cards = new Map(view.players.flatMap(player => player.battlefield || []).map(card => [card.id, card])), groups = groupsOn(board, cards);
     const { alone, riders } = own && large.matches ? sortMoved(view, groups) : { alone: [], riders: [] };
     const elsewhere = new Set([...alone, ...riders].flatMap(({ element, under }) => [element, ...under]));
     const zones = Object.groupBy(groups, group => group.zone), { lands = [], enchantments = [], creatures = [], artifacts = [], mana = [] } = zones;
-    const seated = large.matches, column = parseFloat(getComputedStyle(board).paddingLeft), wide = Math.max(30, Math.min(138, (height - 2 * EDGE) * (seated ? .44 : .47) * 5 / 7 - 7));
+    const seated = large.matches, wide = Math.max(30, Math.min(138, (height - 2 * EDGE) * (seated ? .44 : .47) * 5 / 7 - 7));
     const asked = new Set(view.decision?.kind === "PRIORITY" ? [] : view.decision?.options || []), order = [], places = new Map();
     const place = (element, size, left, top) => {
       // Only css/painted.css uses these, and only on the battlefield: the same drawing can lie in a hand or on the stack later.
@@ -305,9 +304,11 @@ window.battlefield = (() => {
     };
     const count = (pile, middle, edge) => {
       if (pile.length < 2 || pile.some(({ card }) => card.name !== pile[0].card.name)) return;
-      const label = Object.assign(document.createElement("b"), { className: "pile-count", textContent: countOf(pile) });
+      const ids = pile.map(({ card }) => card.id).join(" "), label = labels.get(ids) || Object.assign(document.createElement("b"), { className: "pile-count" });
+      labels.delete(ids);
+      write(label, countOf(pile));
       label.dataset.count = pile.length;
-      label.dataset.cards = pile.map(({ card }) => card.id).join(" ");
+      label.dataset.cards = ids;
       label.style.left = `${middle.toFixed(1)}px`;
       label.style.top = `${edge.toFixed(1)}px`;
       label.classList.toggle("shown", label.dataset.cards.includes(pointed));
@@ -317,10 +318,9 @@ window.battlefield = (() => {
     let largest = most;
     if (seated) {
       // The corners belong to the library and the graveyard, the name and hand of the opponent, what has happened, and your own large button with what you pay above it.
-      const dock = document.querySelector(".decision-dock"), stack = document.querySelector(`.${side}-zone .piles`), inset = parseFloat(getComputedStyle(stack)[own ? "marginLeft" : "marginRight"]) || 0;
-      const corner = Math.max(inset, own ? window.near?.isOn() ? dock.offsetWidth + 30 : EDGE + 10 : column + 44);
-      const deck = inset + stack.offsetWidth + 18, air = seat.offsetWidth * .28, hole = { from: (width - seat.offsetWidth) / 2 - air, to: (width + seat.offsetWidth) / 2 + air };
-      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seat.offsetHeight - 14, most);
+      const corner = Math.max(inset, own ? window.near?.isOn() ? dockWide + 30 : EDGE + 10 : column + 44);
+      const deck = inset + stackWide + 18, air = seatWide * .28, hole = { from: (width - seatWide) / 2 - air, to: (width + seatWide) / 2 + air };
+      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seatHigh - 14, most);
       largest = table.size;
       for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of table.placed) {
         const start = own ? x : width - x - units * size, top = own === Boolean(near) ? height - EDGE - size * tall : EDGE;
@@ -354,15 +354,26 @@ window.battlefield = (() => {
       }
     }
     // What comes later lies on top.
-    if (order.some((element, index) => board.children[index] !== element)) board.append(...order);
+    labels.forEach(label => label.remove());
+    const known = new Set(order);
+    let next = board.firstElementChild;
+    for (const element of [...[...board.children].filter(child => !known.has(child)), ...order]) {
+      if (element === next) next = next.nextElementSibling; else board.insertBefore(element, next);
+    }
     window.painted.keepWavesGoing();
     return largest;
   }
 
   /** The cards are equally large on both sides. */
   function lay(view) {
-    const own = laySide(view, "own"), theirs = laySide(view, "opponent", own);
-    if (theirs < own) laySide(view, "own", theirs);
+    // Everything is measured before anything is moved. Each time the two are mixed, the browser has to work out the whole table again.
+    const [ours, others] = ["own", "opponent"].map(side => {
+      const board = $(`${side}-board`), stack = document.querySelector(`.${side}-zone .piles`);
+      return { width: board.clientWidth, height: board.clientHeight, column: parseFloat(getComputedStyle(board).paddingLeft), inset: parseFloat(getComputedStyle(stack)[side === "own" ? "marginLeft" : "marginRight"]) || 0,
+        seatWide: $(`${side}-seat`).offsetWidth, seatHigh: $(`${side}-seat`).offsetHeight, stackWide: stack.offsetWidth, dockWide: document.querySelector(".decision-dock").offsetWidth };
+    });
+    const own = laySide(view, "own", ours), theirs = laySide(view, "opponent", others, own);
+    if (theirs < own) laySide(view, "own", ours, theirs);
   }
 
   function point(event) {

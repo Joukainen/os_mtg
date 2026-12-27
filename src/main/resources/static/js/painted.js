@@ -98,7 +98,7 @@ window.painted = {
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
     // So does a card that has changed its form, such as a land that is a creature now.
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
-    if (itself) element.querySelector(".card-name").textContent = itself;
+    if (itself) write(element.querySelector(".card-name"), itself);
     if (note) element.dataset.note = note; else delete element.dataset.note;
     showWaves(element, card);
   },
@@ -130,9 +130,16 @@ window.painted = {
   }
 };
 
+/** What was written on the left the last time it was made to fit. */
+let fitted = "";
+
 /** The writing on the left is as large as there is room for. A long name takes the place of the older news first, and is written smaller only when that is not enough. */
 function fitWriting() {
   const rail = document.querySelector(".middle-rail"), full = () => rail.scrollHeight > rail.clientHeight + 1;
+  // The same words in the same window fit as they did.
+  const words = [innerWidth, innerHeight, document.documentElement.dataset.table, $("game").dataset.log, rail.innerText].join("|");
+  if (words === fitted) return;
+  fitted = words;
   rail.classList.remove("one-line");
   rail.style.removeProperty("--fit");
   if (!document.documentElement.dataset.table || $("game").dataset.log !== undefined) return;
@@ -429,9 +436,13 @@ function dealing(events) {
   return most < 2 ? { wait: () => 0, time: 0 } : { wait: event => turns.has(event) ? start + turns.get(event) * 110 : 0, time: start + (most - 1) * 110 + 340 };
 }
 
+/** The player's own turn is over although they did not end it, and they still hold something they could have wanted to play. */
+const endedByItself = (view, before) => Boolean(before) && before.gameId === view.gameId && before.activePlayer === before.you && view.activePlayer !== view.you && view.phase !== "FINISHED"
+  && ["PLAY_LAND", "CAST", "USE_ABILITY"].includes(state.sentPayload?.action) && (before.hand || []).some(card => !/\bLand\b/.test(card.typeLine || ""));
+
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
-  const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : 450 : 0;
+  const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : endedByItself(view, before) ? 1400 : 450 : 0;
   return pace(dealing(events).time + Math.max(turn, window.blackjack.timeFor(view, before), ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
 }
 
@@ -466,7 +477,7 @@ function showNextUpdate() {
       next = later;
     }
     // When much is waiting it goes faster, so that nobody waits long for their own turn. What happens to a spell always gets most of its time.
-    const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 9000);
+    const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 12000);
     // The card is flipped over the table as it was. What it hits is still there, and leaves when this is over.
     const flight = window.blackjack.flip(next.payload.view, state.view);
     if (flight) {
@@ -658,7 +669,7 @@ window.painted.play = (events, view, previous) => {
     if (["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type) && previous.phase === "PLAYING") showShuffle(event.playerId === view.you ? "own" : "opponent");
     if (event.type === "SPELL_DID_NOT_RESOLVE" && motion.before.get(event.cardId)) showNumber(motion.before.get(event.cardId), "No effect", "loss", 0);
   }
-  if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view);
+  if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view, previous);
   return true;
 };
 
@@ -837,11 +848,20 @@ function pileCard(item, mine) {
   return element;
 }
 
+/** A turn that ends by itself can look like a mistake of the game, so the table says why, long enough to be read. */
+function sayWhyItEnded(previous, delay) {
+  const zoom = zoomOfPage(), line = $("table-middle").getBoundingClientRect(), why = whyNothingMore(previous);
+  const note = addEffect("turn-why", { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, "Nothing more to play now");
+  for (const reason of why) note.append(Object.assign(document.createElement("span"), { textContent: reason }));
+  playOnce(note, [{ opacity: 0, transform: "translate(-50%, -40%)" }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .1 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .88 }, { opacity: 0, transform: "translate(-50%, -50%)" }],
+    { duration: pace(why.length ? 1900 : 1300), delay, easing: "ease-out" });
+}
+
 /** Each player's first turn has a banner over the table, and so has every turn of your own. When the opponent begins, a mark at the left edge, on their side, is enough. */
 const firstRound = view => view.turn <= 2 || view.activePlayer === view.you;
 
-function announceTurn(view) {
-  document.querySelector("#effects :is(.turn-banner, .turn-mark)")?.remove();
+function announceTurn(view, previous) {
+  document.querySelectorAll("#effects :is(.turn-banner, .turn-mark, .turn-why)").forEach(element => element.remove());
   const zoom = zoomOfPage(), yours = view.activePlayer === view.you, whose = yours ? "own" : "opponent", text = $("turn-whose").textContent, delay = Math.max(0, motion.struckUntil - performance.now());
   if (firstRound(view)) {
     const line = $("table-middle").getBoundingClientRect(), banner = addEffect(`turn-banner ${whose}`, { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, text);
@@ -849,6 +869,7 @@ function announceTurn(view) {
       { duration: pace(1100), delay, easing: "ease-out" });
     return;
   }
+  if (endedByItself(view, previous)) sayWhyItEnded(previous, delay);
   const bar = $(`${whose}-seat`).getBoundingClientRect(), mark = addEffect(`turn-mark ${whose}`, { x: 0, y: (yours ? bar.top - 30 * zoom : bar.bottom + 30 * zoom) / zoom }, text);
   playOnce(mark, [{ transform: "translate(-100%, -50%)", easing: "cubic-bezier(.2,.8,.2,1)" }, { transform: "translate(0, -50%)", offset: .2 }, { transform: "translate(0, -50%)", offset: .82, easing: "ease-in" }, { transform: "translate(-100%, -50%)" }],
     { duration: pace(1300), delay });
