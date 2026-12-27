@@ -75,7 +75,7 @@ Counted on 2026-12-27 from Scryfall's bulk file `default_cards` of 2026-12-26.
 | flashback | 52 | 47 | M | New: casting from the graveyard |
 | choose a creature type | 45 | 31 | S | Colors and names can be chosen already |
 | echo | 34 | 33 | S | Upkeep costs exist |
-| phasing | 32 | 31 | L | New everywhere: a permanent that is there, but is treated as if it were not |
+| phasing | 32 | 31 | M | Oubliette can phase a creature out already. New: other permanents, and phasing in and out before untapping |
 | buyback | 28 | 28 | M | An optional cost, and another zone when the spell resolves |
 | divided as you choose | 25 | 15 | S | Only even division exists for spells |
 | shadow | 24 | 24 | S | Rules for who can block exist |
@@ -153,15 +153,24 @@ The 17 decks of the official gallery have 248 different cards between them, and 
 |---|---|---|---|---|
 | 0 | None. The changes in shared code | 0 | | |
 | 1 | Sligh, Goblins | 28 | alternative cost, buyback, cycling, divided as you choose, echo, flashback, threshold | 363 |
-| 2 | UW Standstill, Deadguy Ale | 36 | kicker, two piles, choose a creature type | 467 |
-| 3 | The Rock, Elves, Reanimator | 49 | fading, flash | 506 |
-| 4 | Counter Rebels, 4-Colour Control, Zombie Spark, Lands | 44 | morph | 595 |
-| 5 | Mono Brown, Tinker Prison, Recurring Survival, Trix, Frantic Storm, Dementia Drake | 64 | cumulative upkeep, storm, from outside the game, copy a spell or ability | 677 |
-| 6 | The rest, by what players ask for: first the 538 familiar cards, then shadow, domain, flanking and madness, and phasing last | | | 864 |
+| 2 | Stiflenought | 20 | storm, copy a spell or ability, scry, and phasing as Vision Charm needs it | 417 |
+| 3 | UW Standstill, Deadguy Ale | 32 | kicker, two piles, choose a creature type | 521 |
+| 4 | The Rock, Elves, Reanimator | 49 | fading, flash | 560 |
+| 5 | Counter Rebels, 4-Colour Control, Zombie Spark, Lands | 42 | morph | 650 |
+| 6 | Mono Brown, Tinker Prison, Recurring Survival, Trix, Frantic Storm, Dementia Drake | 62 | cumulative upkeep, from outside the game | 712 |
+| 7 | The rest, by what players ask for: first the 538 familiar cards, then shadow, domain, flanking and madness, and the keyword phasing last | | | 864 |
 
 "Within reach" counts the cards of the group "mechanic" that need no mechanic beyond those built so far. Their other sentences may still be new.
 
-Why these two first: they are real decks against each other, both are mostly creatures and burn, and 23 of the 28 cards are in the main decks. Buyback and dividing damage are only in the sideboards, so the first game can be played without them. Step 2 adds a control deck and a black-white one, which makes four different decks to play and test with.
+Why these two first: they are real decks against each other, both are mostly creatures and burn, and 23 of the 28 cards are in the main decks. Buyback and dividing damage are only in the sideboards, so the first game can be played without them. Step 3 adds a control deck and a black-white one, which makes five different decks to play and test with.
+
+Why Stiflenought is second: the owner asked for it on 2026-12-27, as a staple of the format. It is also the smallest step that gives a new deck, and it brings the first blue deck, with counterspells against the two red ones. Eight of its 20 cards are in decks that come later, so only 12 are extra. It is not in the official gallery, so the 221 cards above do not include those 12.
+
+- The list is Mono Blue Stiflenought by PieGonti, from [a guide of 2026-02-17](https://ultimateguard.com/en/blog/mastering-stiflenought-in-premodern-deck-guide-strategy-sideboard-plans), read 2026-12-27: 60 cards and 15 in the sideboard. Scryfall marks all of them as legal.
+- The main deck needs 12 new cards, and the sideboard 8. The main deck comes first. Storm is only needed for Brain Freeze in the sideboard.
+- Stifle builds on Rust, which already counters activated abilities. Triggered ones are new as targets.
+- Vision Charm builds on Oubliette, which already phases a creature out. New: an artifact, and phasing in by itself before its controller untaps. The other 31 cards with phasing need the keyword as well.
+- "Unless you sacrifice any number of creatures with total power 12 or greater" is new, and so is a cost of discarding an Island card and another card.
 
 Every step ends the same way: rules tests for each new card and mechanic, whole games between the decks played by the robots, and then a person playing them.
 
