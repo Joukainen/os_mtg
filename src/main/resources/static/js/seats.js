@@ -152,6 +152,10 @@ window.seats = (() => {
     return picture;
   }
 
+  /** What the player can cast from the graveyard now, with flashback. */
+  const castsOf = id => state.view?.decision?.kind === "PRIORITY" ? (state.view.decision.actions || []).filter(action => action.kind === "CAST" && action.cardId === id) : [];
+  const castableFrom = cards => cards.filter(card => castsOf(card.id).length);
+
   /** The library with the graveyard in line with it. The names in the graveyard can be read, with the newest card whole at the bottom. */
   function paintPiles(view, side) {
     const { library, count, stair, list, number, exiled } = piles[side], player = view.players[side === "own" ? 0 : 1], cards = player.graveyard || [], out = player.exile || [];
@@ -193,6 +197,8 @@ window.seats = (() => {
       // It appears when the card that is on its way arrives.
       if (known && !motionOff()) for (const item of list.children) if (!before.has(item.dataset.pileId)) item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(100), delay: pace(230), fill: "backwards" });
     }
+    const free = side === "own" ? new Set(castableFrom(cards).map(card => card.id)) : new Set();
+    for (const item of list.children) item.firstChild.classList.toggle("can", free.has(item.dataset.pileId));
     const outKey = `${view.gameId} ${out.map(card => card.id)}`;
     exiled.hidden = !out.length;
     exiled.setAttribute("aria-label", many(out.length, "exiled cards"));
@@ -212,14 +218,21 @@ window.seats = (() => {
     viewerTitle.textContent = `${index ? `${nameOf("opponent")}'s` : "Your"} ${zone === "exile" ? "exiled cards" : zone}`;
     viewerText.textContent = cards.some(card => targets.includes(card.id)) ? `${state.pendingAction.label}: choose a card`
       : cards.length ? `${cards.length} card${cards.length === 1 ? "" : "s"}, the newest first` : "No cards";
-    const key = JSON.stringify([index, zone, cards.map(card => card.id), targets]);
+    const casts = targets.length || index || zone !== "graveyard" ? [] : castableFrom(cards).map(card => card.id);
+    const key = JSON.stringify([index, zone, cards.map(card => card.id), targets, casts]);
     if (row.dataset.key === key) return;
     row.dataset.key = key;
     row.replaceChildren(...cards.map(card => {
       const item = document.createElement("li"), picture = pictureOf(card), target = targets.includes(card.id);
       picture.tabIndex = 0;
       picture.classList.toggle("target-available", target);
+      picture.classList.toggle("can", casts.includes(card.id));
       if (target) picture.title = `Target ${card.name}`;
+      if (casts.includes(card.id)) addActionButton(item, castsOf(card.id)[0].text, () => {
+        viewer.close();
+        const [action] = castsOf(card.id), label = action && `Cast ${card.name}: ${action.text}`;
+        if (action?.targets?.length) chooseTarget(action, label); else if (action) finishAction(action, label, []);
+      }, "cast-from-here").title = `Cast ${card.name} from the graveyard`;
       const press = () => {
         if (target) { viewer.close(); submitTarget(card.id); return; }
         const whole = item.classList.contains("whole");
@@ -229,7 +242,7 @@ window.seats = (() => {
       };
       picture.addEventListener("click", press);
       picture.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(); } });
-      item.append(picture);
+      item.prepend(picture);
       return item;
     }));
   }

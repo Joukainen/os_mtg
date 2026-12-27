@@ -236,6 +236,8 @@
   & .game-card:is(:hover, :focus-visible) { z-index: 2; }
   & .card-rules { display: block; flex: 1 0 auto; padding-bottom: 9cqi; }
   & .game-card.target-available { outline: 3px solid var(--ember, #d8602f); cursor: crosshair; }
+  /* On the picture, so that the card below does not hide it. */
+  & .cast-from-here { position: absolute; z-index: 3; left: 12px; top: calc(var(--tall) * .36); width: calc(var(--wide) - 24px); margin: 0; border-color: var(--ember, #d8602f); background: #1b120df2; color: #ffd98a; font-weight: 700; }
 }
 @media (max-width: 760px) and (orientation: portrait) { #step-wheel { & .wheel { --size: 60vw; } & .step { font-size: 17px; white-space: normal; } & .step.long { width: min-content; } } }
 @media (max-width: 760px) { #pile-viewer h2 { font-size: 32px; } }

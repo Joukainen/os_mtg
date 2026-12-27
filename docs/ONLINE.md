@@ -118,6 +118,8 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 Anyone can play against a robot when nobody else is online. There are three, each with one game at a time; `OS_SWE_ROBOTS` sets another number, and 0 turns them off.
 
+`OS_SWE_PREMODERN=true` opens Premodern, which is being built step by step ([PREMODERN.md](PREMODERN.md)). Without it, nobody sees it, and its cards are not in the game.
+
 The players in `OS_SWE_DEVELOPERS`, names with commas between, have the mark of the game behind their names. Without it, that is Joukainen.
 
 A table can be for a few players only. `src/main/resources/private/playmat`, which Git ignores, has the picture (`playmat.jpg`) and their names, one on each line (`players.txt`). The server gives it to nobody else, and a server that is built without these files has no such table.

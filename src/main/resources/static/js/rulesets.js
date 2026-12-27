@@ -8,7 +8,8 @@ window.rulesets = (() => {
     ATLANTIC: "As the Swedish, but Mishra's Workshop is unrestricted and Fallen Empires is legal. Mana burn.",
     ETERNAL_CENTRAL: "Strip Mine and Mishra's Workshop are unrestricted, Recall and Time Vault are restricted, and Fallen Empires is legal. Mana burn.",
     PACIFIC: "As Eternal Central, but Recall is unrestricted, and a deck can have any number of Plague Rats. Mana burn.",
-    X_POINTS: "The Atlantic rules, and the strongest cards cost points. The deck and the sideboard can cost 10 points together. Mana burn."
+    X_POINTS: "The Atlantic rules, and the strongest cards cost points. The deck and the sideboard can cost 10 points together. Mana burn.",
+    PREMODERN: "The cards from Fourth Edition to Scourge. Nothing is restricted, but some cards are banned. No mana burn."
   };
   const CHOICE = "ruleset";
   let all = [];
@@ -32,10 +33,13 @@ window.rulesets = (() => {
     if (!ruleset) return { ok: true, text: "" };
     const copies = { ...main };
     for (const [name, count] of Object.entries(sideboard)) copies[name] = (copies[name] || 0) + count;
+    const banned = (ruleset.banned || []).filter(name => copies[name]), elsewhere = Object.keys(copies).filter(name => state.catalog.get(name)?.onlyPremodern && ruleset.id !== "PREMODERN");
     const tooMany = ruleset.restricted.filter(name => copies[name] > 1), points = pointsOf(ruleset, copies), notes = [];
     if (tooMany.length) notes.push(`Only one ${tooMany.join(", one ")} by the ${ruleset.title} rules.`);
+    if (banned.length) notes.push(`${banned.join(", ")} ${banned.length === 1 ? "is" : "are"} banned by the ${ruleset.title} rules.`);
+    if (elsewhere.length) notes.push(`${elsewhere.join(", ")} can only be played by the Premodern rules.`);
     if (ruleset.maximumPoints) notes.push(`Costs ${points} of ${ruleset.maximumPoints} points.`);
-    return { ok: !tooMany.length && points <= ruleset.maximumPoints, text: notes.join(" ") };
+    return { ok: !tooMany.length && !banned.length && !elsewhere.length && points <= ruleset.maximumPoints, text: notes.join(" ") };
   }
 
   /** What to add to the name of a deck that cannot be played by the rules that are chosen. */
@@ -120,6 +124,10 @@ window.rulesets = (() => {
     const root = document.createElement("div"), swedish = find("SWEDISH").restricted;
     root.className = "ruleset-details";
     if (ruleset.maximumPoints) root.append(board(ruleset));
+    else if (ruleset.banned?.length) {
+      root.append(Object.assign(document.createElement("h3"), { textContent: "Banned" }), Object.assign(document.createElement("p"), { textContent: ruleset.banned.join(", ") }),
+        Object.assign(document.createElement("p"), { textContent: "Only a part of the cards of this format is in the game so far." }));
+    }
     else {
       const heading = document.createElement("h3"), names = document.createElement("p");
       heading.textContent = "Restricted, only one of each";
@@ -190,6 +198,15 @@ window.rulesets = (() => {
     if (shown) button.textContent = `${titleOf(view.ruleset)} rules`;
   }
 
+  /** The cards that only these rules have. They are not even fetched while nobody can play by them. */
+  async function loadPremodern() {
+    const response = await fetch("/data/premodern-cards.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error(`The Premodern cards could not be read: HTTP ${response.status}`);
+    const { cards } = await response.json();
+    for (const card of cards) state.catalog.set(card.name, { ...card, onlyPremodern: true });
+    updateDeckField();
+  }
+
   async function initialize() {
     $("ruleset-help").addEventListener("click", () => explain());
     $("table-ruleset").addEventListener("click", () => explain(state.view?.ruleset));
@@ -203,6 +220,7 @@ window.rulesets = (() => {
       showChoice();
     });
     showChoice();
+    if (find("PREMODERN")) await loadPremodern();
     if (state.view) showAtTable(state.view);
     if (state.lobby) { renderChallenges(state.lobby); renderPlayers(state.lobby); renderMatch(state.lobby.match); }
   }

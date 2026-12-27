@@ -786,7 +786,7 @@ function renderDecision(decision, view) {
     // Two copies of a card in the hand do the same, so one button is enough.
     const seen = new Set();
     for (const action of decision.actions || []) {
-      const card = ["PLAY_LAND", "CAST"].includes(action.kind) && view.hand.find(item => item.id === action.cardId), same = card && JSON.stringify([action.kind, card.name, action.ability, action.targets, action.maximumX]);
+      const card = ["PLAY_LAND", "CAST"].includes(action.kind) && [...view.hand, ...view.players[0].graveyard || []].find(item => item.id === action.cardId), same = card && JSON.stringify([action.kind, card.name, action.ability, action.targets, action.maximumX]);
       if (!same || !seen.has(same)) renderLegalAction(root, action);
       seen.add(same);
     }
@@ -848,6 +848,8 @@ function doubleClickCard(card, event) {
 
 /** A double click always uses the card: for mana if it makes any, and otherwise for its ability. With several abilities, the first click has already shown them. */
 function activate(card) {
+  // A card in the hand is thrown away when it is cycled, so that takes a click on what it says.
+  if ((state.view.hand || []).some(other => other.id === card.id)) return;
   const uses = (state.view.decision.actions || []).filter(action => action.cardId === card.id && ["ADD_MANA", "USE_ABILITY"].includes(action.kind)), [only] = uses;
   if (uses.some(action => action.kind === "ADD_MANA")) { tapForMana(card); return; }
   if (uses.length !== 1 || isLifeForMana(only)) return;
@@ -1346,10 +1348,10 @@ function whyNot(card, otherwise = `${card.name} cannot be played now.`) {
   return stack.length ? `${card.name} can only stop a spell, and this is an ability.` : `There is no spell for ${card.name} to stop now.`;
 }
 
-/** Only needed when the permanent has several abilities. */
+/** Only needed when the permanent has several abilities, or for a card in the hand, where it is not what a card usually does. */
 function abilityText(action, card) {
   const same = (state.view.decision.actions || []).filter(other => other.kind === "USE_ABILITY" && other.cardId === action.cardId);
-  return action.text && (same.length > 1 || card?.typeLine.includes("Land")) ? `: ${action.text}` : "";
+  return action.text && (same.length > 1 || (state.view.hand || []).some(other => other.id === action.cardId) || card?.typeLine.includes("Land")) ? `: ${action.text}` : "";
 }
 
 /** Asks for X if the cost has one, and sends the action. */

@@ -61,6 +61,7 @@
     & ol { max-height: none; flex: 1; align-content: start; } & li { display: block; } }
 
   /* Cards that can be used shine. In the hand, the others step back a little. */
+  & .piles .stair .game-card.can { box-shadow: 0 0 0 2px #ffd98a, 0 0 14px #e08a3a; }
   & .hand-row .game-card.can { box-shadow: 0 0 0 2px #ffd98a, 0 0 18px #e08a3a; }
   & [data-choice="PRIORITY"] .hand-row .game-card:not(.can, :hover, :focus-visible) { filter: brightness(.68); }
   & .card-row .game-card.can:not(.target-available, .selected, .will-tap) { box-shadow: 0 0 0 2px #8cc4b9, 0 0 16px #8cc4b9aa; }

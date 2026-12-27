@@ -74,6 +74,14 @@ class DeckLibraryTest {
     }
 
     @Test
+    void premodernIsClosedUntilTheServerIsOpenedForIt() throws Exception {
+        assertEquals(java.util.List.of("SWEDISH", "ATLANTIC", "ETERNAL_CENTRAL", "PACIFIC", "X_POINTS"),
+                body(send("Anna", get("/api/decks/rulesets"))).valueStream().map(ruleset -> ruleset.get("id").asString()).toList());
+        assertTrue(library.sharedDecks().stream().noneMatch(deck -> deck.name().equals("Sligh")));
+        assertNotEquals(200, save("Anna", "New", Map.of("Mountain", 56, "Jackal Pup", 4), Map.of()).getStatus());
+    }
+
+    @Test
     void nobodyElseCanSeeReplaceOrDeleteADeck() throws Exception {
         JsonNode saved = body(save("Anna", "Secret", MAIN, Map.of()));
         String path = "/api/decks/" + saved.get("id").asString();

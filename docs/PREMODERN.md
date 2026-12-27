@@ -1,6 +1,6 @@
 # Premodern: sources, counts and a plan
 
-Status on 2026-12-27: this is a plan. Nothing in the game knows Premodern yet, and no rule or card has been changed for it.
+Status on 2026-12-27: steps 0 and 1 of [the order](#the-order) are built, so Sligh and Goblins can be played. Premodern is closed unless the server is started with `OS_SWE_PREMODERN=true`. The counts below are from before step 1.
 
 "Uverifisert" marks what could not be confirmed at its source.
 
@@ -110,7 +110,7 @@ A few single cards will be harder than any row here, such as Humility, Volrath's
 
 ## What must change in shared code
 
-These come before the first new card. Each is small, and the behavior for Old School must be the same before and after.
+These came before the first new card, and are built. [What is built](#what-is-built) says how.
 
 1. **"In the game" must stop meaning "legal in Old School".** Today `Deck` accepts every card in `CardCatalog`. The first Premodern card would then be legal in all five rulesets. `Ruleset` needs a card pool: today's 883 names for Old School, and the 5,408 minus the banned ones for Premodern.
 2. **Banned and restricted.** `Ruleset.COMMON` is restricted everywhere. Premodern restricts nothing and bans 33, so the list has to belong to each ruleset. "Banned" is new.
@@ -125,6 +125,25 @@ How Old School stays safe:
 - The existing tests keep what they check. Those that go through every ruleset or the whole catalog (`DeckTest`, `CardCatalogTest`, `DraftTest`, `RobotsTest` and a few more) must ask for the Old School rulesets or the Old School pool instead.
 - Premodern stays hidden behind a setting on the server until the owner opens it.
 - New mechanics are added as new keys. An existing key does not change its meaning.
+
+## What is built
+
+**The separation.** `CardPool` says which cards belong to Old School and which to Premodern, and every `Ruleset` has a pool. `CardCatalog.load()` gives the 883 Old School cards as before; `load(true)`, which the setting turns on, adds the Premodern ones. A game remembers its pool, so that naming a card offers the cards of that format, and so that the places in the Old School list never move. The draft takes only the Old School pool. `CardPoolTest` holds all of this in place.
+
+**The cards.** `cards/premodern-ability-keys.json` is written by hand. `scripts/premodern_cards.py` fills in the rules text and the card data from Scryfall's bulk file, and stops if a rules text has changed since the keys were written. The browser fetches `data/premodern-cards.json` only when the server is open for Premodern. `cards/premodern-names.json` is the list of the 499 cards that both formats have.
+
+**The mechanics.** Alternative costs, buyback, flashback (`Casting`), cycling, echo, threshold, and damage divided as the player chooses. Each way to cast a card is sent to the client as a choice of its own, with its text.
+
+**The two decks** in `decks/premodern-decks.json` are the lists of Sligh and Goblins in the [official gallery](https://premodernmagic.com/decks), read 2026-12-27.
+
+**Tested.** `PremodernCardsTest` has the rules of the new cards. Random players and the robots play whole games with both decks. A person has not played it yet.
+
+Choices that were made without asking, and that can be undone:
+
+- Premodern is shown as a sixth ruleset, and not as a place of its own.
+- A card in the hand is never cycled by a double click. It takes a click on "Cycling", because the card is gone afterwards.
+- Fireblast is played by the robots only for the last points of damage, and they do not use Rishadan Port's second ability.
+- Television shows only Old School decks, as before.
 
 ## The order
 
