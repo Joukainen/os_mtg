@@ -112,6 +112,8 @@
   & .players-online small { color: var(--soft); }
   & #nobody-online { display: block; margin-top: 12px; }
   & #nobody-online[hidden] { display: none; }
+  & .server-counts { margin: 18px 0 0; color: var(--soft); font-size: 14px; }
+  & .server-counts[hidden] { display: none; }
   & .match-panel { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; border: 0; background: none; }
   & .match-panel strong { font: 600 18px/1.4 var(--storybook); }
   & .match-panel[hidden] { display: none; }

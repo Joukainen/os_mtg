@@ -41,6 +41,9 @@ window.home = (() => {
     $("me-face").replaceChildren(faceOf(news.you));
     $("me-name").textContent = news.you.name;
     markDeveloper($("me-name"), news.you);
+    // Only for those who build the game.
+    $("server-counts").hidden = !news.counts;
+    if (news.counts) $("server-counts").textContent = `${news.counts.online} online, ${news.counts.games} playing, ${news.counts.accounts} accounts`;
     $("play-title").textContent = news.match ? "Your match" : "Who do you want to play?";
     $("draft-wait").hidden = !news.match;
     $("draft-choices").hidden = Boolean(news.match);

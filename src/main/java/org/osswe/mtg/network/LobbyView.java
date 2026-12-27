@@ -22,9 +22,10 @@ import java.util.UUID;
  * @param stake    what the match you are playing is worth for your rating; null if it does not count, or if you are not playing
  * @param result   what your last match did to your rating, until you play again; null if there is nothing
  * @param ownRobot the robot you can teach; null if you have none
+ * @param counts   how much the server is used, only for those in {@code developers}; null for everybody else
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot) {
+                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts) {
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.
@@ -60,6 +61,12 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
     record Search(Rating.Kind kind, int bestOf, Ruleset ruleset) {}
 
     record Looking(int casual, int ranked) {}
+
+    /** Only numbers, and never who. Robots are not counted.
+     *  @param online how many are online now, hidden or not
+     *  @param games how many games are being played by somebody who is online
+     *  @param accounts how many have an account */
+    record Counts(int online, int games, int accounts) {}
 
     /** How much the rating moves by a win, a draw and a loss, negative when it goes down. */
     record Stake(Rating.Kind kind, int win, int draw, int loss) {}

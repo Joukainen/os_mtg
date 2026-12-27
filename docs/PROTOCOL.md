@@ -90,6 +90,7 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `developers` are the players who build the game, also when they are offline. Show a mark behind their names. The owner of the server names them.
+- `counts` is `{"online": 3, "games": 1, "accounts": 42}` for those in `developers`, and null for everybody else. Players who are hidden are counted, and robots are not.
 - `rank`, `ratings`, `search`, `looking`, `stake` and `result`: see "Ratings".
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,

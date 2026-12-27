@@ -59,6 +59,8 @@ public class GameLobby {
     /** By the key of the owner. */
     private final Map<String, String> ownRobots = new HashMap<>();
     private List<String> developers = List.of();
+    /** How many have an account. */
+    private java.util.function.IntSupplier accounts = () -> 0;
     private final GameStore store;
     private final Profiles profiles;
     /** The profiles that have been used since the server started. */
@@ -328,14 +330,19 @@ public class GameLobby {
 
     /** How much the server is used now, and what is new since the last time it was asked. */
     synchronized Usage.Activity activity() {
-        Usage.Activity now = new Usage.Activity(Set.copyOf(seen), (int) online.stream().filter(this::isPerson).count(),
-                (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(player -> online.contains(player) && isPerson(player))).count(),
+        Usage.Activity now = new Usage.Activity(Set.copyOf(seen), peopleOnline(), gamesPlayed(),
                 (int) drafts.all().stream().filter(table -> table.phase() != DraftTable.Phase.OPEN && table.phase() != DraftTable.Phase.OVER
                         && table.players().stream().anyMatch(online::contains)).count(), gamesStarted);
         seen.clear();
         online.stream().filter(this::isPerson).forEach(seen::add);
         gamesStarted = 0;
         return now;
+    }
+
+    private int peopleOnline() { return (int) online.stream().filter(this::isPerson).count(); }
+
+    private int gamesPlayed() {
+        return (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(player -> online.contains(player) && isPerson(player))).count();
     }
 
     private boolean isPerson(String player) { return !isRobot(player); }
@@ -547,7 +554,7 @@ public class GameLobby {
                 drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
-                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)));
+                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player));
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
@@ -565,6 +572,13 @@ public class GameLobby {
     private void record(GameRoom room) { if (logs != null && room.players().stream().anyMatch(this::isPerson)) room.record(logs.of(room.gameId())); }
 
     void developers(List<String> names) { developers = List.copyOf(names); }
+
+    synchronized void accounts(java.util.function.IntSupplier count) { accounts = count; }
+
+    private LobbyView.Counts counts(String player) {
+        boolean builds = developers.stream().anyMatch(name -> AccountService.key(name).equals(AccountService.key(player)));
+        return builds ? new LobbyView.Counts(peopleOnline(), gamesPlayed(), accounts.getAsInt()) : null;
+    }
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar(), rank(player)); }
 
