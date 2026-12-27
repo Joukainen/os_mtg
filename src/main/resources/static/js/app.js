@@ -1385,19 +1385,22 @@ function findVisibleCard(id) {
     ...(player.revealed || []), player.topCard]), ...(view?.decision?.cards || []), ...(view?.stack || []).map(item => item.card)].find(card => card?.id === id);
 }
 
+/** Relic Barrier and Icy Manipulator are tapped to be used, so to tap themselves does nothing. It is allowed, but as good as always one click too many. */
+const tapsItself = (action, id) => action?.kind === "USE_ABILITY" && action.cardId === id && /^(activated:(\w+_)?tap::tap::|relic_barrier_tap)/.test(action.ability || "");
+
 function chooseTarget(action, label, chosen = []) {
   const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1), divided = action.divided || 0;
   state.pendingAction = { action, label, chosen, minimum, maximum, divided };
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
     const id = element.dataset.cardId || element.dataset.stackId;
-    if (action.targets.includes(id)) element.classList.add("target-available");
+    if (action.targets.includes(id) && !tapsItself(action, id)) element.classList.add("target-available");
   });
   const root = startPanel();
   addHint(root, label);
   addHint(root, divided ? `Click a target once for each damage it gets, ${divided} in all.` : maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
     + (action.maximumX != null && action.kind === "CAST" ? " Each target after the first makes X one lower." : ""));
   // Cards that are not on the table get buttons instead.
-  const elsewhere = action.targets.filter(id => !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
+  const elsewhere = action.targets.filter(id => tapsItself(action, id) || !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
   state.pendingAction.buttons = new Map(elsewhere.map(id => [id, addActionButton(root, `Target: ${describe(id)}`, () => submitTarget(id), "secondary")]));
   if (maximum > 1 || minimum === 0) state.pendingAction.done = addActionButton(root, "Targets chosen", () => submitTarget(null), "lead");
   if (divided) {
@@ -1413,6 +1416,7 @@ function chooseCardForAction(cardId) {
   if (!state.pendingAction) return;
   if (state.pendingAction.payment) state.pendingAction.payment(cardId);
   else if (state.pendingAction.onCard) state.pendingAction.onCard(cardId);
+  else if (tapsItself(state.pendingAction.action, cardId)) showError(`Now click what ${describe(cardId)} shall tap.`);
   else if (state.pendingAction.action?.targets?.includes(cardId)) submitTarget(cardId);
   else if (state.pendingAction.options?.includes(cardId)) toggleSelected(cardId);
 }
