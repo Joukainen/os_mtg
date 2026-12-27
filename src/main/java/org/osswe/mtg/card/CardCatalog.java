@@ -19,11 +19,17 @@ import java.util.UUID;
  *
  * <p>{@code card-data.json} holds cost, types, colors, power and toughness. The key files hold rules text and
  * ability keys. Every card must be in both, and in only one key file. Nothing is fetched from the network.
+ *
+ * <p>The cards that are only for Premodern have files of their own, so that nothing about them can reach an Old School game.
  */
 public final class CardCatalog {
     private static final String DATA_FILE = "card-data.json";
     private static final List<String> KEY_FILES = List.of("ability-keys.json", "creature-ability-keys.json",
             "until-end-of-turn-ability-keys.json", "basic-land-ability-keys.json");
+    private static final String PREMODERN_DATA_FILE = "premodern-card-data.json";
+    private static final String PREMODERN_KEY_FILE = "premodern-ability-keys.json";
+    /** The names of the older cards that are also in Premodern. */
+    private static final String IN_BOTH_FILE = "premodern-names.json";
 
     private record CardData(String name, UUID oracleId, String manaCost, String typeLine, Set<String> colors,
                             String power, String toughness) {}
@@ -37,14 +43,29 @@ public final class CardCatalog {
     private static final Map<String, CardDefinition> TOKENS = tokens();
 
     private final Map<String, CardDefinition> cards;
+    private final Set<CardPool> pools;
 
-    private CardCatalog(Map<String, CardDefinition> cards) { this.cards = cards; }
+    private CardCatalog(Map<String, CardDefinition> cards, Set<CardPool> pools) {
+        this.cards = cards;
+        this.pools = pools;
+    }
 
-    public static CardCatalog load() {
+    /** The cards of Old School. */
+    public static CardCatalog load() { return load(false); }
+
+    /** @param premodern whether to have the cards that are only for Premodern too */
+    public static CardCatalog load(boolean premodern) {
+        return premodern ? read(Set.of(CardPool.OLD_SCHOOL, CardPool.PREMODERN), join(KEY_FILES, PREMODERN_KEY_FILE), List.of(DATA_FILE, PREMODERN_DATA_FILE))
+                : read(Set.of(CardPool.OLD_SCHOOL), KEY_FILES, List.of(DATA_FILE));
+    }
+
+    private static List<String> join(List<String> files, String another) { return java.util.stream.Stream.concat(files.stream(), java.util.stream.Stream.of(another)).toList(); }
+
+    private static CardCatalog read(Set<CardPool> pools, List<String> keyFiles, List<String> dataFiles) {
         // A misspelled field must not silently produce a card without abilities.
         JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         Map<String, CardKeys> keys = new TreeMap<>();
-        for (String file : KEY_FILES) {
+        for (String file : keyFiles) {
             for (CardKeys card : read(mapper, file, CardKeys[].class)) {
                 if (card.oracleText() == null || card.abilities() == null) {
                     throw new IllegalStateException("Rules text or abilities are missing in " + file + ": " + card.name());
@@ -55,15 +76,27 @@ public final class CardCatalog {
             }
         }
         Map<String, CardDefinition> cards = new TreeMap<>();
-        for (CardData data : read(mapper, DATA_FILE, CardData[].class)) {
-            CardKeys card = keys.remove(data.name());
-            if (card == null) throw new IllegalStateException("No ability keys, or duplicate data, for " + data.name());
-            cards.put(data.name(), new CardDefinition(data.oracleId(), data.name(), ManaCost.parse(data.manaCost()),
-                    data.typeLine(), card.oracleText(), data.colors(), data.power(), data.toughness(), card.abilities()));
+        for (String file : dataFiles) {
+            for (CardData data : read(mapper, file, CardData[].class)) {
+                CardKeys card = keys.remove(data.name());
+                if (card == null) throw new IllegalStateException("No ability keys, or duplicate data, for " + data.name());
+                cards.put(data.name(), new CardDefinition(data.oracleId(), data.name(), ManaCost.parse(data.manaCost()),
+                        data.typeLine(), card.oracleText(), data.colors(), data.power(), data.toughness(), card.abilities()));
+            }
         }
         if (!keys.isEmpty()) throw new IllegalStateException("No card data for " + keys.keySet());
-        return new CardCatalog(cards);
+        return new CardCatalog(cards, pools);
     }
+
+    static Set<String> namesOnlyInPremodern() {
+        JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        return read(mapper, PREMODERN_DATA_FILE, CardData[].class).stream().map(CardData::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    static Set<String> namesInBoth() { return Set.copyOf(read(JsonMapper.builder().build(), IN_BOTH_FILE, String[].class)); }
+
+    /** The rulesets that this catalog has the cards for. */
+    public List<Ruleset> rulesets() { return java.util.Arrays.stream(Ruleset.values()).filter(ruleset -> pools.contains(ruleset.pool())).toList(); }
 
     /** The token with this name, from {@code tokens.json}. */
     public static CardDefinition token(String name) {
@@ -82,14 +115,6 @@ public final class CardCatalog {
         }
         return Map.copyOf(tokens);
     }
-
-    /** Loaded the first time a player must name a card. */
-    private static final class Names {
-        private static final List<String> ALL = List.copyOf(load().cards.keySet());
-    }
-
-    /** The names of all cards, in alphabetical order. */
-    public static List<String> names() { return Names.ALL; }
 
     /** All cards, ordered by name. */
     public Collection<CardDefinition> all() { return List.copyOf(cards.values()); }

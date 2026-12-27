@@ -842,9 +842,10 @@ final class GameRoom {
     private EngineResult cast(PlayerId actor, PlayerDecision decision) {
         PlayerState player = state.players().get(actor);
         // Checked first, so that an error message never says anything about a hidden card.
-        if (!player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
-        List<UUID> targets = targets(decision);
         String mode = decision.ability();
+        boolean fromGraveyard = mode != null && player.graveyard().contains(decision.cardId()) && sequencer.hasAbility(state, actor, decision.cardId(), mode);
+        if (!fromGraveyard && !player.hand().contains(decision.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
+        List<UUID> targets = targets(decision);
         if (mode != null && !sequencer.hasAbility(state, actor, decision.cardId(), mode)) throw new GameRuleViolation("Choose one of the spell's effects");
         int x = decision.x() != null ? decision.x() : sequencer.impliedX(state, decision.cardId(), mode, targets).orElse(0);
         if (decision.mana() == null) return paid(actor, decision, targets, x, taps -> sequencer.castSpell(state, actor, decision.cardId(), mode, targets, x, taps));

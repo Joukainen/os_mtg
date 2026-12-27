@@ -127,7 +127,8 @@ final class PausedEffects {
         }
         StackObject top = Effects.top(state);
         if (!isSpell(top)) return finishAbility(state, events);
-        return finishSpell(state, top.memory().numbers().containsKey("exiled") ? Zone.EXILE : Zone.GRAVEYARD, events);
+        return finishSpell(state, top.memory().numbers().containsKey("exiled") ? Zone.EXILE
+                : top.kind() == StackObjectKind.SPELL && Casting.of(top).returnsToHand() ? Zone.HAND : Zone.GRAVEYARD, events);
     }
 
     /** Goes on with Word of Command after the choices for the cost of a spell it made somebody cast. */

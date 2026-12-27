@@ -90,13 +90,13 @@ public class GameLobby {
     private MatchLogs logs;
 
     @Autowired
-    GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
+    GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
               @Value("${os-swe.clock.turn}") Duration turn,
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
               @Value("${os-swe.developers}") List<String> developers, MatchLogs logs) {
-        this(CardCatalog.load(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
+        this(catalog, store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
         keepRecords(logs);
@@ -375,6 +375,7 @@ public class GameLobby {
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
         boolean visible = online.contains(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
         if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
+        DeckList.requireOpen(catalog, terms.ruleset());
         challenges.challenge(player, opponent, terms);
         withdrawInvitations(player);
     }

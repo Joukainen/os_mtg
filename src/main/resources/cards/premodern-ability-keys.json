@@ -1,0 +1,216 @@
+[
+  {
+    "name": "Barbarian Ring",
+    "oracleText": "{T}: Add {R}. This land deals 1 damage to you.\nThreshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.",
+    "abilities": [
+      "mana_tap_hurts:R:1",
+      "activated:{R}_tap_sacrifice:grave=permanent>=7:damage:2:any"
+    ]
+  },
+  {
+    "name": "Bloodstained Mire",
+    "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "activated:tap_life1_sacrifice::choose_library:0-1:swamp|mountain&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Clickslither",
+    "oracleText": "Haste\nSacrifice a Goblin: This creature gets +2/+2 and gains trample until end of turn.",
+    "abilities": [
+      "haste",
+      "activated:sac(goblin)::until_end_of_turn:+2/+2;trample:@this"
+    ]
+  },
+  {
+    "name": "Cursed Scroll",
+    "oracleText": "{3}, {T}: Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, this artifact deals 2 damage to any target.",
+    "abilities": [
+      "activated:3_tap::choose_name::&unique:reveal_named:&[yes]damage:2:any"
+    ]
+  },
+  {
+    "name": "Fireblast",
+    "oracleText": "You may sacrifice two Mountains rather than pay this spell's mana cost.\nFireblast deals 4 damage to any target.",
+    "abilities": [
+      "alternative:sac(2*mountain)",
+      "spell:damage:4:any"
+    ]
+  },
+  {
+    "name": "Firebolt",
+    "oracleText": "Firebolt deals 2 damage to any target.\nFlashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "abilities": [
+      "flashback:{4}{R}",
+      "spell:damage:2:any"
+    ]
+  },
+  {
+    "name": "Flaring Pain",
+    "oracleText": "Damage can't be prevented this turn.\nFlashback {R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "abilities": [
+      "flashback:{R}",
+      "spell:fact:unpreventable:"
+    ]
+  },
+  {
+    "name": "Gempalm Incinerator",
+    "oracleText": "Cycling {1}{R} ({1}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have it deal X damage to target creature, where X is the number of Goblins on the battlefield.",
+    "abilities": [
+      "cycling:{1}{R}",
+      "when:cycled this::may::&[yes]damage:count=goblin:creature"
+    ]
+  },
+  {
+    "name": "Goblin Lackey",
+    "oracleText": "Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield.",
+    "abilities": [
+      "when:damages this > player::choose_hand:0-1:goblin&put_onto_battlefield::@chosen"
+    ]
+  },
+  {
+    "name": "Goblin Patrol",
+    "oracleText": "Echo {R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)",
+    "abilities": [
+      "echo:{R}"
+    ]
+  },
+  {
+    "name": "Goblin Piledriver",
+    "oracleText": "Protection from blue (This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue.)\nWhenever this creature attacks, it gets +2/+0 until end of turn for each other attacking Goblin.",
+    "abilities": [
+      "protection_U",
+      "when:attacks this::remember:count=goblin attacking another:pack&until_end_of_turn:+2*pack/+0:@this"
+    ]
+  },
+  {
+    "name": "Goblin Ringleader",
+    "oracleText": "Haste (This creature can attack and {T} as soon as it comes under your control.)\nWhen this creature enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order.",
+    "abilities": [
+      "haste",
+      "when:enters this::unique:reveal_four goblin:&order::&put_on_top:bottom:@chosen"
+    ]
+  },
+  {
+    "name": "Goblin Sharpshooter",
+    "oracleText": "This creature doesn't untap during your untap step.\nWhenever a creature dies, untap this creature.\n{T}: This creature deals 1 damage to any target.",
+    "abilities": [
+      "stays_tapped",
+      "when:dies creature::untap::@this",
+      "activated:tap::damage:1:any"
+    ]
+  },
+  {
+    "name": "Goblin Warchief",
+    "oracleText": "Goblin spells you cast cost {1} less to cast.\nGoblins you control have haste.",
+    "abilities": [
+      "spell_cost:-1:goblin you_control",
+      "all_ability:haste:goblin you_control"
+    ]
+  },
+  {
+    "name": "Grim Lavamancer",
+    "oracleText": "{R}, {T}, Exile two cards from your graveyard: This creature deals 2 damage to any target.",
+    "abilities": [
+      "activated:{R}_tap_grave(2*)::damage:2:any"
+    ]
+  },
+  {
+    "name": "Incinerate",
+    "oracleText": "Incinerate deals 3 damage to any target. A creature dealt damage this way can't be regenerated this turn.",
+    "abilities": [
+      "spell:damage:3:any&[dealt>0]forbid_regeneration::@target"
+    ]
+  },
+  {
+    "name": "Jackal Pup",
+    "oracleText": "Whenever this creature is dealt damage, it deals that much damage to you.",
+    "abilities": [
+      "when:damages anything > this::damage:amount:@you"
+    ]
+  },
+  {
+    "name": "Mogg Fanatic",
+    "oracleText": "Sacrifice this creature: It deals 1 damage to any target.",
+    "abilities": [
+      "activated:sacrifice::damage:1:any"
+    ]
+  },
+  {
+    "name": "Price of Progress",
+    "oracleText": "Price of Progress deals damage to each player equal to twice the number of nonbasic lands that player controls.",
+    "abilities": [
+      "spell:damage:2*theirs=land nonbasic you_control:@each"
+    ]
+  },
+  {
+    "name": "Pyroblast",
+    "oracleText": "Choose one —\n• Counter target spell if it's blue.\n• Destroy target permanent if it's blue.",
+    "abilities": [
+      "spell:[target=blue]counter::spell",
+      "spell:[target=blue]destroy::permanent"
+    ]
+  },
+  {
+    "name": "Pyrokinesis",
+    "oracleText": "You may exile a red card from your hand rather than pay this spell's mana cost.\nPyrokinesis deals 4 damage divided as you choose among any number of target creatures.",
+    "abilities": [
+      "alternative:hand(red)",
+      "spell:unique:divide_four:+*creature"
+    ]
+  },
+  {
+    "name": "Rishadan Port",
+    "oracleText": "{T}: Add {C}.\n{1}, {T}: Tap target land.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:1_tap::tap::land"
+    ]
+  },
+  {
+    "name": "Shattering Pulse",
+    "oracleText": "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nDestroy target artifact.",
+    "abilities": [
+      "buyback:{3}",
+      "spell:destroy::artifact"
+    ]
+  },
+  {
+    "name": "Siege-Gang Commander",
+    "oracleText": "When this creature enters, create three 1/1 red Goblin creature tokens.\n{1}{R}, Sacrifice a Goblin: This creature deals 2 damage to any target.",
+    "abilities": [
+      "when:enters this::create_token:3 Goblin:",
+      "activated:{1}{R}_sac(goblin)::damage:2:any"
+    ]
+  },
+  {
+    "name": "Skirk Prospector",
+    "oracleText": "Sacrifice a Goblin: Add {R}.",
+    "abilities": [
+      "activated:sac(goblin)::add_mana:R:"
+    ]
+  },
+  {
+    "name": "Sulfuric Vortex",
+    "oracleText": "At the beginning of each player's upkeep, this enchantment deals 2 damage to that player.\nIf a player would gain life, that player gains no life instead.",
+    "abilities": [
+      "upkeep:each:damage:2",
+      "nobody_gains_life"
+    ]
+  },
+  {
+    "name": "Wasteland",
+    "oracleText": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target nonbasic land.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:tap_sacrifice::destroy::land nonbasic"
+    ]
+  },
+  {
+    "name": "Wooded Foothills",
+    "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "activated:tap_life1_sacrifice::choose_library:0-1:mountain|forest&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  }
+]

@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,7 +28,7 @@ public class DeckController {
     record DeckToSave(String name, Map<String, Integer> main, Map<String, Integer> sideboard) {}
 
     /** @param maximumPoints 0 for rules without points */
-    record RulesetView(Ruleset id, String title, Set<String> restricted, Map<String, Integer> points, int maximumPoints, boolean manaBurn, String source) {}
+    record RulesetView(Ruleset id, String title, Set<String> banned, Set<String> restricted, Map<String, Integer> points, int maximumPoints, boolean manaBurn, String source) {}
 
     private final DeckLibrary decks;
 
@@ -43,7 +42,7 @@ public class DeckController {
 
     @GetMapping("/rulesets")
     List<RulesetView> rulesets() {
-        return Arrays.stream(Ruleset.values()).map(rules -> new RulesetView(rules, rules.title(), rules.restricted(), rules.points(), rules.maximumPoints(), rules.manaBurn(), rules.source())).toList();
+        return decks.rulesets().stream().map(rules -> new RulesetView(rules, rules.title(), rules.banned(), rules.restricted(), rules.points(), rules.maximumPoints(), rules.manaBurn(), rules.source())).toList();
     }
 
     @PostMapping

@@ -66,14 +66,14 @@ class DeckTest {
     @Test
     void everyRestrictedNameIsACard() {
         // Hymn to Tourach is from Fallen Empires, which this game does not have yet.
-        for (Ruleset ruleset : Ruleset.values()) {
+        for (Ruleset ruleset : CATALOG.rulesets()) {
             java.util.Set<String> names = new java.util.TreeSet<>(ruleset.restricted());
             names.addAll(ruleset.points().keySet());
             for (String name : names) {
                 assertEquals(!name.equals("Hymn to Tourach"), CATALOG.find(name).filter(card -> card.name().equals(name)).isPresent(), name);
             }
         }
-        assertEquals(java.util.List.of(22, 21, 22, 21, 21), java.util.Arrays.stream(Ruleset.values()).map(ruleset -> ruleset.restricted().size()).toList());
+        assertEquals(java.util.List.of(22, 21, 22, 21, 21), CATALOG.rulesets().stream().map(ruleset -> ruleset.restricted().size()).toList());
     }
 
     @Test
@@ -101,7 +101,7 @@ class DeckTest {
     private static String playable(Object... cards) {
         Map<String, Integer> deck = new java.util.TreeMap<>(Map.of("Mountain", 60));
         for (int i = 0; i < cards.length; i += 2) deck.put((String) cards[i], (Integer) cards[i + 1]);
-        return java.util.Arrays.stream(Ruleset.values()).filter(ruleset -> ruleset != Ruleset.X_POINTS && Deck.problems(CATALOG, ruleset, deck, Map.of()).isEmpty())
+        return CATALOG.rulesets().stream().filter(ruleset -> ruleset != Ruleset.X_POINTS && Deck.problems(CATALOG, ruleset, deck, Map.of()).isEmpty())
                 .map(Enum::name).collect(java.util.stream.Collectors.joining(" "));
     }
 

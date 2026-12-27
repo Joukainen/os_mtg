@@ -26,9 +26,11 @@ import static org.junit.jupiter.api.Assertions.*;
 /** The robots that anyone can play against. Anna sees and sends only what a client does. */
 class RobotsTest {
     private static final CardCatalog CATALOG = CardCatalog.load();
-    private static final List<SharedDeck> DECKS = sharedDecks();
+    private static final List<SharedDeck> DECKS = sharedDecks("/decks/shared-decks.json", CATALOG);
     private static final String ROBOT = "Robot 1";
 
+    private CardCatalog catalog = CATALOG;
+    private List<SharedDeck> decks = DECKS;
     private final JsonMapper json = JsonMapper.builder().build();
     private final Map<UUID, byte[]> saved = new LinkedHashMap<>();
     private final Map<String, Map<String, JsonNode>> latest = new HashMap<>();
@@ -47,12 +49,12 @@ class RobotsTest {
         @Override public Map<UUID, byte[]> load() { return new LinkedHashMap<>(saved); }
     };
 
-    private static List<SharedDeck> sharedDecks() {
-        try (InputStream input = RobotsTest.class.getResourceAsStream("/decks/shared-decks.json")) {
+    private static List<SharedDeck> sharedDecks(String file, CardCatalog catalog) {
+        try (InputStream input = RobotsTest.class.getResourceAsStream(file)) {
             List<SharedDeck> decks = new ArrayList<>();
             for (JsonNode deck : JsonMapper.builder().build().readTree(input)) {
                 Map<String, Integer> main = cards(deck.get("main")), sideboard = cards(deck.get("sideboard"));
-                List<Ruleset> rulesets = Stream.of(Ruleset.values()).filter(ruleset -> isLegal(ruleset, main, sideboard)).toList();
+                List<Ruleset> rulesets = catalog.rulesets().stream().filter(ruleset -> isLegal(catalog, ruleset, main, sideboard)).toList();
                 decks.add(new SharedDeck(UUID.randomUUID(), deck.get("name").asString(), "", main, sideboard, rulesets));
             }
             return decks;
@@ -67,9 +69,9 @@ class RobotsTest {
         return cards;
     }
 
-    private static boolean isLegal(Ruleset ruleset, Map<String, Integer> main, Map<String, Integer> sideboard) {
+    private static boolean isLegal(CardCatalog catalog, Ruleset ruleset, Map<String, Integer> main, Map<String, Integer> sideboard) {
         try {
-            DeckList.of(CATALOG, ruleset, main, sideboard);
+            DeckList.of(catalog, ruleset, main, sideboard);
             return true;
         } catch (RuntimeException illegal) {
             return false;
@@ -78,12 +80,12 @@ class RobotsTest {
 
     private void startServer(int count) {
         latest.clear();
-        lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now,
+        lobby = new GameLobby(catalog, store, new MemoryProfiles(), () -> now,
                 new GameClock.Limits(Duration.ofMinutes(3), Duration.ofSeconds(30), Duration.ofMinutes(3), Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(10)));
         RobotSchool school = new RobotSchool(lessons, () -> now, player -> player.equals("Anna") ? savedDecks : List.of());
         // The players here are much quicker than people.
         dispatcher = new GameCommandDispatcher(lobby, json, TrainingGames.NONE, school, player -> true);
-        robots = new Robots(count, lobby, dispatcher, this::push, DECKS, json, () -> now, random, school);
+        robots = new Robots(count, lobby, dispatcher, this::push, decks, json, () -> now, random, school);
         robots.enter();
         connect("anna", true);
     }
@@ -172,6 +174,31 @@ class RobotsTest {
             playOn(room);
             assertTrue(room.view("anna").turn() > 2);
         }
+    }
+
+    /** Sligh against Goblins, and each against itself, with every new way to cast a card. */
+    @Test
+    void robotsPlayPremodernWhenItIsOpen() {
+        catalog = CardCatalog.load(true);
+        decks = sharedDecks("/decks/premodern-decks.json", catalog);
+        assertEquals(List.of("Goblins", "Sligh"), decks.stream().map(SharedDeck::name).toList());
+        startServer(1);
+        Set<String> seen = new TreeSet<>();
+        for (int game = 0; game < 6; game++) {
+            assertEquals(List.of(Ruleset.PREMODERN), decks.get(game % 2).rulesets());
+            GameRoom room = start(1, Ruleset.PREMODERN, decks.get(game % 2));
+            playOn(room);
+            for (GameView.PlayerInfo player : room.view("anna").players()) {
+                Stream.of(player.battlefield(), player.graveyard(), player.exile()).flatMap(List::stream).forEach(card -> seen.add(card.name()));
+            }
+        }
+        assertTrue(seen.contains("Goblin Lackey") && seen.contains("Jackal Pup"), seen::toString);
+    }
+
+    @Test
+    void nobodyCanChallengeToPremodernWhileItIsClosed() {
+        startServer(1);
+        assertTrue(send("CHALLENGE", null, null, Map.of("player", ROBOT, "bestOf", 1, "ruleset", Ruleset.PREMODERN)).isPresent());
     }
 
     @Test

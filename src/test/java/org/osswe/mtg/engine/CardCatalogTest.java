@@ -70,7 +70,7 @@ class CardCatalogTest {
     /** A misspelled key would otherwise leave a card without its ability and nothing would report it. */
     @Test
     void everyAbilityKeyIsKnownToTheEngine() {
-        for (CardDefinition card : CATALOG.all()) {
+        for (CardDefinition card : CardCatalog.load(true).all()) {
             for (String key : card.abilities()) {
                 assertTrue(isKnown(key), card.name() + ": " + key);
             }
@@ -83,7 +83,7 @@ class CardCatalogTest {
             "no_combat_damage_to", "no_combat_damage_by", "damage_removes_counters", "damage_leaves_one_life", "draws_instead_of_life", "no_loss_without_life",
             "any_number_of_lands", Deck.ONLY_FOR_ANTE, "lingers", "enters_as_copy_of_creature", "banding", "blocks_all", "attack_needs_activity", "land_equilibrium",
             "no_lands", "draws_are_discards", "may_skip_draw", "discards_to_library", "hands_revealed", "tops_revealed", "ignores_targeting_spells",
-            "band_ignores_deserts", "locked_in_hand", "returns_to_hand_if_dies", "originally_antiquities");
+            "band_ignores_deserts", "locked_in_hand", "returns_to_hand_if_dies", "originally_antiquities", "nobody_gains_life");
     private static final String FILTER = "[a-zA-Z_=<>0-9 |'+-]+", MANA = "[WUBRGC]+";
 
     static boolean isKnown(String key) {
@@ -107,6 +107,8 @@ class CardCatalogTest {
             case "spell_cost", "ability_cost" -> rest.matches("-?\\d:" + FILTER);
             case "cast_only" -> Stream.of(rest.split(",")).allMatch(condition -> unmetCanRead(condition));
             case "cast_cost" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
+            case "alternative", "buyback", "flashback" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
+            case "cycling" -> ActivatedAbility.inHand(Set.of(key)).size() == 1;
             case "x_only" -> rest.matches("[WUBRG]");
             case "mana_tap_hurts" -> rest.matches(MANA + ":\\d");
             case "mana_tap_only" -> rest.matches(MANA + ":" + FILTER);

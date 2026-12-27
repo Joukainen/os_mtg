@@ -1,6 +1,7 @@
 package org.osswe.mtg.engine;
 
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.CardPool;
 import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.engine.GameOpening.Decision;
@@ -37,6 +38,9 @@ public final class GameSetup {
     /** One card outside the game: its owner, and what it is as the target. It lasts for the whole game. */
     static final String OUTSIDE = "kept:outside";
 
+    /** The pool that the cards of this game come from, as its place in {@link CardPool}. Old School without it. It lasts for the whole game. */
+    static final String POOL = "kept:pool";
+
     private final RandomGenerator random;
 
     public GameSetup(RandomGenerator random) {
@@ -52,6 +56,11 @@ public final class GameSetup {
     /** @param manaBurn whether unspent mana costs life in this game */
     public GameOpening deal(Seat one, Seat two, PlayerId startingPlayer, boolean manaBurn) { return open(table(one, two, startingPlayer, manaBurn)); }
 
+    /** The cards that a player can name in this game. */
+    static CardPool pool(GameState state) {
+        return state.scheduled().facts(POOL).stream().findFirst().map(fact -> CardPool.values()[fact.amount()]).orElse(CardPool.OLD_SCHOOL);
+    }
+
     /** The table before the decks are shuffled. */
     public static GameState table(Seat one, Seat two, PlayerId startingPlayer, boolean manaBurn) {
         Map<PlayerId, PlayerState> players = new HashMap<>();
@@ -59,6 +68,8 @@ public final class GameSetup {
         Map<UUID, CardInstance> cards = new HashMap<>();
         List<Scheduled.Fact> facts = new ArrayList<>();
         if (manaBurn) facts.add(new Scheduled.Fact(ManaBurn.KEY, startingPlayer, null, null, 1));
+        CardPool pool = one.deck().ruleset().pool();
+        if (pool != CardPool.OLD_SCHOOL) facts.add(new Scheduled.Fact(POOL, startingPlayer, null, null, pool.ordinal()));
         for (Seat seat : List.of(one, two)) {
             PlayerId id = seat.playerId();
             for (CardDefinition definition : seat.sideboard()) {

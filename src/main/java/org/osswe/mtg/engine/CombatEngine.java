@@ -405,8 +405,8 @@ final class CombatEngine {
 
     /** Whether all combat damage dealt to and by this creature is prevented this turn. */
     private static boolean isPrevented(GameState state, UUID creature) {
-        return state.scheduled().noCombat() || state.scheduled().noCombatDamage().stream()
-                .anyMatch(ref -> ref.instanceId().equals(creature) && state.cardInstances().get(creature).matches(ref));
+        return Damage.canBePrevented(state) && (state.scheduled().noCombat() || state.scheduled().noCombatDamage().stream()
+                .anyMatch(ref -> ref.instanceId().equals(creature) && state.cardInstances().get(creature).matches(ref)));
     }
 
     private static boolean dealsDamageNow(CombatState combat, CardObjectReference creature) {

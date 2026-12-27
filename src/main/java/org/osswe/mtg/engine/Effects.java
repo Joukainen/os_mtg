@@ -417,7 +417,7 @@ final class Effects {
         }
         if (step.operation() == SpellAbility.Operation.CHOOSE_NAME) {
             Map<UUID, String> labels = new LinkedHashMap<>();
-            for (String name : CardCatalog.names()) labels.put(optionId(name), name);
+            for (String name : GameSetup.pool(state).names()) labels.put(optionId(name), name);
             return new Question(player, List.copyOf(labels.keySet()), 1, 1, labels);
         }
         if (step.operation() == SpellAbility.Operation.NEW_TARGETS) {
@@ -721,7 +721,8 @@ final class Effects {
             }
             case PUT_ON_TOP -> {
                 // The first one that was chosen ends up on top.
-                for (UUID id : about.reversed()) next = Zones.toLibrary(next, id, !step.amount().equals("bottom"));
+                boolean bottom = step.amount().equals("bottom");
+                for (UUID id : bottom ? about : about.reversed()) next = Zones.toLibrary(next, id, !bottom);
             }
             case PUT_ONTO_BATTLEFIELD -> {
                 for (UUID id : about) {
@@ -1045,12 +1046,15 @@ final class Effects {
                 edit.facts.add(new Scheduled.Fact("sacrificed", state.cardInstances().get(permanent).controllerId(), ref, null, 1)))), derived, permanent);
     }
 
-    /** "If you would gain life, draw that many cards instead" is {@code draws_instead_of_life}. */
+    /**
+     * "If you would gain life, draw that many cards instead" is {@code draws_instead_of_life}, and "if a player would gain life, that
+     * player gains no life instead" is {@code nobody_gains_life}.
+     */
     GameState gainLife(GameState state, DerivedGameState derived, PlayerId id, int amount, List<EngineEvent> events) {
         if (amount <= 0) return state;
         PlayerState player = state.players().get(id);
         return Damage.has(derived, player, "draws_instead_of_life") ? draw(state, id, amount, events)
-                : Zones.withPlayer(state, player.withLifeTotal(player.lifeTotal() + amount));
+                : Damage.nobodyGainsLife(state, derived) ? state : Zones.withPlayer(state, player.withLifeTotal(player.lifeTotal() + amount));
     }
 
     GameState draw(GameState state, PlayerId player, int count, List<EngineEvent> events) {

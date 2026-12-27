@@ -20,6 +20,15 @@ import java.util.stream.Stream;
 final class Damage {
     private Damage() {}
 
+    /** The fact that no damage can be prevented this turn. Effects that would prevent it are not used up, and can still do other things (CR 615.12). */
+    static final String UNPREVENTABLE = "unpreventable";
+
+    static boolean canBePrevented(GameState state) { return state.scheduled().facts(UNPREVENTABLE).isEmpty(); }
+
+    static boolean nobodyGainsLife(GameState state, DerivedGameState derived) {
+        return state.players().values().stream().anyMatch(player -> has(derived, player, "nobody_gains_life"));
+    }
+
     /** @param controller the controller of the source, for the event */
     static GameState deal(GameState state, DerivedGameState derived, UUID source, PlayerId controller, UUID recipient, int amount,
                           boolean combat, List<EngineEvent> events) {
@@ -30,6 +39,7 @@ final class Damage {
             return deal(shown, new ContinuousEffectEngine().project(shown, Stream.concat(StaticEffects.collect(shown).stream(), shown.untilEndOfTurn().stream()).toList()),
                     source, controller, recipient, amount, combat, events);
         }
+        boolean preventable = canBePrevented(state);
         PlayerState player = state.players().get(new PlayerId(recipient));
         CardInstance permanent = player == null ? state.cardInstances().get(recipient) : null;
         if (player == null && (permanent == null || permanent.zone() != Zone.BATTLEFIELD)) return state;
@@ -47,25 +57,25 @@ final class Damage {
             }
             boolean targeted = resolving != null && resolving.targets().stream().anyMatch(target -> target.targetId().equals(recipient));
             // Silhouette, and Bronze Horse
-            if (targeted && state.scheduled().facts("silhouette").stream().anyMatch(fact -> permanent.matches(fact.card()))) return state;
-            if (targeted && spell && derived.characteristics(recipient).abilities().contains("ignores_targeting_spells")
+            if (preventable && targeted && state.scheduled().facts("silhouette").stream().anyMatch(fact -> permanent.matches(fact.card()))) return state;
+            if (preventable && targeted && spell && derived.characteristics(recipient).abilities().contains("ignores_targeting_spells")
                     && !Targets.all("creature you_control another", permanent.controllerId(), recipient, state, derived).isEmpty()) return state;
             // Camel
-            if (from.subtypes().contains("Desert") && state.combat() != null && state.combat().attackers().contains(permanent.objectReference())
+            if (preventable && from.subtypes().contains("Desert") && state.combat() != null && state.combat().attackers().contains(permanent.objectReference())
                     && state.combat().bandOf(permanent.objectReference()).stream().anyMatch(one -> derived.characteristics(one.instanceId()).abilities().contains("band_ignores_deserts"))) return state;
         }
         GameState next = state;
         int left = amount;
         boolean certain = state.scheduled().facts("certain_damage").stream().anyMatch(fact -> recipient.equals(fact.target()));
         if (!certain) {
-            if (state.scheduled().facts("deals_no_damage").stream().anyMatch(fact -> source.equals(fact.target()) && state.cardInstances().get(source).matches(fact.card()))) return state;
-            if (combat && (state.scheduled().noCombat() || from.abilities().contains("no_combat_damage_by")
+            if (preventable && state.scheduled().facts("deals_no_damage").stream().anyMatch(fact -> source.equals(fact.target()) && state.cardInstances().get(source).matches(fact.card()))) return state;
+            if (preventable && combat && (state.scheduled().noCombat() || from.abilities().contains("no_combat_damage_by")
                     || contains(state, state.scheduled().noCombatDamage(), source) || contains(state, state.scheduled().noCombatDamage(), recipient)
                     || contains(state, state.scheduled().noDamageBy(), source))) return state;
             if (permanent != null) {
                 DerivedCharacteristics to = derived.characteristics(recipient);
-                if (Protection.preventsDamage(state, derived, source, recipient)) return state;
-                if (combat && (to.abilities().contains("no_combat_damage_to") || to.abilities().stream()
+                if (preventable && Protection.preventsDamage(state, derived, source, recipient)) return state;
+                if (preventable && combat && (to.abilities().contains("no_combat_damage_to") || to.abilities().stream()
                         .filter(key -> key.startsWith("no_combat_damage_from=")).anyMatch(key -> Targets.matches(
                                 key.substring("no_combat_damage_from=".length()), to.controllerId(), recipient, state, source, from)))) return state;
             } else {
@@ -84,6 +94,7 @@ final class Damage {
             for (Shield shield : state.scheduled().shields()) {
                 if (left <= 0) break;
                 if (!next.scheduled().shields().contains(shield) || !applies(state, shield, recipient, source, from) || shield.result().equals(ONLY_COMBAT) && !combat) continue;
+                if (!preventable && !Set.of("reflect", "redirect").contains(shield.result())) continue;
                 int stopped = shield.amount() < 0 ? left : Math.min(left, shield.amount());
                 next = next.withScheduled(next.scheduled().with(edit -> {
                     int index = edit.shields.indexOf(shield);
@@ -95,7 +106,7 @@ final class Damage {
                     case "gain" -> {
                         left -= stopped;
                         PlayerState gaining = next.players().get(new PlayerId(recipient));
-                        next = Zones.withPlayer(next, gaining.withLifeTotal(gaining.lifeTotal() + stopped));
+                        if (!nobodyGainsLife(next, derived)) next = Zones.withPlayer(next, gaining.withLifeTotal(gaining.lifeTotal() + stopped));
                     }
                     case "half" -> left -= left / 2;
                     case ONLY_COMBAT -> left = 1;
@@ -111,7 +122,7 @@ final class Damage {
             if (permanent != null && derived.characteristics(recipient).abilities().contains("damage_removes_counters")) {
                 CardInstance hydra = next.cardInstances().get(recipient);
                 int removed = Math.min(left, hydra.counters("+1/+1"));
-                left -= removed;
+                if (preventable) left -= removed;
                 next = Zones.withCard(next, hydra.withCounters("+1/+1", hydra.counters("+1/+1") - removed));
             }
         }

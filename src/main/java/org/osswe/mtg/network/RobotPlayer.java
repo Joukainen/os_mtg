@@ -41,6 +41,7 @@ final class RobotPlayer {
             + "|enchanted \\w+ doesn't untap|enchanted \\w+ can't|target player loses|target opponent|target player owns");
     private static final Pattern FOR_ATTACKERS = Pattern.compile("target (?:attacking|blocking)");
     private static final Pattern COUNTERS = Pattern.compile("counter target");
+    private static final Pattern OTHER_COST = Pattern.compile("^(?:Flashback|Buyback) |rather than pay this spell's mana cost");
     private static final Pattern DRAWS = Pattern.compile("^[^:]*\\{t}[^:]*: draw (?:a|two|three) cards?");
     private static final Pattern MAKES_TOKEN = Pattern.compile(": create ");
 
@@ -143,7 +144,10 @@ final class RobotPlayer {
         return advice.castOrder(this, card, isManaArtifact(card) && cost <= 2 ? 100 - cost : cost);
     }
 
-    private static String textOf(LegalAction action, CardView card) { return action.text() == null ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT); }
+    /** Another way to cast a card has a text about its cost, so there the whole card says what it does. */
+    private static String textOf(LegalAction action, CardView card) {
+        return action.text() == null || action.kind() == ActionKind.CAST && OTHER_COST.matcher(action.text()).find() ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT);
+    }
 
     static boolean isCounterspell(LegalAction action, CardView card) { return action.kind() == ActionKind.CAST && COUNTERS.matcher(textOf(action, card)).find(); }
 
@@ -158,7 +162,7 @@ final class RobotPlayer {
     private Optional<PlayerDecision> cast(LegalAction action, boolean myMain) {
         CardView card = known.get(action.cardId());
         if (card == null) return Optional.empty();
-        String text = action.text() == null ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT);
+        String text = textOf(action, card);
         boolean permanent = !card.typeLine().contains("Instant") && !card.typeLine().contains("Sorcery");
         if (!action.targets().isEmpty()) return aimed(Action.CAST, action, card, text, myMain);
         if (!myMain || !worthCasting(card, text, permanent)) return Optional.empty();
@@ -177,9 +181,13 @@ final class RobotPlayer {
         if (text.contains("hand") && text.contains("seven cards")) return me.handSize() <= FEW_CARDS;
         // It would not know how to live with these.
         if (text.contains("skip their untap steps") || text.contains("untap steps")) return false;
+        if (text.contains("damage can't be prevented this turn")) return false;
+        if (text.contains("twice the number of nonbasic lands")) return nonbasicLands(opponent) > nonbasicLands(me);
         // Mana that is not used is lost.
         return permanent || !text.contains("add {") && !text.contains("you may pay 1 life");
     }
+
+    private static int nonbasicLands(PlayerInfo player) { return (int) player.battlefield().stream().filter(card -> isLand(card) && !card.typeLine().startsWith("Basic")).count(); }
 
     private static int resources(PlayerInfo player) { return player.handSize() + (int) player.battlefield().stream().filter(card -> isLand(card) || isCreature(card)).count(); }
 
@@ -189,7 +197,10 @@ final class RobotPlayer {
         CardView card = known.get(action.cardId());
         if (card == null || action.taps().contains(card.id())) return Optional.empty();
         String text = action.text() == null ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT);
+        // It would not know when to tap a land of the opponent.
+        if (text.contains("tap target land")) return Optional.empty();
         if (!action.targets().isEmpty()) return isHarmful(text) ? aimed(Action.USE_ABILITY, action, card, text, myMain) : Optional.empty();
+        if (myMain && isLand(card) && text.contains("search your library for") && me.life() > FEW_CARDS) return Optional.of(plain(Action.USE_ABILITY, action));
         // The cost can also be another permanent, which is seldom worth it.
         if (!myMain || action.sacrifice() || text.split(":", 2)[0].contains("sacrifice")) return Optional.empty();
         PlayerDecision plain = new Move(Action.USE_ABILITY, card.id()).ability(action.ability()).x(action.maximumX()).decision();
@@ -205,6 +216,12 @@ final class RobotPlayer {
     private Optional<PlayerDecision> aimed(Action kind, LegalAction action, CardView card, String text, boolean myMain) {
         boolean harmful = isHarmful(text), counters = COUNTERS.matcher(text).find(), inCombat = FOR_ATTACKERS.matcher(text).find();
         Move move = new Move(kind, card.id()).ability(action.ability());
+        // Pyroblast can be aimed at anything, but only does something to what is blue.
+        if (text.contains("if it's blue")) {
+            Stream<UUID> blue = counters ? view.stack().stream().filter(object -> !object.controllerId().equals(view.you()) && isBlue(object.card())).map(GameView.StackView::id)
+                    : theirs(action.targets()).filter(RobotPlayer::isBlue).sorted(Comparator.comparingInt(RobotPlayer::worth).reversed()).map(CardView::id);
+            return blue.filter(action.targets()::contains).findFirst().map(id -> move.targets(List.of(id)).decision());
+        }
         if (counters && view.stack().stream().anyMatch(object -> action.targets().contains(object.id()))) {
             return view.stack().stream().filter(object -> action.targets().contains(object.id()) && !object.controllerId().equals(view.you()))
                     .reduce((first, last) -> last).filter(object -> !isAnswered(object)).map(object -> move.targets(List.of(object.id())).x(action.maximumX()).decision());
@@ -215,6 +232,8 @@ final class RobotPlayer {
             int damage = damages.group(1).equals("x") ? most : Integer.parseInt(damages.group(1));
             if (damage <= 0) return Optional.empty();
             boolean face = action.targets().contains(opponent.id()), lethal = face && opponent.life() <= damage;
+            // Lands are only given up for the last points of damage.
+            if (kind == Action.CAST && action.sacrifice() && !lethal) return Optional.empty();
             if (!myMain && !lethal && !inCombat) return Optional.empty();
             Optional<CardView> kill = theirs(action.targets()).filter(target -> isCreature(target) && left(target) <= damage).max(Comparator.comparingInt(RobotPlayer::worth));
             boolean costsSomething = kind == Action.CAST || action.sacrifice() || !text.startsWith("{t}");
@@ -297,13 +316,19 @@ final class RobotPlayer {
             case "ORB_AIM" -> chosen(theirsFirst(asked.options()).subList(0, 1));
             case "ORB_GENTLEMAN" -> chosen(asked.options());
             case "ORB_DRAW" -> chosen(view.blackjack().totals().getOrDefault(view.you(), 0) < view.blackjack().lowestHit() ? asked.options() : List.of());
-            case "CHOOSE_OPTION" -> chosen(some(asked.options(), Math.max(1, asked.minimum())));
+            case "CHOOSE_OPTION" -> chosen(asked.prompt() != null && asked.prompt().contains("reveal a card at random from your hand") ? commonInHand(asked) : some(asked.options(), Math.max(1, asked.minimum())));
             case "UNTAP_ONE_LAND", "UNTAP_ONLY_ONE" -> chosen(best(asked.options(), Math.max(1, asked.minimum()), card -> isLand(card) ? 1 + colorsOf(card).size() : worth(card)));
             case "CHOOSE_UPKEEP_TARGET", "CHOOSE_SOURCE" -> chosen(theirsFirst(asked.options()).subList(0, Math.min(asked.options().size(), Math.max(1, asked.minimum()))));
             case "CHOOSE_TARGET", "CHOOSE_PERMANENTS", "CHOOSE_CARDS" -> chosen(byPrompt(asked));
             // What it has to give up.
             default -> chosen(best(asked.options(), asked.minimum(), card -> -worth(card)));
         };
+    }
+
+    /** The name for Cursed Scroll: the one it has most of. */
+    private List<UUID> commonInHand(DecisionView asked) {
+        Map<String, Long> names = view.hand().stream().collect(java.util.stream.Collectors.groupingBy(CardView::name, java.util.stream.Collectors.counting()));
+        return asked.options().stream().max(Comparator.comparingLong(id -> names.getOrDefault(asked.labels().get(id), 0L))).map(List::of).orElse(List.of());
     }
 
     private List<UUID> byPrompt(DecisionView asked) {
@@ -485,6 +510,8 @@ final class RobotPlayer {
     }
 
     static boolean isCreature(CardView card) { return card.typeLine().contains("Creature"); }
+
+    private static boolean isBlue(CardView card) { return card != null && card.colors().contains("U"); }
 
     static boolean isLand(CardView card) { return card.typeLine().contains("Land"); }
 

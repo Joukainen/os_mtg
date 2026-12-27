@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  * <li>{@code enters}, {@code leaves}, {@code dies}, {@code to_graveyard}, {@code tapped}, {@code cast}, {@code attacks},
  *     {@code unblocked}, {@code becomes_blocked}, {@code tapped_for_mana} and {@code activated_without_tap} with a filter as in
  *     {@link Targets}
- * <li>{@code you_cast this}, when the spell itself is cast
+ * <li>{@code you_cast this}, when the spell itself is cast, and {@code cycled this} when the card is
  * <li>{@code attack}, once however many creatures attack, {@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
  * <li>{@code damages <source> > <recipient>}, {@code blocks <blocker> > <attacker>} and {@code fights <one> > <other>}, where
  *     {@code fights} is blocking or being blocked. A recipient can also be {@code you}, {@code opponent} or {@code player}
@@ -68,6 +68,10 @@ final class TriggeredAbilities {
     private static final String SACRIFICE_WITH = "sacrifice_with:";
     /** With a number after it: "Whenever this becomes blocked, it gets +N/+N for each creature blocking it beyond the first." */
     private static final String RAMPAGE = "rampage_";
+    /** The cost after the colon is paid in the first upkeep, or the permanent is sacrificed (CR 702.30). */
+    private static final String ECHO = "echo:";
+    /** When the player's last upkeep began, as a revision of the game. It is only kept in games with {@link #ECHO}. */
+    static final String LAST_UPKEEP = "kept:last_upkeep";
     /**
      * "As this enters, choose an opponent." That stays the same player when somebody else gains control of the permanent. No card puts
      * such a permanent onto the battlefield under another player's control, so with two players it is always the opponent of its owner.
@@ -75,6 +79,8 @@ final class TriggeredAbilities {
     private static final String CHOSEN_OPPONENT = "chosen_opponent";
     private static final String DELAYED_MANA = "delayed_mana:";
     static final String WHEN = "when:";
+    /** This happens to a card in the hand, which has just been discarded. */
+    private static final String CYCLED = "cycled";
     private static final String FROM_GRAVEYARD = "from_graveyard:", FROM_EXILE = "from_exile:";
 
     /** The zone a card must be in for the ability to work. */
@@ -111,6 +117,8 @@ final class TriggeredAbilities {
         if (key.startsWith(FROM_GRAVEYARD) || key.startsWith(FROM_EXILE)) return key.substring(key.indexOf(':') + 1);
         String argument = key.substring(key.indexOf(':') + 1);
         if (key.startsWith(UPKEEP_PAY_OR_SACRIFICE)) return "when:upkeep you::[present]pay:" + argument + ":@you&[no]sacrifice::@this";
+        // The condition is not checked again: a permanent that was new when this triggered still is when it resolves.
+        if (key.startsWith(ECHO)) return "when:upkeep you:~new_since_upkeep:[present]pay:" + argument + ":@you&[no]sacrifice::@this";
         if (key.startsWith(UPKEEP_PAY_TO_UNTAP_ENCHANTED)) {
             return "when:upkeep enchanted::[present]pay:" + argument + ":@enchanted_controller&[yes]untap::@enchanted";
         }
@@ -183,6 +191,7 @@ final class TriggeredAbilities {
         return state.withScheduled(state.scheduled().with(edit -> {
             edit.seen = current;
             edit.waiting.addAll(observer.triggers);
+            observer.facts.stream().filter(fact -> fact.key().equals(LAST_UPKEEP)).forEach(latest -> edit.facts.removeIf(old -> old.key().equals(LAST_UPKEEP) && old.player().equals(latest.player())));
             edit.facts.addAll(observer.facts);
             edit.delayed.removeAll(observer.begun);
             edit.lasting.removeIf(effect -> !TemporaryEffects.lasts(state, effect));
@@ -338,6 +347,10 @@ final class TriggeredAbilities {
                                 && card.equals(object.sourceCardInstanceId())).reduce((a, b) -> b)
                         .ifPresent(ability -> {
                             if (ActivatedAbility.isKey(ability.abilityKey())) {
+                                if (ActivatedAbility.parse(ability.abilityKey()).discardSelf()) {
+                                    fire(Map.of(card, new LastSeen(state.cardInstances().get(card), derived.characteristics(card))), CYCLED, card, null, player, 0);
+                                    return;
+                                }
                                 boolean tap = ActivatedAbility.parse(ability.abilityKey()).tap();
                                 fire(tap ? "activated_with_tap" : "activated_without_tap", card, ability.objectId(), player, 0);
                             }
@@ -370,6 +383,9 @@ final class TriggeredAbilities {
             }
             if (!elsewhere.isEmpty()) fire(elsewhere, event, null, null, state.activePlayerId(), 0);
             if (step == GameStep.UPKEEP) cyclopeanTombs();
+            if (step == GameStep.UPKEEP && state.cardDefinitions().values().stream().flatMap(card -> card.abilities().stream()).anyMatch(key -> key.startsWith(ECHO))) {
+                facts.add(new Fact(LAST_UPKEEP, state.activePlayerId(), null, null, (int) state.revision()));
+            }
         }
 
         /** For the rest of the game after a Cyclopean Tomb went to a graveyard, its owner cleans one of the lands in each upkeep. */
@@ -396,7 +412,7 @@ final class TriggeredAbilities {
             for (LastSeen source : sorted(sources)) {
                 for (String key : source.characteristics().abilities().stream().sorted().toList()) {
                     When when = when(key);
-                    if (when == null || !when.event().equals(event) || !worksIn(key, source.card().zone()) || !concerns(when, source, about, second, player)) continue;
+                    if (when == null || !when.event().equals(event) || !event.equals(CYCLED) && !worksIn(key, source.card().zone()) || !concerns(when, source, about, second, player)) continue;
                     PlayerId controller = source.characteristics().controllerId();
                     CardObjectReference aboutCard = reference(about);
                     // A spell or ability on the stack is what the event is about, and not the card.

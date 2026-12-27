@@ -34,6 +34,8 @@ public record Deck(List<CardDefinition> cards, Kind kind, Ruleset ruleset) {
         // No game is played for ante.
         cards.stream().filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).map(CardDefinition::name).distinct().sorted()
                 .forEach(name -> problems.add(name + " can only be played for ante"));
+        cards.stream().filter(card -> !card.abilities().contains(ONLY_FOR_ANTE)).map(card -> ruleset.refusal(card.name())).filter(java.util.Objects::nonNull).distinct().sorted()
+                .forEach(problems::add);
         Map<String, Integer> copies = new TreeMap<>();
         // A drafted deck may have every copy that was drafted.
         for (CardDefinition card : cards) {
@@ -107,6 +109,8 @@ public record Deck(List<CardDefinition> cards, Kind kind, Ruleset ruleset) {
         new TreeMap<>(sideboard).forEach((name, count) -> {
             int inDeck = main.getOrDefault(name, 0), total = count + inDeck, allowed = ruleset.copiesAllowed(name);
             if (catalog.find(name).filter(card -> card.abilities().contains(ONLY_FOR_ANTE)).isPresent()) problems.add(name + " can only be played for ante");
+            // What is also in the deck is reported with the deck.
+            else if (inDeck == 0 && ruleset.refusal(name) != null) problems.add(ruleset.refusal(name));
             // Too many in the deck alone is reported with the deck.
             if (total > allowed && inDeck <= allowed && catalog.find(name).filter(Deck::isBasicLand).isEmpty()) {
                 problems.add(total + " copies of " + name + " in the deck and sideboard together; at most " + allowed + (allowed == 1 ? " is" : " are") + " allowed");

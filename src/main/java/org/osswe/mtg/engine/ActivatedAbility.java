@@ -20,18 +20,21 @@ import java.util.regex.Pattern;
  * {@code life} with an amount of life to pay. Parts with something in parentheses need a choice of the player, unless there
  * is only one way to pay: {@code sac(<filter>)}, {@code exile(<filter>)}, {@code discard(<filter>)} and {@code grave(<filter>)}
  * for exiling a card from your graveyard, all with a count and {@code *} in front if it is not one. {@code discard(random)},
- * {@code exile(self)} and {@code remove(<number> <kind of counter>)} need none. The steps are as in {@link SpellAbility}.
+ * {@code discard(self)}, {@code exile(self)} and {@code remove(<number> <kind of counter>)} need none. The steps are as in {@link SpellAbility}.
+ * {@code hand(<filter>)}, for exiling a card from your hand, is for the costs of spells; see {@link Casting}.
  *
  * <p>Conditions have {@code ,} between them, and are explained in {@link #unmet}. Examples: Strip Mine
  * {@code activated:tap_sacrifice::destroy::land}, Atog {@code activated:sac(artifact)::until_end_of_turn:+2/+2:}.
+ *
+ * <p>{@code cycling:<cost>} is an ability that only works in the hand: pay the cost and discard the card to draw a card (CR 702.29).
  */
 record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap, boolean sacrifice, int life, List<Choice> choices,
-                        String counters, boolean exileSelf, boolean discardRandom, String condition, List<SpellAbility> steps) {
-    private static final String PREFIX = "activated:";
-    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|remove)\\(([^)]*)\\))(_|$)");
+                        String counters, boolean exileSelf, boolean discardSelf, boolean discardRandom, String condition, List<SpellAbility> steps) {
+    private static final String PREFIX = "activated:", CYCLING = "cycling:";
+    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|hand|remove)\\(([^)]*)\\))(_|$)");
     private static final Map<String, ActivatedAbility> PARSED = new ConcurrentHashMap<>();
 
-    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard} or {@code grave}. A negative count is any number. */
+    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard}, {@code grave} or {@code hand}. A negative count is any number. */
     record Choice(String how, int count, String filter) {}
 
     static boolean isKey(String key) { return key.startsWith(PREFIX); }
@@ -41,13 +44,18 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         return abilities.stream().filter(ActivatedAbility::isKey).sorted().map(ActivatedAbility::parse).toList();
     }
 
+    /** What a card can do while it is in its owner's hand. */
+    static List<ActivatedAbility> inHand(Set<String> abilities) {
+        return abilities.stream().filter(key -> key.startsWith(CYCLING)).sorted().map(key -> parse(PREFIX + key.substring(CYCLING.length()) + "_discard(self)::draw:1:")).toList();
+    }
+
     static ActivatedAbility parse(String key) { return PARSED.computeIfAbsent(key, ActivatedAbility::read); }
 
     private static ActivatedAbility read(String key) {
         String[] parts = key.substring(PREFIX.length()).split(":", 3);
         if (parts.length != 3) throw new IllegalStateException("Malformed activated ability key: " + key);
         String mana = "", counters = null;
-        boolean tap = false, sacrifice = false, exileSelf = false, discardRandom = false;
+        boolean tap = false, sacrifice = false, exileSelf = false, discardSelf = false, discardRandom = false;
         int life = 0, end = 0;
         List<Choice> choices = new ArrayList<>();
         Matcher cost = PART.matcher(parts[0]);
@@ -61,6 +69,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
             else if (part.startsWith("life")) life = Integer.parseInt(part.substring(4));
             else if (cost.group(2).equals("remove")) counters = argument;
             else if (part.equals("exile(self)")) exileSelf = true;
+            else if (part.equals("discard(self)")) discardSelf = true;
             else if (part.equals("discard(random)")) discardRandom = true;
             else {
                 int star = argument.indexOf('*');
@@ -68,7 +77,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
             }
         }
         if (end != parts[0].length() || end == 0) throw new IllegalStateException("Malformed cost: " + key);
-        return new ActivatedAbility(key, ManaCost.parse(mana), mana, tap, sacrifice, life, List.copyOf(choices), counters, exileSelf, discardRandom,
+        return new ActivatedAbility(key, ManaCost.parse(mana), mana, tap, sacrifice, life, List.copyOf(choices), counters, exileSelf, discardSelf, discardRandom,
                 parts[1], SpellAbility.steps(parts[2]));
     }
 
@@ -150,7 +159,9 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
 
     /** The line of the card's rules text that describes this ability, for showing it to a player. */
     String text(String oracleText, Set<String> abilities) {
-        List<String> lines = oracleText.lines().filter(line -> line.startsWith(mana) && line.contains(": ")
+        if (discardSelf) return oracleText.lines().filter(line -> line.startsWith("Cycling ")).findFirst().map(line -> line.replaceAll(" \\(.*\\)$", "")).orElse(null);
+        // "Threshold" and the like are only names for the sentence after them.
+        List<String> lines = oracleText.lines().map(line -> line.replaceFirst("^[A-Z][a-z]+ — ", "")).filter(line -> line.startsWith(mana) && line.contains(": ")
                 && line.substring(0, line.indexOf(": ")).contains("{T}") == tap && line.contains("Add ") == makesMana()).toList();
         if (lines.isEmpty()) return null;
         // Abilities with the same mana cost are written in the same order as their keys.

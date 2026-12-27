@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
  * <p>A card whose rules text is not covered by ability keys cannot be cast, so a missing implementation is visible instead
  * of silently playing as a blank card. Ability keys of a spell, besides {@link SpellAbility}: {@code cast_only=<conditions>}
  * as in {@link ActivatedAbility}, {@code cast_cost:<cost>} for an additional cost, and {@code x_only:<color>} for mana that X
- * must be paid with. On permanents: {@code spell_cost:<change>:<filter>}, {@code ability_cost:<change>:<filter>} and
+ * must be paid with. {@link Casting} has the other ways to cast a card. On permanents: {@code spell_cost:<change>:<filter>}, {@code ability_cost:<change>:<filter>} and
  * {@code mana_as:<color>><color>} to spend mana of the first color as though it were the second.
  */
 public final class SpellEngine {
@@ -26,7 +26,8 @@ public final class SpellEngine {
      * @param targetId    a permanent, player or stack object; null for a spell without a target
      * @param payment     the exact mana to spend; see {@link RulesSequencer#suggestPayment}
      * @param moreTargets targets after the first, for a spell that can have several
-     * @param mode        which of its effects a "choose one" spell has, as an ability key; null for other spells
+     * @param mode        which of its effects a "choose one" spell has, as an ability key, or another way to cast it, as {@link Casting#mode} says;
+     *                    null for other spells
      */
     public record CastRequest(UUID cardId, UUID targetId, int chosenX, ManaPool payment, List<UUID> moreTargets, String mode) {
         public CastRequest(UUID cardId, UUID targetId, int chosenX, ManaPool payment, List<UUID> moreTargets) {
@@ -56,7 +57,8 @@ public final class SpellEngine {
     static final String ENTERS_AS_COPY = "enters_as_copy_of_";
     /** "... except it's an enchantment in addition." */
     static final String ENTERS_AS_COPY_OF_ARTIFACT = "enters_as_copy_of_artifact";
-    private static final String CAST_ONLY = "cast_only=", CAST_COST = "cast_cost:", X_ONLY = "x_only:";
+    static final String CAST_COST = "cast_cost:";
+    private static final String CAST_ONLY = "cast_only=", X_ONLY = "x_only:";
 
     /** Whether the engine implements everything this card does as a spell and as a permanent. */
     public static boolean isSupported(CardDefinition card) {
@@ -116,7 +118,7 @@ public final class SpellEngine {
         SpellAbility step = targetStep(card, mode);
         int more = step != null && step.dividesDamage() && targets > 1 ? targets - 1 : 0;
         String xColor = argument(card, X_ONLY);
-        return ways(state, derived, actor, card.manaCost(), x, more + change(state, derived, "spell_cost:", cardId), true, xColor);
+        return ways(state, derived, actor, Casting.orPrinted(card, mode).manaCost(card), x, more + change(state, derived, "spell_cost:", cardId), true, xColor);
     }
 
     static List<ManaCost> abilityCosts(GameState state, DerivedGameState derived, PlayerId actor, UUID permanent, ActivatedAbility ability, int x) {
@@ -185,7 +187,8 @@ public final class SpellEngine {
     static SpellAbility targetStep(CardDefinition card, String mode) {
         if (!isInstantOrSorcery(card)) return null;
         List<String> keys = SpellAbility.keys(card.abilities());
-        SpellAbility step = SpellAbility.target(SpellAbility.steps((mode != null ? mode : keys.getFirst()).substring(SpellAbility.PREFIX.length())));
+        String effect = Casting.orPrinted(card, mode).effect();
+        SpellAbility step = SpellAbility.target(SpellAbility.steps((effect != null ? effect : keys.getFirst()).substring(SpellAbility.PREFIX.length())));
         return step.targeted() ? step : null;
     }
 
@@ -267,8 +270,11 @@ public final class SpellEngine {
     /** @param commanded whether an effect that is resolving makes the player cast it, so that the type of the spell decides nothing (CR 608.2g) */
     EngineResult castNow(GameState state, DerivedGameState derived, PlayerId actor, CastRequest request, boolean commanded) {
         PlayerState player = state.players().get(actor);
-        if (!player.hand().contains(request.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
+        boolean inHand = player.hand().contains(request.cardId());
+        if (!inHand && !player.graveyard().contains(request.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
         CardDefinition card = definition(state, request.cardId());
+        Casting casting = Casting.orPrinted(card, request.mode());
+        if (inHand != (casting.from() == Zone.HAND)) throw new GameRuleViolation("The card must be in the player's " + casting.from().name().toLowerCase(Locale.ROOT));
         if (card.isLand()) throw new GameRuleViolation("A land cannot be cast");
         if (!isSupported(card)) throw new GameRuleViolation("This card is not supported yet: " + card.name());
         if (TriggeredAbilities.isForbidden(state, card)) throw new GameRuleViolation("City in a Bottle keeps this spell from being cast");
@@ -287,11 +293,12 @@ public final class SpellEngine {
             }
         }
         int x = request.chosenX();
-        if (x < 0 || x > 0 && card.manaCost().xSymbols() == 0) throw new GameRuleViolation("Invalid value for X");
-        List<String> modes = isInstantOrSorcery(card) ? SpellAbility.keys(card.abilities()) : List.of();
-        if (request.mode() != null ? !modes.contains(request.mode()) : modes.size() > 1) throw new GameRuleViolation("Choose one of the spell's effects");
+        if (x < 0 || x > 0 && casting.manaCost(card).xSymbols() == 0) throw new GameRuleViolation("Invalid value for X");
+        if (Casting.of(card, request.mode()).isEmpty()) throw new GameRuleViolation("Choose one of the spell's effects");
 
-        StackObject unaimed = StackObject.spell(actor, request.cardId(), request.mode(), List.of(), x);
+        StackObject unaimed = casting.remembered(StackObject.spell(actor, request.cardId(), casting.effect(), List.of(), x));
+        // It is on the stack while its targets are chosen, and no longer in the graveyard (CR 601.2a).
+        if (request.targets().contains(request.cardId())) throw new GameRuleViolation("Illegal target");
         List<TargetReference> targets = chooseTargets(state, derived, unaimed, targetStep(card, request.mode()), request.targets());
         ManaPool payment = request.payment();
         // Comparing X with the payment first keeps an absurd X from overflowing the cost calculation.
@@ -299,7 +306,7 @@ public final class SpellEngine {
                 || spellCosts(state, derived, actor, request.cardId(), request.mode(), targets.size(), x).stream().noneMatch(cost -> payment.paysExactly(cost, 0))) {
             throw new GameRuleViolation("The payment does not match the cost or the available mana");
         }
-        ActivatedAbility cost = extraCost(card);
+        ActivatedAbility cost = casting.extraCost(card);
         if (cost != null) requireCostOptions(state, derived, unaimed, cost);
 
         List<StackObject> stack = new ArrayList<>(state.stack());
@@ -314,20 +321,14 @@ public final class SpellEngine {
         return new EngineResult(payChoices(commanded ? onStack : keepPriority(onStack, actor), derived, 0, events), events);
     }
 
-    private static String argument(CardDefinition card, String prefix) {
+    static String argument(CardDefinition card, String prefix) {
         return card.abilities().stream().filter(key -> key.startsWith(prefix)).map(key -> key.substring(prefix.length())).findFirst().orElse("");
-    }
-
-    /** The additional cost of a spell, read as the cost of an ability; null if there is none. */
-    private static ActivatedAbility extraCost(CardDefinition card) {
-        String cost = argument(card, CAST_COST);
-        return cost.isEmpty() || !isInstantOrSorcery(card) ? null : ActivatedAbility.parse("activated:" + cost + "::draw:0:");
     }
 
     // Costs with a choice
 
     private ActivatedAbility costOf(GameState state, StackObject object) {
-        return object.kind() == StackObjectKind.SPELL ? extraCost(definition(state, object.cardInstanceId())) : ActivatedAbility.parse(object.abilityKey());
+        return object.kind() == StackObjectKind.SPELL ? Casting.of(object).extraCost(definition(state, object.cardInstanceId())) : ActivatedAbility.parse(object.abilityKey());
     }
 
     /** The part of the cost that a paused game waits for. */
@@ -338,7 +339,7 @@ public final class SpellEngine {
     List<UUID> costOptions(GameState state, DerivedGameState derived, StackObject object, ActivatedAbility.Choice choice) {
         PlayerState player = state.players().get(object.controllerId());
         List<UUID> from = switch (choice.how()) {
-            case "discard" -> player.hand();
+            case "discard", "hand" -> player.hand();
             case "grave" -> player.graveyard();
             default -> player.battlefield();
         };
@@ -348,7 +349,8 @@ public final class SpellEngine {
                     || !player.hand().contains(drawn.getLast().card().instanceId()) ? List.of() : List.of(drawn.getLast().card().instanceId());
         }
         UUID source = Amounts.source(object);
-        return from.stream().filter(id -> choice.filter().isEmpty()
+        // A spell cannot pay for itself: it is on the stack by then, but this is also asked before it is moved there.
+        return from.stream().filter(id -> object.kind() != StackObjectKind.SPELL || !id.equals(source)).filter(id -> choice.filter().isEmpty()
                 || Targets.matches(choice.filter(), player.id(), source, state, id, derived.characteristics(id))).toList();
     }
 
@@ -397,7 +399,7 @@ public final class SpellEngine {
     // Activated abilities
 
     /**
-     * Activates an ability of a permanent that uses the stack, or that makes mana after a choice. Its costs are paid now (CR 602.2).
+     * Activates an ability of a permanent, or of a card in the hand, that uses the stack, or that makes mana after a choice. Its costs are paid now (CR 602.2).
      *
      * @param key the ability; may be null if the permanent has only one
      */
@@ -405,10 +407,9 @@ public final class SpellEngine {
                                  java.util.random.RandomGenerator random) {
         requirePriority(state, actor);
         CardInstance permanent = state.cardInstances().get(permanentId);
-        List<ActivatedAbility> granted = granted(state, actor, permanentId);
-        if (permanent == null || permanent.zone() != Zone.BATTLEFIELD && granted.isEmpty()) throw new GameRuleViolation("The permanent is not on the battlefield");
-        List<ActivatedAbility> abilities = (granted.isEmpty() ? ActivatedAbility.all(derived.characteristics(permanentId).abilities()) : granted).stream()
-                .filter(ability -> key == null || ability.key().equals(key)).toList();
+        List<ActivatedAbility> granted = granted(state, actor, permanentId), all = abilities(state, derived, actor, permanentId);
+        if (permanent == null || permanent.zone() != Zone.BATTLEFIELD && all.isEmpty()) throw new GameRuleViolation("The permanent is not on the battlefield");
+        List<ActivatedAbility> abilities = all.stream().filter(ability -> key == null || ability.key().equals(key)).toList();
         if (abilities.isEmpty()) throw new GameRuleViolation("The permanent does not have such an ability");
         if (abilities.size() > 1) throw new GameRuleViolation("Say which ability to use");
         ActivatedAbility ability = abilities.getFirst();
@@ -453,6 +454,7 @@ public final class SpellEngine {
             next = Zones.discard(next, actor, List.of(player.hand().get(random.nextInt(player.hand().size()))), events);
         }
         if (ability.sacrifice()) next = Effects.sacrifice(next, derived, permanentId);
+        if (ability.discardSelf()) next = Zones.discard(next, actor, List.of(permanentId), events);
         if (ability.exileSelf()) next = Zones.move(next, permanentId, Zone.EXILE, null, next.stack());
         CardObjectReference used = permanent.objectReference();
         next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(new Fact("activated " + ability.key(), actor, used, null, 1))));
@@ -463,6 +465,15 @@ public final class SpellEngine {
     static boolean mayUse(DerivedGameState derived, PlayerId actor, UUID permanentId, ActivatedAbility ability) {
         boolean controls = derived.characteristics(permanentId).controllerId().equals(actor);
         return ability.onlyOpponents() ? !controls : controls || ability.anyPlayer() || ability.has("owner_only");
+    }
+
+    /** What the player could activate of this card where it is now, if everything else is right. */
+    static List<ActivatedAbility> abilities(GameState state, DerivedGameState derived, PlayerId actor, UUID cardId) {
+        CardInstance card = state.cardInstances().get(cardId);
+        List<ActivatedAbility> granted = card == null ? List.of() : granted(state, actor, cardId);
+        if (card == null || !granted.isEmpty()) return granted;
+        return card.zone() == Zone.BATTLEFIELD ? ActivatedAbility.all(derived.characteristics(cardId).abilities())
+                : state.players().get(actor).hand().contains(cardId) ? ActivatedAbility.inHand(definition(state, cardId).abilities()) : List.of();
     }
 
     /** What a spell lets the player do for the rest of the turn, such as Channel. The card is the one that gave it. */
@@ -577,7 +588,8 @@ public final class SpellEngine {
 
     // Small helpers
 
-    static GameState leaveStack(GameState state, StackObject object, Zone destination) {
+    static GameState leaveStack(GameState state, StackObject object, Zone wanted) {
+        Zone destination = object.kind() == StackObjectKind.SPELL && Casting.of(object).isExiled() ? Zone.EXILE : wanted;
         List<StackObject> stack = state.stack().stream().filter(o -> !o.objectId().equals(object.objectId())).toList();
         // A copy ceases to exist like a token does, as soon as it is anywhere else than on the stack.
         if (object.kind() == StackObjectKind.SPELL_COPY && object.sourceCardInstanceId() != null && state.cardInstances().get(object.sourceCardInstanceId()).zone() == Zone.STACK

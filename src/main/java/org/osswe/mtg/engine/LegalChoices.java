@@ -89,6 +89,7 @@ public final class LegalChoices {
             }
             result.addAll(casts(state, derived, player, card, tapper));
         }
+        for (UUID card : player.graveyard()) result.addAll(casts(state, derived, player, card, tapper));
         for (UUID permanent : player.battlefield()) {
             for (ManaAbility ability : spells.manaAbilities(state, derived, permanent)) {
                 if (isLegal(() -> spells.activateManaAbility(state, derived, actor, permanent, ability))) {
@@ -100,6 +101,9 @@ public final class LegalChoices {
                         .filter(target -> isLegal(() -> artifacts.activateRelicBarrier(state, derived, actor, permanent, target))).toList();
                 if (!targets.isEmpty()) result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, false));
             }
+        }
+        for (UUID card : player.hand()) {
+            for (ActivatedAbility ability : SpellEngine.abilities(state, derived, actor, card)) ability(state, derived, player, card, ability, tapper).ifPresent(result::add);
         }
         for (UUID permanent : onBattlefield(state, actor)) {
             for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(permanent).abilities())) {
@@ -153,8 +157,7 @@ public final class LegalChoices {
         useful.add(pools.iterator().next());
         DerivedGameState derived = sequencer.project(state);
         PlayerState player = state.players().get(actor);
-        Stream.concat(player.hand().stream().filter(card -> !definition(state, card).isLand())
-                                .flatMap(card -> SpellEngine.spellCosts(state, derived, actor, card, null, 1, 0).stream()),
+        Stream.concat(Stream.concat(player.hand().stream(), player.graveyard().stream()).flatMap(card -> costsOf(state, derived, actor, card)),
                         onBattlefield(state, actor).stream().flatMap(id -> ActivatedAbility.all(derived.characteristics(id).abilities()).stream()
                                 .filter(ability -> SpellEngine.mayUse(derived, actor, id, ability))
                                 .flatMap(ability -> SpellEngine.abilityCosts(state, derived, actor, id, ability, 0).stream()))).distinct()
@@ -165,6 +168,16 @@ public final class LegalChoices {
             GameState paid = state.next(players, state.cardInstances(), state.stack(), state.step(), state.priority());
             return actions(paid, actor).stream().anyMatch(action -> action.kind() != ActionKind.ADD_MANA && counts.test(action));
         });
+    }
+
+    /** What a card in the hand or the graveyard can cost, for each way to use it there. */
+    private static Stream<ManaCost> costsOf(GameState state, DerivedGameState derived, PlayerId actor, UUID card) {
+        CardDefinition definition = definition(state, card);
+        Zone zone = state.cardInstances().get(card).zone();
+        Stream<ManaCost> abilities = SpellEngine.abilities(state, derived, actor, card).stream().filter(ability -> zone == Zone.HAND)
+                .flatMap(ability -> SpellEngine.abilityCosts(state, derived, actor, card, ability, 0).stream());
+        return definition.isLand() ? abilities : Stream.concat(Casting.all(definition).stream().filter(casting -> casting.from() == zone).map(Casting::mode).distinct()
+                .flatMap(mode -> SpellEngine.spellCosts(state, derived, actor, card, mode, 1, 0).stream()), abilities);
     }
 
     /** What the mana pool can hold after using every mana source once, for each way to choose colors. Empty if there are more than {@link #MOST_POOLS}. */
@@ -250,16 +263,17 @@ public final class LegalChoices {
     private List<LegalAction> casts(GameState state, DerivedGameState derived, PlayerState player, UUID card, AutoTap tapper) {
         CardDefinition definition = definition(state, card);
         if (definition.isLand() || !SpellEngine.isSupported(definition)) return List.of();
-        List<String> modes = SpellEngine.isInstantOrSorcery(definition) ? SpellAbility.keys(definition.abilities()) : List.of();
+        Zone zone = state.cardInstances().get(card).zone();
         List<LegalAction> result = new ArrayList<>();
-        for (String mode : modes.size() < 2 ? java.util.Collections.<String>singletonList(null) : modes) cast(state, derived, player, card, mode, tapper).ifPresent(result::add);
+        for (Casting casting : Casting.all(definition)) if (casting.from() == zone) cast(state, derived, player, card, casting, tapper).ifPresent(result::add);
         return result;
     }
 
-    private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card, String mode, AutoTap tapper) {
+    private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card, Casting casting, AutoTap tapper) {
+        String mode = casting.mode();
         CardDefinition definition = definition(state, card);
         SpellAbility step = SpellEngine.targetStep(definition, mode);
-        String text = mode == null ? null : SpellAbility.text(definition.oracleText(), mode, definition.abilities());
+        ManaCost cost = casting.manaCost(definition);
         Trial trial = (targets, x) -> {
             List<ManaCost> costs = SpellEngine.spellCosts(state, derived, player.id(), card, mode, targets.size(), x);
             AutoTap.Paid paid = tapped(state, derived, tapper, costs, card, null, targets);
@@ -268,14 +282,14 @@ public final class LegalChoices {
             spells.cast(paid.state(), paid.derived(), player.id(), new SpellEngine.CastRequest(card, targets.isEmpty() ? null : targets.getFirst(), x, payment,
                     targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
         };
-        return action(spells, state, derived, step, SpellEngine.isAura(definition), definition.manaCost().xSymbols() > 0,
-                x -> StackObject.spell(player.id(), card, mode, List.of(), x), trial, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
+        return action(spells, state, derived, step, SpellEngine.isAura(definition), cost.xSymbols() > 0,
+                x -> StackObject.spell(player.id(), card, casting.effect(), List.of(), x), trial, player.manaPool().total() + (tapper == null ? 0 : tapper.most()))
                 .flatMap(found -> stillThere(found, tapper, trial))
-                .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, false, found.maximum(), mode, text, found.minimum(),
+                .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, casting.sacrifices(), found.maximum(), mode, casting.text(definition), found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
                                 x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null),
                         step != null && step.amount().equals("divide_four") ? found.maximum() : 0,
-                        changed(definition.manaCost(), SpellEngine.spellCosts(state, derived, player.id(), card, mode, Math.min(1, found.minimum()), 0))));
+                        changed(cost, SpellEngine.spellCosts(state, derived, player.id(), card, mode, Math.min(1, found.minimum()), 0))));
     }
 
     private Optional<LegalAction> ability(GameState state, DerivedGameState derived, PlayerState player, UUID permanent, ActivatedAbility ability, AutoTap given) {
