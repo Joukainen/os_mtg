@@ -204,7 +204,7 @@
       bank.append(mist("far", .2), mist("near", .17));
       return [bank, glitter("living-glitter one"), glitter("living-glitter two"), glitter("living-glitter three")];
     },
-    "underground-sea": () => cave([1200, 120, 240, 566], [[125, 358, 60], [210, 446, 54], [1590, 440, 60], [1485, 516, 50]]),
+    "underground-sea": () => [...cave([1397, 333, 178, 700], []), at(part("living-pearl lantern"), 504, 380, 92), at(part("living-pearl lantern"), 255, 356, 78), bank("cavern", .1, "140 168 182")],
     // Feathers from the winged horse, and dust in the evening sun.
     plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather)],
     // Mist between the elves, and red leaves from the trees.
@@ -217,6 +217,28 @@
     "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1258, 136, 130)), waterfall(1536, 236, 124, 200)]
   };
 
+  /* ---- What is told about a table ---- */
+
+  // It is only read by those who open the Inspector, and nothing is heard before somebody asks for it.
+  const tales = {
+    "underground-sea": { title: "The stone woman", text: "Nobody knows who carved her, or if she was carved at all. When a ship glides past in the dark, she asks the same thing every time: have you seen Joukainen?", sound: "siren" }
+  };
+  const tale = Object.assign(document.createElement("details"), { id: "table-tale", hidden: true });
+  document.getElementById("card-detail").after(tale);
+  function tell(scene) {
+    const { title, text, sound } = tales[scene] || {};
+    tale.hidden = !title;
+    tale.open = false;
+    tale.replaceChildren();
+    if (!title) return;
+    const listen = Object.assign(document.createElement("button"), { type: "button", className: "decision-button secondary", textContent: "Listen" });
+    listen.addEventListener("click", () => {
+      if (window.sounds.on()) window.sounds.tale(sound);
+      else listen.textContent = "The sound is off";
+    });
+    tale.append(Object.assign(document.createElement("summary"), { textContent: title }), Object.assign(document.createElement("p"), { textContent: text }), listen);
+  }
+
   const table = document.createElement("div"), painting = document.createElement("div");
   table.id = "living-table";
   table.setAttribute("aria-hidden", "true");
@@ -228,6 +250,7 @@
     if (painting.dataset.scene === scene) return;
     painting.dataset.scene = scene;
     painting.replaceChildren(...(scenes[scene]?.() || []));
+    tell(scene);
   }
   new MutationObserver(show).observe(document.documentElement, { attributeFilter: ["data-table"] });
   show();

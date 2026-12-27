@@ -116,6 +116,15 @@ window.sounds = (() => {
       tone(audio, hall, "sine", 170, 42, .8, start + later, .005, start + later + .45);
       rush(audio, hall, 300, 1300, .5, start + later, .004, start + later + .16);
     },
+    /** Somebody hums far inside a cave: five slow notes, and water that drips. */
+    siren(audio, out, start) {
+      const hall = room(audio, out, 3.4, .75);
+      [[0, 440, 494, .9], [.8, 587, 580, 1.3], [2, 523, 494, .9], [2.8, 440, 392, 1], [3.7, 415, 440, 1.9]].forEach(([at, from, to, long]) => {
+        for (const [part, loud] of [[1, .17], [1.006, .1], [2, .04], [3, .014]]) tone(audio, hall, "sine", from * part, to * part, loud, start + at, long * .35, start + at + long);
+        rush(audio, hall, from * 2, from * 2.4, .02, start + at, long * .3, start + at + long);
+      });
+      for (const [at, pitch] of [[.4, 1500], [2.5, 1900], [4.9, 1350]]) tone(audio, hall, "sine", pitch, pitch * 1.5, .05, start + at, .004, start + at + .09);
+    },
     /** A heavy blow, a growl under it and struck iron that rings for a long time. */
     legendary(audio, out, start) {
       const hall = room(audio, out, 3.2, .5), growl = audio.createWaveShaper(), dark = audio.createBiquadFilter();
@@ -199,5 +208,5 @@ window.sounds = (() => {
   /** Something else than a game needs the player. */
   const call = () => play("yourTurn");
 
-  return { hear, call, trample: (wait, later) => play("trample", later, wait), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
+  return { hear, call, tale: name => play(name), trample: (wait, later) => play("trample", later, wait), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
 })();

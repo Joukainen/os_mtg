@@ -22,7 +22,7 @@
 :root[data-table="savannah"] { --painting: url("/img/battlefields/savannah.jpg"); }
 :root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-throne.jpg"); }
 :root[data-table="badlands"] { --painting: url("/img/battlefields/badlands-dusk.jpg"); }
-:root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-sea.jpg"); }
+:root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-ship.jpg"); }
 :root[data-table="plateau"] { --painting: url("/img/battlefields/plateau.jpg"); }
 :root[data-table="scrubland"] { --painting: url("/img/battlefields/scrubland.jpg"); }
 :root[data-table="taiga"] { --painting: url("/img/battlefields/taiga.jpg"); }
@@ -35,7 +35,7 @@
 :root[data-table="savannah"] { --shade: #17110e52; }
 /* A phone held upright shows a quarter of the painting. It is the part with somebody in it. */
 @media (orientation: portrait) and (max-width: 760px) {
-  :root[data-table="underground-sea"] { --look: 80%; }
+  :root[data-table="underground-sea"] { --look: 90%; }
   :root[data-table="tropical-island"] { --look: 88%; }
   :root[data-table="volcanic-island"] { --look: 7%; }
   :root[data-table="plateau"] { --look: 10%; }
@@ -49,6 +49,12 @@
   --text: var(--bone); --muted: #c9bda3; --gold: #e3bb6a; --line: #efe4cb2e; --panel2: #17110e99;
 
   & body { background: linear-gradient(var(--shade, #17110e33), var(--shade, #17110e33)), var(--painting) var(--look, 50%) 50% / cover fixed, var(--ink); }
+  /* A table with --veil is only darker where something lies: behind the cards, the hand and the writing. The rest of the painting keeps its light. */
+  &[data-table="underground-sea"]:has(#game:not([hidden])) {
+    --shade: #17110e0d; --veil: 6 12 18;
+    --behind: linear-gradient(90deg, rgb(var(--veil) / .55), rgb(var(--veil) / .3) 9%, transparent 17%), linear-gradient(transparent 72%, rgb(var(--veil) / .42) 90%), radial-gradient(48% 46% at 50% 56%, rgb(var(--veil) / .42) 35%, transparent), radial-gradient(38% 26% at 50% 8%, rgb(var(--veil) / .3) 30%, transparent);
+    & body { background: var(--behind), linear-gradient(var(--shade), var(--shade)), var(--painting) var(--look, 50%) 50% / cover fixed, var(--ink); }
+  }
   & button, & select, & input { font-family: inherit; }
   & :focus-visible { outline: 3px solid var(--verdigris); outline-offset: 2px; }
   & .lobby-panel { background: #17110ee0; border: 0; border-radius: 4px; }
@@ -56,6 +62,7 @@
   & .lobby-intro .eyebrow { display: none; }
   & .inspector, & .question { background: #17110ef5; border-color: #efe4cb3d; border-radius: 4px; }
   & .card-detail p { font-size: 14px; white-space: pre-line; }
+  & #table-tale { margin-top: 14px; padding-top: 10px; border-top: 1px solid #efe4cb2e; color: #d9ccb0; font-size: 14px; line-height: 1.45; & summary { cursor: pointer; font: 600 15px var(--storybook); } & p { margin: 8px 0 10px; } }
   & .topbar { border: 0; }
   & .topbar small, & #match-meta { display: none; }
   & .brand strong { font: 600 17px var(--storybook); letter-spacing: 0; }
@@ -290,6 +297,10 @@
   & .turn-banner { padding: 8px 70px 10px; font: 600 34px/1.1 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(24px 0, calc(100% - 24px) 0, 100% 50%, calc(100% - 24px) 100%, 24px 100%, 0 50%); background: var(--brass); }
   & .turn-banner.opponent, & .turn-mark.opponent { background: var(--verdigris); }
   & .turn-mark { padding: 6px 26px 7px 18px; font: 600 18px/1.2 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); background: var(--brass); }
+}
+/* On a phone the cards lie all the way across, so there the veil is a soft band behind them and a little stronger behind the hand. */
+@media (max-width: 767px), (max-height: 559px) {
+  :root[data-table="underground-sea"]:has(#game:not([hidden])) { --behind: linear-gradient(rgb(var(--veil) / .3), rgb(var(--veil) / .4) 14%, rgb(var(--veil) / .4) 46%, rgb(var(--veil) / .58) 62%); }
 }
 @media (max-width: 1100px), (max-height: 559px) {
   :root[data-table] .app-shell:has(#game:not([hidden])) .game-view { grid-template-columns: minmax(0, 1fr) 250px; }

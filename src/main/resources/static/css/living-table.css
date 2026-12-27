@@ -28,6 +28,11 @@
 @keyframes living-breath { from { opacity: .1; } to { opacity: 1; } }
 .living-glitter.pearl { width: 20%; height: 32%; filter: blur(.8px) opacity(.45); mask: linear-gradient(#000 30%, transparent); }
 
+/* Two lanterns on the ship, and mist around it. */
+.living-pearl.lantern { background: radial-gradient(#ffe08a8c 6%, #ffc14a3d 30%, transparent 68%); animation-duration: 3.3s; }
+.living-pearl.lantern + .lantern { animation-duration: 4.4s; animation-delay: -1.7s; }
+.living-mist.cavern { top: 37%; height: 15%; filter: blur(6px); mask: linear-gradient(90deg, transparent 5%, #000 16%, #000 36%, transparent 50%); }
+
 /* Plateau, Taiga and Scrubland: mist or dust where the painting has room for it. */
 .living-mist:is(.valley, .forest, .dust) { filter: blur(6px); }
 .living-mist.valley { top: 36%; height: 21%; mask: linear-gradient(90deg, transparent 38%, #000 52%); }
