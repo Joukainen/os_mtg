@@ -193,6 +193,11 @@ body { background-attachment: fixed; }
 @media (min-width: 2300px) { :root { --zoom: 1.75; } }
 @media (min-width: 3200px) { :root { --zoom: 2.3; } }
 :root:has(#game:not([hidden])) { --zoom: 1; }
+/* The start page is seen from a little further away. */
+@media (min-width: 1200px) { :root:has(#lobby:not([hidden])) { --zoom: 1.05; } }
+@media (min-width: 1700px) { :root:has(#lobby:not([hidden])) { --zoom: 1.2; } }
+@media (min-width: 2300px) { :root:has(#lobby:not([hidden])) { --zoom: 1.4; } }
+@media (min-width: 3200px) { :root:has(#lobby:not([hidden])) { --zoom: 1.9; } }
 @media (min-width: 1300px) and (min-height: 1230px) { :root:has(#game:not([hidden])) { --zoom: 1.1; } }
 @media (min-width: 1500px) and (min-height: 1340px) { :root:has(#game:not([hidden])) { --zoom: 1.2; } }
 @media (min-width: 1700px) and (min-height: 1500px) { :root:has(#game:not([hidden])) { --zoom: 1.35; } }

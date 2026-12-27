@@ -5,7 +5,7 @@ window.home = (() => {
   // A server that is built without the picture of the start page shows the painting of the chosen table there.
   const picture = new Image();
   picture.addEventListener("error", () => { delete document.documentElement.dataset.start; });
-  picture.src = "/api/start-picture";
+  picture.src = "/api/start-picture?on-a-table";
 
   const pages = () => document.querySelectorAll("#lobby > .home-page");
 
