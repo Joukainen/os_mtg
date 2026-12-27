@@ -57,7 +57,7 @@ const whatsNew = {
     ]],
     ["The turn", [
       "The large button and the space bar always move the game on.",
-      "Stops: Arena style asks you in the same places as MTG Arena. Stops: Every phase asks you everywhere. Both are behind More, with automatic passing and Concede.",
+      "Stops: Key moments asks you in your main phases, around attacks and in the opponent's end step. Stops: Every phase asks you everywhere. Both are behind More, with automatic passing and Concede.",
       "\"Attack with all\" chooses all your creatures. Click those that should stay at home, and confirm.",
       "When several of your abilities happen at once, you choose the order. \"Always in this order\" stops the question.",
       "In the last minute before a game can be lost on time, a fuse burns across the table."
