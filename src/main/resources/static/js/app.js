@@ -1033,7 +1033,7 @@ function renderCopyTarget(root, decision, view, choose) {
   addHint(root, `Your copy of ${copy.card.name} is aimed at ${at} now.`);
   state.pendingAction = { onCard: id => { if (others.includes(id)) choose([id]); } };
   document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", others.includes(element.dataset.cardId)));
-  window.painted?.namePlayers(others, id => choose([id]));
+  offerPlayers(others, id => choose([id]));
   if (turned) addActionButton(root, `Aim it at ${opponent.name}`, () => choose([opponent.id]), "lead");
   if (others.some(id => id !== opponent.id)) addHint(root, "You can also click another target on the table.");
   for (const id of others.filter(id => id !== opponent.id || !turned)) {
@@ -1083,7 +1083,7 @@ function renderChoice(root, decision, view) {
   // What is on the table can also be clicked there.
   state.pendingAction = { onCard: id => { if (options.includes(id)) choose([id]); } };
   document.querySelectorAll(".card-row [data-card-id]").forEach(element => element.classList.toggle("target-available", options.includes(element.dataset.cardId)));
-  window.painted?.namePlayers(options, id => choose([id]));
+  offerPlayers(options, id => choose([id]));
   // The server sends a library in the order it lies. A list is easier to read by name.
   const byName = [...buttons.values()];
   if (hidden.size) byName.sort((a, b) => label(a[0]).localeCompare(label(b[0])));
@@ -1405,16 +1405,7 @@ function chooseTarget(action, label, chosen = []) {
     markChosenTargets(chosen);
   }
   addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
-  for (const id of action.targets) {
-    const player = state.view.players.find(item => item.id === id);
-    if (player) {
-      const button = $(player.id === state.view.you ? "own-name" : "opponent-name");
-      button.classList.add("target-available");
-      button.dataset.targetId = id;
-      button.onclick = () => submitTarget(id);
-    }
-  }
-  window.painted?.namePlayers(action.targets, submitTarget);
+  offerPlayers(action.targets, submitTarget);
   if (maximum === 1) window.seats?.ask(action.targets);
 }
 
@@ -1476,6 +1467,17 @@ function markChosenTargets(chosen) {
   state.pendingAction?.buttons?.forEach((button, id) => { button.textContent = `${share(id) ? `${share(id)}: ` : chosen.includes(id) ? "✓ " : ""}Target: ${describe(id)}`; });
 }
 
+/** Players have no card to click: their names and portraits can be clicked instead. */
+function offerPlayers(ids, choose) {
+  for (const player of state.view.players.filter(player => ids.includes(player.id))) {
+    const name = $(player.id === state.view.you ? "own-name" : "opponent-name");
+    name.classList.add("target-available");
+    name.dataset.targetId = player.id;
+    name.onclick = () => choose(player.id);
+  }
+  window.painted?.namePlayers(ids, choose);
+}
+
 function clearTargets() {
   document.querySelectorAll(".target-available").forEach(element => element.classList.remove("target-available"));
   markChosenTargets([]);
@@ -1501,6 +1503,11 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
     if (!decision.labels?.[id]) window.near?.onTable(buttons.get(id), id);
   }
   state.pendingAction = { options, minimum, maximum, ordered, buttons };
+  // Cuombajj Witches lets the other player choose anything, players too.
+  if (view.players.some(player => options.includes(player.id))) {
+    addHint(root, "Click a card on the table, or a player's portrait.");
+    offerPlayers(options, id => minimum === 1 && maximum === 1 ? decide({ action: "CHOOSE", cards: [id] }) : toggleSelected(id));
+  }
   const bands = decision.kind === "DECLARE_ATTACKERS" ? addBandFields(root, options) : new Map();
   required.slice(0, maximum).forEach(id => state.selected.add(id));
   if (decision.kind === "ORDER_TRIGGERS") options.forEach(id => state.selected.add(id));
