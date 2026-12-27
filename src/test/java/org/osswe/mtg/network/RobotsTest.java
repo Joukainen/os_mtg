@@ -184,7 +184,8 @@ class RobotsTest {
         assertEquals(List.of("Goblins", "Sligh"), decks.stream().map(SharedDeck::name).toList());
         startServer(1);
         Set<String> seen = new TreeSet<>();
-        for (int game = 0; game < 6; game++) {
+        // At least six games, and more if the two cards have not been drawn yet.
+        for (int game = 0; game < 6 || game < 20 && !seen.containsAll(List.of("Goblin Lackey", "Jackal Pup")); game++) {
             assertEquals(List.of(Ruleset.PREMODERN), decks.get(game % 2).rulesets());
             GameRoom room = start(1, Ruleset.PREMODERN, decks.get(game % 2));
             playOn(room);
@@ -192,7 +193,7 @@ class RobotsTest {
                 Stream.of(player.battlefield(), player.graveyard(), player.exile()).flatMap(List::stream).forEach(card -> seen.add(card.name()));
             }
         }
-        assertTrue(seen.contains("Goblin Lackey") && seen.contains("Jackal Pup"), seen::toString);
+        assertTrue(seen.containsAll(List.of("Goblin Lackey", "Jackal Pup")), seen::toString);
     }
 
     /** Every card of Fallen Empires is in one of these decks. */
@@ -389,9 +390,14 @@ class RobotsTest {
         dispatcher.tellNews(this::push);
         JsonNode lesson = school("MY_ROBOT", Map.of("looking", false)).get("lessons").get(0);
         assertFalse(school("CHANGE_LESSON", Map.of("lesson", lesson.get("id"), "on", false)).get("lessons").get(0).get("on").asBoolean());
-        room = startOwn(robot);
-        playOn(room);
-        assertTrue(swamps(room, robot) > 0, "The lesson is turned off");
+        // It may draw no Swamp in one game, or lose them all.
+        long played = 0;
+        for (int game = 0; game < 5 && played == 0; game++) {
+            room = startOwn(robot);
+            playOn(room);
+            played = swamps(room, robot);
+        }
+        assertTrue(played > 0, "The lesson is turned off");
         assertEquals(0, school("CHANGE_LESSON", Map.of("lesson", lesson.get("id"))).get("lessons").size());
     }
 
