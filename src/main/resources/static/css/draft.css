@@ -117,24 +117,31 @@
   & text { fill: #17110e; font-family: var(--plain-text); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   & .mana-W { fill: #f6eecb; } & .mana-U { fill: #a9d3ef; } & .mana-B { fill: #a99fb0; } & .mana-R { fill: #ef9d7e; } & .mana-G { fill: #9ccb95; }
 }
-/* What the lands of the deck make, beside what the costs need. */
+/* What the lands of the deck make, below what the costs need. */
 .mana-base {
-  width: 100%; margin-bottom: 4px; border-collapse: collapse; color: var(--bone); font: 13px var(--plain-text); font-variant-numeric: tabular-nums;
-  & :is(th, td) { padding: 2px 0 2px 5px; text-align: right; font-weight: 400; }
-  & :is(th, td):first-child { padding-left: 0; text-align: left; }
-  & tr:first-child th { color: #c9bda3; font-size: 11px; }
-  & :is(td:nth-child(2), td:nth-child(5)) { font-size: 15px; font-weight: 700; }
-  & :is(td:nth-child(3), td:nth-child(4), td:nth-child(6)) { color: #d9ceb6; }
-  & i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #cfc6b4; color: #17110e; font: 700 11px/1 var(--plain-text); }
-  & .mana-W { background: #f6eecb; } & .mana-U { background: #a9d3ef; } & .mana-B { background: #a99fb0; } & .mana-R { background: #ef9d7e; } & .mana-G { background: #9ccb95; }
-  & .missing td:nth-child(5) { color: #ff9d83; }
+  display: grid; gap: 6px; margin-bottom: 4px; color: var(--bone); font: 12.5px/1.25 var(--plain-text); font-variant-numeric: tabular-nums;
+  &[hidden] { display: none; }
+  & .mana-color { --sign: #cfc6b4; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 6px; }
+  & .mana-W { --sign: #f6eecb; } & .mana-U { --sign: #a9d3ef; } & .mana-B { --sign: #a99fb0; } & .mana-R { --sign: #ef9d7e; } & .mana-G { --sign: #9ccb95; }
+  & i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: var(--sign); color: #17110e; font: 700 11px/1 var(--plain-text); }
+  & .mana-line { display: grid; grid-template-columns: 34px minmax(10px, 1fr) 33px 50px; align-items: center; gap: 4px; color: #d9ceb6; }
+  & .bar { height: 6px; border-radius: 3px; background: #efe4cb24; overflow: hidden; & span { display: block; height: 100%; border-radius: 3px; background: var(--sign); } }
+  & .mana-line + .mana-line .bar span { opacity: .72; }
+  & b { color: var(--bone); text-align: right; } & .of { text-align: right; white-space: nowrap; }
+  & small { color: #c9bda3; font-size: 11.5px; }
+  & .missing .mana-line + .mana-line :is(b, .of) { color: #ff9d83; }
 }
-.draft-picks .mana-base { display: none; }
+.mana-total { margin: 0; color: #d9ceb6; font: 12.5px/1.35 var(--plain-text); }
+.land-advice {
+  display: grid; gap: 1px; margin: 2px 0 6px; padding: 5px 7px; border-left: 2px solid var(--brass); background: #17110e66; color: #d9ceb6; font: 12.5px/1.3 var(--plain-text);
+  & b { color: var(--bone); font-size: 13.5px; }
+}
+.draft-picks :is(.mana-base, .land-advice) { display: none; }
 @media (min-width: 761px) { .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(190px, 1.3fr); } }
 /* Without room for all of it, the share goes first. */
 @media (min-width: 761px) and (max-width: 1199px) {
   .sideboarding.limited .sideboard-cards.curve { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(162px, 1.3fr); }
-  .mana-base :is(th, td):nth-child(6) { display: none; }
+  .curve-side .mana-line { grid-template-columns: 34px minmax(10px, 1fr) 33px; & .of { display: none; } }
 }
 .draft-rounds {
   display: flex; grid-row: 3; flex-wrap: wrap; align-items: start; align-content: start; justify-content: center; gap: 30px 70px; padding-top: 24px; overflow-y: auto;
@@ -231,6 +238,7 @@
   .curve-side .land-label { flex: 1 1 60%; order: -1; }
   .curve-side .color-share { flex: 0 0 104px; }
   .curve-side .mana-base { flex: 1 1 150px; width: auto; }
+  .curve-side .land-advice { flex: 1 1 100%; }
   .sideboarding .curve-side .land-label { flex-basis: 100%; order: 0; }
   :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; & > * { height: auto; } }
 }

@@ -192,17 +192,20 @@ function updateDeckField() {
   const field = $("deck-list");
   field.style.height = "auto";
   field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
-  let status;
+  let status, read = null;
   try {
     const count = cards => Object.values(cards).reduce((sum, count) => sum + count, 0);
     const { main, sideboard } = readDeck(field.value, state.catalog.keys());
     const total = count(main), side = count(sideboard);
+    read = main;
     const rules = window.rulesets.aboutDeck(main, sideboard);
     status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok && side <= 15 ? " Ready to play." : ""}`;
     if (side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard${side > 15 ? ", and at most 15 are allowed" : ""}.`;
     if (rules.text) status += ` ${rules.text}`;
   } catch (error) { status = error.message; }
   $("deck-status").textContent = $("play-deck-note").textContent = status;
+  // While a card is only half written, the colors of the list as it was stay.
+  if (read) window.match?.showMana($("deck-mana"), read);
 }
 
 function deckPayload() {

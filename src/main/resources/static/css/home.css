@@ -21,6 +21,8 @@
   & .top-actions { margin-left: auto; }
   & :is(#table-picker, #sound-menu, #music-button, .top-actions .icon-button) { border: 0; background: none; color: var(--soft); font: 14px var(--plain-text); box-shadow: none; }
   @media (min-width: 901px) { & .table-choice { display: flex; align-items: center; color: var(--soft); font: 14px var(--plain-text); & > span { display: inline; } } }
+  /* All of the menu fits in one line. */
+  @media (min-width: 901px) and (max-width: 1399px) { & .table-choice > span { display: none; } & #table-picker { width: 118px; } & .home-nav { gap: 0; } & .home-nav button { white-space: nowrap; } }
   & #table-picker option { background: var(--ink); color: var(--bone); }
   & #report-button span { display: none; }
 
@@ -145,6 +147,9 @@
 
   & .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }
   & .decks-page { grid-template-columns: minmax(0, 340px) minmax(0, 520px); justify-content: center; gap: 80px; }
+  & .deck-mana { align-content: start; & h2 { margin: 0; font-size: 22px; } & .color-share { max-width: 190px; } & .mana-base { gap: 9px; font-size: 14px; } & .mana-line { grid-template-columns: 40px minmax(10px, 1fr) 38px 58px; } & .mana-total { font-size: 14px; } &[hidden] { display: none; } }
+  @media (min-width: 1360px) { & .decks-page:has(.deck-mana:not([hidden])) { grid-template-columns: minmax(0, 290px) minmax(0, 500px) minmax(0, 290px); gap: 64px; } }
+  @media (max-width: 1359px) { & .deck-mana { grid-column: -2 / -1; } }
   & #shuffle-kept { margin-top: 26px; }
   & #shuffle-kept-list { margin: 6px 0 0 -10px; padding: 0; list-style: none; }
   & #deck-names { & h2 { margin: 18px 0 6px; font-size: 18px; color: var(--soft); } & h2:first-child { margin-top: 0; } & ul { margin: 0; padding: 0; list-style: none; } }

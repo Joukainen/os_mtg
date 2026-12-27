@@ -107,7 +107,7 @@ window.match = (() => {
     const least = limited ? 40 : 60, problem = main < least ? `The deck needs ${least - main} more.` : !limited && rest > 15 ? `The sideboard can have 15 cards, so ${rest - 15} must go to the deck.` : "";
     $("sideboard-problem").textContent = problem;
     $("sideboard-lands").hidden = !limited;
-    $("sideboard-lands").disabled = main >= least;
+    $("sideboard-lands").disabled = !limited || usesSuggestion(suggestedLands());
     $("sideboard-begin").hidden = !side.youChoose;
     for (const option of $("sideboard-begin").querySelectorAll("input")) option.checked = (option.value === "me") === begin;
     const done = side.ready && !changed;
@@ -116,21 +116,59 @@ window.match = (() => {
     drawTime();
   }
 
-  /** Adds basic lands up to 40 cards, so that the lands make each color as often as it is in the costs of the deck. */
-  function fillWithLands() {
-    const symbols = symbolsIn(cards.main), made = {};
-    for (const [name, copies] of Object.entries(cards.main)) {
-      if (/\bLand\b/.test(state.catalog.get(name)?.typeLine || "")) for (const color of usefulMana(name, symbols)) made[color] = (made[color] || 0) + copies;
-    }
+  const isLand = name => /\bLand\b/.test(state.catalog.get(name)?.typeLine || "");
+
+  /**
+   * The lands that suit the spells of the deck. How many follows Frank Karsten's rule for 60 cards, 19.59 + 1.90 x the average cost, for the 40 cards of a
+   * draft. Two cheap artifacts that make mana stand for one land. How they are divided follows the mana symbols in the pie, and counts what other cards make.
+   */
+  function suggestedLands() {
+    const main = Object.entries(cards.main), spells = main.filter(([name]) => !isLand(name)), sum = list => list.reduce((all, [, copies]) => all + copies, 0);
+    const own = main.filter(([name]) => isLand(name) && !basicLands[name]), costOfOne = name => manaValue(state.catalog.get(name)?.manaCost), chosen = sum(spells);
+    const average = chosen ? spells.reduce((all, [name, copies]) => all + costOfOne(name) * copies, 0) / chosen : 0;
+    const cheap = sum(spells.filter(([name]) => costOfOne(name) <= 2 && manaFrom(name).length));
+    // The average of a few cards says little.
+    const wanted = chosen < 8 ? 17 : Math.min(18, Math.max(13, Math.round((19.59 + 1.9 * average) * 2 / 3 - cheap / 2)));
+    const room = Math.max(0, 40 - chosen), total = room <= wanted + 1 ? room : wanted;
+    const symbols = symbolsToPay(), made = {}, basics = {};
+    for (const [name, copies] of [...own, ...spells]) for (const color of usefulMana(name, symbols)) made[color] = (made[color] || 0) + copies;
     const lands = Object.keys(basicLands).filter(name => symbols[basicLands[name]]);
     if (!lands.length) lands.push(...Object.keys(basicLands));
-    for (let missing = 40 - count(cards.main); missing > 0; missing--) {
+    for (let missing = total - sum(own); missing > 0; missing--) {
       const share = name => ((made[basicLands[name]] || 0) + .5) / (symbols[basicLands[name]] || 1);
       const next = lands.reduce((best, name) => share(name) < share(best) ? name : best);
       made[basicLands[next]] = (made[basicLands[next]] || 0) + 1;
-      cards.main[next] = (cards.main[next] || 0) + 1;
+      basics[next] = (basics[next] || 0) + 1;
     }
+    return { basics, own: sum(own), total: Math.max(total, sum(own)), wanted, chosen, average };
+  }
+
+  const usesSuggestion = ({ basics }) => Object.keys(basicLands).every(name => (cards.main[name] || 0) === (basics[name] || 0));
+
+  /** The mana symbols of the deck, or of the two colors with the most of them among the drafted cards when no spell is chosen yet. */
+  function symbolsToPay() {
+    const chosen = symbolsIn(cards.main);
+    if (Object.values(chosen).some(Boolean)) return chosen;
+    const drafted = Object.entries(symbolsIn(Object.fromEntries(Object.entries(cards.sideboard).filter(([, copies]) => copies !== Infinity))));
+    return Object.fromEntries(drafted.sort(([, a], [, b]) => b - a).slice(0, 2));
+  }
+
+  /** Lays the suggested basic lands in the deck instead of those that are there. */
+  function useSuggestedLands() {
+    const { basics } = suggestedLands();
+    for (const name of Object.keys(basicLands)) if (basics[name]) cards.main[name] = basics[name]; else delete cards.main[name];
     edited();
+  }
+
+  /** The suggestion in words, below what the costs need and what the lands make. */
+  function drawAdvice(root) {
+    const { basics, own, total, wanted, chosen, average } = suggestedLands(), parts = Object.entries(basics).sort(([, a], [, b]) => b - a).map(([name, copies]) => `${copies} ${name}`);
+    const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] || "";
+    const lines = [`Suggested: ${total} lands`, `${list}${own ? `${list ? ", with " : ""}your ${own} other${own === 1 ? "" : "s"}` : ""}`];
+    if (chosen >= 8) lines.push(`Average cost ${average.toFixed(1)}`);
+    if (chosen >= 8 && total < wanted) lines.push(`${wanted} would suit these costs. Take out ${wanted - total} spell${wanted - total === 1 ? "" : "s"}`);
+    root.replaceChildren(...lines.filter(Boolean).map((line, index) => element(index ? "span" : "b", "", line)));
+    root.title = "How many follows the average cost of your spells. How they are divided follows the pie, and counts the lands and artifacts you already have.";
   }
 
   /** What is built is sent now and then, so that nothing is lost if the time runs out or the page is closed. */
@@ -202,7 +240,7 @@ window.match = (() => {
     const names = inOrder(Object.keys(copies)), typeOf = name => state.catalog.get(name)?.typeLine || "";
     if (!root.classList.contains("curve")) {
       const side = element("aside", "curve-side");
-      side.append(element("div", "color-share"), element("table", "mana-base"), element("h4", "land-label"), element("div", "stack lands"));
+      side.append(element("div", "color-share"), element("div", "mana-base"), element("p", "land-advice"), element("h4", "land-label"), element("div", "stack lands"));
       const row = kind => [element("h4", `${kind}-label`), ...costNames.map((cost, index) => {
         const stack = element("div", `stack ${kind}`);
         stack.style.gridColumn = index + 1;
@@ -233,7 +271,9 @@ window.match = (() => {
     root.classList.toggle("many-lands", kinds.land[0].length > (innerHeight > 800 ? 6 : 3));
     placeTiles(root.querySelector(".stack.lands"), kinds.land[0].map(name => tileFor(former, name, copies[name], pile)));
     drawShare(root.querySelector(".color-share"), copies);
-    if (pile === "main") drawManaBase(root.querySelector(".mana-base"), copies);
+    if (pile !== "main") return;
+    drawManaBase(root.querySelector(".mana-base"), copies);
+    drawAdvice(root.querySelector(".land-advice"));
   }
 
   const colors = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
@@ -262,39 +302,63 @@ window.match = (() => {
     return needed.length ? needed : made.length > 1 ? made.filter(color => color !== "C") : made;
   }
 
-  /** For each color: how many mana symbols the costs have, the lands and the other cards that make it, and all these sources together with their share. */
+  /**
+   * For each color: how much of the mana symbols in the costs it is, how many of the lands make it, and how many other cards do. A dual land counts for both
+   * of its colors, so the shares of the lands can be more than 100 together. Below that, all the lands and all the sources of mana.
+   */
   function drawManaBase(root, copies) {
     const symbols = symbolsIn(copies), signs = [...Object.keys(colors), "C"];
     const lands = Object.fromEntries(signs.map(sign => [sign, []])), others = Object.fromEntries(signs.map(sign => [sign, []])), without = [];
+    let allLands = 0, sources = 0, otherSources = 0, allCards = 0;
     for (const [name, number] of Object.entries(copies)) {
-      const land = /\bLand\b/.test(state.catalog.get(name)?.typeLine || ""), made = usefulMana(name, symbols);
+      const land = isLand(name), made = usefulMana(name, symbols);
+      allCards += number;
+      if (land) allLands += number;
+      if (made.length) { sources += number; if (!land) otherSources += number; }
       for (const sign of made) (land ? lands : others)[sign].push([name, number]);
       if (land && !made.length) without.push([name, number]);
     }
     // A color that no cost has is only worth a line if there is a source that makes nothing else the deck needs.
     const isWorthALine = sign => symbols[sign] || [...lands[sign], ...others[sign]].some(([name]) => !usefulMana(name, symbols).some(made => symbols[made]));
     const total = list => list.reduce((sum, [, number]) => sum + number, 0), names = list => list.map(([name, number]) => `${number} ${name}`).join(", ");
-    const sources = Object.fromEntries(Object.keys(colors).filter(isWorthALine).map(color => [color, total(lands[color]) + total(others[color])]));
-    const all = Object.values(sources).reduce((sum, number) => sum + number, 0), share = all ? percentages(sources, all) : {};
-    const rows = signs.filter(isWorthALine);
+    const allSymbols = Object.values(symbols).reduce((sum, number) => sum + number, 0), share = allSymbols ? percentages(symbols, allSymbols) : {};
+    const rows = signs.filter(isWorthALine), part = (number, all) => all ? Math.round(number * 100 / all) : 0;
     root.hidden = !rows.length;
-    const cell = (tag, text, title = "") => Object.assign(document.createElement(tag), { textContent: text, title });
-    const row = (...cells) => { const line = document.createElement("tr"); line.append(...cells); return line; };
-    const heading = row(cell("th", ""), cell("th", "Costs", "How many mana symbols of each color the costs have. The pie shows them in percent"),
-      cell("th", "Lands", "How many lands make each color. One that makes two colors counts for both"),
-      cell("th", "Other", "Other cards that make mana when they are tapped"), cell("th", "Sum", "All sources of each color"), cell("th", "%", "How the sources are divided, to compare with the pie"));
-    const lines = rows.map(sign => {
-      const head = document.createElement("th"), color = sign !== "C", sum = total(lands[sign]) + total(others[sign]);
-      head.append(Object.assign(document.createElement("i"), { textContent: sign, className: color ? `mana-${sign}` : "", title: colors[sign] || "Only colorless mana" }));
-      const line = row(head, cell("td", color ? symbols[sign] : ""), cell("td", total(lands[sign]) || "–", names(lands[sign])), cell("td", total(others[sign]) || "–", names(others[sign])),
-        cell("td", sum), cell("td", color ? `${share[sign] || 0}%` : ""));
-      line.classList.toggle("missing", Boolean(symbols[sign]) && !sum);
-      return line;
-    });
-    root.replaceChildren(heading, ...lines);
+    const line = (word, percent, count, title) => {
+      const made = element("div", "mana-line"), bar = element("span", "bar"), filled = element("span", "");
+      filled.style.width = `${percent}%`;
+      bar.append(filled);
+      made.append(element("span", "", word), bar, element("b", "", `${percent}%`), element("span", "of", count));
+      made.title = title;
+      return made;
+    };
+    root.replaceChildren(...rows.map(sign => {
+      const color = sign !== "C", landsOf = total(lands[sign]), othersOf = total(others[sign]), about = element("div", `mana-color${color ? ` mana-${sign}` : ""}`), lines = element("div", "");
+      const badge = element("i", "", sign);
+      badge.title = colors[sign] || "Only colorless mana";
+      if (symbols[sign]) lines.append(line("Costs", share[sign], `${symbols[sign]} of ${allSymbols}`, `${symbols[sign]} of the ${allSymbols} colored mana symbols in the costs`));
+      if (symbols[sign] || landsOf) lines.append(line("Lands", part(landsOf, allLands), `${landsOf} of ${allLands}`, landsOf ? `Lands that make it: ${names(lands[sign])}` : "No land makes it"));
+      if (othersOf) lines.append(Object.assign(element("small", "", `${lines.children.length ? "and " : ""}${othersOf} other card${othersOf === 1 ? "" : "s"}${landsOf ? `, ${landsOf + othersOf} in all` : ""}`), { title: names(others[sign]) }));
+      about.classList.toggle("missing", Boolean(symbols[sign]) && !(landsOf + othersOf));
+      about.append(badge, lines);
+      return about;
+    }), element("p", "mana-total", `Lands: ${allLands} of ${allCards} cards, ${part(allLands, allCards)}%. Sources of mana: ${sources}${otherSources ? `, with ${otherSources} that ${otherSources === 1 ? "is" : "are"} not ${otherSources === 1 ? "a land" : "lands"}` : ""}.`));
     const label = root.parentElement.querySelector(".land-label");
+    if (!label) return;
     label.title = names(without);
     if (without.length) label.append(`, ${total(without)} without mana`);
+  }
+
+  /** The pie and the sources of a deck that is not on the table, such as the list on the page with decks. */
+  function showMana(root, copies) {
+    if (!root.children.length) root.append(element("h2", "", "Colors and mana"), element("div", "color-share"), element("div", "mana-base"), element("p", "mana-total average"));
+    const spells = Object.entries(copies).filter(([name]) => !isLand(name)), many = spells.reduce((sum, [, number]) => sum + number, 0);
+    root.hidden = !many;
+    if (!many) return;
+    drawShare(root.querySelector(".color-share"), copies);
+    drawManaBase(root.querySelector(".mana-base"), copies);
+    const all = spells.reduce((sum, [name, number]) => sum + manaValue(state.catalog.get(name)?.manaCost) * number, 0);
+    root.querySelector(".average").textContent = `Average cost without lands: ${(all / many).toFixed(1)}.`;
   }
 
   /** A pie of the colored mana symbols in the costs, which is what the lands must pay for. */
@@ -322,7 +386,8 @@ window.match = (() => {
         : shape("path", { class: `mana-${color}`, d: `M0 0L${at(from, 50)}A50 50 0 ${part > .5 ? 1 : 0} 1 ${at(from + part, 50)}Z` }));
       pie.append(slice);
       const [x, y] = part === 1 ? [0, 0] : at(middle, part < .12 ? 40 : 31);
-      labels.push(shape("text", { x, y, "font-size": part < .07 ? 8 : part < .12 ? 11 : 15 }, `${share[color]}%`));
+      // A slice this thin has no room for a number. It is in the list below.
+      if (part >= .04) labels.push(shape("text", { x, y, "font-size": part < .07 ? 8 : part < .12 ? 11 : 15 }, `${share[color]}%`));
       from += part;
     }
     pie.append(...labels);
@@ -465,7 +530,7 @@ window.match = (() => {
       const sideboard = Object.fromEntries(Object.entries(cards?.sideboard || {}).filter(([, copies]) => copies !== Infinity));
       if (cards && send("SIDEBOARD", { gameId: latest.gameId, payload: { deck: cards.main, sideboard, ...choice } })) changed = false;
     });
-    $("sideboard-lands").addEventListener("click", fillWithLands);
+    $("sideboard-lands").addEventListener("click", useSuggestedLands);
     $("sideboard-table").addEventListener("click", () => { panel.hidden = true; });
     $("sideboard-leave").addEventListener("click", giveUp);
     setInterval(drawTime, 500);
@@ -497,7 +562,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, layCurve, bringIntoView,
+    cardOf, costOf, layCurve, bringIntoView, showMana,
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */
