@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
  * <p>{@code defending} is a permanent of the player who is attacked, {@code could_attack}, {@code spared}, {@code left_pile},
  * {@code left_attacker} and {@code drawn_this_turn} ask for a fact about it, {@code created_by_this} and {@code mired_by_this}
  * about what the source has done, and {@code greatest=<type>} is one with the greatest mana value among those of its controller.
+ * {@code controller_has=<word>} asks what its controller controls, {@code banded_with_this} who attacks in the same band, and
+ * {@code tapped_for_this} what was tapped this turn to pay for abilities of the source.
  * {@code enchantable_by=<id>} is what an Aura could be attached to, {@code enchantable_by_this} the same for the source, and
  * {@code other_host=<id>} another permanent of the same type as the one the Aura is on.
  *
@@ -173,6 +175,13 @@ final class Targets {
                     case "blocking_this" -> blocks(state, id, source);
                     case "fighting_this" -> blocks(state, source, id) || blocks(state, id, source);
                     // The creature it blocked or was blocked by may have left combat, or the source may have.
+                    // Tidal Flats
+                    case "blocking_unpaid" -> state.scheduled().facts("unpaid").stream().anyMatch(fact -> state.combat() != null && state.cardInstances().get(fact.card().instanceId()).matches(fact.card())
+                            && state.combat().isBlocking(id, fact.card().instanceId()));
+                    case "banded_with_this" -> state.combat() != null && !id.equals(source)
+                            && state.combat().bandOf(state.cardInstances().get(source).objectReference()).contains(state.cardInstances().get(id).objectReference());
+                    case "tapped_for_this" -> state.scheduled().facts("tapped_to_pay").stream()
+                            .anyMatch(fact -> source.equals(fact.target()) && state.cardInstances().get(id).matches(fact.card()));
                     case "fought_this" -> state.scheduled().facts("blocked").stream().anyMatch(fact -> state.cardInstances().get(id).matches(fact.card()) && source.equals(fact.target())
                             || id.equals(fact.target()) && fact.card().instanceId().equals(source));
                     case "targets_your_permanent" -> state.stack().stream().filter(object -> id.equals(object.cardInstanceId())).flatMap(object -> object.targets().stream())
@@ -210,6 +219,7 @@ final class Targets {
                             case "enchantable_by" -> !rest.equals("null") && canEnchant(state, UUID.fromString(rest), id, c);
                             case "other_host" -> !rest.equals("null") && otherHost(state, UUID.fromString(rest), id, c);
                             case "controlled_by" -> c.controllerId().value().toString().equals(rest);
+                            case "controller_has" -> controls(state, c.controllerId(), rest);
                             case "owned_by" -> state.cardInstances().get(id).ownerId().value().toString().equals(rest);
                             case "blocking" -> state.combat() != null && !rest.equals("null") && state.combat().isBlocking(id, UUID.fromString(rest));
                             case "blocked_this_turn_by" -> state.scheduled().facts("blocked").stream()
@@ -218,6 +228,11 @@ final class Targets {
                         };
                     }
                 }));
+    }
+
+    /** Whether the player controls a permanent like this, after everything that changes it. */
+    private static boolean controls(GameState state, PlayerId player, String filter) {
+        return CombatEngine.controls(state, new RulesSequencer().project(state), player, filter);
     }
 
     /** Also for a permanent that has just left the battlefield. */

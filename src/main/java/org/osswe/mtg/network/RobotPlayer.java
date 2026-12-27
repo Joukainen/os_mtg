@@ -431,7 +431,20 @@ final class RobotPlayer {
         for (UUID required : asked.required()) {
             if (!blocks.containsKey(required) && !asked.blocks().getOrDefault(required, List.of()).isEmpty()) blocks.put(required, asked.blocks().get(required).getFirst());
         }
-        return blocks;
+        return inPairs(asked, blocks);
+    }
+
+    /** A creature with menace gets a second blocker if there is one that has nothing else to do, or else none. */
+    private Map<UUID, UUID> inPairs(DecisionView asked, Map<UUID, UUID> blocks) {
+        Map<UUID, UUID> all = new LinkedHashMap<>(blocks);
+        for (UUID attacker : new HashSet<>(blocks.values())) {
+            CardView card = known.get(attacker);
+            if (card == null || !card.abilities().contains("menace") || Collections.frequency(all.values(), attacker) > 1) continue;
+            Optional<UUID> second = asked.blocks().entrySet().stream().filter(entry -> !all.containsKey(entry.getKey()) && entry.getValue().contains(attacker)).map(Map.Entry::getKey).findFirst();
+            if (second.isPresent()) all.put(second.get(), attacker);
+            else all.values().removeIf(attacker::equals);
+        }
+        return all;
     }
 
     private int blockWorth(CardView blocker, CardView attacker) {
@@ -471,7 +484,7 @@ final class RobotPlayer {
                     List<UUID> attackers = asked.blocks().getOrDefault(id, List.of());
                     if (!attackers.isEmpty()) blocks.put(id, attackers.get(random.nextInt(attackers.size())));
                 });
-                yield new Move(Action.BLOCK, null).blocks(blocks).decision();
+                yield new Move(Action.BLOCK, null).blocks(inPairs(asked, blocks)).decision();
             }
             case "DECLARE_ATTACKERS" -> chosen(asked.required());
             case "PLAY_OR_DRAW" -> of(random.nextBoolean() ? Action.PLAY_FIRST : Action.DRAW_FIRST);

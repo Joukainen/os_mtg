@@ -285,7 +285,7 @@ public final class AutoTap {
         }
         for (UUID id : state.players().get(player).battlefield()) {
             for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(id).abilities())) {
-                if (SpellEngine.mayUse(derived, player, id, ability)) colors(ability.manaCost()).forEach((color, count) -> demand.merge(color, count, Integer::sum));
+                if (SpellEngine.mayUse(state, derived, player, id, ability)) colors(ability.manaCost()).forEach((color, count) -> demand.merge(color, count, Integer::sum));
             }
         }
         return demand;

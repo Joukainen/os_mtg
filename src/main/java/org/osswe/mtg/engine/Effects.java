@@ -728,6 +728,7 @@ final class Effects {
                 for (UUID id : about) {
                     PlayerId controller = step.amount().contains("owner") ? next.cardInstances().get(id).ownerId() : you;
                     next = enter(next, id, controller);
+                    if (step.amount().equals("chosen")) next = remember(next, memory -> memory.withChosen(List.of(id)));
                     if (step.amount().contains("tapped") && next.cardInstances().get(id).zone() == Zone.BATTLEFIELD) next = Zones.withCard(next, next.cardInstances().get(id).withTapped(true));
                 }
             }
@@ -1067,7 +1068,7 @@ final class Effects {
     }
 
     /**
-     * Waits for something this turn. The amount is {@code dies}, {@code leaves} or {@code damaged_by_attacker}, and whom it is
+     * Waits for something this turn. The amount is {@code dies}, {@code leaves}, {@code unblocked} or {@code damaged_by_attacker}, and whom it is
      * about. The last one can happen several times.
      */
     private GameState watch(GameState state, DerivedGameState derived, StackObject object, SpellAbility step) {

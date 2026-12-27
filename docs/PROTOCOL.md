@@ -149,7 +149,7 @@ order they should be shown: `[{"id": "X_POINTS", "title": "X-points", "restricte
 - Saved and shared decks have `rulesets`: those they can be played by. A deck that no ruleset allows is not saved.
 - `GameView.ruleset` says what the game is played by. Drafted decks have their own rules, and are always `SWEDISH` here.
 - With mana burn, a player loses 1 life for each mana that is unspent when a step or phase ends (`MANA_BURNED`). It is not damage.
-- Fallen Empires is legal in all of them but the Swedish, but its cards are not in the game yet. A name in `points` can therefore be missing from the catalog.
+- Fallen Empires is legal in all of the Old School rules but the Swedish. The page has its cards in a file of their own, `/data/fallen-empires-cards.json`, so that it can say so. Drafts do not use them.
 - Every list was read at its `source`. A change there must also be made in `Ruleset.java`.
 
 ## Shuffles that can be checked

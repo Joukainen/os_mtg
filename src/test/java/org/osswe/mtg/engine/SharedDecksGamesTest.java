@@ -28,6 +28,10 @@ class SharedDecksGamesTest {
     @Test
     void thePremodernDecksReachALegalEnd() throws IOException { playAll(decks("/decks/premodern-decks.json", CardCatalog.load(true), Ruleset.PREMODERN), 20); }
 
+    /** Five decks that have every card of Fallen Empires between them. */
+    @Test
+    void theDecksOfFallenEmpiresReachALegalEnd() throws IOException { playAll(decks("/fallen-empires-decks.json", CardCatalog.load(), Ruleset.ATLANTIC), 1); }
+
     private void playAll(Map<String, List<CardDefinition>> decks, int each) {
         List<String> names = List.copyOf(decks.keySet());
         List<List<String>> pairs = new ArrayList<>();

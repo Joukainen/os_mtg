@@ -16,17 +16,32 @@ import static org.junit.jupiter.api.Assertions.*;
 /** No card for Premodern may reach an Old School game, and the other way round. */
 class CardPoolTest {
     private static final CardCatalog OLD = CardCatalog.load(), BOTH = CardCatalog.load(true);
-    private static final Set<String> NEW = CardCatalog.namesOnlyInPremodern();
+    private static final Set<String> NEW = CardCatalog.namesOnlyInPremodern(), FALLEN = CardCatalog.namesInFallenEmpires();
 
     @Test
     void theOldCatalogKnowsNothingAboutPremodern() {
-        assertEquals(883, OLD.all().size());
-        assertEquals(883 + NEW.size(), BOTH.all().size());
+        assertEquals(883 + 102, OLD.all().size());
+        assertEquals(883 + 102 + NEW.size(), BOTH.all().size());
         NEW.forEach(name -> assertTrue(OLD.find(name).isEmpty(), name));
         for (CardDefinition card : OLD.all()) assertEquals(card, BOTH.find(card.name()).orElseThrow());
         assertFalse(OLD.rulesets().contains(Ruleset.PREMODERN));
         assertTrue(BOTH.rulesets().contains(Ruleset.PREMODERN));
-        assertEquals(OLD.all().stream().map(CardDefinition::name).toList(), CardPool.OLD_SCHOOL.names());
+        assertEquals(OLD.all().stream().map(CardDefinition::name).toList(), CardPool.WITH_FALLEN_EMPIRES.names());
+        assertEquals(OLD.all().stream().map(CardDefinition::name).filter(name -> !FALLEN.contains(name)).toList(), CardPool.OLD_SCHOOL.names());
+    }
+
+    @Test
+    void theSwedishRulesRefuseFallenEmpires() {
+        assertEquals(102, FALLEN.size());
+        for (String name : FALLEN) {
+            Map<String, Integer> deck = Map.of("Mountain", 59, name, 1);
+            for (Ruleset ruleset : OLD.rulesets()) {
+                String problems = problems(OLD, ruleset, deck, Map.of()) + problems(OLD, ruleset, Map.of("Mountain", 60), Map.of(name, 1));
+                assertEquals(ruleset == Ruleset.SWEDISH, problems.contains(name + " is not in the card pool"), ruleset + ": " + problems);
+            }
+            assertTrue(problems(BOTH, Ruleset.PREMODERN, deck, Map.of()).contains(name + " is not in the card pool") || CardPool.PREMODERN.contains(name));
+        }
+        assertEquals(List.of(Ruleset.SWEDISH), OLD.rulesets().stream().filter(ruleset -> ruleset.pool() == CardPool.OLD_SCHOOL).toList());
     }
 
     @ParameterizedTest
@@ -83,9 +98,14 @@ class CardPoolTest {
     /** The page shows the cards from a file of its own, which must say the same as the engine's. */
     @Test
     void theBrowserHasTheSameCards() throws IOException {
-        try (InputStream input = getClass().getResourceAsStream("/static/data/premodern-cards.json")) {
+        assertBrowserHas("/static/data/premodern-cards.json", NEW);
+        assertBrowserHas("/static/data/fallen-empires-cards.json", FALLEN);
+    }
+
+    private static void assertBrowserHas(String file, Set<String> names) throws IOException {
+        try (InputStream input = CardPoolTest.class.getResourceAsStream(file)) {
             JsonNode cards = JsonMapper.shared().readTree(input).get("cards");
-            assertEquals(NEW.size(), cards.size());
+            assertEquals(names.size(), cards.size());
             for (JsonNode card : cards) {
                 CardDefinition own = BOTH.find(card.get("name").asString()).orElseThrow();
                 assertEquals(own.oracleText(), card.get("oracleText").asString());

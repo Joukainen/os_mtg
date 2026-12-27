@@ -17,8 +17,8 @@ import java.util.stream.Collectors;
  *
  * <p>A card whose rules text is not covered by ability keys cannot be cast, so a missing implementation is visible instead
  * of silently playing as a blank card. Ability keys of a spell, besides {@link SpellAbility}: {@code cast_only=<conditions>}
- * as in {@link ActivatedAbility}, {@code cast_cost:<cost>} for an additional cost, and {@code x_only:<color>} for mana that X
- * must be paid with. {@link Casting} has the other ways to cast a card. On permanents: {@code spell_cost:<change>:<filter>}, {@code ability_cost:<change>:<filter>} and
+ * as in {@link ActivatedAbility}, {@code cast_only_without_namesake}, {@code cast_cost:<cost>} for an additional cost, and {@code x_only:<color>} for mana that X
+ * must be paid with. {@link Casting} has the other ways to cast a card. On permanents: {@code spell_cost:<change>:<filter>}, where the change is a number or mana symbols, {@code ability_cost:<change>:<filter>} and
  * {@code mana_as:<color>><color>} to spend mana of the first color as though it were the second.
  */
 public final class SpellEngine {
@@ -103,7 +103,7 @@ public final class SpellEngine {
         for (PlayerState player : state.players().values()) {
             for (UUID id : player.battlefield()) {
                 for (String key : derived.characteristics(id).abilities()) {
-                    if (!key.startsWith(prefix)) continue;
+                    if (!key.startsWith(prefix) || key.startsWith("{", prefix.length())) continue;
                     String[] parts = key.substring(prefix.length()).split(":", 2);
                     if (Targets.matches(parts[1], player.id(), id, state, card, derived.characteristics(card))) change += Integer.parseInt(parts[0]);
                 }
@@ -112,21 +112,49 @@ public final class SpellEngine {
         return change;
     }
 
+    /** The colored mana that a spell costs more because of permanents such as Derelor. */
+    private static ManaCost withColors(ManaCost cost, GameState state, DerivedGameState derived, UUID card) {
+        ManaCost all = cost;
+        for (PlayerState player : state.players().values()) {
+            for (UUID id : player.battlefield()) {
+                for (String key : derived.characteristics(id).abilities()) {
+                    if (!key.startsWith("spell_cost:{")) continue;
+                    String[] parts = key.split(":", 3);
+                    if (!Targets.matches(parts[2], player.id(), id, state, card, derived.characteristics(card))) continue;
+                    ManaCost more = ManaCost.parse(parts[1]);
+                    all = new ManaCost(all.generic() + more.generic(), all.white() + more.white(), all.blue() + more.blue(), all.black() + more.black(),
+                            all.red() + more.red(), all.green() + more.green(), all.colorless() + more.colorless(), all.xSymbols());
+                }
+            }
+        }
+        return all;
+    }
+
     static List<ManaCost> spellCosts(GameState state, DerivedGameState derived, PlayerId actor, UUID cardId, String mode, int targets, int x) {
         CardDefinition card = definition(state, cardId);
         // Each target after the first costs {1} more for divided damage such as Fireball.
         SpellAbility step = targetStep(card, mode);
         int more = step != null && step.dividesDamage() && targets > 1 ? targets - 1 : 0;
         String xColor = argument(card, X_ONLY);
-        return ways(state, derived, actor, Casting.orPrinted(card, mode).manaCost(card), x, more + change(state, derived, "spell_cost:", cardId), true, xColor);
+        return ways(state, derived, actor, withColors(Casting.orPrinted(card, mode).manaCost(card), state, derived, cardId), x, more + change(state, derived, "spell_cost:", cardId), true, xColor);
     }
 
     static List<ManaCost> abilityCosts(GameState state, DerivedGameState derived, PlayerId actor, UUID permanent, ActivatedAbility ability, int x) {
-        ManaCost cost = ability.manaCost();
+        ManaCost cost = ability.costsLikeHost() ? hostCost(state, derived, permanent) : ability.manaCost();
+        // What has no mana cost cannot be paid for (CR 118.6).
+        if (cost == null) return List.of();
         int change = change(state, derived, "ability_cost:", permanent), value = cost.manaValueOnStack(x);
         // "This effect can't reduce the mana in that cost to less than one mana."
         if (change < 0) change = value <= 1 ? 0 : Math.max(change, 1 - value);
         return ways(state, derived, actor, cost, x, change, false, "");
+    }
+
+    /** The mana cost of the permanent that this one is attached to, where X is 0; null if it has none, as a land or a token. */
+    private static ManaCost hostCost(GameState state, DerivedGameState derived, UUID aura) {
+        CardObjectReference host = state.cardInstances().get(aura).attachedTo();
+        if (host == null || state.cardInstances().get(host.instanceId()).token() || derived.characteristics(host.instanceId()).isLand()) return null;
+        ManaCost cost = derived.characteristics(host.instanceId()).manaCost();
+        return new ManaCost(cost.generic(), cost.white(), cost.blue(), cost.black(), cost.red(), cost.green(), cost.colorless(), 0);
     }
 
     /** The mana in the pool that may be spent on this card; some mana can only be spent on certain spells. */
@@ -285,6 +313,9 @@ public final class SpellEngine {
             throw new GameRuleViolation("This spell can only be cast in your main phase while the stack is empty");
         }
         if (state.cardInstances().get(request.cardId()).counters("note:locked") > 0) throw new GameRuleViolation("This card cannot be played yet");
+        // Tidal Influence: "Cast this spell only if no permanents named Tidal Influence are on the battlefield."
+        if (card.abilities().contains("cast_only_without_namesake") && state.players().values().stream().flatMap(each -> each.battlefield().stream())
+                .anyMatch(id -> derived.characteristics(id).name().equals(card.name()))) throw new GameRuleViolation("There is already a " + card.name() + " on the battlefield");
         String only = argument(card, CAST_ONLY);
         if (!only.isEmpty()) {
             for (String condition : only.split(",")) {
@@ -341,6 +372,11 @@ public final class SpellEngine {
         List<UUID> from = switch (choice.how()) {
             case "discard", "hand" -> player.hand();
             case "grave" -> player.graveyard();
+            case "graves" -> state.players().values().stream().map(PlayerState::graveyard).filter(cards -> cards.stream()
+                    .filter(id -> Targets.matches(choice.filter(), player.id(), Amounts.source(object), state, id, derived.characteristics(id))).count() > 1).flatMap(List::stream).toList();
+            // Before the first card is chosen, this only asks whether there can be a second one.
+            case "same" -> object.memory().chosen().isEmpty() ? costOptions(state, derived, object, new ActivatedAbility.Choice("graves", 1, choice.filter())).stream().skip(1).toList()
+                    : state.players().get(state.cardInstances().get(object.memory().chosen().getFirst()).ownerId()).graveyard();
             default -> player.battlefield();
         };
         if (choice.filter().equals("last_drawn")) {
@@ -350,7 +386,8 @@ public final class SpellEngine {
         }
         UUID source = Amounts.source(object);
         // A spell cannot pay for itself: it is on the stack by then, but this is also asked before it is moved there.
-        return from.stream().filter(id -> object.kind() != StackObjectKind.SPELL || !id.equals(source)).filter(id -> choice.filter().isEmpty()
+        boolean tapsItself = choice.how().equals("tap") && ActivatedAbility.parse(object.abilityKey()).tap();
+        return from.stream().filter(id -> object.kind() != StackObjectKind.SPELL && !tapsItself || !id.equals(source)).filter(id -> choice.filter().isEmpty()
                 || Targets.matches(choice.filter(), player.id(), source, state, id, derived.characteristics(id))).toList();
     }
 
@@ -388,10 +425,19 @@ public final class SpellEngine {
         for (UUID id : chosen) {
             DerivedCharacteristics c = derived.characteristics(id);
             memory = memory.with("paid_mv", c.manaCost().manaValue()).with("paid_power", memory.numbers().getOrDefault("paid_power", 0) + (c.power() == null ? 0 : c.power()))
-                    .with("paid_toughness", c.toughness() == null ? 0 : c.toughness()).with("paid_land", c.isLand() ? 1 : 0);
+                    .with("paid_toughness", c.toughness() == null ? 0 : c.toughness()).with("paid_land", c.isLand() ? 1 : 0)
+                    .with("paid_thrull", c.subtypes().contains("Thrull") ? 1 : 0);
         }
         GameState next = Effects.withTop(state, object.withMemory(memory.withChosen(chosen)));
         if (choice.how().equals("discard")) return Zones.discard(next, object.controllerId(), chosen, events);
+        if (choice.how().equals("tap")) {
+            for (UUID id : chosen) {
+                CardObjectReference tapped = next.cardInstances().get(id).objectReference();
+                next = Zones.withCard(next, next.cardInstances().get(id).withTapped(true));
+                next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(new Fact("tapped_to_pay", object.controllerId(), tapped, Amounts.source(object), 1))));
+            }
+            return next;
+        }
         for (UUID id : chosen) next = choice.how().equals("sac") ? Effects.sacrifice(next, derived, id) : Zones.move(next, id, Zone.EXILE, null, next.stack());
         return next;
     }
@@ -413,7 +459,7 @@ public final class SpellEngine {
         if (abilities.isEmpty()) throw new GameRuleViolation("The permanent does not have such an ability");
         if (abilities.size() > 1) throw new GameRuleViolation("Say which ability to use");
         ActivatedAbility ability = abilities.getFirst();
-        if (granted.isEmpty() && !mayUse(derived, actor, permanentId, ability)) throw new GameRuleViolation("Only its controller may activate this ability");
+        if (granted.isEmpty() && !mayUse(state, derived, actor, permanentId, ability)) throw new GameRuleViolation("Only its controller may activate this ability");
         if (ability.tap()) requireReady(state, derived, permanent);
         // Voodoo Doll: "X is the number of pin counters on this."
         int x = ability.fixedX() ? permanent.counters("pin") : wantedX;
@@ -462,7 +508,11 @@ public final class SpellEngine {
         return new EngineResult(payChoices(keepPriority(next, actor), derived, 0, events), events);
     }
 
-    static boolean mayUse(DerivedGameState derived, PlayerId actor, UUID permanentId, ActivatedAbility ability) {
+    static boolean mayUse(GameState state, DerivedGameState derived, PlayerId actor, UUID permanentId, ActivatedAbility ability) {
+        if (ability.has("host_controller_only")) {
+            CardObjectReference host = state.cardInstances().get(permanentId).attachedTo();
+            return host != null && derived.characteristics(host.instanceId()).controllerId().equals(actor);
+        }
         boolean controls = derived.characteristics(permanentId).controllerId().equals(actor);
         return ability.onlyOpponents() ? !controls : controls || ability.anyPlayer() || ability.has("owner_only");
     }
@@ -524,7 +574,7 @@ public final class SpellEngine {
 
     /**
      * The mana that is really added. {@code mana_type:<from>><to>} on the permanent changes its type, Deep Water changes that of
-     * lands, and {@code mana_bonus:<filter>:<mana>} on any permanent adds more, where {@code same} is one of the same type.
+     * lands, High Tide adds blue mana to Islands, and {@code mana_bonus:<filter>:<mana>} on any permanent adds more, where {@code same} is one of the same type.
      */
     ManaPool producedMana(GameState state, DerivedGameState derived, UUID permanentId, ManaAbility ability) {
         DerivedCharacteristics c = derived.characteristics(permanentId);
@@ -534,6 +584,9 @@ public final class SpellEngine {
         }
         if (c.isLand() && state.scheduled().facts("lands_make_blue").stream().anyMatch(fact -> fact.player().equals(c.controllerId()))) mana = "U".repeat(mana.length());
         StringBuilder all = new StringBuilder(mana);
+        for (Fact fact : state.scheduled().facts()) {
+            if (fact.key().startsWith("extra_blue_") && c.isLand() && c.subtypes().stream().anyMatch(fact.key().substring("extra_blue_".length())::equalsIgnoreCase)) all.append("U");
+        }
         for (PlayerState player : state.players().values()) {
             for (UUID id : player.battlefield()) {
                 for (String key : derived.characteristics(id).abilities()) {

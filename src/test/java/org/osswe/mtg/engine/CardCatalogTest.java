@@ -38,7 +38,7 @@ class CardCatalogTest {
 
     @Test
     void cardsCombineDataAndAbilities() {
-        assertEquals(883, CATALOG.all().size());
+        assertEquals(883 + 102, CATALOG.all().size());
         CardDefinition wall = CATALOG.find("Wall of Swords").orElseThrow();
         assertEquals(4, wall.manaCost().manaValue());
         assertEquals("Creature — Wall", wall.typeLine());
@@ -83,7 +83,7 @@ class CardCatalogTest {
             "no_combat_damage_to", "no_combat_damage_by", "damage_removes_counters", "damage_leaves_one_life", "draws_instead_of_life", "no_loss_without_life",
             "any_number_of_lands", Deck.ONLY_FOR_ANTE, "lingers", "enters_as_copy_of_creature", "banding", "blocks_all", "attack_needs_activity", "land_equilibrium",
             "no_lands", "draws_are_discards", "may_skip_draw", "discards_to_library", "hands_revealed", "tops_revealed", "ignores_targeting_spells",
-            "band_ignores_deserts", "locked_in_hand", "returns_to_hand_if_dies", "originally_antiquities", "nobody_gains_life");
+            "band_ignores_deserts", "locked_in_hand", "returns_to_hand_if_dies", "originally_antiquities", "menace", "cast_only_without_namesake", "nobody_gains_life");
     private static final String FILTER = "[a-zA-Z_=<>0-9 |'+-]+", MANA = "[WUBRGC]+";
 
     static boolean isKnown(String key) {
@@ -100,11 +100,11 @@ class CardCatalogTest {
             case "upkeep" -> rest.matches("(you|opponent|each|enchanted):(damage|gain):(\\d+|(above|below)\\d+|count=" + FILTER + ")");
             case "sacrifice_with", "sacrifice_without", "attack_needs", "cannot_attack", "cannot_block", "blocked_only_by", "not_blocked_by",
                  "no_damage_from", "lure", "no_combat_damage_from", "redirect_to_this", "redirect_combat_to_this", "caps_damage_from",
-                 "no_ability_targets_from", "untap_limit", "untap_forbidden", "others_enter_tapped" -> KEYS_WITHOUT_ARGUMENTS.contains(key)
+                 "no_ability_targets_from", "no_targets_from", "attack_barred_by", "untap_limit", "untap_forbidden", "others_enter_tapped" -> KEYS_WITHOUT_ARGUMENTS.contains(key)
                          || MORE_KEYS_WITHOUT_ARGUMENTS.contains(key) || rest.matches(FILTER);
             case "attack_limit", "block_limit", "opponents_hand_size" -> rest.matches("\\d");
             case "enters_with" -> rest.matches("(\\d+|X) [a-z_/+0-9-]+");
-            case "spell_cost", "ability_cost" -> rest.matches("-?\\d:" + FILTER);
+            case "spell_cost", "ability_cost" -> rest.matches("(-?\\d|(\\{[WUBRG]})+):" + FILTER);
             case "cast_only" -> Stream.of(rest.split(",")).allMatch(condition -> unmetCanRead(condition));
             case "cast_cost" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
             case "alternative", "buyback", "flashback" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;

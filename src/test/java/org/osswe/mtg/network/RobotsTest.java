@@ -195,6 +195,20 @@ class RobotsTest {
         assertTrue(seen.contains("Goblin Lackey") && seen.contains("Jackal Pup"), seen::toString);
     }
 
+    /** Every card of Fallen Empires is in one of these decks. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 4})
+    void robotsPlayWithFallenEmpires(int number) {
+        decks = sharedDecks("/fallen-empires-decks.json", catalog);
+        assertFalse(decks.get(number).rulesets().contains(Ruleset.SWEDISH));
+        startServer(1);
+        for (int game = 0; game < 2; game++) {
+            GameRoom room = start(1, Ruleset.ATLANTIC, decks.get(number));
+            playOn(room);
+            assertTrue(room.view("anna").turn() > 2);
+        }
+    }
+
     @Test
     void nobodyCanChallengeToPremodernWhileItIsClosed() {
         startServer(1);

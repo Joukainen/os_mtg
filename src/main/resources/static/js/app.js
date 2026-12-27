@@ -1655,6 +1655,10 @@ function renderBlockChoice(root, decision) {
   const showBlocks = () => {
     const pairs = [...fields].flatMap(([blockerId, select]) => [...select.selectedOptions].filter(option => option.value).map(option => [blockerId, option.value]));
     confirm.textContent = pairs.length ? `Block with ${new Set(pairs.map(([blocker]) => blocker)).size}` : "No blocks";
+    // Menace: two blockers or none.
+    const alone = pairs.map(([, attackerId]) => attackerId).find((id, index, all) => all.indexOf(id) === all.lastIndexOf(id) && findVisibleCard(id)?.abilities?.includes("menace"));
+    confirm.disabled = Boolean(alone);
+    if (alone) confirm.textContent = `${findVisibleCard(alone).name} needs two blockers`;
     window.painted?.blocks(pairs);
   };
   fields.forEach(select => select.addEventListener("change", showBlocks));

@@ -56,6 +56,13 @@ final class UniqueEffects {
                 Shield shield = new Shield(you.value(), null, -1, false, "", about.getFirst(), "redirect", source);
                 yield state.withScheduled(state.scheduled().with(edit -> edit.shields.add(shield)));
             }
+            // Farrel's Mantle: the enchanted creature deals damage equal to its power plus 2.
+            case "enchanted_strikes" -> {
+                CardObjectReference host = Amounts.source(object) == null ? null : TriggeredAbilities.enchanted(state, state.cardInstances().get(source)).map(CardInstance::objectReference).orElse(null);
+                DerivedCharacteristics striker = host == null ? null : Amounts.characteristics(state, derived, host.instanceId());
+                yield about.isEmpty() || striker == null || striker.power() == null ? state
+                        : Damage.deal(state, derived, host.instanceId(), striker.controllerId(), about.getFirst(), striker.power() + 2, false, events);
+            }
             // Tracker: the target deals damage equal to its power to the source.
             case "strike_back" -> {
                 UUID target = Effects.firstTarget(object);
@@ -341,7 +348,7 @@ final class UniqueEffects {
             }
 
             // Lands and mana
-            case "forget_spared" -> without(state, Set.of("spared"));
+            case "forget_spared" -> without(state, Set.of("spared", "unpaid"));
             case "spare_active", "spare_other" -> {
                 PlayerId payer = step.amount().equals("spare_active") ? state.activePlayerId() : Effects.opponentOf(state, state.activePlayerId());
                 PlayerState player = state.players().get(payer);
