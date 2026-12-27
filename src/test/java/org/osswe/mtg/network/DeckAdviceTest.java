@@ -17,10 +17,10 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** What Proxy13 does with the advice for its decks, in whole games against the other shared decks. */
+/** What Spellslingerx13 does with the advice for its decks, in whole games against the other shared decks. */
 class DeckAdviceTest {
     private static final CardCatalog CATALOG = CardCatalog.load();
-    private static final String PROXY = Robots.NAME + "Proxy13", OTHER = Robots.NAME + "Ask", GRIXIS = "Grixis Tempo Flying";
+    private static final String PROXY = Robots.NAME + "Spellslingerx13", OTHER = Robots.NAME + "Ask", GRIXIS = "Grixis Tempo Flying";
 
     /** @param target null without one */
     private record Used(String card, boolean cast, GameStep step, boolean ownTurn, CardView target, int life) {}
@@ -89,7 +89,7 @@ class DeckAdviceTest {
     }
 
     @Test
-    void proxy13FollowsTheAdvice() throws IOException {
+    void spellslingerFollowsTheAdvice() throws IOException {
         List<SharedDeck> decks = decks();
         SharedDeck grixis = decks.stream().filter(deck -> deck.name().equals(GRIXIS)).findFirst().orElseThrow();
         List<Used> used = decks.stream().filter(deck -> deck != grixis).flatMap(other -> Stream.of(1L, 2L, 3L).flatMap(seed -> play(grixis, other, seed).stream())).toList();
@@ -112,7 +112,7 @@ class DeckAdviceTest {
             "Underground Sea", 4, "Swamp", 21, "Island", 10);
 
     @Test
-    void proxy13OpensItsOwnWinterOrbInTheEndStepOfTheOpponent() throws IOException {
+    void spellslingerOpensItsOwnWinterOrbInTheEndStepOfTheOpponent() throws IOException {
         SharedDeck dimir = new SharedDeck(UUID.randomUUID(), "Dimir Parfait", null, DIMIR, Map.of(), List.of(Ruleset.SWEDISH));
         List<Used> used = decks().stream().flatMap(other -> Stream.of(1L, 2L).flatMap(seed -> play(dimir, new DimirParfaitAdvice(), other, seed).stream())).toList();
 

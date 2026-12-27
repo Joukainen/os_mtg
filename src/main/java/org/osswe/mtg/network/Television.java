@@ -64,7 +64,7 @@ class Television {
         String title() { return robot + ": " + deck; }
     }
 
-    private static final List<Advised> ADVISED = List.of(new Advised("Proxy13", "Grixis Tempo Flying", new GrixisTempoAdvice()));
+    private static final List<Advised> ADVISED = List.of(new Advised("Spellslingerx13", "Grixis Tempo Flying", new GrixisTempoAdvice()));
 
     /** @param at when it is shown */
     private record Frame(long number, Instant at, String json) {}

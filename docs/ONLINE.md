@@ -124,10 +124,10 @@ The players in `OS_SWE_DEVELOPERS`, names with commas between, have the mark of 
 
 A table can be for a few players only. `src/main/resources/private/playmat`, which Git ignores, has the picture (`playmat.jpg`) and their names, one on each line (`players.txt`). The server gives it to nobody else, and a server that is built without these files has no such table.
 
-`OS_SWE_TV=true` turns on a channel for a television at `/tv`: robots play each other with the shared decks, one game after the other, with both hands open. Nobody has to log in, and it can never show a game between people. The game waits when nobody watches. Now and then it shows which deck beats which. `OS_SWE_TV_MORE_GAMES=true` also plays games without a picture all the time, so that this table has more to tell; it uses about half of one processor core. Proxy13 plays one of the decks with advice from its owner (`GrixisTempoAdvice`), and is counted apart from the same deck without it. The results are in `robot-results.json` in the data folder.
+`OS_SWE_TV=true` turns on a channel for a television at `/tv`: robots play each other with the shared decks, one game after the other, with both hands open. Nobody has to log in, and it can never show a game between people. The game waits when nobody watches. Now and then it shows which deck beats which. `OS_SWE_TV_MORE_GAMES=true` also plays games without a picture all the time, so that this table has more to tell; it uses about half of one processor core. Spellslingerx13 plays one of the decks with advice from its owner (`GrixisTempoAdvice`), and is counted apart from the same deck without it. The results are in `robot-results.json` in the data folder.
 They see only what a player in the same seat sees, and are not counted as players.
 
-`OS_SWE_PROXY13_DECK` is the file with the deck of "Robot Proxy13", which anyone can play against and only its owner can teach. `install.sh` sets it when there is a folder
+`OS_SWE_PROXY13_DECK` is the file with the deck of "Robot Spellslingerx13", which anyone can play against and only its owner can teach. `install.sh` sets it when there is a folder
 `proxy13` beside it with `deck.txt`, and also `Robot-Proxy13.json` and `Robot-Proxy13-notes.jsonl` if it has been taught on another computer. What it has learned on the server is never written over.
 
 `OS_SWE_DATA_DIR` has two files and four folders. Git ignores them.

@@ -163,7 +163,7 @@
       add(line, "td", "all", percent(won[row], lost[row]));
     });
     add(root, "p", "", results.games + (results.games === 1 ? " game" : " games") + " so far. Robots play by simple rules of thumb, so a deck that is hard to play does worse here than with its owner."
-      + (decks.some(deck => deck.indexOf("Proxy13: ") === 0) ? " Proxy13 is a robot that has got advice from the owner of its deck." : ""));
+      + (decks.some(deck => deck.indexOf("Spellslingerx13: ") === 0) ? " Spellslingerx13 is a robot that has got advice from the owner of its deck." : ""));
     root.hidden = false;
     $("message").hidden = true;
   }
@@ -191,7 +191,7 @@
       drawRow($("lands-" + index), side.filter(card => card.row === "lands"), view);
       drawRow($("front-" + index), side.filter(card => card.row === "front"), view);
       panel.querySelector("h2").textContent = shortName(player.name);
-      panel.querySelector(".deck").textContent = frame.decks[index].replace(/^Proxy13: /, "");
+      panel.querySelector(".deck").textContent = frame.decks[index].replace(/^Spellslingerx13: /, "");
       panel.querySelector(".counts").textContent = player.librarySize + " in library, " + player.graveyard.length + " in graveyard" + (player.poison ? ", " + player.poison + " poison" : "");
       panel.classList.toggle("active", view.phase === "PLAYING" && view.activePlayer === player.id);
       life.textContent = player.life;

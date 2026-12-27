@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-27 y",
+  version: "2026-12-27 z",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Robot Spellslingerx13", "A robot that plays Joukainen's own decks, with the advice Joukainen has given it. Challenge it from the list of players. Matches against robots never count for a rating."],
     ["Fallen Empires", "All 102 cards are here: Hymn to Tourach, the Thallids, Order of Leitbur and Order of the Ebon Hand, Goblin Grenade and High Tide. They are legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish, and they are not in the drafts."],
     ["Decks from Moxfield", "\"From Moxfield\" on the Decks page opens your decks there, and takes the list when you paste it here. \"Copy for Moxfield\" goes the other way."],
     ["Send a deck to a player", "\"Send to a player\" on the Decks page gives a copy of your deck to somebody, with a few words from you. The other player looks at it, and keeps it or throws it away. You can also block a player who sends you what you do not want."],

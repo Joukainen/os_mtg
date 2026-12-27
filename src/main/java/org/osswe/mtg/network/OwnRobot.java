@@ -21,18 +21,19 @@ import java.util.stream.Stream;
 /**
  * A robot that plays the decks of one player as that player has told it to.
  *
- * @param owner the only player who can teach it, see {@link RobotSchool}
+ * @param key   names the files with what it has learned. It stays the same when the robot gets another name
  * @param name  begins with {@link Robots#NAME}
+ * @param owner the only player who can teach it, see {@link RobotSchool}
  * @param decks it takes them in turn, beginning with the first
  */
-record OwnRobot(String name, String owner, List<Known> decks) {
+record OwnRobot(String key, String name, String owner, List<Known> decks) {
     record Known(SharedDeck deck, DeckAdvice advice) {}
 
     private static final Pattern LINE = Pattern.compile("(\\d{1,2}) (.+)");
 
-    /** Joukainen's own robot. The list of Dimir Parfait is in a file of its own, since it is not one of the decks that everybody can use. */
+    /** Joukainen's own robot, which was called Proxy13 until 2026-12-27. The list of Dimir Parfait is in a file of its own, since it is not one of the decks that everybody can use. */
     static OwnRobot proxy13(Path dimir, List<SharedDeck> shared) {
-        return new OwnRobot(Robots.NAME + "Proxy13", "Joukainen", Stream.concat(Stream.of(new Known(read("Dimir Parfait", dimir), new DimirParfaitAdvice())),
+        return new OwnRobot("Robot-Proxy13", Robots.NAME + "Spellslingerx13", "Joukainen", Stream.concat(Stream.of(new Known(read("Dimir Parfait", dimir), new DimirParfaitAdvice())),
                 shared.stream().filter(deck -> deck.name().equals("Grixis Tempo Flying")).map(deck -> new Known(deck, new GrixisTempoAdvice()))).toList());
     }
 
@@ -66,7 +67,7 @@ record OwnRobot(String name, String owner, List<Known> decks) {
     }
 
     /** The same robot with more decks. */
-    OwnRobot with(List<Known> more) { return new OwnRobot(name, owner, Stream.concat(decks.stream(), more.stream()).toList()); }
+    OwnRobot with(List<Known> more) { return new OwnRobot(key, name, owner, Stream.concat(decks.stream(), more.stream()).toList()); }
 
     /** It finds out from its own cards which deck it is playing. Empty when that is a deck from a draft. */
     Optional<Known> known(GameView view) {

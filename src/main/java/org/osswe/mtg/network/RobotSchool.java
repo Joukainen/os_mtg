@@ -163,7 +163,7 @@ class RobotSchool {
 
     /** Two decks can look the same as far as they have been seen, so the chosen one comes first. */
     private Optional<OwnRobot.Known> playedBy(Pupil pupil, GameView view) {
-        return deckOf(pupil.robot.name()).flatMap(chosen -> new OwnRobot(pupil.robot.name(), pupil.robot.owner(), List.of(chosen)).known(view)).or(() -> withSaved(pupil.robot).known(view));
+        return deckOf(pupil.robot.name()).flatMap(chosen -> new OwnRobot(pupil.robot.key(), pupil.robot.name(), pupil.robot.owner(), List.of(chosen)).known(view)).or(() -> withSaved(pupil.robot).known(view));
     }
 
     /** What it plays by in a game that has begun before the server was started. */
@@ -453,7 +453,7 @@ class RobotSchool {
         pupil.kept = kept;
     }
 
-    private Path file(OwnRobot robot) { return folder.resolve(robot.name().replaceAll("[^A-Za-z0-9]", "-") + ".json"); }
+    private Path file(OwnRobot robot) { return folder.resolve(robot.key() + ".json"); }
 
-    private Path notes(OwnRobot robot) { return folder.resolve(robot.name().replaceAll("[^A-Za-z0-9]", "-") + "-notes.jsonl"); }
+    private Path notes(OwnRobot robot) { return folder.resolve(robot.key() + "-notes.jsonl"); }
 }

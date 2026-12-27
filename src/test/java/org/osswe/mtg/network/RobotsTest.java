@@ -323,7 +323,7 @@ class RobotsTest {
     /** Anna owns this one. */
     private OwnRobot annasRobot(Path folder) throws IOException {
         OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
-        return new OwnRobot(robot.name(), "Anna", robot.decks());
+        return new OwnRobot(robot.key(), robot.name(), "Anna", robot.decks());
     }
 
     private void startServerWith(OwnRobot robot) {
@@ -567,7 +567,7 @@ class RobotsTest {
     @Test
     void theOwnRobotStaysWhereItIsWhenItPlaysAlready(@TempDir Path folder) throws IOException {
         OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
-        startServerWith(new OwnRobot(robot.name(), "Bo", robot.decks()));
+        startServerWith(new OwnRobot(robot.key(), robot.name(), "Bo", robot.decks()));
         startOwn(robot);
         connect("Bo", true);
         lobby.openDraft("Bo", new org.osswe.mtg.draft.DraftTable.Options(4, true, false, 1));

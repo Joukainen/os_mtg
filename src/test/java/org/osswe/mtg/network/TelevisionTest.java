@@ -111,7 +111,7 @@ class TelevisionTest {
     void aDeckWithAdviceIsCountedApartFromTheSameDeckWithout() {
         SharedDeck advised = new SharedDeck(RED.id(), "Grixis Tempo Flying", "", RED.main(), RED.sideboard(), RED.rulesets());
         Television television = new Television(true, List.of(advised, GREEN), json, null, () -> now, new Random(3));
-        assertEquals(List.of("Grixis Tempo Flying", "Green", "Proxy13: Grixis Tempo Flying"), television.results().decks());
+        assertEquals(List.of("Grixis Tempo Flying", "Green", "Spellslingerx13: Grixis Tempo Flying"), television.results().decks());
         while (television.results().games() < 3) television.playUnseen();
         television.stop();
     }
