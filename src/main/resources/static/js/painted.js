@@ -91,7 +91,7 @@ window.painted = {
     element.dataset.kind = paintedKind(type).toLowerCase();
     element.style.setProperty("--frame-a", `var(--frame-${first})`);
     element.style.setProperty("--frame-b", `var(--frame-${last})`);
-    const number = paintedNumber(card.name), choices = paintedColors[(card.colors || [])[0] || ""];
+    const number = paintedNumber(card.name), choices = /\bLand\b/.test(type) && paintedColors[first] || paintedColors[(card.colors || [])[0] || ""];
     const [painting, place] = paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);

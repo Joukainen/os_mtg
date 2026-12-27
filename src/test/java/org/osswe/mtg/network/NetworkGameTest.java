@@ -128,12 +128,15 @@ class NetworkGameTest {
         assertEquals(json.valueToTree(settings), view(player).get("automation"));
     }
 
+    /** What the next game is played by. {@link #deck} has cards of Fallen Empires if these rules do. */
+    private Ruleset ruleset = Ruleset.SWEDISH;
+
     private void startAutomatic(Map<String, Integer> anna, Map<String, Integer> bo) {
         received.values().forEach(List::clear);
-        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(anna)), null);
+        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(anna), "ruleset", ruleset), null);
         assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
         gameId = created.get("gameId").asString();
-        assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo)), null));
+        assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo), "ruleset", ruleset), null));
         assertNull(decide(decider(), Map.of("action", "PLAY_FIRST")));
     }
 
@@ -657,6 +660,34 @@ class NetworkGameTest {
      * Whole games with many different cards. Every offered choice must be accepted, hands must stay secret, and
      * a client that only follows the CARD_MOVED events must end up with the same cards as the view.
      */
+    /** Decks with every card of Fallen Empires between them. */
+    @Test
+    void everyOfferedChoiceIsAcceptedWithFallenEmpires() throws java.io.IOException {
+        ruleset = Ruleset.ATLANTIC;
+        List<Map<String, Integer>> decks = new ArrayList<>();
+        try (var input = getClass().getResourceAsStream("/fallen-empires-decks.json")) {
+            for (JsonNode deck : json.readTree(input)) {
+                Map<String, Integer> main = new TreeMap<>();
+                deck.get("main").properties().forEach(card -> main.put(card.getKey(), card.getValue().asInt()));
+                decks.add(main);
+            }
+        }
+        int first = Integer.getInteger("fallen.from", 0), games = Integer.getInteger("fallen.games", 5);
+        for (int seed = first; seed < first + games; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            startAutomatic(decks.get(seed % 5), decks.get((seed + 1 + seed / 5 % 4) % 5));
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+            }
+        }
+    }
+
     @Test
     void everyOfferedChoiceIsAcceptedInWholeGames() {
         Set<String> kinds = new TreeSet<>(), events = new TreeSet<>(), actions = new TreeSet<>();
@@ -666,6 +697,7 @@ class NetworkGameTest {
             latest.clear();
             gameId = null;
             // Every other game is played with automatic passing.
+            ruleset = seed % 2 == 0 ? Ruleset.SWEDISH : Ruleset.ATLANTIC;
             Map<String, Integer> anna = deck(Set.of("R", "G"), "Mountain", "Forest"), bo = deck(Set.of("W", "B"), "Plains", "Swamp");
             // Tramplers and blockers, so that damage is divided in most runs.
             anna.put("War Mammoth", 4);
@@ -861,6 +893,7 @@ class NetworkGameTest {
             latest.clear();
             gameId = null;
             int one = seed % 4, two = (seed + 1) % 4;
+            ruleset = seed % 2 == 0 ? Ruleset.ATLANTIC : Ruleset.SWEDISH;
             startAutomatic(deck(colors.get(one), lands.get(one)[0], lands.get(one)[1]), deck(colors.get(two), lands.get(two)[0], lands.get(two)[1]));
             for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && commands < 1_500; commands++) {
                 String player = decider();
@@ -919,6 +952,7 @@ class NetworkGameTest {
             latest.clear();
             gameId = null;
             int one = seed % 4, two = (seed + 1) % 4;
+            ruleset = seed % 2 == 0 ? Ruleset.ATLANTIC : Ruleset.SWEDISH;
             startAutomatic(deck(colors.get(one), lands.get(one)[0], lands.get(one)[1]), deck(colors.get(two), lands.get(two)[0], lands.get(two)[1]));
             for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && commands < 600; commands++) {
                 GameRoom room = lobby.roomOf("anna").orElseThrow();
@@ -1425,6 +1459,7 @@ class NetworkGameTest {
     void gamesGoOnAfterTheServerIsRestartedAtAnyMoment() {
         Map<String, Integer> shahrazad = Map.of("Plains", 24, "Shahrazad", 4, "Savannah Lions", 4, "White Knight", 4, "Mesa Pegasus", 4,
                 "Sol Ring", 4, "Mox Pearl", 4, "Black Lotus", 4, "Holy Strength", 4, "Swords to Plowshares", 4);
+        ruleset = Ruleset.ATLANTIC;
         Map<String, Integer> varied = deck(Set.of("U", "B", "R"), "Island", "Swamp"), other = deck(Set.of("W", "G", "R"), "Plains", "Forest");
         int subgames = 0, openings = 0;
         for (int seed = 0; seed < 2 || seed < 25 && subgames == 0; seed++) {
@@ -1867,9 +1902,9 @@ class NetworkGameTest {
     private static <T> T pick(List<T> values, Random random) { return values.get(random.nextInt(values.size())); }
 
     /** One each of 36 random playable cards in the colors. Cards that return permanents to a hand would make a hand card public. */
-    private static Map<String, Integer> deck(Set<String> colors, String land, String otherLand) {
+    private Map<String, Integer> deck(Set<String> colors, String land, String otherLand) {
         List<String> names = CardCatalog.load().all().stream()
-                .filter(card -> SpellEngine.isSupported(card) && colors.containsAll(card.colors()))
+                .filter(card -> SpellEngine.isSupported(card) && ruleset.pool().contains(card.name()) && colors.containsAll(card.colors()))
                 .filter(card -> card.abilities().stream().noneMatch(key -> key.contains("return_to_hand")))
                 .map(card -> card.name()).collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(names);

@@ -165,8 +165,8 @@ class CardCatalogTest {
         assertTrue(cast > 0, "No legal way to cast " + name);
     }
 
-    /** Spells with a target that this table does not have, and the one that plays a whole game first. Other tests cast them. */
-    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust", "Glyph of Delusion", "Glyph of Reincarnation", "Reverberation", "Enchantment Alteration", "Shahrazad");
+    /** Spells with a target or a cost that this table does not have, and the one that plays a whole game first. Other tests cast them. */
+    static final Set<String> NEEDS_ITS_OWN_TEST = Set.of("Glyph of Destruction", "Rust", "Glyph of Delusion", "Glyph of Reincarnation", "Reverberation", "Enchantment Alteration", "Shahrazad", "Goblin Grenade");
 
     /**
      * Casts the spell with every effect it has and at every target, and lets it resolve.

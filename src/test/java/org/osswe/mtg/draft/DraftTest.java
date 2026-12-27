@@ -196,7 +196,7 @@ class DraftTest {
         assertEquals(Rarity.RARE, Rarity.of(CATALOG.find("Black Lotus").orElseThrow()));
         assertEquals(Rarity.UNCOMMON, Rarity.of(CATALOG.find("Sol Ring").orElseThrow()));
         assertEquals(Rarity.COMMON, Rarity.of(CATALOG.find("Lightning Bolt").orElseThrow()));
-        CATALOG.all().forEach(Rarity::of);
+        CUBE.cards().forEach(Rarity::of);
     }
 
     @Test
