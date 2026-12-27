@@ -376,6 +376,8 @@ window.shuffle = (() => {
       $("game").append(start);
       think(start, view.shuffleLock);
     }
+    // After a mulligan there are more buttons, and the thought would lie on them.
+    if (view.decision?.kind === "PUT_ON_BOTTOM") start?.querySelector(".shuffle-thought")?.remove();
     if (view.shuffleLock && window.match.isOver(view) && canCheck && askedFor !== view.gameId) {
       askedFor = view.gameId;
       send("SHUFFLE_PROOF", { gameId: view.gameId });

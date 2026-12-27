@@ -23,6 +23,8 @@
 @media (prefers-reduced-motion: reduce) { .shuffle-start .shuffle-thought { animation: none; } }
 /* With less room it lies lower, so that it does not cover the button for keeping the hand. */
 @media (max-width: 1300px) { .shuffle-start .shuffle-thought { bottom: 0; } }
+/* On a tablet it would lie on the clock. */
+@media (min-width: 640px) and (max-width: 1150px) { .shuffle-start .shuffle-thought { display: none; } }
 @media (max-width: 700px) {
   .shuffle-start { left: 12px; right: 12px; bottom: 10px; width: auto; padding: 8px 10px; }
   .shuffle-start h2 { font-size: 15px; }
@@ -40,9 +42,8 @@
   .shuffle-start > p { display: none; }
   .shuffle-start .shuffle-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 5px 0 0; }
   .shuffle-start .shuffle-grid > * { width: auto; height: 27px; font-size: 15px; }
-  .shuffle-start .shuffle-thought { left: auto; right: calc(100% + 24px); bottom: 0; width: 190px; padding: 9px 16px; font-size: 14px; transform-origin: calc(100% + 24px) 100%; }
-  .shuffle-thought::before { left: auto; right: -5px; bottom: 2px; width: 12px; height: 12px; }
-  .shuffle-thought::after { left: auto; right: -17px; bottom: -3px; width: 7px; height: 7px; }
+  /* The bubble would lie on the buttons here. */
+  .shuffle-start .shuffle-thought { display: none; }
 }
 
 .question.shuffle { width: min(460px, calc((100vw - 24px) / var(--zoom))); max-width: none; max-height: calc((100dvh - 24px) / var(--zoom)); overflow-y: auto; }

@@ -103,7 +103,7 @@ window.feel = (() => {
       current.ghost.remove();
       current.source.classList.remove("lifted");
     }
-    if (!action) { inspectCard(card, "your hand"); showActionsOf(card); return; }
+    if (!action) { if (!window.near?.isOn()) inspectCard(card, "your hand"); showActionsOf(card); return; }
     const label = `${action.kind === "PLAY_LAND" ? "Play" : "Cast"} ${card.name}`, one = Math.max(1, action.maximumTargets || 1) === 1;
     if (target && one) finishAction(action, label, [target]);
     else if (action.targets?.length) {

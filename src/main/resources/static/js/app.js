@@ -1741,6 +1741,7 @@ function decide(payload) {
   if (!state.view || !state.gameId || window.painted?.busy() || state.sentFor === state.revision) return;
   clearError();
   state.sentPayload = payload;
+  if (!window.near?.isOn()) $("inspector").hidden = true;
   if (send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload })) state.sentFor = state.revision;
 }
 
@@ -1772,6 +1773,10 @@ async function initialize() {
   });
   for (const [prefix, index] of [["own", 0], ["opponent", 1]]) $(`${prefix}-graveyard`).addEventListener("click", () => { if (state.view) showPlayersPile(index, "graveyard"); });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
+  // In a small window it lies over the table and the buttons, so a tap anywhere puts it away. The tap then does what it was for.
+  document.addEventListener("click", event => {
+    if (!window.near?.isOn() && !event.target.closest?.("#inspector-toggle, #inspector button")) $("inspector").hidden = true;
+  }, true);
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-button").addEventListener("click", () => { if (!window.feel?.press()) decide({ action: "PASS" }); });
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));
