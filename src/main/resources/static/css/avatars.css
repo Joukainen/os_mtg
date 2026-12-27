@@ -29,6 +29,8 @@
 .report textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #0e1712; color: var(--text); font: inherit; resize: vertical; }
 .report p { margin: 8px 0; font-size: 13px; }
 .report .report-answer { min-height: 1.5em; font-size: 14px; }
+.moxfield ol { margin: 0 0 12px; padding-left: 1.3em; font-size: 14px; line-height: 1.6; }
+.moxfield a { color: var(--gold); }
 .text-button { padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit; }
 @media (max-width: 760px) { #report-button span { display: none; } .avatar-grid button { font-size: 11px; } :root[data-table] .player-bar .avatar { width: 26px; height: 26px; } }
 @media (max-width: 480px) { #inspector-toggle span { display: none; } }

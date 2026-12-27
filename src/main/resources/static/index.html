@@ -48,6 +48,7 @@
   <script src="/js/music.js" defer></script>
   <script src="/js/table-sounds.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
+  <script src="/js/moxfield.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
   <script src="/js/report.js" defer></script>
   <script src="/js/my-robot.js" defer></script>
@@ -130,8 +131,10 @@
           <small id="deck-status" role="status"></small>
           <div class="deck-actions">
             <button class="decision-button" id="save-deck">Save deck</button>
+            <button class="decision-button secondary" id="moxfield-open">From Moxfield</button>
             <button class="decision-button secondary" id="import-deck">Import a file</button>
             <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
+            <button class="decision-button secondary" id="moxfield-copy">Copy for Moxfield</button>
             <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
           </div>
           <small>One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
