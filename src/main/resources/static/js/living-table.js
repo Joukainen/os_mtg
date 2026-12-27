@@ -210,10 +210,11 @@
     // Mist between the elves, and red leaves from the trees.
     taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf)],
     scrubland: () => [bank("dust", .12, "206 186 160")],
-    badlands: () => [glow(620, 300, 330, "#ff5a1e", 3.7), ...inTheAir("rising", 9, [540, 690], 320, [7, 13], ember)],
+    // Fire inside the wreck, the last of the sun, and dust that blows over the desert.
+    badlands: () => [glow(1054, 272, 520, "#ff8a3a", 7.3), glow(620, 300, 330, "#ff5a1e", 3.7), bank("dust", .1, "196 140 96"), ...inTheAir("rising", 13, [540, 690], 320, [7, 13], ember)],
     "volcanic-island": () => [glow(1130, 414, 400, "#ff5a1e", 3.1), glow(1060, 300, 280, "#ff7a33", 4.6), steam(1000, 394, 120, "sea", 9, "196 184 184"), steam(1120, 396, 110, "sea", 9, "196 184 184"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 5, [1050, 1200], 405, [6, 11], ember)],
     // Lightning around the trident of the sea king, and water that falls.
-    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1163, 132, 150)), waterfall(1536, 236, 124, 200)]
+    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1258, 136, 130)), waterfall(1536, 236, 124, 200)]
   };
 
   const table = document.createElement("div"), painting = document.createElement("div");
