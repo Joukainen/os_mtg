@@ -6,7 +6,7 @@ window.tableSounds = (() => {
   const KEY = "table-sounds", FROM = .5, ROUND = 144;
   const known = ["badlands", "bayou", "plateau", "savannah", "scrubland", "taiga", "tropical-island", "tundra", "underground-sea", "volcanic-island"];
   /** Somebody asks for Joukainen, softly, where nobody sings: this many seconds into a round, but not in every round. */
-  const CALL = { table: "underground-sea", file: "joukainen", at: 20, loud: 1.3, sea: .6 };
+  const CALL = { table: "underground-sea", file: "joukainen", at: 41, loud: 1.3, sea: .6 };
   let context = null, volume = 60, asked = "", playing = null;
   try { volume = Math.min(100, Math.max(0, Number(localStorage.getItem(KEY) ?? 60))) || 0; } catch { }
   let before = volume || 60;
@@ -39,7 +39,7 @@ window.tableSounds = (() => {
   /** Lays the call on one of the next rounds. It goes on for as long as the table is heard. */
   function callLater(table, buffer, rounds = 0) {
     if (playing !== table) return;
-    const at = CALL.at - FROM + Math.random() * 8, round = Math.ceil((context.currentTime - table.began - at) / ROUND) + rounds;
+    const at = CALL.at - FROM + Math.random() * 5, round = Math.ceil((context.currentTime - table.began - at) / ROUND) + rounds;
     const quiet = context.createGain(), call = source(buffer, quiet);
     quiet.gain.value = CALL.loud;
     quiet.connect(table.loudness);
