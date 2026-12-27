@@ -43,7 +43,7 @@ window.home = (() => {
     markDeveloper($("me-name"), news.you);
     // Only for those who build the game.
     $("server-counts").hidden = !news.counts;
-    if (news.counts) $("server-counts").textContent = `${news.counts.online} online, ${news.counts.games} playing, ${news.counts.accounts} accounts`;
+    if (news.counts) $("server-counts").textContent = `Online ${news.counts.online}, games ${news.counts.games}, accounts ${news.counts.accounts}`;
     $("play-title").textContent = news.match ? "Your match" : "Who do you want to play?";
     $("draft-wait").hidden = !news.match;
     $("draft-choices").hidden = Boolean(news.match);

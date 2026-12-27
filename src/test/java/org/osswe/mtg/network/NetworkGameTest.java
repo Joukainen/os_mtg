@@ -1710,6 +1710,11 @@ class NetworkGameTest {
         };
     }
 
+    private boolean hasMenace(String player, String card) {
+        for (JsonNode one : view(player).get("players").get(1).get("battlefield")) if (one.get("id").asString().equals(card)) return texts(one.get("abilities")).contains("menace");
+        return false;
+    }
+
     private void accept(String player, Map<String, ?> decision) {
         long revision = view(player).get("revision").asLong();
         JsonNode offered = view(player).get("decision");
@@ -1730,6 +1735,18 @@ class NetworkGameTest {
         if (answer != null && (decision.containsKey("moreTargets") || Integer.valueOf(0).equals(decision.get("x")))) {
             assertError("ILLEGAL_ACTION", answer);
             accept(player, Map.of("action", "PASS"));
+            return;
+        }
+        // Menace, as Goblin War Drums gives: which blockers go together is not part of the offer.
+        if (answer != null && answer.get("message").asString("").contains("menace")) {
+            assertError("ILLEGAL_ACTION", answer);
+            Map<String, Object> pairs = new HashMap<>();
+            ((Map<?, ?>) decision.get("blocks")).forEach((blocker, attacker) -> pairs.put((String) blocker, attacker));
+            List<Object> attackers = List.copyOf(pairs.values());
+            assertTrue(pairs.values().removeIf(attacker -> java.util.Collections.frequency(attackers, attacker) == 1 && hasMenace(player, (String) attacker)), "Nothing was wrong with " + decision);
+            Map<String, Object> without = new HashMap<>(decision);
+            without.put("blocks", pairs);
+            accept(player, without);
             return;
         }
         assertNull(answer, () -> decision + " was rejected: " + answer + " for " + offered);
