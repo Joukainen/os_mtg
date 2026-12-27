@@ -85,6 +85,8 @@
 
   /* The choices are words in a sentence. */
   & .say { margin: 0; font: 19px/1.85 var(--storybook); text-wrap: pretty; }
+  /* A deck may have a long name, which must not make the page wider than the window. */
+  & .your-game { grid-template-columns: minmax(0, 1fr); }
   & .say select {
     appearance: none; field-sizing: content; max-width: 100%; width: auto; padding: 0 4px; border: 0; border-radius: 0; color: #e8bb62; font: inherit; line-height: 1.4; text-overflow: ellipsis; cursor: pointer;
     background: linear-gradient(90deg, transparent, #e0b04fb3 12%, #e0b04fb3 88%, transparent) 0 92% / 100% 2px no-repeat;
