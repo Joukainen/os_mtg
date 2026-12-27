@@ -1,5 +1,5 @@
-// The life of each player as real dice on the table, the way many count it in Old School: as many sixes as there are, and the rest on the
-// last one. A die turns to its new side when life is lost or gained. The number at the portrait is still the one that counts.
+// The life of each player as real dice on the table, the way the owner counts it: 20 is four fives, and what is lost is taken from the last
+// one. A die turns to its new side when life is lost or gained. The number at the portrait is still the one that counts.
 // It only shows what the server sent. Uses $ from app.js, dice from dice.js, and pace and motionOff from painted.js.
 "use strict";
 
@@ -15,8 +15,9 @@ window.lifeDice = (() => {
   try { on = localStorage.getItem(KEY) !== "off"; } catch { /* Then they are shown. */ }
 
   function sidesFor(life) {
-    const count = Math.ceil(Math.max(0, life) / 6);
-    return count > most ? [] : Array.from({ length: count }, (_, index) => Math.min(6, life - index * 6));
+    // From 21 to 24 the same four dice are enough, with a six for each life above 20.
+    const count = life > 20 && life < 25 ? 4 : Math.min(most, Math.ceil(Math.max(0, life) / 5)), above = life - count * 5;
+    return above > count ? [] : Array.from({ length: count }, (_, index) => above > 0 ? 5 + (index < above) : Math.min(5, life - index * 5));
   }
 
   /** Turns a die to this side, one whole turn further each time so that it can be seen. */

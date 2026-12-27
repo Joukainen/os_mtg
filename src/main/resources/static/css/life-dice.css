@@ -2,13 +2,9 @@
 .life-dice, #life-dice-button { display: none; }
 :root[data-near][data-table] {
   & .game-view[data-more] .game-controls > #life-dice-button { display: block; flex: 0 0 100%; order: -1; padding: 9px 14px; border-radius: 99px; background: #17110ef2; font-size: 14px; }
-  &[data-life-dice] .life-dice:not(:empty) { display: flex; gap: 7px; height: 32px; pointer-events: none; }
+  &[data-life-dice] .life-dice:not(:empty) { display: flex; gap: 7px; height: 34px; pointer-events: none; }
   & .life-dice.yours { order: -1; justify-content: flex-end; margin-bottom: 3px; }
   & .life-dice.theirs { margin-top: 7px; }
-  & .life-dice .die { --size: 30px; flex: none; perspective: 340px; filter: drop-shadow(2px 5px 3px #000a); }
-  & .life-dice .side { border-radius: 6px; background: radial-gradient(circle at 35% 28%, #9a63d8, #6a35ab 62%, #43207a); box-shadow: inset 0 0 4px #1f0b3f;
-    & i { background: radial-gradient(circle at 40% 30%, #fffdf6, #e3d8f0); box-shadow: 0 0 1px #1f0b3f; } }
-  & .life-dice.theirs .side { background: radial-gradient(circle at 35% 28%, #b04434, #7f2218 62%, #541109); box-shadow: inset 0 0 4px #2a0603;
-    & i { background: radial-gradient(circle at 40% 30%, #fffaf0, #dccfae); box-shadow: 0 0 1px #2a0603; } }
+  & .life-dice .die { --size: 32px; flex: none; perspective: 340px; filter: drop-shadow(2px 5px 3px #000a); }
 }
 @media (max-height: 639px) { .life-dice { display: none !important; } }
