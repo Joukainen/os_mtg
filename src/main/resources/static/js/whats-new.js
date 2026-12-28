@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-28 b",
+  version: "2026-12-28 c",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Questions and answers", "How to play against a friend, how much time you have, how Chaos Orb works and more. The link is at the bottom of the start page, and on the login page."],
