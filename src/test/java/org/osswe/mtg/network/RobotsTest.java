@@ -320,9 +320,10 @@ class RobotsTest {
         assertEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops());
     }
 
-    /** Anna owns this one. */
+    /** Anna owns this one. It is taught about Swamps, and has so many that it does not lose a match before it draws one. */
     private OwnRobot annasRobot(Path folder) throws IOException {
-        OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
+        String list = LIST.replace("14 Swamp", "26 Swamp").replace("14 Island", "2 Island");
+        OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), list), DECKS);
         return new OwnRobot(robot.key(), robot.name(), "Anna", robot.decks());
     }
 
