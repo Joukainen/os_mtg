@@ -267,11 +267,25 @@ window.feel = (() => {
     readUntil = performance.now();
   }
 
-  function showReader(source, card) {
+  /** A basic land has nothing to read, so it shows its whole painting, with the signature of the artist. */
+  const isPainting = card => window.painted.hasPainting(card.name);
+
+  async function showReader(source, card) {
     hideReader();
     if (!source.isConnected || drag || pull?.moved) return;
-    const element = drawnCard(card), z = zoom(), box = source.getBoundingClientRect(), wide = 236, tall = 350;
+    const element = drawnCard(card), painting = isPainting(card);
     element.id = "reader";
+    if (painting) {
+      const picture = new Image(), asked = readTimer = {};
+      picture.src = element.style.getPropertyValue("--art").slice(5, -2);
+      picture.alt = "";
+      element.classList.add("painting");
+      element.querySelector(".card-art").replaceChildren(picture);
+      // The height of the card is known only when the picture is there. By then the pointer may be somewhere else.
+      await picture.decode().catch(() => {});
+      if (readTimer !== asked || !source.isConnected || drag || pull?.moved) return;
+    }
+    const z = zoom(), box = source.getBoundingClientRect(), wide = painting ? Math.min(420, innerWidth / z - 16) : 236;
     showCost(element, card);
     element.setAttribute("aria-hidden", "true");
     // Without a game, there is nothing drawn where the cards move.
@@ -280,8 +294,10 @@ window.feel = (() => {
     // Beside the card, on the side with the most room, and never outside the window or over the choices.
     const right = (!window.near?.isOn() && document.querySelector(".middle-rail")?.getBoundingClientRect().left || innerWidth) / z, left = box.left / z, end = box.right / z;
     const x = right - end > wide + 16 ? end + 12 : left > wide + 16 ? left - wide - 12 : Math.max(8, right - wide - 8);
-    const y = Math.max(8, Math.min((box.top + box.height / 2) / z - tall / 2, innerHeight / z - Math.max(tall, element.offsetHeight) - 8));
-    element.style.left = `${x}px`;
+    const tall = painting ? element.offsetHeight : 350, inHand = source.closest(".hand-row");
+    const y = Math.max(8, Math.min(inHand ? box.top / z - tall - 12 : painting ? box.bottom / z - tall : (box.top + box.height / 2) / z - tall / 2, innerHeight / z - Math.max(tall, element.offsetHeight) - 8));
+    // Above a hand, so that the other cards in it can still be seen. A painting never hangs lower than its land, for the same reason.
+    element.style.left = `${inHand ? Math.max(8, Math.min((left + end) / 2 - wide / 2, innerWidth / z - wide - 8)) : x}px`;
     element.style.top = `${y}px`;
     if (!motionOff()) element.animate([{ opacity: 0, scale: ".96" }, { opacity: 1, scale: "1" }], { duration: 110, easing: "ease-out" });
   }
@@ -289,9 +305,11 @@ window.feel = (() => {
   $("game").addEventListener("pointerover", event => {
     if (event.pointerType !== "mouse" || !painted() || drag) return;
     if (event.target.closest("#sideboarding")) return;
-    const source = event.target.closest(".card-row .game-card, .piled, .stack-item .game-card");
+    const source = event.target.closest(".card-row .game-card, .hand-row .game-card, .piled, .stack-item .game-card");
     const id = source?.dataset.cardId || state.view?.stack.find(item => item.id === source?.dataset.stackId)?.card?.id;
-    read(source, id && findVisibleCard(id));
+    const card = id && findVisibleCard(id);
+    // The other cards in the hand can be read where they are.
+    read(source, source?.closest(".hand-row") && card && !isPainting(card) ? null : card);
   });
   function read(source, card) {
     if (reading?.source === source && source) return;

@@ -28,6 +28,11 @@
   & #reader .card-art { height: 118px; flex: 0 0 118px; }
   & #reader .card-type { white-space: normal; font-size: 14px; }
   & #reader .card-rules { display: block; flex: 1 0 auto; height: auto; max-height: none; overflow: visible; -webkit-line-clamp: none; font-size: 15px; line-height: 1.3; padding-bottom: 26px; }
+  /* A basic land shows its whole painting. */
+  & #reader.painting { width: min(420px, 100vw - 16px); min-height: 0; padding-bottom: 4px; border-radius: 12px;
+    & .card-name { padding: 8px 14px 6px; font-size: 20px; } & .card-type { padding: 6px 14px; } & .card-rules:empty { display: none; }
+    & .card-art { height: auto; flex: none; margin: 0 12px; background: none; & img { display: block; width: 100%; height: auto; } }
+    &[data-note]::after { left: 7cqi; top: 16cqi; width: 34cqi; padding: 6px 8px 8px; font-size: 24px; } }
 
   /* The large button is the answer, so the same button does not also stand among the choices. */
   & .one-button #decision-panel :is(.lead, .same-as-main) { display: none; }

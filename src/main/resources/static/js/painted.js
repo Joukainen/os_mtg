@@ -109,6 +109,8 @@ window.painted = {
   namePlayers,
   fitWriting,
   keepWavesGoing,
+  /** Whether a card has whole paintings of its own, as the basic lands have. */
+  hasPainting: name => Object.hasOwn(paintedBasics, name),
 
   /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
   card(element, card) {

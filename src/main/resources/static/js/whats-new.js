@@ -2,10 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-28 f",
+  version: "2026-12-28 g",
   /** A few words in bold, and a short paragraph. */
   items: [
-    ["New basic lands", "Plains, Island, Swamp, Mountain and Forest have paintings of their own, and each of them has more than one. Look closely: some of them hide something."],
+    ["New basic lands", "Plains, Island, Swamp, Mountain and Forest have paintings of their own, and each of them has more than one. Look closely: some of them hide something. Rest the pointer on one to see the whole painting."],
     ["Questions and answers", "How to play against a friend, how much time you have, how Chaos Orb works and more. The link is at the bottom of the start page, and on the login page."],
     ["Robot Spellslingerx13", "A robot that plays Joukainen's own decks, with the advice Joukainen has given it. Challenge it from the list of players. Matches against robots never count for a rating."],
     ["Fallen Empires", "All 102 cards are here: Hymn to Tourach, the Thallids, Order of Leitbur and Order of the Ebon Hand, Goblin Grenade and High Tide. They are legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish, and they are not in the drafts."],
