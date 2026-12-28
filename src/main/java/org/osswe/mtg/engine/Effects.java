@@ -156,6 +156,10 @@ final class Effects {
                 return nest(next, player, library, "choose_among:0-*:&unique:discard_to_library:", numbers, cards, 0, events);
             }
             case "enter" -> { return nest(next, player, UUID.fromString(words.get(1)), entrySteps(definition(next, UUID.fromString(words.get(1)))), numbers, List.of(), 0, events); }
+            case "aura" -> {
+                UUID aura = UUID.fromString(words.get(1));
+                return nest(next, player, aura, "choose_among:1:&unique:attach:@chosen", numbers, words.stream().skip(2).map(UUID::fromString).toList(), 0, events);
+            }
             case "equilibrium" -> { return nest(next, player, UUID.fromString(words.get(1)), "choose:1:land you_control&sacrifice::@chosen", numbers, List.of(), 0, events); }
             case "martyr" -> { return nest(next, player, UUID.fromString(words.get(1)), MARTYR, numbers, List.of(), 0, events); }
             default -> throw new IllegalStateException("Unknown: " + item.key());
@@ -266,6 +270,7 @@ final class Effects {
 
     /** Puts a card onto the battlefield. {@code no_lands} on a permanent keeps lands from entering. */
     static GameState enter(GameState state, UUID card, PlayerId controller) {
+        if (SpellEngine.isAura(definition(state, card))) return enterAttached(state, card, controller, UniqueEffects.hosts(state, new RulesSequencer().project(state), card));
         boolean land = definition(state, card).isLand();
         if (land && landsAreBarred(state)) return state;
         GameState next = Zones.move(state, card, Zone.BATTLEFIELD, controller, state.stack());
@@ -276,6 +281,13 @@ final class Effects {
             }
         }
         return entered(next, card, controller);
+    }
+
+    /** An Aura that is not cast is put on something its controller chooses, and stays where it is if there is nothing (CR 303.4f-g). */
+    static GameState enterAttached(GameState state, UUID aura, PlayerId controller, List<UUID> hosts) {
+        if (hosts.isEmpty()) return state;
+        GameState next = Zones.move(state, aura, Zone.BATTLEFIELD, controller, state.stack());
+        return entered(queue(next, "aura " + aura + " " + hosts.stream().map(UUID::toString).collect(Collectors.joining(" ")), controller, 1), aura, controller);
     }
 
     private static long printedLands(GameState state, PlayerId player) {
@@ -1116,12 +1128,13 @@ final class Effects {
             case "end_step" -> GameStep.END_STEP;
             case "end_of_combat" -> GameStep.END_COMBAT;
             case "upkeep" -> GameStep.UPKEEP;
+            case "cleanup" -> GameStep.CLEANUP;
             case "draw_step" -> GameStep.DRAW;
             // The upkeep of whoever has the next turn.
             case "next_upkeep" -> GameStep.UPKEEP;
             default -> throw new IllegalStateException("Unknown moment: " + moment);
         };
-        boolean anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT || step.amount().equals("next_upkeep");
+        boolean anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT || when == GameStep.CLEANUP || step.amount().equals("next_upkeep");
         StackObject ability = afterwards(state, object, step.targetFilter());
         // "The next end step" is the one of a later turn if this turn's has already begun.
         boolean passed = state.step().ordinal() >= when.ordinal() && (anyone || state.activePlayerId().equals(player));

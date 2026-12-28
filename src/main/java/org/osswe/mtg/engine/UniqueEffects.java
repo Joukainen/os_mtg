@@ -88,6 +88,10 @@ final class UniqueEffects {
 
     /** Refuses targets that are legal one by one, but do not fit together. */
     static void requireTogether(String effect, GameState state, DerivedGameState derived, PlayerId you, List<UUID> chosen) {
+        if (effect.equals("one_of_each") || effect.equals("advocate")) {
+            if (!goTogether(effect, state, derived, you, chosen)) throw new GameRuleViolation("These targets do not fit together");
+            return;
+        }
         if (effect.equals("weld")) {
             if (welded(state, chosen) == null) throw new GameRuleViolation("These targets do not fit together");
             return;
@@ -97,6 +101,75 @@ final class UniqueEffects {
         boolean fits = both.size() == 2 && chosen.stream().distinct().count() == 2 && (effect.equals("gauntlets") ? exchangeable(both.get(0), both.get(1), you) || exchangeable(both.get(1), both.get(0), you)
                 : blockedByWall(state, derived, chosen.get(0), chosen.get(1)) || blockedByWall(state, derived, chosen.get(1), chosen.get(0)));
         if (!fits) throw new GameRuleViolation("These targets do not fit together");
+    }
+
+    /** The types that Decimate has one target of each of. */
+    private static final List<String> EACH = List.of("Artifact", "Creature", "Enchantment", "Land");
+
+    /** Whether a step has several targets that are not all described in the same way. */
+    static boolean mixesTargets(SpellAbility step) { return step.operation() == SpellAbility.Operation.UNIQUE && Set.of("one_of_each", "advocate").contains(step.amount()); }
+
+    private static boolean goTogether(String effect, GameState state, DerivedGameState derived, PlayerId you, List<UUID> chosen) {
+        if (chosen.size() > 4 || chosen.stream().anyMatch(id -> !state.cardInstances().containsKey(id))) return false;
+        if (effect.equals("advocate")) return chosen.size() == 4 && chosen.stream().filter(id -> state.cardInstances().get(id).ownerId().equals(you)).count() == 1;
+        return isOneOfEach(chosen.stream().map(id -> derived.characteristics(id).cardTypes()).toList(), 0, new HashSet<>());
+    }
+
+    /** Whether the four instances of the word "target" can be these permanents. The same one can be chosen for two of them (CR 601.2c). */
+    private static boolean isOneOfEach(List<Set<String>> types, int from, Set<Integer> used) {
+        if (from == EACH.size()) return used.size() == types.size();
+        for (int i = 0; i < types.size(); i++) {
+            if (!types.get(i).contains(EACH.get(from))) continue;
+            Set<Integer> now = new HashSet<>(used);
+            now.add(i);
+            if (isOneOfEach(types, from + 1, now)) return true;
+        }
+        return false;
+    }
+
+    /** Targets that go together, of this number; empty if there are none. Only some of those that are alike are tried. */
+    static List<UUID> together(SpellAbility step, GameState state, DerivedGameState derived, PlayerId you, List<UUID> targets, int size) {
+        Map<Object, List<UUID>> alike = new LinkedHashMap<>();
+        for (UUID id : targets) {
+            Object kind = step.amount().equals("advocate") ? state.cardInstances().get(id).ownerId() : derived.characteristics(id).cardTypes();
+            List<UUID> same = alike.computeIfAbsent(kind, key -> new ArrayList<>());
+            if (same.size() < 4) same.add(id);
+        }
+        return together(step.amount(), state, derived, you, alike.values().stream().flatMap(List::stream).toList(), 0, size, List.of());
+    }
+
+    private static List<UUID> together(String effect, GameState state, DerivedGameState derived, PlayerId you, List<UUID> targets, int from, int size, List<UUID> chosen) {
+        if (chosen.size() == size) return goTogether(effect, state, derived, you, chosen) ? chosen : List.of();
+        for (int i = from; i < targets.size(); i++) {
+            List<UUID> more = new ArrayList<>(chosen);
+            more.add(targets.get(i));
+            List<UUID> found = together(effect, state, derived, you, targets, i + 1, size, more);
+            if (!found.isEmpty()) return found;
+        }
+        return List.of();
+    }
+
+    /** What an Aura that is not cast can be put on. */
+    static List<UUID> hosts(GameState state, DerivedGameState derived, UUID aura) {
+        if (state.cardDefinitions().get(state.cardInstances().get(aura).cardDefinitionId()).oracleText().startsWith("Enchant creature card in a graveyard")) {
+            return state.players().values().stream().flatMap(player -> player.graveyard().stream()).filter(id -> derived.characteristics(id).isCreature()).toList();
+        }
+        return Targets.all("permanent enchantable_by_this", state.cardInstances().get(aura).controllerId(), aura, state, derived).stream().map(CardObjectReference::instanceId).sorted().toList();
+    }
+
+    /** Puts cards onto the battlefield together, so that an Aura cannot be put on another one of them. */
+    private GameState enterTogether(GameState state, List<UUID> cards, PlayerId you) {
+        DerivedGameState derived = project.apply(state);
+        GameState next = state;
+        for (UUID id : cards) next = SpellEngine.isAura(Effects.definition(state, id)) ? Effects.enterAttached(next, id, you, hosts(state, derived, id)) : Effects.enter(next, id, you);
+        return next;
+    }
+
+    /** Animate Dead and those like it: the creature enters, and the enchantment is attached to it. */
+    private static GameState animate(GameState state, UUID source, UUID body, PlayerId you, boolean tapped) {
+        GameState next = Effects.enter(state, body, you);
+        if (tapped) next = Zones.withCard(next, next.cardInstances().get(body).withTapped(true));
+        return Zones.withCard(next, next.cardInstances().get(source).attachTo(Effects.reference(next, body)).withCounters(StateBasedActionEngine.ANIMATED, 1));
     }
 
     /** Goblin Welder: the artifact on the battlefield, and after it the card in the graveyard of the player who controls that artifact; null if they are something else. */
@@ -389,11 +462,79 @@ final class UniqueEffects {
             case "rise" -> present ? Effects.enter(state, source, you) : state;
 
             // Auras that move
-            case "animate" -> {
+            case "animate", "animate_tapped" -> {
                 CardObjectReference body = present ? state.cardInstances().get(source).attachedTo() : null;
                 if (body == null || !state.cardInstances().get(body.instanceId()).matches(body) || state.cardInstances().get(body.instanceId()).zone() != Zone.GRAVEYARD) yield state;
-                GameState next = Effects.enter(state, body.instanceId(), you);
-                yield Zones.withCard(next, next.cardInstances().get(source).attachTo(Effects.reference(next, body.instanceId())).withCounters(StateBasedActionEngine.ANIMATED, 1));
+                yield animate(state, source, body.instanceId(), you, step.amount().equals("animate_tapped"));
+            }
+            // Necromancy becomes an Aura as it does this.
+            case "necromancy" -> first == null || !present ? state : animate(state, source, first, you, false);
+            // Diabolic Servitude remembers its creature.
+            case "serve" -> {
+                if (first == null) yield state;
+                GameState next = Effects.enter(state, first, you);
+                yield !present ? next : Zones.withCard(next, next.cardInstances().get(first).withCounters("note:created_by=" + source, 1));
+            }
+            case "served_exiled" -> {
+                GameState next = state;
+                for (CardObjectReference one : Targets.all("creature created_by_this", you, source, state, derived)) next = Zones.move(next, one.instanceId(), Zone.EXILE, null, next.stack());
+                yield next;
+            }
+            // Iridescent Drake
+            case "aura_here" -> {
+                if (first == null || !present || !hosts(state, derived, first).contains(source)) yield state;
+                yield attach(Effects.entered(Zones.move(state, first, Zone.BATTLEFIELD, you, state.stack()), first, you), first, source);
+            }
+            case "replenish" -> enterTogether(state, state.players().get(you).graveyard().stream().filter(id -> derived.characteristics(id).cardTypes().contains("Enchantment")).toList(), you);
+            // Cleansing Meditation, with threshold
+            case "cleanse" -> {
+                List<UUID> enchantments = Targets.all("enchantment", you, source, state, derived).stream().map(CardObjectReference::instanceId).sorted().toList();
+                boolean threshold = state.players().get(you).graveyard().size() >= 7;
+                GameState next = state;
+                for (UUID id : enchantments) next = Destruction.destroy(next, derived, id);
+                List<UUID> mine = new ArrayList<>(next.players().get(you).graveyard());
+                mine.retainAll(enchantments);
+                yield threshold ? enterTogether(next, mine, you) : next;
+            }
+            case "one_of_each" -> {
+                GameState next = state;
+                for (UUID id : about) next = Destruction.destroy(next, derived, id);
+                yield next;
+            }
+            // Pulsemage Advocate
+            case "advocate" -> {
+                GameState next = state;
+                for (UUID id : about) next = state.cardInstances().get(id).ownerId().equals(you) ? Effects.enter(next, id, you) : Zones.move(next, id, Zone.HAND, null, next.stack());
+                yield next;
+            }
+            // Astral Slide: the card that the target became in exile, if it is still there.
+            case "slide_back" -> {
+                GameState next = state;
+                for (TargetReference target : object.targets()) {
+                    CardInstance card = state.cardInstances().get(target.targetId());
+                    if (card != null && card.zone() == Zone.EXILE && target.expectedZoneChangeCount() != null
+                            && card.zoneChangeCount() == target.expectedZoneChangeCount() + 1) next = Effects.enter(next, card.instanceId(), card.ownerId());
+                }
+                yield next;
+            }
+            case "exiled_this" -> Effects.remember(state, memory -> memory.with("go", state.cardInstances().get(source).zone() == Zone.EXILE ? memory.numbers().getOrDefault("go", 0) : 0));
+            // Phyrexian Processor
+            case "keep_number" -> !present ? state : Zones.withCard(state, state.cardInstances().get(source).withCounters("note:paid", object.memory().numbers().getOrDefault("number", 0)));
+            case "minion" -> {
+                CardInstance seen = present ? state.cardInstances().get(source) : state.scheduled().lastSeen(source) == null ? null : state.scheduled().lastSeen(source).card();
+                Set<UUID> before = state.cardInstances().keySet();
+                GameState next = Effects.createToken(state, "Phyrexian Minion", you, object);
+                List<UUID> token = next.cardInstances().keySet().stream().filter(id -> !before.contains(id)).toList();
+                yield Effects.remember(next, memory -> memory.withChosen(token).with("worth", seen == null ? 0 : seen.counters("note:paid")));
+            }
+            // Teferi's Response
+            case "response" -> {
+                StackObject countered = first == null ? null : state.stack().stream().filter(one -> one.objectId().equals(first)).findFirst().orElse(null);
+                if (countered == null) yield state;
+                GameState next = Effects.counter(state, countered, events);
+                boolean ability = countered.kind() == StackObjectKind.ACTIVATED_ABILITY || countered.kind() == StackObjectKind.TRIGGERED_ABILITY;
+                CardInstance permanent = !ability || countered.source() == null ? null : next.cardInstances().get(countered.source().object().instanceId());
+                yield permanent == null || permanent.zone() != Zone.BATTLEFIELD || !permanent.matches(countered.source().object()) ? next : Destruction.destroy(next, derived, permanent.instanceId());
             }
             case "attach" -> first == null || !present ? state : attach(state, source, first);
             case "move_aura" -> {

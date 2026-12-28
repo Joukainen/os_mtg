@@ -247,10 +247,11 @@ public final class SpellEngine {
             return List.of();
         }
         String count = aura ? "1" : step.targetCount();
-        boolean any = !aura && step.dividesDamage() || count.equals("+");
-        int needed = count.equals("X") ? object.chosenX() : any ? 1 : Integer.parseInt(count);
+        boolean any = !aura && step.dividesDamage() || count.equals("+") || !aura && step.upTo();
+        int needed = count.equals("X") ? object.chosenX() : !aura && step.upTo() ? 0 : any ? 1 : Integer.parseInt(count);
         if (chosen.size() < needed) throw new GameRuleViolation(needed == 1 ? "This requires a target" : "This requires " + needed + " targets");
         if (chosen.size() > needed && !any) throw new GameRuleViolation(needed == 1 ? "This has only one target" : "This has only " + needed + " targets");
+        if (!aura && step.upTo() && chosen.size() > step.most()) throw new GameRuleViolation("There can be at most " + step.most() + " targets");
         if (!aura && step.operation() == SpellAbility.Operation.UNIQUE) UniqueEffects.requireTogether(step.amount(), state, derived, object.controllerId(), chosen);
         if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && chosen.stream().map(state.cardInstances()::get).filter(Objects::nonNull)
                 .map(CardInstance::ownerId).distinct().count() > 1) throw new GameRuleViolation("The cards must be in the same graveyard");
@@ -353,6 +354,11 @@ public final class SpellEngine {
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(unaimed.withTargets(targets));
         GameState onStack = Zones.move(pay(state, derived, actor, payment, request.cardId()), request.cardId(), Zone.STACK, actor, stack);
+        // Necromancy asks whether a sorcery could have been cast.
+        if (card.abilities().contains(FLASH) && !sorceryTiming && !commanded) {
+            CardObjectReference late = onStack.cardInstances().get(request.cardId()).objectReference();
+            onStack = onStack.withScheduled(onStack.scheduled().with(edit -> edit.facts.add(new Fact("cast_late", actor, late, null, 1))));
+        }
         if (cost != null && cost.life() > 0) onStack = Zones.withPlayer(onStack, onStack.players().get(actor).withLifeTotal(player.lifeTotal() - cost.life()));
         if (!onStack.scheduled().facts("any_type_mana").isEmpty()) {
             onStack = onStack.withScheduled(onStack.scheduled().with(edit -> edit.facts.remove(edit.facts.stream()

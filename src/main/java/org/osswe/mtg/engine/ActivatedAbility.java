@@ -154,6 +154,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         boolean main = step == GameStep.PRECOMBAT_MAIN || step == GameStep.POSTCOMBAT_MAIN;
         boolean met = switch (condition) {
             case "seven_cards_in_hand" -> state.players().get(actor).hand().size() == 7;
+            case "threshold" -> state.players().get(actor).graveyard().size() >= 7;
             case "your_turn" -> yourTurn;
             case "your_upkeep" -> yourTurn && step == GameStep.UPKEEP;
             case "opponents_upkeep" -> !yourTurn && step == GameStep.UPKEEP;
@@ -173,6 +174,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         };
         return met ? null : "This can only be used " + switch (condition) {
             case "seven_cards_in_hand" -> "with exactly seven cards in hand";
+            case "threshold" -> "with seven or more cards in your graveyard";
             case "sorcery" -> "in your main phase while the stack is empty";
             default -> "at this time: " + condition.replace('_', ' ');
         };

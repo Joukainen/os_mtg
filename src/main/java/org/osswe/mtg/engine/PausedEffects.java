@@ -215,7 +215,8 @@ final class PausedEffects {
             }
             case TRIGGER_TARGET -> {
                 List<UUID> targets = spells.triggerTargets(state, project.apply(state), state.scheduled().waiting().getFirst());
-                yield new PendingChoice(ChoiceKind.CHOOSE_TARGET, player, targets, 1, 1);
+                SpellAbility aimed = SpellAbility.target(Effects.steps(state, state.scheduled().waiting().getFirst()));
+                yield new PendingChoice(ChoiceKind.CHOOSE_TARGET, player, targets, aimed.upTo() ? 0 : 1, Math.min(targets.size(), aimed.most()));
             }
             case UNTAP, SUBGAME, ORDER_TRIGGERS -> throw new IllegalStateException("Answered by RulesSequencer");
             case COPY_ARTIFACT -> new PendingChoice(ChoiceKind.COPY_ARTIFACT, player, copies(state, Effects.top(state).cardInstanceId()).orElse(List.of()), 0, 1);

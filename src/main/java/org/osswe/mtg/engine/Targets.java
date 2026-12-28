@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  * {@code left_attacker} and {@code drawn_this_turn} ask for a fact about it, {@code created_by_this} and {@code mired_by_this}
  * about what the source has done, and {@code greatest=<type>} is one with the greatest mana value among those of its controller.
  * {@code controller_has=<word>} asks what its controller controls, {@code banded_with_this} who attacks in the same band, and
- * {@code tapped_for_this} what was tapped this turn to pay for abilities of the source.
+ * {@code animated} is an Aura on the creature it has put onto the battlefield, {@code tapped_for_this} what was tapped this turn to pay for abilities of the source.
  * {@code enchantable_by=<id>} is what an Aura could be attached to, {@code enchantable_by_this} the same for the source, and
  * {@code other_host=<id>} another permanent of the same type as the one the Aura is on.
  *
@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
  * {@code blocking=} and {@code blocked_this_turn_by=}. {@code attached_to_yours=<type>} is about Auras on a permanent you control.
  *
  * <p>{@code spell}, {@code card_in_your_graveyard}, {@code card_in_graveyard} and {@code ability} can have words after them that
- * describe the card. An {@code ability} is an activated one on the stack. {@code opponent} is a player.
+ * describe the card. {@code aimed_at_your_land} is a spell or ability of an opponent that has a land you control as a target. An {@code ability} is an activated one on the stack. {@code opponent} is a player.
  */
 final class Targets {
     private static final Map<String, String> COLORS = Map.of("white", "W", "blue", "U", "black", "B", "red", "R", "green", "G");
@@ -47,6 +47,7 @@ final class Targets {
     private static final String IN_GRAVEYARD = "card_in_your_graveyard";
     private static final String ANY_GRAVEYARD = "card_in_graveyard ";
     private static final String ABILITY = "ability ";
+    private static final String AT_YOUR_LAND = "aimed_at_your_land";
 
     private Targets() {}
 
@@ -55,6 +56,13 @@ final class Targets {
         if (filter.contains("|") && Arrays.stream(filter.split("\\|")).anyMatch(Targets::isNotForPermanents)) {
             return Arrays.stream(filter.split("\\|")).map(option -> find(option, controller, source, state, derived, id))
                     .flatMap(Optional::stream).findFirst();
+        }
+        // Teferi's Response: a spell or ability of an opponent, with a land of the player as a target.
+        if (filter.equals(AT_YOUR_LAND)) {
+            return state.stack().stream().filter(o -> o.objectId().equals(id) && !o.controllerId().equals(controller) && o.targets().stream().anyMatch(target -> {
+                CardInstance land = state.cardInstances().get(target.targetId());
+                return land != null && land.zone() == Zone.BATTLEFIELD && derived.characteristics(land.instanceId()).isLand() && derived.characteristics(land.instanceId()).controllerId().equals(controller);
+            })).findFirst().map(o -> new TargetReference("spell", id));
         }
         if (filter.startsWith(SPELL)) {
             return state.stack().stream().filter(o -> o.objectId().equals(id) && isSpell(o))
@@ -196,6 +204,7 @@ final class Targets {
                     case "drawn_this_turn" -> happened(state, "drew", id);
                     case "created_by_this" -> remembers(state, id, "note:created_by=" + source);
                     case "mired_by_this" -> remembers(state, id, "note:mired_by=" + source);
+                    case "animated" -> state.cardInstances().get(id).counters(StateBasedActionEngine.ANIMATED) > 0;
                     case "enchantable_by_this" -> canEnchant(state, source, id, c);
                     // The mark is about the name, so it stays when a permanent loses its abilities.
                     case "originally_antiquities" -> state.cardDefinitions().get(state.cardInstances().get(id).cardDefinitionId()).abilities().contains(word);

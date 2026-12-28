@@ -23,6 +23,13 @@
     ]
   },
   {
+    "name": "Academy Rector",
+    "oracleText": "When this creature dies, you may exile it. If you do, search your library for an enchantment card, put that card onto the battlefield, then shuffle.",
+    "abilities": [
+      "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]exile::@this_card&[go>0]unique:exiled_this:&[go>0]choose_library:0-1:enchantment&[go>0]put_onto_battlefield::@chosen&[go>0]shuffle::"
+    ]
+  },
+  {
     "name": "Akroma, Angel of Wrath",
     "oracleText": "Flying, first strike, vigilance, trample, haste, protection from black and from red",
     "abilities": [
@@ -122,6 +129,13 @@
     "abilities": [
       "haste",
       "activated:{B}:in_graveyard,your_upkeep,above>=3:put_onto_battlefield::@this"
+    ]
+  },
+  {
+    "name": "Astral Slide",
+    "oracleText": "Whenever a player cycles a card, you may exile target creature. If you do, return that card to the battlefield under its owner's control at the beginning of the next end step.",
+    "abilities": [
+      "when:cycles each::may::&[yes]exile::creature&[yes]later:end_step:unique:slide_back:"
     ]
   },
   {
@@ -314,6 +328,14 @@
     ]
   },
   {
+    "name": "Celestial Gatekeeper",
+    "oracleText": "Flying\nWhen this creature dies, exile it, then return up to two target Bird and/or Cleric permanent cards from your graveyard to the battlefield.",
+    "abilities": [
+      "flying",
+      "when:dies this::exile::@this_card&put_onto_battlefield::0-2*card_in_your_graveyard bird|card_in_your_graveyard cleric"
+    ]
+  },
+  {
     "name": "Centaur Garden",
     "oracleText": "{T}: Add {G}. This land deals 1 damage to you.\nThreshold — {G}, {T}, Sacrifice this land: Target creature gets +3/+3 until end of turn. Activate only if there are seven or more cards in your graveyard.",
     "abilities": [
@@ -337,6 +359,14 @@
     ]
   },
   {
+    "name": "Cephalid Illusionist",
+    "oracleText": "Whenever this creature becomes the target of a spell or ability, mill three cards.\n{2}{U}, {T}: Prevent all combat damage that would be dealt to and dealt by target creature you control this turn.",
+    "abilities": [
+      "when:targeted this::mill:3:@you",
+      "activated:{2}{U}_tap::until_end_of_turn:no_combat_damage_to:creature you_control&until_end_of_turn:no_combat_damage_by:@target"
+    ]
+  },
+  {
     "name": "Chatter of the Squirrel",
     "oracleText": "Create a 1/1 green Squirrel creature token.\nFlashback {1}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
     "abilities": [
@@ -350,6 +380,13 @@
     "abilities": [
       "mana_tap:CC",
       "when:plays_land another you_control::sacrifice::@this"
+    ]
+  },
+  {
+    "name": "Cleansing Meditation",
+    "oracleText": "Destroy all enchantments.\nThreshold — If there are seven or more cards in your graveyard, instead destroy all enchantments, then return all cards in your graveyard destroyed this way to the battlefield.",
+    "abilities": [
+      "spell:unique:cleanse:"
     ]
   },
   {
@@ -408,6 +445,17 @@
     ]
   },
   {
+    "name": "Dance of the Dead",
+    "oracleText": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Put enchanted creature card onto the battlefield tapped under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets +1/+1 and doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {1}{B}. If the player does, untap that creature.",
+    "abilities": [
+      "enchanted_pt:+1/+1",
+      "enchanted_stays_tapped",
+      "upkeep_pay_to_untap_enchanted:{1}{B}",
+      "when:enters this::unique:animate_tapped:",
+      "when:leaves this::sacrifice::@enchanted"
+    ]
+  },
+  {
     "name": "Dawnstrider",
     "oracleText": "{G}, {T}, Discard a card: Prevent all combat damage that would be dealt this turn.",
     "abilities": [
@@ -431,6 +479,22 @@
     ]
   },
   {
+    "name": "Decimate",
+    "oracleText": "Destroy target artifact, target creature, target enchantment, and target land. (You can't cast this spell unless you have legal choices for all its targets.)",
+    "abilities": [
+      "spell:unique:one_of_each:+*artifact|creature|enchantment|land"
+    ]
+  },
+  {
+    "name": "Decree of Justice",
+    "oracleText": "Create X 4/4 white Angel creature tokens with flying.\nCycling {2}{W} ({2}{W}, Discard this card: Draw a card.)\nWhen you cycle this card, you may pay {X}. If you do, create X 1/1 white Soldier creature tokens.",
+    "abilities": [
+      "spell:create_token:X Angel:",
+      "cycling:{2}{W}",
+      "when:cycled this::choose_number:payable X:&[number>0]pay:{number}:&[number>0,yes]create_token:number Soldier:"
+    ]
+  },
+  {
     "name": "Deep Analysis",
     "oracleText": "Target player draws two cards.\nFlashback—{1}{U}, Pay 3 life. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
     "abilities": [
@@ -444,6 +508,14 @@
     "abilities": [
       "flying",
       "activated:4_tap::choose_library:0-1:rebel mv<=3&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Defiant Vanguard",
+    "oracleText": "When this creature blocks, at end of combat, destroy it and all creatures it blocked this turn.\n{5}, {T}: Search your library for a Rebel permanent card with mana value 4 or less, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "when:begins_blocking this::later:end_of_combat:destroy_all::creature this|creature fought_this",
+      "activated:5_tap::choose_library:0-1:rebel mv<=4&put_onto_battlefield::@chosen&shuffle::"
     ]
   },
   {
@@ -467,6 +539,15 @@
     "oracleText": "Target player sacrifices a creature of their choice.",
     "abilities": [
       "spell:target::player&choose:1:@target creature you_control&sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Diabolic Servitude",
+    "oracleText": "When this enchantment enters, return target creature card from your graveyard to the battlefield.\nWhen the creature put onto the battlefield with this enchantment dies, exile it and return this enchantment to its owner's hand.\nWhen this enchantment leaves the battlefield, exile the creature put onto the battlefield with this enchantment.",
+    "abilities": [
+      "when:enters this::unique:serve:card_in_your_graveyard creature",
+      "when:dies creature created_by_this::exile::@event&return_to_hand::@this",
+      "when:leaves this::unique:served_exiled:"
     ]
   },
   {
@@ -929,6 +1010,14 @@
     ]
   },
   {
+    "name": "Iridescent Drake",
+    "oracleText": "Flying\nWhen this creature enters, put target Aura card from a graveyard onto the battlefield under your control attached to this creature.",
+    "abilities": [
+      "flying",
+      "when:enters this::unique:aura_here:card_in_graveyard aura"
+    ]
+  },
+  {
     "name": "Jackal Pup",
     "oracleText": "Whenever this creature is dealt damage, it deals that much damage to you.",
     "abilities": [
@@ -984,6 +1073,14 @@
       "mana_tap:W",
       "as_enters:choose:0-1:land plains you_control&[chosen>0]unique:sacrifice_chosen:&[chosen<1]unique:bury_this:",
       "activated:{1}{W}_tap::create_token:Soldier:"
+    ]
+  },
+  {
+    "name": "Krosan Restorer",
+    "oracleText": "{T}: Untap target land.\nThreshold — {T}: Untap up to three target lands. Activate only if there are seven or more cards in your graveyard.",
+    "abilities": [
+      "activated:tap::untap::land",
+      "activated:tap:threshold:untap::0-3*land"
     ]
   },
   {
@@ -1167,6 +1264,17 @@
     ]
   },
   {
+    "name": "Necromancy",
+    "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nWhen this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature's controller sacrifices it.",
+    "abilities": [
+      "flash",
+      "as_enters:[cast_late]later:cleanup:sacrifice::@this",
+      "static::subtype+Aura:this animated",
+      "when:enters this::unique:necromancy:card_in_graveyard creature",
+      "when:leaves this::sacrifice::@enchanted"
+    ]
+  },
+  {
     "name": "Nimble Mongoose",
     "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nThreshold — This creature gets +2/+2 as long as there are seven or more cards in your graveyard.",
     "abilities": [
@@ -1236,6 +1344,14 @@
     ]
   },
   {
+    "name": "Phyrexian Processor",
+    "oracleText": "As this artifact enters, pay any amount of life.\n{4}, {T}: Create an X/X black Phyrexian Minion creature token, where X is the life paid as this artifact entered.",
+    "abilities": [
+      "as_enters:choose_number:life life:&lose_life:number:&unique:keep_number:",
+      "activated:4_tap::unique:minion:&lasting:forever size=worth/worth:@chosen"
+    ]
+  },
+  {
     "name": "Phyrexian Tower",
     "oracleText": "{T}: Add {C}.\n{T}, Sacrifice a creature: Add {B}{B}.",
     "abilities": [
@@ -1292,6 +1408,13 @@
     "abilities": [
       "activated:discard()::until_end_of_turn:+1/+1:",
       "activated:grave(2*)::until_end_of_turn:+1/+1:"
+    ]
+  },
+  {
+    "name": "Pulsemage Advocate",
+    "oracleText": "{T}: Return three target cards from an opponent's graveyard to their hand. Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "activated:tap::unique:advocate:4*card_in_graveyard nonyou_own|card_in_your_graveyard creature"
     ]
   },
   {
@@ -1368,6 +1491,13 @@
     "oracleText": "Sacrifice a creature, Return this enchantment to its owner's hand: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.",
     "abilities": [
       "activated:sac(creature)_return(self):sorcery:put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Replenish",
+    "oracleText": "Return all enchantment cards from your graveyard to the battlefield. (Auras with nothing to enchant remain in your graveyard.)",
+    "abilities": [
+      "spell:unique:replenish:"
     ]
   },
   {
@@ -1677,6 +1807,13 @@
     ]
   },
   {
+    "name": "Teferi's Response",
+    "oracleText": "Counter target spell or ability an opponent controls that targets a land you control. If a permanent's ability is countered this way, destroy that permanent.\nDraw two cards.",
+    "abilities": [
+      "spell:unique:response:aimed_at_your_land&draw:2:@you"
+    ]
+  },
+  {
     "name": "Terminate",
     "oracleText": "Destroy target creature. It can't be regenerated.",
     "abilities": [
@@ -1783,6 +1920,16 @@
     "oracleText": "{1}, Pay 1 life: Draw a card, then discard a card.",
     "abilities": [
       "activated:1_life1::draw:1:&choose_hand:1:&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Unquestioned Authority",
+    "oracleText": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature has protection from creatures.",
+    "abilities": [
+      "when:enters this::draw:1:",
+      "enchanted_ability:no_targets_from=creature",
+      "enchanted_ability:no_damage_from=creature",
+      "enchanted_ability:not_blocked_by=creature"
     ]
   },
   {

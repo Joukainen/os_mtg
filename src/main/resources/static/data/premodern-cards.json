@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/premodern-{card-data,ability-keys}.json",
-  "cardCount": 256,
+  "cardCount": 274,
   "cards": [
     {
       "name": "Abduction",
@@ -43,6 +43,21 @@
       "oracleText": "Counter target spell. You gain 3 life.",
       "abilities": [
         "spell:counter::spell&gain_life:3:@you"
+      ]
+    },
+    {
+      "name": "Academy Rector",
+      "oracleId": "e3c85068-b4b6-40b9-a16c-5c3b2d059ec4",
+      "manaCost": "{3}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "When this creature dies, you may exile it. If you do, search your library for an enchantment card, put that card onto the battlefield, then shuffle.",
+      "abilities": [
+        "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]exile::@this_card&[go>0]unique:exiled_this:&[go>0]choose_library:0-1:enchantment&[go>0]put_onto_battlefield::@chosen&[go>0]shuffle::"
       ]
     },
     {
@@ -233,6 +248,19 @@
       "abilities": [
         "haste",
         "activated:{B}:in_graveyard,your_upkeep,above>=3:put_onto_battlefield::@this"
+      ]
+    },
+    {
+      "name": "Astral Slide",
+      "oracleId": "70f14b10-8129-4249-a267-8b4be5d9befa",
+      "manaCost": "{2}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Whenever a player cycles a card, you may exile target creature. If you do, return that card to the battlefield under its owner's control at the beginning of the next end step.",
+      "abilities": [
+        "when:cycles each::may::&[yes]exile::creature&[yes]later:end_step:unique:slide_back:"
       ]
     },
     {
@@ -586,6 +614,22 @@
       ]
     },
     {
+      "name": "Celestial Gatekeeper",
+      "oracleId": "a7726d8c-7539-43bc-9614-418fa12c0912",
+      "manaCost": "{3}{W}{W}",
+      "typeLine": "Creature — Bird Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying\nWhen this creature dies, exile it, then return up to two target Bird and/or Cleric permanent cards from your graveyard to the battlefield.",
+      "abilities": [
+        "flying",
+        "when:dies this::exile::@this_card&put_onto_battlefield::0-2*card_in_your_graveyard bird|card_in_your_graveyard cleric"
+      ]
+    },
+    {
       "name": "Centaur Garden",
       "oracleId": "5cf92fd4-7c0b-4d8e-92f1-53dc2e0476fc",
       "manaCost": "",
@@ -625,6 +669,22 @@
       ]
     },
     {
+      "name": "Cephalid Illusionist",
+      "oracleId": "3c3067c4-0ae0-4c6a-9174-e3c981a20235",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Octopus Wizard",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Whenever this creature becomes the target of a spell or ability, mill three cards.\n{2}{U}, {T}: Prevent all combat damage that would be dealt to and dealt by target creature you control this turn.",
+      "abilities": [
+        "when:targeted this::mill:3:@you",
+        "activated:{2}{U}_tap::until_end_of_turn:no_combat_damage_to:creature you_control&until_end_of_turn:no_combat_damage_by:@target"
+      ]
+    },
+    {
       "name": "Chatter of the Squirrel",
       "oracleId": "b0aaa4b1-5188-43a6-997d-7a9b2ad452bc",
       "manaCost": "{G}",
@@ -648,6 +708,19 @@
       "abilities": [
         "mana_tap:CC",
         "when:plays_land another you_control::sacrifice::@this"
+      ]
+    },
+    {
+      "name": "Cleansing Meditation",
+      "oracleId": "658bccf8-fe73-4d6a-b37b-7a58034e5e5d",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy all enchantments.\nThreshold — If there are seven or more cards in your graveyard, instead destroy all enchantments, then return all cards in your graveyard destroyed this way to the battlefield.",
+      "abilities": [
+        "spell:unique:cleanse:"
       ]
     },
     {
@@ -748,6 +821,23 @@
       ]
     },
     {
+      "name": "Dance of the Dead",
+      "oracleId": "15d5b198-edbe-40f3-87e2-d72f7f0c58ab",
+      "manaCost": "{1}{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Put enchanted creature card onto the battlefield tapped under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets +1/+1 and doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {1}{B}. If the player does, untap that creature.",
+      "abilities": [
+        "enchanted_pt:+1/+1",
+        "enchanted_stays_tapped",
+        "upkeep_pay_to_untap_enchanted:{1}{B}",
+        "when:enters this::unique:animate_tapped:",
+        "when:leaves this::sacrifice::@enchanted"
+      ]
+    },
+    {
       "name": "Dawnstrider",
       "oracleId": "d2783a37-b6de-4184-b094-e1a23f185a94",
       "manaCost": "{1}{G}",
@@ -791,6 +881,35 @@
       ]
     },
     {
+      "name": "Decimate",
+      "oracleId": "a4e5693f-12a0-451e-818d-d6efc7b4ed25",
+      "manaCost": "{2}{R}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "oracleText": "Destroy target artifact, target creature, target enchantment, and target land. (You can't cast this spell unless you have legal choices for all its targets.)",
+      "abilities": [
+        "spell:unique:one_of_each:+*artifact|creature|enchantment|land"
+      ]
+    },
+    {
+      "name": "Decree of Justice",
+      "oracleId": "67a98359-6f02-4556-ad47-c01b643686d6",
+      "manaCost": "{X}{X}{2}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Create X 4/4 white Angel creature tokens with flying.\nCycling {2}{W} ({2}{W}, Discard this card: Draw a card.)\nWhen you cycle this card, you may pay {X}. If you do, create X 1/1 white Soldier creature tokens.",
+      "abilities": [
+        "spell:create_token:X Angel:",
+        "cycling:{2}{W}",
+        "when:cycled this::choose_number:payable X:&[number>0]pay:{number}:&[number>0,yes]create_token:number Soldier:"
+      ]
+    },
+    {
       "name": "Deep Analysis",
       "oracleId": "579cbd92-797f-4cdf-91ed-fca7a523eae5",
       "manaCost": "{3}{U}",
@@ -818,6 +937,22 @@
       "abilities": [
         "flying",
         "activated:4_tap::choose_library:0-1:rebel mv<=3&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Defiant Vanguard",
+      "oracleId": "680766e2-637b-40bc-a15f-0b4dc55bd619",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Rebel",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "When this creature blocks, at end of combat, destroy it and all creatures it blocked this turn.\n{5}, {T}: Search your library for a Rebel permanent card with mana value 4 or less, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "when:begins_blocking this::later:end_of_combat:destroy_all::creature this|creature fought_this",
+        "activated:5_tap::choose_library:0-1:rebel mv<=4&put_onto_battlefield::@chosen&shuffle::"
       ]
     },
     {
@@ -863,6 +998,21 @@
       "oracleText": "Target player sacrifices a creature of their choice.",
       "abilities": [
         "spell:target::player&choose:1:@target creature you_control&sacrifice::@chosen"
+      ]
+    },
+    {
+      "name": "Diabolic Servitude",
+      "oracleId": "e275cbfb-3d25-4189-84f0-3162eadc7d65",
+      "manaCost": "{3}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "When this enchantment enters, return target creature card from your graveyard to the battlefield.\nWhen the creature put onto the battlefield with this enchantment dies, exile it and return this enchantment to its owner's hand.\nWhen this enchantment leaves the battlefield, exile the creature put onto the battlefield with this enchantment.",
+      "abilities": [
+        "when:enters this::unique:serve:card_in_your_graveyard creature",
+        "when:dies creature created_by_this::exile::@event&return_to_hand::@this",
+        "when:leaves this::unique:served_exiled:"
       ]
     },
     {
@@ -1743,6 +1893,22 @@
       ]
     },
     {
+      "name": "Iridescent Drake",
+      "oracleId": "f8cf31db-6c33-4bfb-a24c-f22644ccd377",
+      "manaCost": "{3}{U}",
+      "typeLine": "Creature — Drake",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying\nWhen this creature enters, put target Aura card from a graveyard onto the battlefield under your control attached to this creature.",
+      "abilities": [
+        "flying",
+        "when:enters this::unique:aura_here:card_in_graveyard aura"
+      ]
+    },
+    {
       "name": "Jackal Pup",
       "oracleId": "993e41e6-0643-4a1f-8ada-b7a4aae486d9",
       "manaCost": "{R}",
@@ -1840,6 +2006,22 @@
         "mana_tap:W",
         "as_enters:choose:0-1:land plains you_control&[chosen>0]unique:sacrifice_chosen:&[chosen<1]unique:bury_this:",
         "activated:{1}{W}_tap::create_token:Soldier:"
+      ]
+    },
+    {
+      "name": "Krosan Restorer",
+      "oracleId": "ea845951-0158-4646-acd9-3b0b28da40b1",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Human Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}: Untap target land.\nThreshold — {T}: Untap up to three target lands. Activate only if there are seven or more cards in your graveyard.",
+      "abilities": [
+        "activated:tap::untap::land",
+        "activated:tap:threshold:untap::0-3*land"
       ]
     },
     {
@@ -2187,6 +2369,23 @@
       ]
     },
     {
+      "name": "Necromancy",
+      "oracleId": "699b192c-f3f2-4ac5-9ca9-e35bcf08ad8a",
+      "manaCost": "{2}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nWhen this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature's controller sacrifices it.",
+      "abilities": [
+        "flash",
+        "as_enters:[cast_late]later:cleanup:sacrifice::@this",
+        "static::subtype+Aura:this animated",
+        "when:enters this::unique:necromancy:card_in_graveyard creature",
+        "when:leaves this::sacrifice::@enchanted"
+      ]
+    },
+    {
       "name": "Nimble Mongoose",
       "oracleId": "1059f089-2693-4c89-92c5-39fe49beebb3",
       "manaCost": "{G}",
@@ -2315,6 +2514,18 @@
       ]
     },
     {
+      "name": "Phyrexian Processor",
+      "oracleId": "36c800cb-b1ca-4432-ad3c-4d8b90337f4c",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "As this artifact enters, pay any amount of life.\n{4}, {T}: Create an X/X black Phyrexian Minion creature token, where X is the life paid as this artifact entered.",
+      "abilities": [
+        "as_enters:choose_number:life life:&lose_life:number:&unique:keep_number:",
+        "activated:4_tap::unique:minion:&lasting:forever size=worth/worth:@chosen"
+      ]
+    },
+    {
       "name": "Phyrexian Tower",
       "oracleId": "1861e642-21d5-4232-89f3-b5557f2946c1",
       "manaCost": "",
@@ -2422,6 +2633,21 @@
       "abilities": [
         "activated:discard()::until_end_of_turn:+1/+1:",
         "activated:grave(2*)::until_end_of_turn:+1/+1:"
+      ]
+    },
+    {
+      "name": "Pulsemage Advocate",
+      "oracleId": "06e4355b-02d4-4238-a6e6-b03a5773346c",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "{T}: Return three target cards from an opponent's graveyard to their hand. Return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "activated:tap::unique:advocate:4*card_in_graveyard nonyou_own|card_in_your_graveyard creature"
       ]
     },
     {
@@ -2567,6 +2793,19 @@
       "oracleText": "Sacrifice a creature, Return this enchantment to its owner's hand: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.",
       "abilities": [
         "activated:sac(creature)_return(self):sorcery:put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Replenish",
+      "oracleId": "523ae937-5535-490d-96ea-07f331b5e5ad",
+      "manaCost": "{3}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Return all enchantment cards from your graveyard to the battlefield. (Auras with nothing to enchant remain in your graveyard.)",
+      "abilities": [
+        "spell:unique:replenish:"
       ]
     },
     {
@@ -3135,6 +3374,19 @@
       ]
     },
     {
+      "name": "Teferi's Response",
+      "oracleId": "b2faa8b6-e433-4171-9774-9170484530c4",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target spell or ability an opponent controls that targets a land you control. If a permanent's ability is countered this way, destroy that permanent.\nDraw two cards.",
+      "abilities": [
+        "spell:unique:response:aimed_at_your_land&draw:2:@you"
+      ]
+    },
+    {
       "name": "Terminate",
       "oracleId": "6257c2fd-005f-41e3-8a72-af76df1eb134",
       "manaCost": "{B}{R}",
@@ -3339,6 +3591,22 @@
       "oracleText": "{1}, Pay 1 life: Draw a card, then discard a card.",
       "abilities": [
         "activated:1_life1::draw:1:&choose_hand:1:&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Unquestioned Authority",
+      "oracleId": "3d50266f-5a2f-4a48-ab15-87e733624fd4",
+      "manaCost": "{2}{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature has protection from creatures.",
+      "abilities": [
+        "when:enters this::draw:1:",
+        "enchanted_ability:no_targets_from=creature",
+        "enchanted_ability:no_damage_from=creature",
+        "enchanted_ability:not_blocked_by=creature"
       ]
     },
     {

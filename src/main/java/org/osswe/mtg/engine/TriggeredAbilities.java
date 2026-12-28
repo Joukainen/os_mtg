@@ -25,6 +25,7 @@ import java.util.stream.Stream;
  * <li>{@code enters}, {@code leaves}, {@code dies}, {@code to_graveyard}, {@code tapped}, {@code cast}, {@code attacks},
  *     {@code unblocked}, {@code becomes_blocked}, {@code begins_blocking}, which happens once however many creatures it blocks, {@code tapped_for_mana} and {@code activated_without_tap} with a filter as in
  *     {@link Targets}
+ * <li>{@code targeted}, when something on the battlefield becomes the target of a spell or ability, and {@code cycles each}, whoever cycles a card
  * <li>{@code you_cast this}, when the spell itself is cast, and {@code cycled this} when the card is
  * <li>{@code attack}, once however many creatures attack, {@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
  * <li>{@code damages <source> > <recipient>}, {@code blocks <blocker> > <attacker>} and {@code fights <one> > <other>}, where
@@ -178,8 +179,13 @@ final class TriggeredAbilities {
             });
         }
         Scheduled.Seen current = new Scheduled.Seen(now, state.combat(), gone);
-        if (events.isEmpty() && current.equals(seen)) return state;
+        List<Fact> aimed = newlyTargeted(state, derived, now.keySet());
+        if (events.isEmpty() && aimed.isEmpty() && current.equals(seen)) return state;
         Observer observer = new Observer(state, derived, seen == null ? now : seen.permanents(), now);
+        for (Fact one : aimed) {
+            observer.facts.add(one);
+            observer.fire("targeted", one.target(), null, null, 0);
+        }
         if (seen != null) observer.compare();
         events.forEach(observer::happened);
         if (seen != null && state.combat() != null && state.combat().blockersDeclared() && (seen.combat() == null || !seen.combat().blockersDeclared())) {
@@ -199,6 +205,16 @@ final class TriggeredAbilities {
             edit.delayed.removeAll(observer.begun);
             edit.lasting.removeIf(effect -> !TemporaryEffects.lasts(state, effect));
         }));
+    }
+
+    private static final String AIMED = "aimed ";
+
+    /** Which permanents have become the target of which object on the stack. It is only kept track of while a permanent asks. */
+    private static List<Fact> newlyTargeted(GameState state, DerivedGameState derived, Set<UUID> permanents) {
+        if (state.stack().isEmpty() || permanents.stream().noneMatch(id -> derived.characteristics(id).abilities().stream().anyMatch(key -> key.startsWith("when:targeted ")))) return List.of();
+        return state.stack().stream().flatMap(object -> object.targets().stream().filter(target -> permanents.contains(target.targetId())
+                        && state.scheduled().facts(AIMED + object.objectId()).stream().noneMatch(fact -> fact.target().equals(target.targetId())))
+                .map(TargetReference::targetId).distinct().map(id -> new Fact(AIMED + object.objectId(), object.controllerId(), null, id, 1))).toList();
     }
 
     /** What would trigger if the step of this state began now. */
@@ -357,6 +373,7 @@ final class TriggeredAbilities {
                             if (ActivatedAbility.isKey(ability.abilityKey())) {
                                 if (ActivatedAbility.parse(ability.abilityKey()).discardSelf()) {
                                     fire(Map.of(card, new LastSeen(state.cardInstances().get(card), derived.characteristics(card))), CYCLED, card, null, player, 0);
+                                    fire("cycles", null, null, player, 0);
                                     return;
                                 }
                                 boolean tap = ActivatedAbility.parse(ability.abilityKey()).tap();

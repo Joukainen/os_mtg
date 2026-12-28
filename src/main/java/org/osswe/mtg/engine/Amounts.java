@@ -97,6 +97,12 @@ final class Amounts {
                     .mapToInt(Scheduled.Fact::amount).sum();
             case "least_power" -> state.players().values().stream().flatMap(owner -> owner.battlefield().stream()).map(derived::characteristics)
                     .filter(DerivedCharacteristics::isCreature).mapToInt(c -> number(c.power())).min().orElse(0);
+            // About what a player can pay: the mana in the pool, and the most that each untapped permanent makes. It is only a limit for the question.
+            case "payable" -> state.players().get(player).manaPool().total() + state.players().get(player).battlefield().stream().filter(id -> !state.cardInstances().get(id).tapped())
+                    .mapToInt(id -> ManaAbility.of(derived.characteristics(id)).stream().mapToInt(ability -> ability.mana().length()).max().orElse(0)).sum()
+                    // Some make mana for what is on the battlefield, or add to what lands make.
+                    + (int) state.players().values().stream().flatMap(owner -> owner.battlefield().stream()).filter(id -> derived.characteristics(id).abilities().stream().anyMatch(key -> key.contains("add_mana")))
+                            .mapToLong(id -> state.players().values().stream().mapToInt(owner -> owner.battlefield().size()).sum()).sum();
             case "library" -> state.players().get(player).library().size();
             case "life" -> state.players().get(player).lifeTotal();
             case "count" -> Targets.all(rest, object.controllerId(), source, state, derived).size();
@@ -148,6 +154,9 @@ final class Amounts {
         if (condition.equals("yes") || condition.equals("no")) {
             return object.memory().numbers().getOrDefault("yes", 0) == (condition.equals("yes") ? 1 : 0);
         }
+        // The spell that became the source was cast when a sorcery could not have been.
+        if (condition.equals("cast_late")) return object.source() != null && state.scheduled().facts("cast_late").stream()
+                .anyMatch(fact -> new CardObjectReference(fact.card().instanceId(), fact.card().zoneChangeCount() + 1).equals(object.source().object()));
         if (condition.equals("kicked")) return Casting.of(object).isKicked();
         if (condition.equals("by_opponent")) return !object.controllerId().equals(player);
         if (condition.equals("shares_color")) return sharesColor(state, derived, object);

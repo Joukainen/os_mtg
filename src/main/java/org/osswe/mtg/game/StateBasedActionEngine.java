@@ -54,7 +54,8 @@ public final class StateBasedActionEngine {
   if(targetCharacteristics.abilities().contains("no_other_auras")&&state.cardInstances().values().stream().anyMatch(other->other!=aura&&target.matches(other.attachedTo())
    &&derived.characteristics(other.instanceId()).abilities().contains("enchanted_ability:no_other_auras")&&other.battlefieldTimestamp()>=0
    &&!auraCharacteristics.abilities().contains("enchanted_ability:no_other_auras")))return false;
-  return enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics)
+  // Necromancy and those like it: "enchant creature put onto the battlefield with" this.
+  return (aura.counters(ANIMATED)>0?targetCharacteristics.isCreature():enchantAllows(state.cardDefinitions().get(aura.cardDefinitionId()).oracleText(),auraCharacteristics.controllerId(),targetCharacteristics))
    &&auraCharacteristics.colors().stream().map("protection_"::concat).noneMatch(protection->targetCharacteristics.abilities().contains(protection)&&!onlyFrom(state,aura,target,protection));
  }
  /** "This effect doesn't remove this Aura": true if nothing else than this Aura gives the protection. */

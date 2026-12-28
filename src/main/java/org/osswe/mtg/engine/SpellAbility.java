@@ -188,8 +188,14 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
         return targetFilter.substring(targetFilter.indexOf('*') + 1);
     }
 
-    /** How many targets: a number, {@code X} or {@code +}. */
+    /** How many targets: a number, {@code X}, {@code +}, or {@code 0-3} for up to three. */
     String targetCount() { return targetFilter.contains("*") ? targetFilter.substring(0, targetFilter.indexOf('*')) : "1"; }
+
+    /** Whether there can be fewer targets than the highest number. */
+    boolean upTo() { return targetCount().startsWith("0-"); }
+
+    /** The highest number of targets that a count such as {@code 0-3} allows; 1 for a single target. */
+    int most() { return upTo() ? Integer.parseInt(targetCount().substring(2)) : 1; }
 
     boolean interactive() { return operation.compareTo(Operation.MAY) >= 0 && operation.compareTo(Operation.CHOOSE_SOURCE) <= 0; }
 

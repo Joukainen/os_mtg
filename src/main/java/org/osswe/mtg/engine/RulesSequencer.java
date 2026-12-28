@@ -532,7 +532,7 @@ public final class RulesSequencer {
             }
             case CHOOSE_TARGET -> {
                 PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
-                yield givePriority(aim(PausedEffects.resume(state), chosen.getFirst(), events), receiver, List.of(), events);
+                yield givePriority(aim(PausedEffects.resume(state), chosen, events), receiver, List.of(), events);
             }
             case ORDER_TRIGGERS -> {
                 PlayerId receiver = state.scheduled().paused().number() == 0 ? state.activePlayerId() : opponentOf(state, state.activePlayerId());
@@ -865,6 +865,12 @@ public final class RulesSequencer {
         // Damage and "until end of turn" effects end simultaneously, before state-based actions (CR 514.2).
         GameState healed = rememberActivity(removeDamage(state).endUntilEndOfTurn());
         if (!healed.scheduled().equals(healed.scheduled().endOfTurn())) healed = healed.withScheduled(healed.scheduled().endOfTurn());
+        // It is still waiting if the player had to discard first.
+        List<Scheduled.Delayed> begun = healed.scheduled().delayed().stream().filter(one -> one.step() == GameStep.CLEANUP).toList();
+        if (!begun.isEmpty()) healed = healed.withScheduled(healed.scheduled().with(edit -> {
+            edit.delayed.removeAll(begun);
+            begun.forEach(one -> edit.waiting.add(one.ability()));
+        }));
         GameState observed = TriggeredAbilities.observe(healed, this::project, events.fresh());
         Settlement settlement = settle(observed, events);
         if (settlement.awaitingChoice() || settlement.state() != observed) {
@@ -973,9 +979,14 @@ public final class RulesSequencer {
                 continue;
             }
             List<UUID> targets = spells.triggerTargets(next, derived, trigger);
-            if (targets.size() > 1) return next.withScheduled(next.scheduled().pause(Scheduled.PauseReason.TRIGGER_TARGET, trigger.controllerId(), 0));
+            SpellAbility aimed = SpellAbility.target(steps);
+            if (targets.isEmpty() && aimed.upTo()) {
+                next = place(next, trigger, events);
+                continue;
+            }
+            if (targets.size() > 1 || aimed.upTo()) return next.withScheduled(next.scheduled().pause(Scheduled.PauseReason.TRIGGER_TARGET, trigger.controllerId(), 0));
             // Without a legal target the ability is removed (CR 603.3d).
-            next = targets.isEmpty() ? next.withScheduled(next.scheduled().with(edit -> edit.waiting.removeFirst())) : aim(next, targets.getFirst(), events);
+            next = targets.isEmpty() ? next.withScheduled(next.scheduled().with(edit -> edit.waiting.removeFirst())) : aim(next, targets, events);
         }
         return next;
     }
@@ -988,7 +999,7 @@ public final class RulesSequencer {
         PlayerId player = state.scheduled().waiting().getFirst().controllerId();
         return state.scheduled().waiting().stream().filter(trigger -> trigger.controllerId().equals(player)).filter(trigger -> {
             List<SpellAbility> steps = Effects.steps(state, trigger);
-            return steps.isEmpty() || !trigger.targets().isEmpty() || !SpellAbility.target(steps).targeted() || !spells.triggerTargets(state, derived, trigger).isEmpty();
+            return steps.isEmpty() || !trigger.targets().isEmpty() || !SpellAbility.target(steps).targeted() || SpellAbility.target(steps).upTo() || !spells.triggerTargets(state, derived, trigger).isEmpty();
         }).toList();
     }
 
@@ -1027,9 +1038,10 @@ public final class RulesSequencer {
     }
 
     /** Gives the first waiting trigger its target. */
-    private GameState aim(GameState state, UUID target, List<EngineEvent> events) {
+    private GameState aim(GameState state, List<UUID> targets, List<EngineEvent> events) {
         StackObject trigger = state.scheduled().waiting().getFirst();
-        return place(state, trigger.withTargets(List.of(spells.findTarget(state, project(state), trigger, target).orElseThrow())), events);
+        DerivedGameState derived = project(state);
+        return place(state, trigger.withTargets(targets.stream().map(target -> spells.findTarget(state, derived, trigger, target).orElseThrow()).toList()), events);
     }
 
     private static GameState place(GameState state, StackObject trigger, List<EngineEvent> events) {

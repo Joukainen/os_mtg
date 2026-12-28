@@ -364,7 +364,12 @@ public final class LegalChoices {
             while (most < targets.size() && isLegal(most + 1, trial, targets)) most++;
             return most == 0 ? Optional.empty() : Optional.of(new Found(targets, null, 1, most));
         }
-        boolean any = !aura && (step.dividesDamage() || step.targetCount().equals("+"));
+        if (!aura && UniqueEffects.mixesTargets(step)) {
+            PlayerId you = object.apply(0).controllerId();
+            List<List<UUID>> sizes = java.util.stream.IntStream.rangeClosed(1, 4).mapToObj(size -> UniqueEffects.together(step, state, derived, you, targets, size)).filter(found -> !found.isEmpty()).toList();
+            return sizes.isEmpty() || !isLegal(() -> trial.perform(sizes.getFirst(), 0)) ? Optional.empty() : Optional.of(new Found(targets, null, sizes.getFirst().size(), sizes.getLast().size()));
+        }
+        boolean any = !aura && (step.upTo() || step.dividesDamage() || step.targetCount().equals("+"));
         int minimum = aura || any ? 1 : Integer.parseInt(step.targetCount());
         if (targets.size() < minimum) return Optional.empty();
         List<UUID> first = minimum == 2 ? legalPair(targets, trial) : targets.subList(0, minimum);
