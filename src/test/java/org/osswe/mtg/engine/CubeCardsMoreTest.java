@@ -569,6 +569,48 @@ class CubeCardsMoreTest extends CubeCardsHelp {
         assertEquals(List.of("Sliver 1/1"), tokenNames(hit));
     }
 
+    @Test
+    void theLastEasyOnes() {
+        UUID kavu = hand(t.one, "Flametongue Kavu"), giant = theirs("Hill Giant"), stone = mine("Mind Stone"), infestation = mine("Zombie Infestation"), a = hand(t.one, "Mountain"), b = hand(t.one, "Forest");
+        GameState main = main();
+        dead(run(cast(main, t.one, kavu, null), pick(giant)), giant);
+        assertEquals(ManaPool.of("C"), pool(sequencer.activateManaAbility(empty(main, t.one), t.one, stone, sequencer.manaAbilities(main, stone).getFirst()).state(), t.one));
+        GameState drawn = run(act(main, stone, "draw"));
+        dead(drawn, stone);
+        assertEquals(hand(main, t.one) + 1, hand(drawn, t.one));
+        GameState zombie = run(act(main, infestation, "create_token"), pick(a, b));
+        dead(zombie, a, b);
+        assertEquals(List.of("Zombie 2/2"), tokenNames(zombie));
+    }
+
+    @Test
+    void cauldronDanceBorrowsTwoCreatures() {
+        UUID dance = hand(t.one, "Cauldron Dance"), dead = grave("Hill Giant"), held = hand(t.one, "Grizzly Bears");
+        assertThrows(GameRuleViolation.class, () -> spell(dance, dead), "Only during combat");
+        GameState combat = main();
+        while (combat.step() != GameStep.BEGIN_COMBAT) combat = pass(combat);
+        GameState out = run(cast(rich(combat), t.one, dance, dead), pick(held));
+        on(out, dead, held);
+        assertTrue(has(out, dead, "haste") && has(out, held, "haste"));
+        GameState after = nextTurn(out);
+        held(after, dead);
+        dead(after, held);
+    }
+
+    @Test
+    void gamekeeperFindsAnotherCreature() {
+        UUID keeper = mine("Gamekeeper"), vindicate = hand(t.one, "Vindicate"), giant = deck("Hill Giant");
+        GameState main = main();
+        List<UUID> library = main.players().get(t.one).library();
+        GameState done = run(cast(main, t.one, vindicate, keeper), pick(keeper));
+        assertEquals(Zone.EXILE, zone(done, keeper));
+        on(done, giant);
+        for (UUID id : library.subList(0, library.indexOf(giant))) dead(done, id);
+        GameState left = run(cast(main, t.one, vindicate, keeper));
+        dead(left, keeper);
+        assertEquals(Zone.LIBRARY, zone(left, giant));
+    }
+
     // Helpers
 
     /** The first player has priority in their upkeep. */

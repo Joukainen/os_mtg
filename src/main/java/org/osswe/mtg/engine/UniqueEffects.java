@@ -292,6 +292,18 @@ final class UniqueEffects {
                 if (pair == null) yield state;
                 yield Effects.enter(Effects.sacrifice(state, derived, pair.get(0)), pair.get(1), state.cardInstances().get(pair.get(0)).controllerId());
             }
+            // Gamekeeper: only if the card really was exiled.
+            case "until_creature" -> {
+                if (state.cardInstances().get(source).zone() != Zone.EXILE) yield state;
+                GameState next = state;
+                for (UUID id : List.copyOf(state.players().get(you).library())) {
+                    events.add(EngineEvent.of(EventType.CARD_REVEALED, you.value(), id));
+                    boolean creature = derived.characteristics(id).isCreature();
+                    next = creature ? Effects.enter(next, id, you) : Zones.move(next, id, Zone.GRAVEYARD, null, next.stack());
+                    if (creature) break;
+                }
+                yield next;
+            }
             // Scroll Rack
             case "rack" -> {
                 GameState next = state;

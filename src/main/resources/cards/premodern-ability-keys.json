@@ -306,6 +306,14 @@
     ]
   },
   {
+    "name": "Cauldron Dance",
+    "oracleText": "Cast this spell only during combat.\nReturn target creature card from your graveyard to the battlefield. That creature gains haste. Return it to your hand at the beginning of the next end step.\nYou may put a creature card from your hand onto the battlefield. That creature gains haste. Its controller sacrifices it at the beginning of the next end step.",
+    "abilities": [
+      "cast_only=combat",
+      "spell:put_onto_battlefield:chosen:card_in_your_graveyard creature&lasting:forever haste:@chosen&later:end_step:return_to_hand::@chosen&choose_hand:0-1:creature&put_onto_battlefield::@chosen&lasting:forever haste:@chosen&later:end_step:sacrifice::@chosen"
+    ]
+  },
+  {
     "name": "Centaur Garden",
     "oracleText": "{T}: Add {G}. This land deals 1 damage to you.\nThreshold — {G}, {T}, Sacrifice this land: Target creature gets +3/+3 until end of turn. Activate only if there are seven or more cards in your graveyard.",
     "abilities": [
@@ -612,6 +620,13 @@
     ]
   },
   {
+    "name": "Flametongue Kavu",
+    "oracleText": "When this creature enters, it deals 4 damage to target creature.",
+    "abilities": [
+      "when:enters this::damage:4:creature"
+    ]
+  },
+  {
     "name": "Flaring Pain",
     "oracleText": "Damage can't be prevented this turn.\nFlashback {R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
     "abilities": [
@@ -667,6 +682,13 @@
     "oracleText": "Counter target blue spell.",
     "abilities": [
       "spell:counter::spell blue"
+    ]
+  },
+  {
+    "name": "Gamekeeper",
+    "oracleText": "When this creature dies, you may exile it. If you do, reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield and put all other cards revealed this way into your graveyard.",
+    "abilities": [
+      "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]exile::@this_card&[go>0]unique:until_creature:"
     ]
   },
   {
@@ -1044,6 +1066,14 @@
     "oracleText": "{T}, Mill a card: Add {C}. (Activate only as an instant. To mill a card, put the top card of your library into your graveyard.)",
     "abilities": [
       "activated:tap_mill(1)::add_mana:C:"
+    ]
+  },
+  {
+    "name": "Mind Stone",
+    "oracleText": "{T}: Add {C}.\n{1}, {T}, Sacrifice this artifact: Draw a card.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:1_tap_sacrifice::draw:1:"
     ]
   },
   {
@@ -1889,6 +1919,13 @@
     "abilities": [
       "echo:{2}{G}",
       "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:basic land&[go>0]put_onto_battlefield:tapped:@chosen&[go>0]shuffle::"
+    ]
+  },
+  {
+    "name": "Zombie Infestation",
+    "oracleText": "Discard two cards: Create a 2/2 black Zombie creature token.",
+    "abilities": [
+      "activated:discard(2*)::create_token:Zombie:"
     ]
   },
   {
