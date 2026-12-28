@@ -10,8 +10,8 @@ const paintedLands = {
 };
 /** The basic lands have paintings of their own, and more than one, so that the same land can look different from card to card. Each shows the whole height of its painting. */
 const paintedBasics = {
-  Plains: [["plains-1", "21% 50%"], ["plains-2", "11% 50%"], ["plains-winter", "2% 50%"]], Swamp: [["swamp-2", "10% 50%"], ["swamp-1", "3% 50%"]],
-  Island: [["island-2", "2% 50%"], ["island-1", "2% 50%"], ["island-falls", "43% 50%"], ["island-winter", "0% 50%"]], Mountain: [["mountain-1", "18% 50%"]], Forest: [["forest-1", "28% 50%"]]
+  Plains: [["plains-1", "21% 50%"], ["plains-2", "11% 50%"], ["plains-winter", "2% 50%"]], Swamp: [["swamp-2", "10% 50%"], ["swamp-1", "3% 50%"], ["swamp-winter", "0% 50%"]],
+  Island: [["island-2", "2% 50%"], ["island-1", "2% 50%"], ["island-falls", "43% 50%"], ["island-winter", "0% 50%"]], Mountain: [["mountain-1", "18% 50%"], ["mountain-winter", "0% 50%"]], Forest: [["forest-1", "28% 50%"], ["forest-2", "14% 50%"], ["forest-winter", "95% 50%"]]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];

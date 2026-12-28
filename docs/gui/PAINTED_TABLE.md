@@ -10,7 +10,7 @@ menu at the top shows the table as it was, and nothing in the rules or the netwo
 ## What it does
 
 - The battlefield paintings of the project lie behind the game, one for each of the ten dual lands. Each player chooses one. The first five are from `assets/battlefields` on `feat/claude-owner-art`. Underground Sea, Plateau, Taiga, Scrubland, Volcanic Island with the sea serpent, the wreck on Badlands and the sea king on Tropical Island were made by ChatGPT for the owner, who chose them.
-- The five basic lands have paintings of their own, also made by ChatGPT for the owner, with ideas from the owner. Most have several, and the lands of a
+- The five basic lands have paintings of their own, also made by ChatGPT for the owner, with ideas from the owner. Each has several, and the lands of a
   player take turns, so that a playset looks different from card to card. A land keeps its painting for the whole game. The browser deals them, so the
   opponent may see another painting on the same card, and nothing about it is sent.
 - The frame of a card has the colors of its mana. A small piece of the same paintings is its picture, with a sign for the kind of
