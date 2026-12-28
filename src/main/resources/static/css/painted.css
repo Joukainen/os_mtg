@@ -296,7 +296,7 @@
   & .bolt { width: 90px; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #d8602f00, var(--ember) 60%, #fff3d0); transform-origin: 100% 50%; }
   & .turn-banner { padding: 8px 70px 10px; font: 600 34px/1.1 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(24px 0, calc(100% - 24px) 0, 100% 50%, calc(100% - 24px) 100%, 24px 100%, 0 50%); background: var(--brass); }
   & .turn-why { width: max-content; max-width: min(460px, 86vw); padding: 12px 26px 14px; border-radius: 14px; text-align: center; font: 600 22px/1.25 var(--storybook); color: var(--bone); background: #17110ee6; box-shadow: 0 10px 34px #000a; & span { display: block; margin-top: 4px; font: 16px/1.4 var(--plain-text); color: #efe4cb; } }
-  & .turn-banner.opponent, & .turn-mark.opponent { background: var(--verdigris); }
+  & .turn-banner.opponent, & .turn-mark.opponent { background: var(--ember); }
   & .turn-mark { padding: 6px 26px 7px 18px; font: 600 18px/1.2 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); background: var(--brass); }
 }
 /* On a phone the cards lie all the way across, so there the veil is a soft band behind them and a little stronger behind the hand. */
