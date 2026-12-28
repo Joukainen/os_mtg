@@ -93,3 +93,15 @@ window.home = (() => {
 
   return { show, lobby, decks, faceOf };
 })();
+
+// Full screen, for the start page and the games. A browser only allows it after a click. The Escape key goes back.
+if (document.fullscreenEnabled) {
+  const button = document.getElementById("fullscreen-button");
+  button.hidden = false;
+  button.addEventListener("click", () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); });
+  document.addEventListener("fullscreenchange", () => {
+    const words = document.fullscreenElement ? "Leave full screen" : "Full screen";
+    button.title = words;
+    button.setAttribute("aria-label", words);
+  });
+}

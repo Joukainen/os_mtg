@@ -6,6 +6,8 @@ const whatsNew = {
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. Both see everything. A robot sits down if you are alone."],
+    ["All in one window", "The start page fits in the window, without scrolling. The button with four corners, at the top, shows the start page and the game in full screen. Esc goes back."],
+    ["Two Mishra's Factories, one click", "\"Attack with 2 × Mishra's Factory\" wakes them both and attacks with both, as long as the rest of your mana can pay for it. The button below it sends only one."],
     ["Chaos Orb and Falling Star from 15", "When you flip alone, 15 to 21 is a hit. Falling Star still gets harder for each creature: 16 for two, up to 20 for six."],
     ["A tie is a hit", "When you flip Chaos Orb or Falling Star and draw against your opponent, the same total is now enough for you."],
     ["The Deck", "The old control deck is among the shared decks: four Jayemdae Tomes, two of The Abyss, and an answer to nearly everything."],

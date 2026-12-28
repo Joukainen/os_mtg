@@ -142,7 +142,10 @@ function handleMessage(message) {
     return;
   }
   if (message.type === "CONFIRM_PAYMENT") {
-    if (message.revision === state.revision) renderPayment(message.payload);
+    if (message.revision !== state.revision) return;
+    const instead = payAround(message.payload.taps, message.payload.sources);
+    if (instead) decide({ ...state.sentPayload, taps: instead });
+    else renderPayment(message.payload);
     return;
   }
   if (message.type === "NO_GAME") {
@@ -796,7 +799,12 @@ function renderDecision(decision, view) {
     if (view.activePlayer === view.you && !view.stack.length && ["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) {
       const wakes = [...new Set((decision.actions || []).filter(action => action.ability?.includes("::become_creature:") && !action.targets?.length).map(action => action.cardId))].map(findVisibleCard);
       const awake = (decision.attackers || []).map(findVisibleCard).filter(card => /\bLand\b/.test(card?.typeLine || "")), ready = [...awake, ...wakes].find(card => card && !card.summoningSick && !card.tapped);
-      if (ready) addActionButton(root, `Attack with ${ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
+      const together = attackTogether(decision, view);
+      if (together.length > 1) {
+        const [name, ...others] = new Set(together.map(card => card.name));
+        addActionButton(root, `Attack with ${together.length} ${others.length ? "lands" : `× ${name}`}`, () => attackWithCard(together[0], true, together.map(card => card.id)), "secondary wake");
+      }
+      if (ready) addActionButton(root, `Attack with ${together.length > 1 ? "only one" : ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
       else if (wakes[0]?.summoningSick) addHint(root, `${wakes[0].name} came this turn, and can attack from your next turn.`);
     }
     const wakesToBlock = couldBlock(decision, view).wakes[0];
@@ -906,9 +914,10 @@ function tapForMana(card) {
 /**
  * Attacks with your creature after a double click or a pull, and then returns true.
  *
- * @param pulled whether the card was pulled to the opponent. A land that can become a creature, such as Mishra's Factory, then becomes one first
+ * @param pulled   whether the card was pulled to the opponent. A land that can become a creature, such as Mishra's Factory, then becomes one first
+ * @param together the lands that attack at the same time. The others become creatures after this one
  */
-function attackWithCard(card, pulled = false) {
+function attackWithCard(card, pulled = false, together = [card.id]) {
   const view = state.view, decision = view?.decision;
   if (!decision || view.activePlayer !== view.you || state.pendingAction?.payment) return;
   if (decision.kind === "DECLARE_ATTACKERS") {
@@ -917,16 +926,42 @@ function attackWithCard(card, pulled = false) {
   }
   if (decision.kind !== "PRIORITY") return;
   if ((decision.attackers || []).includes(card.id)) {
-    state.attackWith = state.attackNow = card.id;
-    state.attackSent = view.revision;
-    decide({ action: "PASS" });
+    state.attackWith = state.attackNow = together;
+    state.attackWoken = new Set([card.id]);
+    continueAttack(decision, view);
     return true;
   }
-  const becomes = pulled && (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+  const becomes = pulled && wakingOf(card.id, decision);
   if (!becomes || card.summoningSick || card.tapped || view.stack.length || !["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) return;
-  state.attackWith = state.attackNow = card.id;
+  state.attackWith = state.attackNow = together;
+  state.attackWoken = new Set([card.id]);
   finishAction(becomes, `Activate ${card.name}`, []);
   return true;
+}
+
+/** What makes this land a creature, if it can become one now. */
+const wakingOf = (id, decision) => (decision.actions || []).find(action => action.cardId === id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+
+/** Your lands that can attack together in this turn: as many as the rest of your mana can wake, and those that are creatures already. */
+function attackTogether(decision, view) {
+  const awake = decision.attackers || [], lands = view.players[0].battlefield.filter(card => /\bLand\b/.test(card.typeLine || "") && !card.summoningSick && !card.tapped);
+  const up = lands.filter(card => awake.includes(card.id)), asleep = lands.filter(card => !awake.includes(card.id) && wakingOf(card.id, decision));
+  const makers = new Set((decision.actions || []).filter(action => action.kind === "ADD_MANA").map(action => action.cardId)), pool = Object.values(view.players[0].mana || {}).reduce((sum, count) => sum + count, 0);
+  const costOf = card => Number(/^activated:(\d+):/.exec(wakingOf(card.id, decision).ability)?.[1] ?? 99);
+  for (let count = asleep.length; count > 0; count--) {
+    const group = [...up, ...asleep.slice(0, count)], others = [...makers].filter(id => !group.some(card => card.id === id)).length;
+    if (asleep.slice(0, count).reduce((sum, card) => sum + costOf(card), 0) <= pool + others) return group;
+  }
+  return up;
+}
+
+/** Lands that attack together never pay for each other, as long as something else can. */
+function payAround(taps, sources) {
+  const group = state.attackNow || [], used = new Set(taps.map(tap => tap.cardId));
+  if (group.length < 2 || !group.includes(state.sentPayload?.cardId) || !taps.some(tap => group.includes(tap.cardId))) return null;
+  const others = sources.filter(source => !group.includes(source.cardId) && !used.has(source.cardId)).sort((one, two) => one.mana.length - two.mana.length);
+  const instead = taps.map(tap => { const other = group.includes(tap.cardId) && others.shift(); return other ? { cardId: other.cardId, mana: other.mana[0] } : tap; });
+  return instead.some(tap => group.includes(tap.cardId)) ? null : instead;
 }
 
 /** While the opponent attacks and nothing is on the stack: your creatures that are untapped, and your lands that can become one. Later than this, a land can no longer block. */
@@ -963,19 +998,26 @@ function continueBlock(decision, view) {
 
 /** After that double click: goes on to the attack when the land is a creature, and declares it when nothing else can attack. */
 function continueAttack(decision, view) {
-  const id = state.attackNow;
-  if (!id || state.attackSent === view.revision) return;
+  const together = state.attackNow;
+  if (!together || state.attackSent === view.revision) return;
   if (view.activePlayer !== view.you || view.phase === "FINISHED") { state.attackNow = null; return; }
   if (decision.kind === "PRIORITY") {
-    if ((decision.attackers || []).includes(id)) {
+    if (view.stack.length) return;
+    // Each land is only woken once, also when the opponent has an answer to it.
+    const awake = decision.attackers || [], next = together.find(id => !state.attackWoken.has(id) && !awake.includes(id) && wakingOf(id, decision) && !findVisibleCard(id).tapped);
+    if (next) {
+      state.attackSent = view.revision;
+      state.attackWoken.add(next);
+      finishAction(wakingOf(next, decision), `Activate ${findVisibleCard(next).name}`, []);
+    } else if (together.some(id => awake.includes(id))) {
       state.attackSent = view.revision;
       decide({ action: "PASS" });
-    } else if (!view.stack.length) state.attackNow = null;
+    } else state.attackNow = null;
   } else if (decision.kind === "DECLARE_ATTACKERS") {
     state.attackNow = null;
-    if (decision.options.length === 1 && state.selected.has(id)) {
+    if (decision.options.every(id => together.includes(id) && state.selected.has(id))) {
       state.attackSent = view.revision;
-      decide({ action: "CHOOSE", cards: [id] });
+      decide({ action: "CHOOSE", cards: decision.options });
     }
   }
 }
@@ -1276,7 +1318,7 @@ function showActionsOf(card) {
   root.append(heading);
   if (attacks) {
     addActionButton(root, `Attack with ${card.name}`, () => {
-      state.attackWith = card.id;
+      state.attackWith = [card.id];
       decide({ action: "PASS" });
     }).title = "Next time, double-click the card to attack with it.";
   }
@@ -1348,7 +1390,7 @@ function renderPayment({ cost, taps, sources, reasons }) {
   }
   state.pendingAction = { payment: change };
   pay = addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }), "lead");
-  addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
+  addActionButton(root, "Cancel", () => { state.attackNow = null; renderDecision(state.view.decision, state.view); }, "secondary");
   show();
 }
 
@@ -1566,7 +1608,7 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
   required.slice(0, maximum).forEach(id => state.selected.add(id));
   if (decision.kind === "ORDER_TRIGGERS") options.forEach(id => state.selected.add(id));
   // The creature that the player clicked to attack with. More can be added.
-  if (decision.kind === "DECLARE_ATTACKERS" && options.includes(state.attackWith) && state.selected.size < maximum) state.selected.add(state.attackWith);
+  if (decision.kind === "DECLARE_ATTACKERS") for (const id of state.attackWith || []) if (options.includes(id) && state.selected.size < maximum) state.selected.add(id);
   if (decision.kind === "DECLARE_ATTACKERS" && options.length > 1 && maximum >= options.length) {
     addActionButton(root, "Attack with all", () => {
       options.forEach(id => state.selected.add(id));

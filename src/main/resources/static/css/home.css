@@ -133,7 +133,7 @@
   & .whats-new:not([data-open])::before { content: ""; position: absolute; z-index: -1; inset: -12px -20px; background: #17110eb8; border-radius: 50px; filter: blur(20px); }
   /* On a large screen it lies between the two columns, below the figure on the painting. */
   @media (min-width: 1200px) {
-    & .play-page { grid-template-columns: minmax(0, 390px) minmax(0, 1fr) minmax(0, 370px); }
+    & .play-page { grid-template-columns: minmax(0, 420px) minmax(0, 1fr) minmax(0, 370px); }
     & .play-page .your-game { grid-column: 3; }
     & .play-page .whats-new:not([data-open]) { grid-area: 1 / 2; align-self: end; }
   }
@@ -261,6 +261,31 @@
     & .whats-new[hidden] { display: none; }
   }
 }
+
+/* All of the start page fits in the window, also the questions and answers at the bottom. With many players online, only their list is scrolled. */
+@media (min-width: 901px) and (min-height: 560px) {
+  .app-shell:has(#lobby:not([hidden]) .play-page:not([hidden])) { display: flex; flex-direction: column; height: calc(100dvh / var(--zoom)); min-height: 0; & > * { flex: none; } }
+  :root .app-shell > #lobby:not([hidden]):has(.play-page:not([hidden])) {
+    flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding-bottom: 12px;
+    & .play-page { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); gap: 0 40px; padding-top: 12px; }
+    & .play-page > .home-column { grid-row: 1; align-self: end; max-height: 100%; box-sizing: border-box; margin-top: 0; }
+    & .play-page > .home-column:not(.your-game) { grid-template-rows: repeat(3, auto) minmax(110px, 1fr); gap: 10px; }
+    & .your-game { gap: 10px; & .say { line-height: 1.7; } }
+    & .find-match > :is(.match-kinds, #search-status) { margin: 0; }
+    & .match-kinds { gap: 10px; } & .match-kind { min-height: 52px; } & .match-kind small { line-height: 1.35; }
+    & .players-online { min-height: 0; display: flex; flex-direction: column; }
+    & .players-online ul { min-height: 0; gap: 8px; margin: -4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; }
+    & .players-online li { min-height: 50px; } & #player-list li .avatar { --size: 42px; margin-left: 8px; }
+    & .home-foot { margin-top: 14px; }
+    /* The news lies in the same line as the questions and answers. */
+    & .whats-new:not([data-open]) { margin-bottom: -36px; &::before { inset: -4px -20px; } }
+  }
+}
+/* Without room for the news between the columns, it lies in a row of its own. */
+@media (min-width: 901px) and (max-width: 1199px) and (min-height: 560px) {
+  :root .app-shell > #lobby:not([hidden]) .play-page { grid-template-rows: minmax(0, 1fr) auto; & .whats-new:not([data-open]) { margin: 10px 0 0; } }
+}
+@media (max-width: 900px) { #fullscreen-button { display: none; } }
 
 /* A phone lying down is so low that the painting would fill it. There it lies behind the page instead. */
 @media (max-width: 900px) and (max-height: 520px) {
