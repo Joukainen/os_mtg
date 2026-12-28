@@ -271,6 +271,11 @@ final class Effects {
     /** Puts a card onto the battlefield. {@code no_lands} on a permanent keeps lands from entering. */
     static GameState enter(GameState state, UUID card, PlayerId controller) {
         if (SpellEngine.isAura(definition(state, card))) return enterAttached(state, card, controller, UniqueEffects.hosts(state, new RulesSequencer().project(state), card));
+        return enterDecided(state, card, controller);
+    }
+
+    /** The same for an Aura when it is already known what it is attached to. The caller attaches it. */
+    static GameState enterDecided(GameState state, UUID card, PlayerId controller) {
         boolean land = definition(state, card).isLand();
         if (land && landsAreBarred(state)) return state;
         GameState next = Zones.move(state, card, Zone.BATTLEFIELD, controller, state.stack());
@@ -311,7 +316,7 @@ final class Effects {
             SpellAbility.Operation.DAMAGE_ALL_AND_PLAYERS, SpellAbility.Operation.DIVIDED_DAMAGE, SpellAbility.Operation.DAMAGE_AND_YOU, SpellAbility.Operation.DRAIN);
 
     private boolean asksMartyr(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, int index) {
-        boolean deals = DAMAGE.contains(step.operation()) || step.operation() == SpellAbility.Operation.UNIQUE && Set.of("strike_back", "divide_four", "divide_three").contains(step.amount());
+        boolean deals = DAMAGE.contains(step.operation()) || step.operation() == SpellAbility.Operation.UNIQUE && Set.of("strike_back", "divide_four", "divide_three", "divide_two", "divide_life").contains(step.amount());
         return deals && !state.scheduled().facts("martyr").isEmpty() && object.memory().numbers().getOrDefault("martyr_asked", -1) != index
                 && who(state, derived, object, step).stream().anyMatch(state.cardInstances()::containsKey);
     }

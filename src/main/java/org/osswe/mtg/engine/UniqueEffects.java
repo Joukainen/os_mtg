@@ -204,7 +204,10 @@ final class UniqueEffects {
     }
 
     /** How much damage an effect divides as the player chooses among its targets; 0 for all other effects. */
-    static int divided(String effect) { return effect.equals("divide_four") ? 4 : effect.equals("divide_three") ? 3 : 0; }
+    static int divided(String effect) { return effect.equals("divide_four") ? 4 : effect.equals("divide_three") ? 3 : effect.equals("divide_two") ? 2 : 0; }
+
+    /** Fire Covenant: "pay X life", and the player divides X damage. A target is named once for each damage, so X is the number of names. */
+    static boolean dividesLife(SpellAbility step) { return step != null && step.operation() == SpellAbility.Operation.UNIQUE && step.amount().equals("divide_life"); }
 
     /** Pyrotechnics: one target for each of the 4 damage. With fewer names than that, the damage is spread evenly. */
     static List<UUID> divide(List<UUID> chosen, int damage) {
@@ -227,6 +230,10 @@ final class UniqueEffects {
             case "subgame" -> state.withScheduled(state.scheduled().pause(Scheduled.PauseReason.SUBGAME, you, 0));
 
             // Word of Command
+            case "madness_look" -> Madness.look(state, derived, object);
+            case "madness_aim" -> Madness.aim(state, object);
+            case "madness_cast" -> Madness.play(state, derived, object, events);
+            case "madness_end" -> Madness.end(state, object);
             case "command_hand" -> Command.showHand(state, object);
             case "command_targets" -> Command.offerTargets(state, derived, object);
             case "command_aim" -> Command.aim(state, derived, object);
@@ -583,7 +590,7 @@ final class UniqueEffects {
                 yield TemporaryEffects.addLasting(next, "land=" + word(step), Integer::parseInt, Set.of(land.objectReference()), null, "while_mire", you);
             }
             case "unmire" -> first == null ? state : Zones.withCard(state, state.cardInstances().get(first).withCounters("note:mired_by=" + source, 0));
-            case "divide_four", "divide_three" -> {
+            case "divide_four", "divide_three", "divide_two", "divide_life" -> {
                 GameState next = state;
                 for (UUID id : new LinkedHashSet<>(about)) next = Damage.deal(next, derived, source, you, id, Collections.frequency(about, id), false, events);
                 yield next;
@@ -658,7 +665,7 @@ final class UniqueEffects {
                 if (noted == null || !Set.of(Zone.HAND, Zone.LIBRARY).contains(state.cardInstances().get(noted).zone())) yield state;
                 boolean aura = object.memory().numbers().getOrDefault("aura", 0) > 0;
                 if (aura && (chosen.isEmpty() || chosen.getFirst().equals(noted))) yield state;
-                GameState next = Effects.enter(state, noted, state.cardInstances().get(noted).ownerId());
+                GameState next = Effects.enterDecided(state, noted, state.cardInstances().get(noted).ownerId());
                 if (next.cardInstances().get(noted).zone() != Zone.BATTLEFIELD) yield state;
                 yield Effects.remember(aura ? attach(next, noted, chosen.getFirst()) : next, memory -> memory.with("moves", 1));
             }
@@ -877,7 +884,7 @@ final class UniqueEffects {
             next = Zones.withCard(next, returned);
             for (UUID aura : cards) {
                 if (state.cardInstances().get(aura).counters(ON + id) == 0) continue;
-                next = Effects.enter(next, aura, state.cardInstances().get(aura).ownerId());
+                next = Effects.enterDecided(next, aura, state.cardInstances().get(aura).ownerId());
                 next = attach(next, aura, id);
             }
         }

@@ -36,6 +36,7 @@ final class Command {
     private static List<String> modes(GameState state, DerivedGameState derived, PlayerId victim, UUID card) {
         CardDefinition definition = Effects.definition(state, card);
         if (!SpellEngine.isSupported(definition)) return List.of();
+        if (Casting.isSplit(definition)) return Casting.all(definition).stream().map(Casting::mode).filter(half -> find(state, derived, victim, card, half).isPresent()).toList();
         List<String> keys = SpellEngine.isInstantOrSorcery(definition) ? SpellAbility.keys(definition.abilities()) : List.of(), result = new ArrayList<>();
         for (String mode : keys.size() < 2 ? Collections.<String>singletonList(null) : keys) if (find(state, derived, victim, card, mode).isPresent()) result.add(mode);
         return result;
@@ -47,7 +48,7 @@ final class Command {
         if (card == null) return List.of();
         List<String> modes = modes(state, derived, victim(word), card);
         CardDefinition definition = Effects.definition(state, card);
-        return modes.size() < 2 ? List.of() : modes.stream().map(mode -> SpellAbility.text(definition.oracleText(), mode, definition.abilities())).toList();
+        return modes.size() < 2 ? List.of() : modes.stream().map(mode -> Casting.orPrinted(definition, mode).text(definition)).toList();
     }
 
     private static Optional<LegalChoices.Found> find(GameState state, DerivedGameState derived, PlayerId victim, UUID card, String mode) {
@@ -253,7 +254,7 @@ final class Command {
     }
 
     /** Word of Command stays on top of the stack until it has resolved. */
-    private static GameState below(GameState state) {
+    static GameState below(GameState state) {
         List<StackObject> stack = new ArrayList<>(state.stack());
         StackObject spell = stack.removeLast();
         stack.add(stack.size() - 1, spell);

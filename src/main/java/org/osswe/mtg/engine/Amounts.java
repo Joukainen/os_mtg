@@ -205,6 +205,7 @@ final class Amounts {
             ManaCost all = derived.characteristics(object.memory().chosen().getFirst()).manaCost();
             return new ManaCost(Math.max(0, all.generic() - 2), all.white(), all.blue(), all.black(), all.red(), all.green(), all.colorless(), 0);
         }
+        if (text.equals("madness")) return Madness.cost(state, derived, object);
         if (text.contains("*{")) {
             int at = text.indexOf("*{");
             return ManaCost.parse(text.substring(at + 1).repeat(Math.max(0, value(text.substring(0, at), state, derived, object, target, player))));

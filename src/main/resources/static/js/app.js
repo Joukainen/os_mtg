@@ -1439,15 +1439,17 @@ function findVisibleCard(id) {
 const tapsItself = (action, id) => action?.kind === "USE_ABILITY" && action.cardId === id && /^(activated:(\w+_)?tap::tap::|relic_barrier_tap)/.test(action.ability || "");
 
 function chooseTarget(action, label, chosen = []) {
-  const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1), divided = action.divided || 0;
-  state.pendingAction = { action, label, chosen, minimum, maximum, divided };
+  const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1), divided = Math.abs(action.divided || 0);
+  // A negative number is the most damage that can be divided, and the player decides how much of it there is.
+  const open = action.divided < 0;
+  state.pendingAction = { action, label, chosen, minimum, maximum, divided, open };
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
     const id = element.dataset.cardId || element.dataset.stackId;
     if (action.targets.includes(id) && !tapsItself(action, id)) element.classList.add("target-available");
   });
   const root = startPanel();
   addHint(root, label);
-  addHint(root, divided ? `Click a target once for each damage it gets, ${divided} in all.` : maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
+  addHint(root, open ? `Click a target once for each damage it gets. You pay as much life, ${divided} at most.` : divided ? `Click a target once for each damage it gets, ${divided} in all.` : maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
     + (action.maximumX != null && action.kind === "CAST" ? " Each target after the first makes X one lower." : ""));
   // Cards that are not on the table get buttons instead.
   const elsewhere = action.targets.filter(id => tapsItself(action, id) || !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
@@ -1491,7 +1493,7 @@ function submitTarget(targetId) {
   }
   const targets = targetId ? [targetId] : pending.chosen;
   if (targets.length < pending.minimum) { showError(`Choose at least ${pending.minimum} target(s).`); return; }
-  if (pending.divided && targets.length < pending.divided) {
+  if (pending.divided && !pending.open && targets.length < pending.divided) {
     // One target gets everything. With several, the player says how much each of them gets.
     if (new Set(targets).size > 1) { showError(dividedDamage(pending)); return; }
     while (targets.length < pending.divided) targets.push(targets[0]);
@@ -1503,9 +1505,9 @@ function submitTarget(targetId) {
 }
 
 /** How the damage is divided so far. */
-function dividedDamage({ chosen, divided }) {
+function dividedDamage({ chosen, divided, open }) {
   const shares = [...new Set(chosen)].map(id => `${chosen.filter(other => other === id).length} to ${id === state.view.you ? "you" : describe(id)}`);
-  return `${shares.join(", ")}. ${chosen.length < divided ? `${divided - chosen.length} left.` : "Everything is divided."}`;
+  return open ? `${shares.join(", ")}. You pay ${chosen.length} life.` : `${shares.join(", ")}. ${chosen.length < divided ? `${divided - chosen.length} left.` : "Everything is divided."}`;
 }
 
 function markChosenTargets(chosen) {
@@ -1514,7 +1516,7 @@ function markChosenTargets(chosen) {
     if (share(element.dataset.cardId)) element.dataset.share = share(element.dataset.cardId);
     else delete element.dataset.share;
   });
-  if (pending?.divided && pending.done) pending.done.textContent = new Set(chosen).size === 1 && chosen.length < pending.divided ? `All ${pending.divided} to ${chosen[0] === state.view.you ? "you" : describe(chosen[0])}` : "Damage divided";
+  if (pending?.divided && pending.done) pending.done.textContent = !pending.open && new Set(chosen).size === 1 && chosen.length < pending.divided ? `All ${pending.divided} to ${chosen[0] === state.view.you ? "you" : describe(chosen[0])}` : "Damage divided";
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", chosen.includes(element.dataset.cardId)));
   for (const id of ["own-name", "opponent-name"]) $(id).classList.toggle("selected", chosen.includes($(id).dataset.targetId));
   document.querySelectorAll("#named-players button").forEach(button => button.classList.toggle("selected", chosen.includes(button.dataset.playerId)));

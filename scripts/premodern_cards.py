@@ -25,12 +25,20 @@ def write(path, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def joined(card):
+    """A split card has the cost of both halves outside the stack (CR 709.4b). Its text gets a line with the name and the cost above each half."""
+    if card["layout"] == "split":
+        card["oracle_text"] = "\n".join(f'{half["name"]} {half["mana_cost"]}\n{half["oracle_text"]}' for half in card["card_faces"])
+        card["mana_cost"] = card["mana_cost"].replace(" // ", "")
+    return card
+
+
 def main():
     keys = {card["name"]: card for card in json.loads(KEYS.read_text(encoding="utf-8"))}
     found = {}
     for card in read_bulk(sys.argv[1]):
-        if card.get("name") in keys and card["lang"] == "en" and card["layout"] == "normal":
-            found.setdefault(card["name"], card)
+        if card.get("name") in keys and card["lang"] == "en" and card["layout"] in ("normal", "split"):
+            found.setdefault(card["name"], joined(card))
     missing = sorted(set(keys) - set(found))
     if missing:
         sys.exit("Not in the bulk file: " + ", ".join(missing))

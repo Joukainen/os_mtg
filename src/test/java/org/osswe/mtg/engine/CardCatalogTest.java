@@ -107,7 +107,8 @@ class CardCatalogTest {
             case "spell_cost", "ability_cost" -> rest.matches("(-?\\d|(\\{[WUBRG]})+):" + FILTER);
             case "cast_only" -> Stream.of(rest.split(",")).allMatch(condition -> unmetCanRead(condition));
             case "cast_cost" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
-            case "alternative", "buyback", "flashback", "kicker" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
+            case "half" -> isKnown("spell:" + key.split(":", 4)[3]) && isKnown("madness:" + key.split(":")[2]);
+            case "alternative", "buyback", "flashback", "kicker", "madness" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
             case "costs_less" -> rest.matches("\\d:[a-z]+=" + FILTER + "\\d+");
             case "cycling", "landcycling" -> ActivatedAbility.inHand(Set.of(key)).size() == 1;
             case "x_only" -> rest.matches("[WUBRG]");

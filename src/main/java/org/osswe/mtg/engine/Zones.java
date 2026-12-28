@@ -96,16 +96,21 @@ final class Zones {
         List<UUID> hand = new ArrayList<>(player.hand());
         List<UUID> graveyard = new ArrayList<>(player.graveyard());
         Map<UUID, CardInstance> cards = new HashMap<>(state.cardInstances());
+        List<UUID> exile = new ArrayList<>(player.exile());
+        List<StackObject> madness = new ArrayList<>();
         for (UUID id : chosen) {
             hand.remove(id);
-            graveyard.add(id);
-            cards.put(id, cards.get(id).moveTo(Zone.GRAVEYARD, actor));
+            boolean mad = Madness.of(state.cardDefinitions().get(cards.get(id).cardDefinitionId())).isPresent();
+            (mad ? exile : graveyard).add(id);
+            cards.put(id, cards.get(id).moveTo(mad ? Zone.EXILE : Zone.GRAVEYARD, actor));
+            if (mad) madness.add(Madness.trigger(actor, cards.get(id)));
             events.add(EngineEvent.of(EngineEvent.EventType.CARD_DISCARDED, actor.value(), id));
         }
         Map<PlayerId, PlayerState> players = new HashMap<>(state.players());
         players.put(actor, player.withZones(player.library(), hand, player.battlefield(), graveyard,
-                player.exile(), player.landPlaysThisTurn()));
-        return state.next(players, cards, state.stack(), state.step(), state.priority());
+                exile, player.landPlaysThisTurn()));
+        GameState next = state.next(players, cards, state.stack(), state.step(), state.priority());
+        return madness.isEmpty() ? next : next.withScheduled(next.scheduled().with(edit -> edit.waiting.addAll(madness)));
     }
 
     /**

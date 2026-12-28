@@ -65,7 +65,7 @@ public final class SpellEngine {
     /** Whether the engine implements everything this card does as a spell and as a permanent. */
     public static boolean isSupported(CardDefinition card) {
         if (card.isLand() || card.abilities().contains(Deck.ONLY_FOR_ANTE)) return false;
-        if (isInstantOrSorcery(card)) return !SpellAbility.keys(card.abilities()).isEmpty();
+        if (isInstantOrSorcery(card)) return !SpellAbility.keys(card.abilities()).isEmpty() || Casting.isSplit(card);
         String enchant = card.oracleText().lines().filter(line -> line.startsWith("Enchant ")).findFirst().orElse("");
         String remaining = card.oracleText().replaceAll("\\([^)]*\\)", "").replace(enchant, "");
         return remaining.isBlank() || card.abilities().stream().anyMatch(key -> !key.startsWith("originally_"));
@@ -224,6 +224,8 @@ public final class SpellEngine {
         if (!isInstantOrSorcery(card)) return null;
         List<String> keys = SpellAbility.keys(card.abilities());
         String effect = Casting.orPrinted(card, mode).effect();
+        // A split card has no effect until one half is chosen.
+        if (effect == null && keys.isEmpty()) return null;
         SpellAbility step = SpellAbility.target(SpellAbility.steps((effect != null ? effect : keys.getFirst()).substring(SpellAbility.PREFIX.length())));
         return step.targeted() ? step : null;
     }
@@ -231,7 +233,7 @@ public final class SpellEngine {
     /** The value X must have because of the targets, or null if the player decides. */
     static Integer impliedX(GameState state, DerivedGameState derived, SpellAbility step, List<UUID> targets) {
         if (step == null) return null;
-        if (step.targetCount().equals("X")) return targets.size();
+        if (step.targetCount().equals("X") || UniqueEffects.dividesLife(step)) return targets.size();
         if (!step.targetFilter().contains("mv=X") || targets.isEmpty()) return null;
         UUID id = targets.getFirst();
         StackObject spell = state.stack().stream().filter(object -> object.objectId().equals(id)).findFirst().orElse(null);
@@ -258,7 +260,7 @@ public final class SpellEngine {
         // Naming a target more than once is how the damage of Pyrotechnics is divided.
         if (!aura && UniqueEffects.divided(step.amount()) > 0) return UniqueEffects.divide(chosen, UniqueEffects.divided(step.amount())).stream().map(id -> findTarget(state, derived, object, id)
                 .orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
-        if (new HashSet<>(chosen).size() != chosen.size()) throw new GameRuleViolation("The targets must be different");
+        if (new HashSet<>(chosen).size() != chosen.size() && (aura || !UniqueEffects.dividesLife(step))) throw new GameRuleViolation("The targets must be different");
         return chosen.stream().map(id -> findTarget(state, derived, object, id).orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
     }
 
@@ -304,14 +306,25 @@ public final class SpellEngine {
         return castNow(state, derived, actor, request, false);
     }
 
+    /** The game as it is while the player casts this half of a split card (CR 709.3b); the same for all other cards. */
+    static GameState asCast(GameState state, UUID cardId, String mode) {
+        if (mode == null || !state.cardInstances().containsKey(cardId)) return state;
+        CardDefinition card = definition(state, cardId), shown = Casting.of(card, mode).map(casting -> casting.shown(card)).orElse(card);
+        return shown == card ? state : state.withCardAs(cardId, shown);
+    }
+
     /** @param commanded whether an effect that is resolving makes the player cast it, so that the type of the spell decides nothing (CR 608.2g) */
-    EngineResult castNow(GameState state, DerivedGameState derived, PlayerId actor, CastRequest request, boolean commanded) {
+    EngineResult castNow(GameState given, DerivedGameState before, PlayerId actor, CastRequest request, boolean commanded) {
+        GameState state = asCast(given, request.cardId(), request.mode());
+        DerivedGameState derived = state == given ? before : new RulesSequencer().project(state);
         PlayerState player = state.players().get(actor);
-        boolean inHand = player.hand().contains(request.cardId());
-        if (!inHand && !player.graveyard().contains(request.cardId())) throw new GameRuleViolation("The card must be in the player's hand");
+        // Only madness casts from exile, and only while it resolves.
+        Zone zone = player.hand().contains(request.cardId()) ? Zone.HAND : player.graveyard().contains(request.cardId()) ? Zone.GRAVEYARD
+                : commanded && player.exile().contains(request.cardId()) ? Zone.EXILE : null;
+        if (zone == null) throw new GameRuleViolation("The card must be in the player's hand");
         CardDefinition card = definition(state, request.cardId());
         Casting casting = Casting.orPrinted(card, request.mode());
-        if (inHand != (casting.from() == Zone.HAND)) throw new GameRuleViolation("The card must be in the player's " + casting.from().name().toLowerCase(Locale.ROOT));
+        if (zone != casting.from()) throw new GameRuleViolation("The card must be in the player's " + casting.from().name().toLowerCase(Locale.ROOT));
         if (card.isLand()) throw new GameRuleViolation("A land cannot be cast");
         if (!isSupported(card)) throw new GameRuleViolation("This card is not supported yet: " + card.name());
         if (TriggeredAbilities.isForbidden(state, card)) throw new GameRuleViolation("City in a Bottle keeps this spell from being cast");
@@ -334,7 +347,9 @@ public final class SpellEngine {
             }
         }
         int x = request.chosenX();
-        if (x < 0 || x > 0 && casting.manaCost(card).xSymbols() == 0) throw new GameRuleViolation("Invalid value for X");
+        boolean paysLife = UniqueEffects.dividesLife(targetStep(card, request.mode()));
+        if (x < 0 || (paysLife ? x != request.targets().size() : x > 0 && casting.manaCost(card).xSymbols() == 0)) throw new GameRuleViolation("Invalid value for X");
+        if (paysLife && player.lifeTotal() < x) throw new GameRuleViolation("There is not enough life to pay");
         if (Casting.of(card, request.mode()).isEmpty()) throw new GameRuleViolation("Choose one of the spell's effects");
 
         StackObject unaimed = casting.remembered(StackObject.spell(actor, request.cardId(), casting.effect(), List.of(), x));
@@ -343,7 +358,7 @@ public final class SpellEngine {
         List<TargetReference> targets = chooseTargets(state, derived, unaimed, targetStep(card, request.mode()), request.targets());
         ManaPool payment = request.payment();
         // Comparing X with the payment first keeps an absurd X from overflowing the cost calculation.
-        if (!available(state, actor, request.cardId(), derived).contains(payment) || x > payment.total()
+        if (!available(state, actor, request.cardId(), derived).contains(payment) || !paysLife && x > payment.total()
                 || spellCosts(state, derived, actor, request.cardId(), request.mode(), targets.size(), x).stream().noneMatch(cost -> payment.paysExactly(cost, 0))) {
             throw new GameRuleViolation("The payment does not match the cost or the available mana");
         }
@@ -354,6 +369,9 @@ public final class SpellEngine {
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(unaimed.withTargets(targets));
         GameState onStack = Zones.move(pay(state, derived, actor, payment, request.cardId()), request.cardId(), Zone.STACK, actor, stack);
+        // The other half is not a part of the spell either.
+        onStack = asCast(onStack, request.cardId(), request.mode());
+        if (paysLife) onStack = Zones.withPlayer(onStack, onStack.players().get(actor).withLifeTotal(player.lifeTotal() - x));
         // Necromancy asks whether a sorcery could have been cast.
         if (card.abilities().contains(FLASH) && !sorceryTiming && !commanded) {
             CardObjectReference late = onStack.cardInstances().get(request.cardId()).objectReference();

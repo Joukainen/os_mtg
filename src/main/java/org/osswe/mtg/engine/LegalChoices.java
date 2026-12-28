@@ -28,7 +28,8 @@ public final class LegalChoices {
      *                 effects of a "choose one" spell
      * @param text     the rules text of that ability or effect
      * @param minimumTargets how many targets must be chosen at least
-     * @param divided        damage that the player divides as they choose among the targets, by naming a target once for each; 0 for anything else
+     * @param divided        damage that the player divides as they choose among the targets, by naming a target once for each; 0 for anything else.
+     *                       A negative number is for a player who also decides how much damage there is, up to that much
      * @param taps     what would be tapped automatically for the lowest cost; empty if the mana pool is enough
      * @param changedCost what it costs now, such as {@code {1}}, when other cards have changed the printed cost; otherwise null.
      *                    Always null for a cost with X
@@ -271,6 +272,8 @@ public final class LegalChoices {
 
     private Optional<LegalAction> cast(GameState state, DerivedGameState derived, PlayerState player, UUID card, Casting casting, AutoTap tapper) {
         String mode = casting.mode();
+        GameState shown = SpellEngine.asCast(state, card, mode);
+        if (shown != state) return cast(shown, new RulesSequencer().project(shown), player, card, casting, tapper);
         CardDefinition definition = definition(state, card);
         SpellAbility step = SpellEngine.targetStep(definition, mode);
         ManaCost cost = casting.manaCost(definition);
@@ -288,7 +291,7 @@ public final class LegalChoices {
                 .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, casting.sacrifices(), found.maximum(), mode, casting.text(definition), found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
                                 x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null),
-                        step != null && UniqueEffects.divided(step.amount()) > 0 ? found.maximum() : 0,
+                        step != null && UniqueEffects.divided(step.amount()) > 0 ? found.maximum() : UniqueEffects.dividesLife(step) ? -found.maximum() : 0,
                         changed(cost, SpellEngine.spellCosts(state, derived, player.id(), card, mode, Math.min(1, found.minimum()), 0))));
     }
 
@@ -374,6 +377,10 @@ public final class LegalChoices {
         if (targets.size() < minimum) return Optional.empty();
         List<UUID> first = minimum == 2 ? legalPair(targets, trial) : targets.subList(0, minimum);
         if (first.isEmpty()) return Optional.empty();
+        if (!aura && UniqueEffects.dividesLife(step)) {
+            int life = state.players().get(object.apply(0).controllerId()).lifeTotal();
+            return life < 1 || !isLegal(() -> trial.perform(first, 1)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, life));
+        }
         if (!aura && UniqueEffects.divided(step.amount()) > 0) return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, UniqueEffects.divided(step.amount())));
         if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && any) {
             int most = (int) state.players().values().stream().mapToLong(player -> targets.stream().filter(player.graveyard()::contains).count()).max().orElse(1);

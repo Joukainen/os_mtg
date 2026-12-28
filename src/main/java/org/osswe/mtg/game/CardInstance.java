@@ -96,6 +96,10 @@ public record CardInstance(UUID instanceId,UUID cardDefinitionId,PlayerId ownerI
  /** Makes this permanent a copy, until it leaves the battlefield. A spell can have its text changed, also for the permanent it becomes. */
  public CardInstance asCopy(UUID definitionId){
   if(zone!=Zone.BATTLEFIELD&&zone!=Zone.STACK)throw new IllegalStateException("Only a battlefield permanent can be a copy");
+  return showing(definitionId);
+ }
+ /** The same card with other characteristics, until it moves to another zone. */
+ CardInstance showing(UUID definitionId){
   return new CardInstance(instanceId,definitionId,ownerId,controllerId,zone,tapped,markedDamage,counters,zoneChangeCount,attachedTo,battlefieldTimestamp,token,
    ownDefinitionId==null?cardDefinitionId:ownDefinitionId);
  }

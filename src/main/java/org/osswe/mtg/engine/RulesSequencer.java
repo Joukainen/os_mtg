@@ -361,7 +361,7 @@ public final class RulesSequencer {
 
     /** Uses mana abilities and casts a spell with the mana. Abilities that trigger go on the stack above the spell (CR 601.2g, 603.3). */
     public EngineResult castSpell(GameState given, PlayerId actor, UUID cardId, String mode, List<UUID> targets, int x, List<AutoTap.Tap> taps) {
-        GameState state = looked(given);
+        GameState state = SpellEngine.asCast(looked(given), cardId, mode);
         if (state.priority().playerWithPriority().filter(actor::equals).isEmpty()) throw new GameRuleViolation("The player does not have priority");
         if (x < 0 || x > 1000) throw new GameRuleViolation("Invalid value for X");
         AutoTap.Paid paid = new AutoTap(spells, this::project, state, project(state), actor).tap(taps);

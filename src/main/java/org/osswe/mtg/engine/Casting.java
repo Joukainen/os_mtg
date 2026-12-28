@@ -17,26 +17,60 @@ import java.util.stream.Stream;
  * <li>{@code buyback:<cost>}, an additional cost that brings the card back to the hand as it resolves (CR 702.27)
  * <li>{@code kicker:<cost>}, an optional additional cost; {@code [kicked]} in the steps asks whether it was paid (CR 702.33)
  * <li>{@code flashback:<cost>}, the cost for casting it from the graveyard, and then it is exiled (CR 702.34)
+ * <li>{@code madness:<cost>}, the cost for casting it when it has been discarded into exile; see {@link Madness} (CR 702.35)
+ * <li>{@code half:<name>:<cost>:<steps>}, one half of a split card. It is cast as a card with only what that half has, and there is no printed way (CR 709.3)
  * </ul>
  *
  * @param way    one of those keys; null for the printed way
  * @param effect the {@code spell:} key that was chosen; null if there is only one
  */
 record Casting(String way, String effect) {
-    private static final String ALTERNATIVE = "alternative:", BUYBACK = "buyback:", FLASHBACK = "flashback:", KICKER = "kicker:";
+    private static final String ALTERNATIVE = "alternative:", BUYBACK = "buyback:", FLASHBACK = "flashback:", KICKER = "kicker:", MADNESS = "madness:", HALF = "half:";
     /** In front of the way, among the numbers that a spell on the stack remembers. */
     private static final String REMEMBERED = "way ";
+    /** What stands between the halves in the name and the type line of a split card. */
+    private static final String BETWEEN = " // ";
     private static final Casting PRINTED = new Casting(null, null);
 
     /** Every way to cast the card, whether it can be done now or not. The printed way is first. */
     static List<Casting> all(CardDefinition card) {
+        if (isSplit(card)) {
+            return card.abilities().stream().filter(key -> key.startsWith(HALF)).sorted(Comparator.comparing((String key) -> card.name().indexOf(key.split(":")[1])))
+                    .map(key -> new Casting(key, SpellAbility.PREFIX + key.split(":", 4)[3])).toList();
+        }
         List<String> effects = SpellEngine.isInstantOrSorcery(card) ? SpellAbility.keys(card.abilities()) : List.of();
         List<String> chosen = effects.size() < 2 ? Collections.singletonList(null) : effects;
         return Stream.concat(Stream.of((String) null), card.abilities().stream().filter(Casting::isKey).sorted())
                 .flatMap(way -> chosen.stream().map(effect -> new Casting(way, effect))).toList();
     }
 
-    static boolean isKey(String key) { return key.startsWith(ALTERNATIVE) || key.startsWith(BUYBACK) || key.startsWith(FLASHBACK) || key.startsWith(KICKER); }
+    static boolean isSplit(CardDefinition card) { return card.abilities().stream().anyMatch(key -> key.startsWith(HALF)); }
+
+    /** The half of a split card that this casts, as a card of its own; the same card for all others. */
+    CardDefinition shown(CardDefinition card) {
+        if (!is(HALF) || !card.name().contains(BETWEEN)) return card;
+        String name = way.split(":")[1], heading = heading();
+        int index = List.of(card.name().split(BETWEEN)).indexOf(name);
+        List<String> lines = card.oracleText().lines().toList();
+        int from = lines.indexOf(heading) + 1, to = from;
+        while (to < lines.size() && card.abilities().stream().noneMatch(isHeading(lines.get(to)))) to++;
+        ManaCost cost = manaCost(card);
+        Set<String> colors = new HashSet<>();
+        if (cost.white() > 0) colors.add("W");
+        if (cost.blue() > 0) colors.add("U");
+        if (cost.black() > 0) colors.add("B");
+        if (cost.red() > 0) colors.add("R");
+        if (cost.green() > 0) colors.add("G");
+        return new CardDefinition(UUID.nameUUIDFromBytes((card.oracleId() + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name, cost, card.typeLine().split(BETWEEN)[index],
+                String.join("\n", lines.subList(from, to)), colors, null, null, Set.of(way, effect));
+    }
+
+    private static java.util.function.Predicate<String> isHeading(String line) { return key -> key.startsWith(HALF) && new Casting(key, null).heading().equals(line); }
+
+    /** The line above the text of a half: its name and its cost. */
+    private String heading() { return way.split(":")[1] + " " + way.split(":")[2]; }
+
+    static boolean isKey(String key) { return key.startsWith(MADNESS) || key.startsWith(ALTERNATIVE) || key.startsWith(BUYBACK) || key.startsWith(FLASHBACK) || key.startsWith(KICKER); }
 
     /** The way that a player names, as in {@link #mode}. Empty if the card cannot be cast like that. */
     static Optional<Casting> of(CardDefinition card, String mode) {
@@ -55,10 +89,10 @@ record Casting(String way, String effect) {
     }
 
     /** How the choices of a player name it: null for a card that has only the printed way. */
-    String mode() { return way == null ? effect : effect == null ? way : way + " " + effect; }
+    String mode() { return is(HALF) ? way : way == null ? effect : effect == null ? way : way + " " + effect; }
 
     /** The zone that the card is cast from. */
-    Zone from() { return is(FLASHBACK) ? Zone.GRAVEYARD : Zone.HAND; }
+    Zone from() { return is(FLASHBACK) ? Zone.GRAVEYARD : is(MADNESS) ? Zone.EXILE : Zone.HAND; }
 
     boolean isKicked() { return is(KICKER); }
 
@@ -87,7 +121,7 @@ record Casting(String way, String effect) {
         return parse(additional.isEmpty() ? ownCost() : additional + "_" + ownCost());
     }
 
-    private String ownCost() { return way.substring(way.indexOf(':') + 1); }
+    private String ownCost() { return is(HALF) ? way.split(":")[2] : way.substring(way.indexOf(':') + 1); }
 
     private ActivatedAbility cost() {
         ActivatedAbility cost = parse(ownCost());
@@ -100,14 +134,15 @@ record Casting(String way, String effect) {
     private static ActivatedAbility parse(String cost) { return ActivatedAbility.parse("activated:" + cost + "::draw:0:"); }
 
     /** The spell with this way remembered. */
-    StackObject remembered(StackObject spell) { return way == null ? spell : spell.withMemory(spell.memory().with(REMEMBERED + way, 1)); }
+    StackObject remembered(StackObject spell) { return way == null || is(HALF) ? spell : spell.withMemory(spell.memory().with(REMEMBERED + way, 1)); }
 
     /** What a player reads when there is something to choose between; null for a card with one effect that is cast in the printed way. */
     String text(CardDefinition card) {
+        if (is(HALF)) return heading() + ". " + String.join(" ", shown(card).oracleText().lines().toList());
         String chosen = effect == null ? null : SpellAbility.text(card.oracleText(), effect, card.abilities());
         if (way == null) return chosen;
         String line = card.oracleText().lines().filter(one -> is(ALTERNATIVE) ? one.contains("rather than pay this spell's mana cost")
-                : one.startsWith(is(BUYBACK) ? "Buyback" : is(KICKER) ? "Kicker" : "Flashback")).findFirst().orElse(way).replaceAll(" \\(.*\\)$", "");
+                : one.startsWith(is(BUYBACK) ? "Buyback" : is(KICKER) ? "Kicker" : is(MADNESS) ? "Madness" : "Flashback")).findFirst().orElse(way).replaceAll(" \\(.*\\)$", "");
         return chosen == null ? line : line + ". " + chosen;
     }
 }

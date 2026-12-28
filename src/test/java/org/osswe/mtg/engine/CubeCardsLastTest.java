@@ -72,6 +72,34 @@ class CubeCardsLastTest extends CubeCardsHelp {
         dead(run(cast, pick(growth)), growth);
     }
 
+    /** The Coffin knows where the Auras belong, also when there is another creature that they could enchant. */
+    @Test
+    void tawnossCoffinDoesNotAskWhereAnAuraGoes() {
+        UUID giant = theirs("Hill Giant"), coffin = mine("Tawnos's Coffin"), rancor = hand(t.one, "Rancor"), blow = hand(t.one, "Disenchant");
+        mine("Savannah Lions");
+        GameState buried = run(use(run(spell(rancor, giant)), t.one, coffin, giant));
+        assertEquals(List.of(Zone.EXILE, Zone.EXILE), List.of(zone(buried, giant), zone(buried, rancor)));
+        GameState opened = cast(buried, t.one, blow, coffin);
+        // A question on the way would stop this.
+        while (!opened.stack().isEmpty()) opened = pass(opened);
+        assertSize(opened, giant, 5, 3);
+        assertEquals(giant, card(opened, rancor).attachedTo().instanceId());
+    }
+
+    /** The Coffin that comes back is a new object, and it does not hold what the old one exiled. */
+    @Test
+    void tawnossCoffinReturnedInResponseExilesForever() {
+        UUID triskelion = theirs("Triskelion"), coffin = mine("Tawnos's Coffin"), boomerang = hand(t.one, "Boomerang"), blow = hand(t.one, "Disenchant");
+        GameState state = run(cast(use(main(), t.one, coffin, triskelion), t.one, boomerang, coffin));
+        assertEquals(List.of(Zone.HAND, Zone.EXILE), List.of(zone(state, coffin), zone(state, triskelion)));
+        state = run(cast(state, t.one, coffin, null));
+        on(state, coffin);
+        assertEquals(Zone.EXILE, zone(state, triskelion));
+        state = run(cast(state, t.one, blow, coffin));
+        dead(state, coffin);
+        assertEquals(Zone.EXILE, zone(state, triskelion));
+    }
+
     // Enchantments that raise the dead
 
     @Test
@@ -316,4 +344,156 @@ class CubeCardsLastTest extends CubeCardsHelp {
         assertFalse(card(destroyed, land).tapped());
         on(destroyed, mineToo);
     }
+
+    // Madness
+
+    /** Discards the card to Zombie Infestation, together with a Forest, and lets the madness trigger resolve as far as its first question. */
+    private GameState discarded(UUID card) {
+        UUID infestation = mine("Zombie Infestation"), forest = hand(t.one, "Forest");
+        GameState used = act(main(), infestation, "create_token");
+        if (sequencer.pendingChoice(used).isPresent()) used = choose(used, card, forest);
+        assertEquals(Zone.EXILE, zone(used, card));
+        dead(used, forest);
+        assertEquals(2, used.stack().size());
+        return resolveTop(used);
+    }
+
+    private GameState pays(GameState state) { return choose(rich(state), sequencer.pendingChoice(rich(state)).orElseThrow().options().getFirst()); }
+
+    @Test
+    void arrogantWurmIsCastWhenItIsDiscarded() {
+        UUID wurm = hand(t.one, "Arrogant Wurm");
+        GameState asked = discarded(wurm);
+        GameState cast = pays(asked);
+        assertEquals(Zone.STACK, zone(cast, wurm));
+        assertEquals(9 * 6 - 3, pool(cast, t.one).total());
+        GameState done = run(cast);
+        on(done, wurm);
+        assertSize(done, wurm, 4, 4);
+        dead(run(asked), wurm);
+        assertFalse(can(main(), wurm, "madness"), "Not from the hand");
+    }
+
+    @Test
+    void baskingRootwallaCostsNothingAndGrowsOnceEachTurn() {
+        UUID wall = hand(t.one, "Basking Rootwalla");
+        GameState asked = discarded(wall);
+        GameState done = run(choose(empty(asked, null), sequencer.pendingChoice(empty(asked, null)).orElseThrow().options().getFirst()));
+        on(done, wall);
+        GameState grown = run(act(done, wall, "+2/+2"));
+        assertSize(grown, wall, 3, 3);
+        assertThrows(GameRuleViolation.class, () -> act(grown, wall, "+2/+2"));
+    }
+
+    @Test
+    void fieryTemperChoosesItsTargetFirst() {
+        UUID temper = hand(t.one, "Fiery Temper"), giant = theirs("Hill Giant");
+        GameState asked = discarded(temper);
+        assertTrue(sequencer.pendingChoice(asked).orElseThrow().options().containsAll(List.of(giant, t.two.value())));
+        GameState hit = run(pays(choose(asked, giant)));
+        dead(hit, giant, temper);
+        GameState declined = run(answerWith(asked, List.of()));
+        on(declined, giant);
+        dead(declined, temper);
+        GameState unpaid = run(choose(asked, giant));
+        on(unpaid, giant);
+        dead(unpaid, temper);
+    }
+
+    @Test
+    void aCardDiscardedInTheCleanupStepCanStillBeCast() {
+        UUID temper = hand(t.one, "Fiery Temper");
+        for (int i = 0; i < 7; i++) hand(t.one, "Forest");
+        t.library(t.two, 3);
+        GameState cleaning = passUntil(main(), GameStep.CLEANUP);
+        GameState asked = choose(cleaning, temper);
+        while (sequencer.pendingChoice(asked).isEmpty()) asked = pass(asked);
+        assertEquals(GameStep.CLEANUP, asked.step());
+        GameState hit = run(pays(choose(rich(asked), t.two.value())));
+        assertEquals(17, life(hit, t.two));
+        assertEquals(t.two, nextTurn(hit).activePlayerId());
+    }
+
+    @Test
+    void circularLogicCountsYourGraveyard() {
+        UUID bolt = hand(t.one, "Lightning Bolt"), logic = hand(t.two, "Circular Logic");
+        for (int i = 0; i < 3; i++) add(t.two, Zone.GRAVEYARD, "Island");
+        grave("Island");
+        GameState cast = pass(spell(bolt, t.two.value()));
+        GameState answered = resolveTop(cast(cast, t.two, logic, cast.stack().getLast().objectId()));
+        GameState poor = pools(answered, ManaPool.of("RR"), t.one), rich = pools(answered, ManaPool.of("RRR"), t.one);
+        assertTrue(sequencer.pendingChoice(poor).isEmpty() || sequencer.pendingChoice(poor).orElseThrow().options().isEmpty());
+        GameState paid = choose(rich, sequencer.pendingChoice(rich).orElseThrow().options().getFirst());
+        assertEquals(0, pool(paid, t.one).total());
+        assertEquals(17, life(run(paid), t.two));
+        assertEquals(20, life(run(answered), t.two));
+    }
+
+    // Two halves
+
+    @Test
+    void fireAndIceAreTwoCardsOnTheStack() {
+        UUID card = hand(t.one, "Fire // Ice"), giant = theirs("Hill Giant"), lions = theirs("Savannah Lions"), knight = theirs("Silver Knight"), bears = theirs("Grizzly Bears");
+        deck("Forest");
+        GameState main = main();
+        assertEquals(4, sequencer.project(main).characteristics(card).manaCost().manaValue());
+        GameState fire = castAs(main, t.one, card, "Fire", lions, t.two.value());
+        var shown = sequencer.project(fire).characteristics(card);
+        assertEquals(List.of("Fire", 2, Set.of("R")), List.of(shown.name(), shown.manaCost().manaValue(), shown.colors()));
+        assertEquals(9 * 6 - 2, pool(fire, t.one).total());
+        GameState burnt = run(fire);
+        dead(burnt, lions, card);
+        assertEquals(19, life(burnt, t.two));
+        assertEquals("Fire // Ice", sequencer.project(burnt).characteristics(card).name(), "It is one card again");
+        dead(run(castAs(main, t.one, card, "Fire", bears, bears)), bears);
+        assertThrows(GameRuleViolation.class, () -> castAs(main, t.one, card, "Fire", knight, knight), "Protection from red");
+        GameState ice = run(castAs(main, t.one, card, "Ice", knight));
+        assertTrue(card(ice, knight).tapped(), "Ice is only blue");
+        assertEquals(hand(main, t.one), hand(ice, t.one));
+        on(ice, giant);
+        List<String> texts = new LegalChoices(sequencer).actions(main, t.one).stream().filter(one -> one.cardId().equals(card)).map(LegalChoices.LegalAction::text).toList();
+        assertEquals(List.of("Fire {1}{R}. Fire deals 2 damage divided as you choose among one or two targets.", "Ice {1}{U}. Tap target permanent. Draw a card."), texts);
+        assertThrows(GameRuleViolation.class, () -> sequencer.castSpell(main, t.one, card, null, List.of(), 0, List.of()));
+    }
+
+    @Test
+    void aCopyOfAHalfIsThatHalf() {
+        UUID card = hand(t.one, "Fire // Ice"), fork = hand(t.one, "Fork");
+        GameState fire = castAs(main(), t.one, card, "Fire", t.two.value(), t.two.value());
+        assertEquals(16, life(run(cast(fire, t.one, fork, fire.stack().getLast().objectId())), t.two));
+    }
+
+    @Test
+    void lifeWakesTheLandsAndDeathRaisesACreature() {
+        UUID card = hand(t.one, "Life // Death"), forest = mine("Forest"), island = theirs("Island"), wurm = grave("Craw Wurm");
+        GameState alive = run(castAs(main(), t.one, card, "Life"));
+        assertSize(alive, forest, 1, 1);
+        assertTrue(sequencer.project(alive).characteristics(forest).isLand());
+        assertFalse(sequencer.project(alive).characteristics(island).isCreature());
+        GameState raised = run(castAs(main(), t.one, card, "Death", wurm));
+        on(raised, wurm);
+        assertEquals(14, life(raised, t.one));
+        dead(raised, card);
+    }
+
+    // Life for damage
+
+    @Test
+    void fireCovenantPaysLifeForDamage() {
+        UUID covenant = hand(t.one, "Fire Covenant"), giant = theirs("Hill Giant"), lions = theirs("Savannah Lions"), wurm = theirs("Craw Wurm");
+        GameState main = main();
+        GameState cast = covenant(main, covenant, giant, giant, giant, lions);
+        assertEquals(16, life(cast, t.one), "It is a cost");
+        GameState done = run(cast);
+        dead(done, giant, lions, covenant);
+        on(done, wurm);
+        assertEquals(20, life(done, t.two));
+        var action = new LegalChoices(sequencer).actions(main, t.one).stream().filter(one -> one.cardId().equals(covenant)).findFirst().orElseThrow();
+        assertEquals(-20, action.divided());
+        GameState low = Zones.withPlayer(main, main.players().get(t.one).withLifeTotal(2));
+        assertThrows(GameRuleViolation.class, () -> covenant(low, covenant, giant, giant, giant));
+        assertThrows(GameRuleViolation.class, () -> covenant(main, covenant, t.two.value()));
+    }
+
+    private GameState covenant(GameState state, UUID covenant, UUID... targets) { return sequencer.castSpell(state, t.one, covenant, null, List.of(targets), targets.length, List.of()).state(); }
 }

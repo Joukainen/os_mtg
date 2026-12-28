@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/premodern-{card-data,ability-keys}.json",
-  "cardCount": 274,
+  "cardCount": 281,
   "cards": [
     {
       "name": "Abduction",
@@ -221,6 +221,22 @@
       ]
     },
     {
+      "name": "Arrogant Wurm",
+      "oracleId": "dc7f0c33-80ea-453e-a237-473f077f038e",
+      "manaCost": "{3}{G}{G}",
+      "typeLine": "Creature — Wurm",
+      "colors": [
+        "G"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "Trample\nMadness {2}{G} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+      "abilities": [
+        "trample",
+        "madness:{2}{G}"
+      ]
+    },
+    {
       "name": "Artifact Mutation",
       "oracleId": "e77e8768-3ea8-44f9-aba6-1e023e006946",
       "manaCost": "{R}{G}",
@@ -345,6 +361,22 @@
       "abilities": [
         "mana_tap_hurts:R:1",
         "activated:{R}_tap_sacrifice:grave=permanent>=7:damage:2:any"
+      ]
+    },
+    {
+      "name": "Basking Rootwalla",
+      "oracleId": "b2ec080f-ad5d-4274-91e3-bc6ac89fc3e4",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Lizard",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{G}: This creature gets +2/+2 until end of turn. Activate only once each turn.\nMadness {0} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+      "abilities": [
+        "activated:{1}{G}:once:until_end_of_turn:+2/+2:@this",
+        "madness:{0}"
       ]
     },
     {
@@ -696,6 +728,20 @@
       "abilities": [
         "flashback:{1}{G}",
         "spell:create_token:Squirrel:"
+      ]
+    },
+    {
+      "name": "Circular Logic",
+      "oracleId": "b071bbaf-79fa-413b-807b-2cc86c8a8125",
+      "manaCost": "{2}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target spell unless its controller pays {1} for each card in your graveyard.\nMadness {U} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+      "abilities": [
+        "spell:pay:{grave=permanent}:@controller&[no]counter::spell",
+        "madness:{U}"
       ]
     },
     {
@@ -1264,6 +1310,49 @@
       "oracleText": "When this creature enters, you may search your library for a creature card with mana value 6 or greater, reveal it, put it into your hand, then shuffle.",
       "abilities": [
         "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:creature mv>=6&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
+      ]
+    },
+    {
+      "name": "Fiery Temper",
+      "oracleId": "f07bd49d-8e71-4d56-be2a-638514011318",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Fiery Temper deals 3 damage to any target.\nMadness {R} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+      "abilities": [
+        "spell:damage:3:any",
+        "madness:{R}"
+      ]
+    },
+    {
+      "name": "Fire // Ice",
+      "oracleId": "ae92942b-919c-4ea9-b693-85fcef765d5a",
+      "manaCost": "{1}{R}{1}{U}",
+      "typeLine": "Instant // Instant",
+      "colors": [
+        "R",
+        "U"
+      ],
+      "oracleText": "Fire {1}{R}\nFire deals 2 damage divided as you choose among one or two targets.\nIce {1}{U}\nTap target permanent.\nDraw a card.",
+      "abilities": [
+        "half:Fire:{1}{R}:unique:divide_two:+*any",
+        "half:Ice:{1}{U}:tap::permanent&draw:1:@you"
+      ]
+    },
+    {
+      "name": "Fire Covenant",
+      "oracleId": "025939a0-424a-41bf-8fc9-2ef9ea5485f7",
+      "manaCost": "{1}{B}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "oracleText": "As an additional cost to cast this spell, pay X life.\nFire Covenant deals X damage divided as you choose among any number of target creatures.",
+      "abilities": [
+        "spell:unique:divide_life:+*creature"
       ]
     },
     {
@@ -2052,6 +2141,21 @@
       "abilities": [
         "spell:damage:1:any",
         "flashback:sac(mountain)"
+      ]
+    },
+    {
+      "name": "Life // Death",
+      "oracleId": "d476f4b3-db63-4756-ab76-4b35f63c2825",
+      "manaCost": "{G}{1}{B}",
+      "typeLine": "Sorcery // Sorcery",
+      "colors": [
+        "B",
+        "G"
+      ],
+      "oracleText": "Life {G}\nAll lands you control become 1/1 creatures until end of turn. They're still lands.\nDeath {1}{B}\nReturn target creature card from your graveyard to the battlefield. You lose life equal to its mana value.",
+      "abilities": [
+        "half:Life:{G}:until_end_of_turn_all:type+Creature;=1/1:land you_control",
+        "half:Death:{1}{B}:remember:mv:worth&put_onto_battlefield::card_in_your_graveyard creature&lose_life:worth:@you"
       ]
     },
     {

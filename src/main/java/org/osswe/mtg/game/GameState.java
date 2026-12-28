@@ -155,6 +155,17 @@ public record GameState(
                 untilEndOfTurn, scheduled);
     }
 
+    /** Shows a card as another one from now on, such as one half of a split card. It becomes itself again when it leaves its zone. */
+    public GameState withCardAs(UUID cardId, CardDefinition definition) {
+        Map<UUID, CardDefinition> definitions = new HashMap<>(cardDefinitions);
+        definitions.put(definition.oracleId(), definition);
+        Map<UUID, CardInstance> cards = new HashMap<>(cardInstances);
+        cards.put(cardId, cards.get(cardId).showing(definition.oracleId()));
+        return new GameState(gameId, revision + 1, turnNumber, activePlayerId, step, status, players,
+                definitions, cards, stack, priority, normalDrawPerformedThisTurn, turnStartRevisions, combat,
+                untilEndOfTurn, scheduled);
+    }
+
     /** Adds a copy of a spell; its card is a token in the STACK zone, and the new stack must contain the copy. */
     public GameState withSpellCopy(CardDefinition definition, CardInstance card, List<StackObject> newStack) {
         Map<UUID, CardDefinition> definitions = new HashMap<>(cardDefinitions);
