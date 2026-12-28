@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.card.CardDefinition;
 import org.osswe.mtg.draft.Cube;
 import org.osswe.mtg.draft.Draft;
 import org.osswe.mtg.draft.DraftTable;
@@ -44,6 +45,9 @@ class DraftLobbyTest {
     private GameCommandDispatcher dispatcher;
     private final Map<String, JsonNode> drafts = new HashMap<>(), lobbies = new HashMap<>(), games = new HashMap<>();
     private final Map<String, StringBuilder> sent = new HashMap<>();
+    private static final UUID OWN_CUBE = UUID.randomUUID();
+    /** 150 cards, when a draft needs 120, and no power. */
+    private List<String> ownCube = Cube.ofAll(CATALOG, false).cards().stream().map(CardDefinition::name).limit(150).toList();
 
     @BeforeEach
     void startServer() {
@@ -51,7 +55,8 @@ class DraftLobbyTest {
                 Duration.ofSeconds(30), Duration.ofMinutes(10));
         training = new TrainingGames(List.of(), folder.resolve("training"));
         lobby = new GameLobby(CATALOG, store, new MemoryProfiles(), () -> now, limits, SETTINGS, training);
-        dispatcher = new GameCommandDispatcher(lobby, json, training);
+        dispatcher = new GameCommandDispatcher(lobby, json, training, RobotSchool.NONE, player -> true,
+                (player, id) -> player.equals("anna") && id.equals(OWN_CUBE) ? Optional.of(new DraftTable.OwnCube("Anna's cube", ownCube)) : Optional.empty());
         for (String player : EVERYBODY) connect(player, true);
     }
 
@@ -338,6 +343,48 @@ class DraftLobbyTest {
             }
         }
         return lessons;
+    }
+
+    @Test
+    void aCubeThatAPlayerHasMadeIsDrafted() throws IOException {
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "cube", OWN_CUBE));
+        assertEquals("Anna's cube", lobbies.get("Bo").get("drafts").get(0).get("cube").asString());
+        assertFalse(lobbies.get("Bo").get("drafts").get(0).get("withPower").asBoolean());
+        accepted("Bo", "JOIN_DRAFT", Map.of("draft", lobbies.get("Bo").get("drafts").get(0).get("id").asString()));
+        // Both know what is in it before they begin.
+        assertEquals(ownCube, texts(drafts.get("Bo").get("cube").get("cards")));
+        accepted("Bo", "TRAIN_ROBOTS", Map.of("allowed", true));
+        accepted("anna", "START_DRAFT", null);
+        assertTrue(drafts.get("Bo").get("cube").get("cards").isNull());
+        assertEquals(150, drafts.get("Bo").get("cube").get("size").asInt());
+        accepted("anna", "PICK", Map.of("card", pack("anna").getFirst()));
+        waitFor(Duration.ofSeconds(1));
+
+        // The owner of the cube can change it, but not in this draft, which also goes on after a restart.
+        ownCube = List.of("Black Lotus");
+        startServer();
+        send("anna", "SYNC", null);
+        send("Bo", "SYNC", null);
+        assertEquals("Anna's cube", drafts.get("Bo").get("cube").get("name").asString());
+        draftAll("anna", "Bo");
+        List<String> all = Cube.ofAll(CATALOG, false).cards().stream().map(CardDefinition::name).limit(150).toList();
+        assertTrue(all.containsAll(texts(drafts.get("anna").get("building").get("drafted"))));
+        buildAll("anna", "Bo");
+        accepted("Bo", "LEAVE_DRAFT", null);
+        assertEquals("own", lessons().getFirst().get("options").get("cube").asString());
+    }
+
+    @Test
+    void aCubeThatCannotBeDraftedIsRefused() {
+        refused("ILLEGAL_ACTION", "Bo", "OPEN_DRAFT", Map.of("seats", 2, "cube", OWN_CUBE));
+        refused("ILLEGAL_ACTION", "anna", "OPEN_DRAFT", Map.of("seats", 2, "cube", UUID.randomUUID()));
+        refused("INVALID_PAYLOAD", "anna", "OPEN_DRAFT", Map.of("seats", 2));
+        ownCube = ownCube.subList(0, 119);
+        refused("ILLEGAL_ACTION", "anna", "OPEN_DRAFT", Map.of("seats", 2, "cube", OWN_CUBE));
+        assertTrue(lobbies.get("anna").get("draft").isNull());
+        ownCube = Cube.ofAll(CATALOG, true).cards().stream().map(CardDefinition::name).limit(400).toList();
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "cube", OWN_CUBE));
+        assertTrue(drafts.get("anna").get("withPower").asBoolean());
     }
 
     @Test

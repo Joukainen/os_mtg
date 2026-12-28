@@ -24,6 +24,17 @@ CREATE TABLE IF NOT EXISTS deck (
     UNIQUE (owner_key, name_key)
 );
 
+-- Cubes that players have made. The cards are a JSON list of names, one of each.
+CREATE TABLE IF NOT EXISTS cube (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    name_key  VARCHAR(120) NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    cards     TEXT         NOT NULL,
+    saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (owner_key, name_key)
+);
+
 -- What a player has chosen to show. A player who has never changed anything is missing.
 CREATE TABLE IF NOT EXISTS profile (
     owner_key   VARCHAR(40) PRIMARY KEY,

@@ -7,9 +7,9 @@ function plainName(name) { return name.normalize("NFD").replace(/[\u0300-\u036f]
 
 /**
  * Reads the main deck, the sideboard and the name, if the list has one. The sideboard comes after a line with "Sideboard",
- * or each of its lines begins with "SB:". Unknown cards in the sideboard can be ignored, for example to find the name of the deck.
+ * or each of its lines begins with "SB:". Names that are not known are put in {@code others} if it is given. Unknown cards in the sideboard can be ignored, for example to find the name of the deck.
  */
-function readDeck(text, knownNames, ignoreUnknownInSideboard = false) {
+function readDeck(text, knownNames, ignoreUnknownInSideboard = false, others = null) {
   if (text.trim().startsWith("{")) return { name: null, main: parseJsonDeck(text), sideboard: {} };
   const names = new Map([...knownNames].map(name => [plainName(name), name]));
   const main = {}, sideboard = {};
@@ -29,7 +29,8 @@ function readDeck(text, knownNames, ignoreUnknownInSideboard = false) {
     if (name) target[name] = (target[name] || 0) + Number(count || 1);
     else if (target === main || !ignoreUnknownInSideboard) unknown.add(written);
   }
-  if (unknown.size) throw new Error(`These cards are not in the game yet: ${[...unknown].join(", ")}.`);
+  if (others) others.push(...unknown);
+  else if (unknown.size) throw new Error(`These cards are not in the game yet: ${[...unknown].join(", ")}.`);
   return { name: deckName, main, sideboard };
 }
 

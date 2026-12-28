@@ -200,6 +200,16 @@ class DraftTest {
     }
 
     @Test
+    void theCardsOfACubeThatSomebodyHasMadeAreOnlyShuffled() {
+        List<String> chosen = CUBE.cards().stream().map(CardDefinition::name).limit(400).toList();
+        List<String> dealt = names(Cube.chosen(CATALOG, chosen).packs(24, 15, false, new Random(1)).stream().flatMap(List::stream).toList());
+        assertEquals(360, Set.copyOf(dealt).size());
+        assertTrue(chosen.containsAll(dealt));
+        // No place in a pack is for a land.
+        assertNotEquals(24, Cube.chosen(CATALOG, chosen).packs(24, 15, false, new Random(1)).stream().filter(pack -> pack.getLast().isLand()).count());
+    }
+
+    @Test
     void theCubeCanBeWithoutPower() {
         assertTrue(CUBE.cards().size() >= 8 * 3 * 15);
         assertEquals(CUBE.cards().size() - 9, Cube.ofAll(CATALOG, false).cards().size());

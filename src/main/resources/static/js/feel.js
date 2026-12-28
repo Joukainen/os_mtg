@@ -290,6 +290,8 @@ window.feel = (() => {
     element.setAttribute("aria-hidden", "true");
     // Without a game, there is nothing drawn where the cards move.
     ($("game").hidden ? document.body : $("effects")).append(element);
+    // Otherwise it would be behind the dialog.
+    if (source.closest("dialog")) { element.popover = "manual"; element.showPopover(); }
     reading = { element, source };
     // Beside the card, on the side with the most room, and never outside the window or over the choices.
     const right = (!window.near?.isOn() && document.querySelector(".middle-rail")?.getBoundingClientRect().left || innerWidth) / z, left = box.left / z, end = box.right / z;

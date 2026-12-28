@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AttemptLimiter;
 import org.osswe.mtg.card.Ruleset;
+import org.osswe.mtg.deck.CubeLibrary;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
@@ -20,6 +21,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -99,10 +101,14 @@ public class GameCommandDispatcher {
         }
     }
 
-    /** The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out. */
-    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf) {
+    /**
+     * The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out.
+     *
+     * @param cube one that the player has saved. The cards in it then decide instead of {@code withPower} and {@code strong}
+     */
+    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf, UUID cube) {
         OpenDraftPayload {
-            if (seats == null || withPower == null) throw new IllegalArgumentException("seats and withPower are required");
+            if (seats == null || withPower == null && cube == null) throw new IllegalArgumentException("seats, and withPower or a cube, are required");
             if (strong == null) strong = false;
             bestOf = checkedBestOf(bestOf);
         }
@@ -180,18 +186,26 @@ public class GameCommandDispatcher {
     private final JsonMapper jsonMapper;
     private final TrainingGames training;
     private final RobotSchool school;
+    /** The cubes that a player has saved. */
+    private final BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes;
     /** Whether everybody is told at once about what this player did. Otherwise only the player is, and the others within a second, together with all other news. */
     private final Predicate<String> toldAtOnce;
 
     @Autowired
-    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school) {
-        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()));
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, CubeLibrary cubes) {
+        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()), (player, id) -> cubes.find(player, id).map(cube -> new DraftTable.OwnCube(cube.name(), cube.cards())));
     }
 
     /** Nobody who plays does so many things in the lobby. Somebody who does it on purpose would otherwise make work for the server for everybody who is online. */
     static Predicate<String> fewAtOnce(Clock clock) { return new AttemptLimiter(20, Duration.ofSeconds(10), clock)::allow; }
 
     GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce) {
+        this(lobby, jsonMapper, training, school, toldAtOnce, (player, id) -> Optional.empty());
+    }
+
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce,
+                          BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes) {
+        this.cubes = cubes;
         this.toldAtOnce = toldAtOnce;
         this.school = school;
         this.lobby = lobby;
@@ -311,7 +325,8 @@ public class GameCommandDispatcher {
                 }
                 case "OPEN_DRAFT" -> {
                     OpenDraftPayload draft = payload(command, OpenDraftPayload.class);
-                    lobby.openDraft(authenticatedPlayer, new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf()));
+                    lobby.openDraft(authenticatedPlayer, draft.cube() == null ? new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf())
+                            : new DraftTable.Options(draft.seats(), draft.bestOf(), cubes.apply(authenticatedPlayer, draft.cube()).orElseThrow(() -> new GameRuleViolation("You have no such cube"))));
                     yield Optional.empty();
                 }
                 case "JOIN_DRAFT" -> {

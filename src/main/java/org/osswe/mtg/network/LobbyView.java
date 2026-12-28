@@ -43,8 +43,9 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
      * @param players the first one opened the table and starts the draft
      * @param seats   how many can sit there
      * @param bestOf  1 or 3 games in each match
+     * @param cube    the name of the cube if somebody has made it; otherwise null
      */
-    record OpenDraft(UUID id, List<Player> players, int seats, boolean withPower, boolean strong, int bestOf) {}
+    record OpenDraft(UUID id, List<Player> players, int seats, boolean withPower, boolean strong, int bestOf, String cube) {}
 
     /**
      * @param bestOf 1 or 3 games

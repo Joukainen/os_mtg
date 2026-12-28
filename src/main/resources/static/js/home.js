@@ -12,7 +12,8 @@ window.home = (() => {
   function show(name) {
     for (const page of pages()) page.hidden = page.dataset.page !== name;
     for (const button of document.querySelectorAll("[data-to]")) {
-      if (button.dataset.to === name) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+      // A cube is made for a draft, so it has no place of its own in the menu.
+      if (button.dataset.to === (name === "cube" ? "draft" : name)) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     }
     // The match that is agreed is seen on the pages where a deck is chosen.
     document.querySelector(name === "decks" ? "#decks-match" : "#play-match").append($("match-panel"));
@@ -20,6 +21,7 @@ window.home = (() => {
     if (name === "decks") updateDeckField(); else decks();
     if (name === "shuffle") window.shuffle.listChecks();
     if (name === "robot") window.myRobot.ask();
+    if (["draft", "cube"].includes(name)) window.cube.entered(name);
     scrollTo(0, 0);
   }
 

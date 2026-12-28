@@ -132,7 +132,7 @@ They see only what a player in the same seat sees, and are not counted as player
 
 `OS_SWE_DATA_DIR` has two files and four folders. Git ignores them.
 
-- `accounts.db`: accounts, profiles, saved decks, and games in progress.
+- `accounts.db`: accounts, profiles, saved decks and cubes, and games in progress.
 - `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
   `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
 - `reports/`: what players have reported, one readable file each. They are not encrypted, since whoever can read them can also read the key.

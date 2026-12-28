@@ -25,10 +25,14 @@ import java.util.function.Predicate;
  * @param picking  only while you draft
  * @param building only while the decks are built
  * @param playing  during the rounds and afterwards
+ * @param cube     what is drafted if somebody has made it; otherwise null
  * @param learning whether you let the robots learn from your draft; the others are not told
  */
 record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolean withPower, boolean strong, int bestOf, List<Seat> players,
-                 Picking picking, Building building, Playing playing, boolean learning) {
+                 Picking picking, Building building, Playing playing, boolean learning, ShownCube cube) {
+    /** @param cards by name, before the draft starts, so that nobody knows more about the cube than the others; null afterwards */
+    record ShownCube(String name, int size, List<String> cards) {}
+
     /**
      * @param robot     true for a robot, a ghost, and a player who has left
      * @param ghost     whether it only drafts, and does not play
@@ -94,7 +98,9 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
                 playing = new Playing(table.round(), table.roundsToPlay(), table.left().plusMillis(999).toSeconds(), table.currentRound(), table.standings(), you.deck());
             }
         }
-        return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing, table.learning(player).allowed());
+        DraftTable.OwnCube cube = options.cube();
+        return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing, table.learning(player).allowed(),
+                cube == null ? null : new ShownCube(cube.name(), cube.cards().size(), phase == DraftTable.Phase.OPEN ? cube.cards() : null));
     }
 
     private static Seat seat(Entrant entrant, int packs, int picked, Function<String, Player> shown, Predicate<String> online) {

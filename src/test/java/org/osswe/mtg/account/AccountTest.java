@@ -247,11 +247,12 @@ class AccountTest {
 
     @Test
     void aDeletedAccountLeavesNothingBehind() throws Exception {
-        for (String table : new String[] {"deck", "profile", "avatar", "password_reset"}) database.sql("DELETE FROM " + table).update();
+        for (String table : new String[] {"deck", "cube", "profile", "avatar", "password_reset"}) database.sql("DELETE FROM " + table).update();
         for (String name : new String[] {"Anna", "Bo"}) {
             register(name, PASSWORD);
             String key = AccountService.key(name);
             database.sql("INSERT INTO deck (id, owner_key, name_key, name, main, sideboard) VALUES (?, ?, 'd', 'D', '{}', '{}')").params(name, key).update();
+            database.sql("INSERT INTO cube (id, owner_key, name_key, name, cards) VALUES (?, ?, 'c', 'C', '[]')").params(name, key).update();
             database.sql("INSERT INTO profile (owner_key, affiliation, hidden) VALUES (?, 'Clan', TRUE)").param(key).update();
             giveCode(name, "code", 0);
         }
@@ -268,7 +269,7 @@ class AccountTest {
         assertEquals(2, rows("account"));
 
         assertEquals(204, delete(PASSWORD, here).getStatus());
-        for (String table : new String[] {"account", "deck", "profile", "avatar", "password_reset"}) assertEquals(1, rows(table), table);
+        for (String table : new String[] {"account", "deck", "cube", "profile", "avatar", "password_reset"}) assertEquals(1, rows(table), table);
         assertEquals("{\"name\":null}", nameOf(here));
         assertEquals("{\"name\":\"Bo\"}", nameOf(other));
         assertEquals(401, login("Anna", PASSWORD, new MockHttpSession()));
@@ -277,6 +278,7 @@ class AccountTest {
         assertEquals(201, register("Anna", "another long password").getStatus());
         assertEquals("{\"name\":null}", nameOf(elsewhere));
         assertEquals(1, rows("deck"));
+        assertEquals(1, rows("cube"));
     }
 
     private MockHttpServletResponse chooseAvatar(String avatar, MockHttpSession login) throws Exception {

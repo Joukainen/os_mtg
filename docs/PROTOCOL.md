@@ -72,7 +72,7 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
 {"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "avatar": null, "rank": "GOLD_VETERAN", "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null, "developers": ["anna"],
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3, "cube": null}], "draft": null, "developers": ["anna"],
  "ratings": {"casual": {"rating": 1520, "wins": 1, "losses": 0, "draws": 0, "placement": 9, "rank": null}, "ranked": {"rating": 1500, "wins": 0, "losses": 0, "draws": 0, "placement": 10, "rank": null}},
  "search": null, "looking": {"casual": 0, "ranked": 1}, "stake": null, "result": {"gameId": "...", "kind": "CASUAL", "rating": 1520, "change": 20, "rank": null, "newRank": false}}
 ```
@@ -139,6 +139,18 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
   gets an own copy. The server does not start if one of them cannot be played.
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
 - `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` do not use the saved decks. They take the cards of the deck and the sideboard.
+
+Cubes are saved in the same way:
+
+| Request | Answer |
+|---|---|
+| `GET /api/cubes` | all cubes of the player, ordered by name, as `{"id": ..., "name": ..., "cards": ["Abu Ja'far", ...]}` |
+| `POST /api/cubes` with `{"name": "Old friends", "cards": ["Serra Angel", ...]}` | the saved cube; it replaces the player's cube with the same name |
+| `DELETE /api/cubes/<id>` | 204, or 404 if the player has no such cube |
+
+- A cube has one of each card, and only Old School cards that can be drafted: no basic lands and no cards for ante. Anything else is refused with 400 and
+  `{"code": "INVALID_CUBE", "message": ...}`. It can be saved before it has the 360 cards that a draft needs. A player can have 50 cubes.
+- `/data/cube-cards.json` has a guess at how strong each card is and what it is good for. The page uses it to suggest a cube. No rule depends on it.
 
 ## Rulesets
 
@@ -266,7 +278,7 @@ eight, spread between the others. They take cards like robots, play no matches, 
 
 | `type` | `payload` | When |
 |---|---|---|
-| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out | not in a game, a match or another draft |
+| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out. With `"cube": id` one of your own cubes is drafted, and `withPower` and `strong` are not used | not in a game, a match or another draft |
 | `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
 | `START_DRAFT` | | only `host`, while the table is `OPEN` |
 | `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
@@ -282,7 +294,7 @@ eight, spread between the others. They take cards like robots, play no matches, 
  "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "ghost": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000, "hurried": false},
- "building": null, "playing": null, "learning": false}
+ "building": null, "playing": null, "learning": false, "cube": null}
 ```
 
 - `phase` is `OPEN`, `DRAFTING`, `BUILDING`, `PLAYING` or `OVER`. While the table is open, `players` stand in the order they sat down. After
@@ -293,6 +305,8 @@ eight, spread between the others. They take cards like robots, play no matches, 
   `ghost` is true for one that only drafts, and `robot` is then true as well.
 - `learning` says whether you let the robots learn from this draft, and is false until you send `TRAIN_ROBOTS`. If it is true when the draft is over
   or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
+- `cube` is `{"name": "Old friends", "size": 360, "cards": [...]}` when somebody has made what is drafted. `cards` is null after the draft has started. The cards
+  are those that were in the cube when the table was opened. They are only shuffled and dealt, without places for rares and lands.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
   "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],

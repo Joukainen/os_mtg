@@ -2,9 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-28 g",
+  version: "2026-12-28 h",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Make your own cube", "Press \"Make a cube\" on the Draft page. Choose how strong it is and what kind of decks it is for, and you get 360 Old School cards. Change what you like, or paste a list of your own. Then draft it with friends and robots."],
+    ["Fifteen cards in each pack", "A draft begins with the cards being dealt into the packs, and each pack goes to its seat. Press anywhere if you do not want to wait."],
     ["New basic lands", "Plains, Island, Swamp, Mountain and Forest have paintings of their own, and each of them has more than one. Look closely: some of them hide something. Rest the pointer on one to see the whole painting."],
     ["Questions and answers", "How to play against a friend, how much time you have, how Chaos Orb works and more. The link is at the bottom of the start page, and on the login page."],
     ["Robot Spellslingerx13", "A robot that plays Joukainen's own decks, with the advice Joukainen has given it. Challenge it from the list of players. Matches against robots never count for a rating."],

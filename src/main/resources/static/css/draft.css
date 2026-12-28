@@ -243,3 +243,21 @@
   :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; & > * { height: auto; } }
 }
 @media (max-width: 1199px) { :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .mana-cost i:nth-last-child(n + 4) { display: none; } }
+/* The beginning of a draft: fifteen cards in each pack. The packs are foil with the paintings of the tables. */
+.pack-table { --wide: clamp(62px, min(9.4vw, 17dvh), 124px); position: relative; grid-row: 3 / 5; grid-column: 1 / -1; z-index: 2; display: grid; grid-template-rows: 1fr auto; place-items: center; gap: 18px; min-height: 0; cursor: pointer; }
+.draft[data-dealing] :is(#draft-pack, #draft-picks) { display: none; }
+.draft[data-dealing] .draft-seats .packs i { opacity: 0; }
+.pack-row { display: grid; grid-template-columns: repeat(8, auto); gap: clamp(14px, 3dvh, 34px) clamp(10px, 1.8vw, 30px); }
+.booster { position: relative; width: var(--wide); height: calc(var(--wide) * 1.42); perspective: 600px;
+  & > * { position: absolute; box-sizing: border-box; }
+  & .booster-back { inset: 0; border-radius: 3px; background: linear-gradient(#2a2019, #120d0a); }
+  & .booster-card { inset: 9% 7% 5%; opacity: 0; }
+  & .booster-front { inset: 13% 0 0; border-radius: 0 0 3px 3px; background-size: 60% 100%, auto 150%; background-position: -160% 0, 50% 0; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px #ffffff40, inset 0 -7px 0 #0003, inset 7px 0 10px #0005, inset -7px 0 10px #0005, 0 10px 20px #000a; }
+  /* The upper edge is folded down over the cards, and has the ribs of a pack that is welded together. */
+  & .booster-flap { inset: 0 0 auto; height: 14%; border-radius: 3px 3px 0 0; opacity: 0; transform-origin: 50% 0; background-size: 60% 100%, cover; background-position: -160% 0, top; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px #ffffff40; }
+  & .booster-flap::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #ffffff38 0 2px, #0004 2px 4px); }
+  &.yours { filter: drop-shadow(0 0 12px #f0a03fcc); }
+}
+:root .pack-table .pack-pile.card-back { width: calc(var(--wide) * .86); height: calc(var(--wide) * 1.2); border-radius: 5px; box-shadow: calc(5px * var(--left, 1)) calc(7px * var(--left, 1)) 0 #1c0f0a, calc(9px * var(--left, 1)) calc(13px * var(--left, 1)) 18px #000b; }
+.pack-count { position: absolute; bottom: calc(var(--wide) * .45); translate: calc(var(--wide) * .5 + 46px) 0; min-width: 44px; color: #f6cf74; font: 600 34px/1 var(--storybook); font-variant-numeric: lining-nums tabular-nums; text-align: left; }
+@media (max-width: 760px) { .pack-table { --wide: min(19vw, 15dvh); } .pack-row { grid-template-columns: repeat(4, auto); } }

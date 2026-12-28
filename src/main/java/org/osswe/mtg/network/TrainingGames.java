@@ -74,7 +74,10 @@ class TrainingGames {
         DraftTable.Standing result = table.standings().stream().filter(standing -> standing.player().equals(player)).findFirst().orElseThrow();
         Path file = file(player, table.id());
         ObjectNode draft = SavedGame.JSON.createObjectNode();
-        draft.set("options", SavedGame.JSON.valueToTree(table.options()));
+        ObjectNode options = SavedGame.JSON.valueToTree(table.options());
+        // A player has written the name of a cube, so it is not kept.
+        if (table.options().cube() != null) options.put("cube", "own"); else options.remove("cube");
+        draft.set("options", options);
         draft.set("choices", SavedGame.JSON.valueToTree(learning.choices()));
         draft.set("deck", SavedGame.JSON.valueToTree(table.entrant(player).deck()));
         draft.put("wins", result.wins()).put("draws", result.draws()).put("losses", result.losses());

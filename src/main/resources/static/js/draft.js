@@ -7,18 +7,18 @@ window.draft = (() => {
   /** The card that is chosen but not taken, and the one that is sent and not answered. */
   let chosen = null, sent = null;
   /** The pack that is drawn, and until when the former one is moving away. */
-  let drawnPack = "", movingUntil = 0, packTimer = null, drag = null, taking = null;
+  let dealt = null, drawnPack = "", movingUntil = 0, packTimer = null, drag = null, taking = null;
 
   const nameOf = seat => shownName(seat);
   const you = () => view.players[0];
   const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  const kindOf = table => `${table.strong ? "Strong" : "Standard"} packs ${table.withPower ? "with" : "without"} power`;
+  const kindOf = table => table.cube ? `The cube "${table.cube.name ?? table.cube}"` : `${table.strong ? "Strong" : "Standard"} packs ${table.withPower ? "with" : "without"} power`;
   const inGame = () => !$("game").hidden;
 
   /* ---- The open tables ---- */
 
   function lobby({ drafts = [], draft }) {
-    if (!draft && view) { view = null; refresh(); }
+    if (!draft && view) { view = null; dealt = null; window.boosters.stop(); refresh(); }
     $("draft-list").replaceChildren(...drafts.map(table => {
       const row = document.createElement("li"), names = document.createElement("strong"), about = document.createElement("small");
       names.textContent = table.players.map(nameOf).join(", ");
@@ -37,7 +37,11 @@ window.draft = (() => {
     at = performance.now();
     sent = null;
     if (!isYourPack()) chosen = null;
+    const begins = before?.id === view.id && before.phase === "OPEN" && view.phase === "DRAFTING";
+    dealt = begins ? view.id : dealt === view.id && window.boosters.isRunning() ? dealt : null;
+    if (!dealt) window.boosters.stop();
     refresh();
+    if (begins) window.boosters.deal(view.picking.packSize, () => { dealt = null; if (view) refresh(); });
     if (before?.id === view.id && isCalled(before)) window.sounds?.call();
     showTitle();
   }
@@ -124,6 +128,7 @@ window.draft = (() => {
     $("draft-title").textContent = title;
     $("draft-text").textContent = text;
     $("draft-note").textContent = note;
+    $("draft-see-cube").hidden = !view.cube?.cards;
     $("draft-main").hidden = !main;
     $("draft-main").textContent = main;
     $("draft-main").disabled = !ready;
@@ -180,6 +185,8 @@ window.draft = (() => {
     if (!picking) { chosen = null; drawnPack = ""; return; }
     drawPicks(picking.picks);
     if (packName() === drawnPack) return;
+    // The cards are still on their way into the pack.
+    if (dealt) return;
     clearTimeout(packTimer);
     const wait = movingUntil - performance.now();
     if (wait > 0) { packTimer = setTimeout(drawPicking, wait); return; }
@@ -337,8 +344,10 @@ window.draft = (() => {
     $("open-draft").addEventListener("click", () => {
       const seats = Number($("draft-size").value), withPower = $("draft-power").value === "yes", strong = $("draft-packs").value === "strong", bestOf = Number($("draft-best-of").value);
       try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", seats); localStorage.setItem("draft-best-of", bestOf); localStorage.setItem("draft-packs", $("draft-packs").value); } catch { }
-      lobbyCommand("OPEN_DRAFT", { seats, withPower, strong, bestOf });
+      const cube = $("draft-cube").value;
+      lobbyCommand("OPEN_DRAFT", cube ? { seats, cube, bestOf } : { seats, withPower, strong, bestOf });
     });
+    $("draft-see-cube").addEventListener("click", () => window.cube.look(view.cube));
     pack.addEventListener("pointerdown", event => {
       const tile = event.target.closest(".draft-card");
       if (!tile || event.button || !event.isPrimary || sent || !isYourPack()) return;

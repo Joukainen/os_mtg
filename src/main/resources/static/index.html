@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/css/near.css">
   <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/my-robot.css">
+  <link rel="stylesheet" href="/css/cube.css">
   <link rel="stylesheet" href="/css/dice.css">
   <link rel="stylesheet" href="/css/life-dice.css">
   <script src="/js/deck-list.js" defer></script>
@@ -42,6 +43,7 @@
   <script src="/js/feel.js" defer></script>
   <script src="/js/sideboard.js" defer></script>
   <script src="/js/log.js" defer></script>
+  <script src="/js/boosters.js" defer></script>
   <script src="/js/draft.js" defer></script>
   <script src="/js/blackjack.js" defer></script>
   <script src="/js/card-menu.js" defer></script>
@@ -54,6 +56,7 @@
   <script src="/js/whats-new.js" defer></script>
   <script src="/js/report.js" defer></script>
   <script src="/js/my-robot.js" defer></script>
+  <script src="/js/cube.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
@@ -155,8 +158,8 @@
           <div id="draft-choices">
             <section class="open-drafts" id="open-drafts" aria-label="Drafts">
               <ul id="draft-list"></ul>
-              <p class="say">A table for <select id="draft-size" aria-label="Seats"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select> with <select id="draft-packs" aria-label="Packs"><option value="standard">standard</option><option value="strong">strong</option></select> packs, <select id="draft-power" aria-label="Power"><option value="yes">with power</option><option value="no">without power</option></select>, and <select id="draft-best-of" aria-label="Length of the matches"><option value="1">one game</option><option value="3">best of three</option></select> in each round.</p>
-              <button class="decision-button" id="open-draft">Open a draft table</button>
+              <p class="say">A table for <select id="draft-size" aria-label="Seats"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select> with <select id="draft-cube" aria-label="Cards"><option value="">all Old School cards</option></select><span id="draft-kind"> in <select id="draft-packs" aria-label="Packs"><option value="standard">standard</option><option value="strong">strong</option></select> packs, <select id="draft-power" aria-label="Power"><option value="yes">with power</option><option value="no">without power</option></select></span>, and <select id="draft-best-of" aria-label="Length of the matches"><option value="1">one game</option><option value="3">best of three</option></select> in each round.</p>
+              <div class="deck-actions"><button class="decision-button" id="open-draft">Open a draft table</button><button type="button" class="decision-button secondary" data-to="cube">Make a cube</button></div>
             </section>
           </div>
         </div>
@@ -164,7 +167,36 @@
           <h2>How it works</h2>
           <p>Three packs of 15, then a deck of 40 and matches between those who sit there.</p>
           <p>Standard packs have two rares and a land. Strong packs have four of the cards that good Old School decks are made of, and a strong land as long as there are any.</p>
+          <p>A cube is your own choice of cards, one of each. It is only shuffled and dealt, and everybody at the table can see what is in it before the draft.</p>
           <p>Robots take the empty seats, build decks and play the matches, so you can also draft alone. Eight packs always go around the table: with fewer than eight seats, ghosts draft between you, and play no matches.</p>
+        </div>
+      </section>
+
+      <section class="home-page cube-page" data-page="cube" hidden>
+        <div class="home-column cube-choices">
+          <h1>Make a cube</h1>
+          <section><h2>How strong</h2><div class="cube-picks" id="cube-level"></div><small></small></section>
+          <section><h2>What kind</h2><div class="cube-picks" id="cube-style"></div><small></small></section>
+          <details id="cube-own"><summary>Make your own</summary><div class="cube-own">
+            <section><h2>Decks that should work</h2><div class="cube-picks" id="cube-themes"></div></section>
+            <section><h2>Strength</h2><input type="range" id="cube-strength" min="1" max="5" value="4" aria-label="Strength"><small id="cube-strength-text"></small></section>
+            <p class="say"><select id="cube-size" aria-label="Size"><option value="360">360 cards, one draft</option><option value="450">450 cards</option><option value="540">540 cards</option></select></p>
+          </div></details>
+          <div class="deck-actions"><button type="button" class="decision-button" id="cube-make">Make a new one</button><button type="button" class="decision-button secondary" id="cube-paste">Use a list</button></div>
+          <section><h2>Your cubes</h2><div id="cube-saved"></div></section>
+        </div>
+        <div class="home-column cube-cards">
+          <div class="cube-name"><input id="cube-name" maxlength="60" autocomplete="off" aria-label="Name of the cube" placeholder="Name of the cube"><button type="button" class="decision-button" id="cube-draft">Draft it</button><button type="button" class="decision-button secondary" id="cube-save">Save</button></div>
+          <p id="cube-about" role="status"></p>
+          <div class="deck-actions"><button type="button" class="decision-button secondary" id="cube-add">Add cards</button><button type="button" class="decision-button secondary" id="cube-copy">Copy the list</button><button type="button" class="decision-button secondary" id="cube-delete" hidden>Delete</button></div>
+          <div class="cube-facts">
+            <section><h2>Colors</h2><div id="cube-colors"></div></section>
+            <section><h2>What it costs</h2><div class="cube-curve" id="cube-curve"></div></section>
+            <section><h2>Decks in it</h2><div id="cube-decks"></div></section>
+            <section><h2>Pairs to look for</h2><ul class="cube-pairs" id="cube-pairs"></ul></section>
+          </div>
+          <div class="cube-piles" id="cube-piles"></div>
+          <small class="cube-foot">Press a card to take it out, or to keep it when you make a new one. How strong a card is, is only a guess.</small>
         </div>
       </section>
 
@@ -253,7 +285,7 @@
       </footer>
     </section>
     <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
-      <header><h2 id="draft-title"></h2><p id="draft-text"></p><span id="draft-time" role="timer"></span></header>
+      <header><h2 id="draft-title"></h2><p id="draft-text"></p><button type="button" class="decision-button secondary" id="draft-see-cube" hidden>See the cards</button><span id="draft-time" role="timer"></span></header>
       <ol class="draft-seats" id="draft-seats" aria-label="The table"></ol>
       <div class="draft-pack" id="draft-pack"></div>
       <div class="draft-picks" id="draft-picks"></div>

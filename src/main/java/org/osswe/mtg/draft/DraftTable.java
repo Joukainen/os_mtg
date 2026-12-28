@@ -46,11 +46,22 @@ public final class DraftTable {
      * @param withPower whether the nine power cards are in the cube
      * @param strong    whether the packs have more of the strongest cards
      * @param bestOf    how many games each match can have: 1 or 3
+     * @param cube      what somebody has made; null for all cards
      */
-    public record Options(int seats, boolean withPower, boolean strong, int bestOf) {
+    public record Options(int seats, boolean withPower, boolean strong, int bestOf, OwnCube cube) {
         public Options {
             if (seats < 2 || seats > Draft.MOST_SEATS) throw new IllegalArgumentException("A draft has 2 to " + Draft.MOST_SEATS + " seats");
         }
+
+        public Options(int seats, boolean withPower, boolean strong, int bestOf) { this(seats, withPower, strong, bestOf, null); }
+
+        /** A draft of a cube that somebody has made. The one who made it has decided how strong it is. */
+        public Options(int seats, int bestOf, OwnCube cube) { this(seats, cube.cards().stream().anyMatch(Cube.POWER::contains), false, bestOf, cube); }
+    }
+
+    /** @param cards by name */
+    public record OwnCube(String name, List<String> cards) {
+        public OwnCube { cards = List.copyOf(cards); }
     }
 
     /**
@@ -133,6 +144,11 @@ public final class DraftTable {
 
     public DraftTable(CardCatalog catalog, Options options, Draft.Settings settings, String host, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
         this(UUID.randomUUID(), options, settings, catalog, random, time, owns);
+        int needed = Draft.MOST_SEATS * settings.packs() * settings.packSize();
+        if (options.cube() != null && options.cube().cards().size() < needed) {
+            throw new GameRuleViolation("This cube has " + options.cube().cards().size() + " cards. A draft needs " + needed);
+        }
+        cube();
         sit(host);
     }
 
@@ -167,6 +183,8 @@ public final class DraftTable {
                     : new Match(match.one(), match.two(), isPlayed.test(match), false, null)).toList()));
         }
     }
+
+    private Cube cube() { return options.cube() == null ? Cube.ofAll(catalog, options.withPower()) : Cube.chosen(catalog, options.cube().cards()); }
 
     /** Only after the draft has started. */
     public Saved saved() { return new Saved(id, options, phase, draft.saved(), List.copyOf(entrants), rounds.stream().map(List::copyOf).toList(), Map.copyOf(learning)); }
@@ -234,7 +252,7 @@ public final class DraftTable {
             entrants.add(place, new Entrant(robotNames.get(robot - 1), Map.of(), false, false, true));
         }
         for (int ghost = 1; ghost <= ghosts; ghost++) seats.add(spread(ghost, ghosts, Draft.MOST_SEATS), new Draft.Player(GHOST + ghost, true));
-        draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), options.strong(), settings, random, time);
+        draft = new Draft(seats, cube(), options.strong(), settings, random, time);
         phase = Phase.DRAFTING;
         revision++;
     }
