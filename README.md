@@ -54,6 +54,12 @@ The server is written in Java 21 with Spring Boot, and the client is plain JavaS
 
 Changes are proposed in pull requests from a branch of their own. `main` only gets what is stable, so the newest code is on the branches.
 
+## Artwork
+
+**AJH**<br>
+Concept & Art Direction<br>
+AI-assisted artwork · Old School Table
+
 ## Rights
 
 The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Magic: The Gathering, which belongs to Wizards of the Coast. This is an unofficial project by players, without any connection to them.
