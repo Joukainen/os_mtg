@@ -1141,7 +1141,7 @@ function renderBlackjackChoice(root, decision, view) {
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
-    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)} and also beat them` : "beat them without passing 21"}.`;
+    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
     addActionButton(root, "Play alone", no, "secondary");
@@ -1150,7 +1150,7 @@ function renderBlackjackChoice(root, decision, view) {
   const round = view.blackjack;
   root.querySelector("h3").textContent = `You have ${round.totals[view.you]}`;
   hint.textContent = round.hands[view.you].join(" ") + (flipping ? round.gentleman ? " · Your opponent draws after you." : ` · You need ${window.blackjack.range(round.lowestHit)}.`
-    : ` · You need ${round.totals[round.flipperId]} to stop ${name}.`);
+    : ` · You need more than ${round.totals[round.flipperId]} to stop ${name}.`);
   root.append(hint);
   addActionButton(root, "Draw a card", yes, "secondary");
   addActionButton(root, "Stand", no);

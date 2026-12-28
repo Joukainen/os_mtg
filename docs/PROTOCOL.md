@@ -511,9 +511,10 @@ it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` 
 3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.
-4. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
+4. Alone, 16 to 21 hits. In gentleman blackjack the flipper needs at least as much as the opponent; a tie hits. Over 21 loses.
+   With 21 the flipper has won, so the opponent does not draw.
    Each creature after the first makes Falling Star harder: 17 to 21 for two, 18 for three, 19 for four, 20 for five and exactly 21 for six.
-   From two creatures, the flipper needs that total in gentleman blackjack too, and must also beat the opponent.
+   From two creatures, the flipper needs that total in gentleman blackjack too, and at least as much as the opponent.
 5. After a hit, Chaos Orb destroys the permanent, and is itself destroyed anyway. Falling Star deals 3 damage to each of the creatures, and taps those that were dealt damage.
 
 ## Shahrazad

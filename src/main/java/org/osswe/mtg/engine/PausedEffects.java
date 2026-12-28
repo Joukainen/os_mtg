@@ -320,8 +320,8 @@ final class PausedEffects {
                 PlayerId player = paused.playerId();
                 if (!round.hands().containsKey(player)) round = round.draw(player, random).draw(player, random);
                 GameState next = state.withScheduled(state.scheduled().withBlackjack(round));
-                // The opponent wins a tie, so they never need to draw past the other total.
-                boolean done = round.total(player) >= (player.equals(round.flipper()) ? 21 : round.total(round.flipper()));
+                // A tie hits, so the opponent goes on until they have more than the flipper.
+                boolean done = player.equals(round.flipper()) ? round.total(player) >= 21 : round.total(player) > round.total(round.flipper());
                 yield done ? stand(next, events) : next;
             }
             case ORB_AIM -> canBeHit(state).isEmpty() ? finishFlip(state, events) : state;
@@ -345,11 +345,11 @@ final class PausedEffects {
                 .filter(id -> !state.cardInstances().get(id).token() && !id.equals(orb(state))).toList();
     }
 
-    /** The player has finished drawing: the opponent is next in gentleman blackjack, otherwise the round is over. */
+    /** The player has finished drawing: the opponent is next in gentleman blackjack if they can still win, otherwise the round is over. */
     private GameState stand(GameState state, List<EngineEvent> events) {
         Blackjack round = state.scheduled().blackjack();
         PlayerId flipper = round.flipper();
-        if (round.gentleman() && state.scheduled().paused().playerId().equals(flipper) && round.canHit()) {
+        if (state.scheduled().paused().playerId().equals(flipper) && round.canBeStopped()) {
             return advance(state.withScheduled(state.scheduled().pause(PauseReason.ORB_DRAW, Effects.opponentOf(state, flipper), 0)), events);
         }
         Blackjack finished = round.finish();

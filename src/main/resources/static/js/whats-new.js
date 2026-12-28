@@ -2,10 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-28 j",
+  version: "2026-12-28 k",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. Both see everything. A robot sits down if you are alone."],
+    ["A tie is a hit", "When you flip Chaos Orb or Falling Star and draw against your opponent, the same total is now enough for you."],
     ["The Deck", "The old control deck is among the shared decks: four Jayemdae Tomes, two of The Abyss, and an answer to nearly everything."],
     ["Make your own cube", "Press \"Make a cube\" on the Draft page. Choose how strong it is and what kind of decks it is for, and you get 360 Old School cards. Change what you like, or paste a list of your own. Then draft it with friends and robots."],
     ["Fifteen cards in each pack", "A draft begins with the cards being dealt into the packs, and each pack goes to its seat. Press anywhere if you do not want to wait."],

@@ -633,7 +633,7 @@ class DeckCardsTest {
             }
             Blackjack round = state.scheduled().blackjack();
             int own = round.total(table.one), other = round.total(table.two);
-            boolean hit = own <= 21 && (gentleman ? other > 21 || own > other : own >= 16);
+            boolean hit = own <= 21 && (gentleman ? other > 21 || own >= other : own >= 16);
             assertEquals(hit ? Blackjack.Result.HIT : Blackjack.Result.MISS, round.result());
             assertTrue(choice.isEmpty(), "Nothing is chosen after the cards");
             assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, state.cardInstances().get(giant).zone());
@@ -683,6 +683,23 @@ class DeckCardsTest {
         assertEquals(Blackjack.Result.MISS, alone("8♠", "7♥"));
         assertEquals(Blackjack.Result.MISS, alone("10♠", "7♥", "5♥"));
     }
+
+    @Test
+    void theFlipperWinsATieAndCannotBeStoppedWith21() {
+        assertEquals(Blackjack.Result.HIT, against(List.of("10♠", "8♥"), List.of("9♠", "9♥")), "The same total is enough");
+        assertEquals(Blackjack.Result.HIT, against(List.of("4♠", "8♥"), List.of("10♣", "6♦", "9♥")), "The opponent has too much");
+        assertEquals(Blackjack.Result.MISS, against(List.of("10♠", "8♥"), List.of("10♥", "9♥")));
+        assertEquals(Blackjack.Result.MISS, against(List.of("10♠", "8♥", "4♥"), List.of()));
+        assertTrue(gentleman(List.of("10♠", "K♥"), List.of()).canBeStopped());
+        assertFalse(gentleman(List.of("10♠", "A♥"), List.of()).canBeStopped());
+        assertEquals(Blackjack.Result.HIT, against(List.of("10♠", "A♥"), List.of()));
+    }
+
+    private Blackjack gentleman(List<String> own, List<String> other) {
+        return new Blackjack("Chaos Orb", t.one, List.of(), true, other.isEmpty() ? Map.of(t.one, own) : Map.of(t.one, own, t.two, other), Blackjack.Result.PLAYING);
+    }
+
+    private Blackjack.Result against(List<String> own, List<String> other) { return gentleman(own, other).finish().result(); }
 
     private Blackjack.Result alone(String... cards) {
         return new Blackjack("Chaos Orb", t.one, List.of(), false, Map.of(t.one, List.of(cards)), Blackjack.Result.PLAYING).finish().result();

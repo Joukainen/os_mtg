@@ -73,10 +73,10 @@ window.blackjack = (() => {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.${tooLow(round) ? ` ${round.totals[round.flipperId]} is too low: ${yours ? "you" : "they"} needed ${range(round.lowestHit)}.` : ""}`;
     if (kind === "ORB_GENTLEMAN") {
-      return `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`;
+      return `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     }
     if (kind === "ORB_DRAW") {
-      if (!yours) return `Now it is your turn to draw. You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
+      if (!yours) return `Now it is your turn to draw. You need more than ${round.totals[round.flipperId]} to stop ${round.card}.`;
       const need = `You need ${range(round.lowestHit)}.`;
       if (!round.gentleman) return need;
       return `${round.aimIds.length > 1 ? `${need} ` : ""}${opponent} draws after you, and does not see your cards yet.`;
