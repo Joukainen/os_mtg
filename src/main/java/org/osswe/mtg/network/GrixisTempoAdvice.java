@@ -26,11 +26,14 @@ final class GrixisTempoAdvice implements DeckAdvice {
     /** With more life than this, it can take the damage from a Mishra's Factory and spend its cards on lands of the colors that matter. */
     private static final int ENOUGH_LIFE = 10;
     private static final int COST_OF_BOOMERANG = 2;
+    /** The fourth turn of each player. */
+    private static final int LAST_EARLY_TURN = 8;
 
     private static final List<Concept> CONCEPTS = List.of(
             new Concept("grixis-lands", "Few lands for the opponent", List.of(
                     "Sinkhole comes early while the opponent has at most four lands, and Strip Mine is used while they have at most five and you have at least three.",
-                    "Boomerang returns a large creature, or a land while they have at most four, or six with Ankh of Mishra out. One Boomerang is kept for each Ball Lightning in the hand.",
+                    "In the first four turns, Boomerang returns what makes mana: lands, Sol Ring, and creatures such as Llanowar Elves. A large creature comes before that.",
+                    "Later it returns a large creature, or a land while they have at most four, or six with Ankh of Mishra out. It returns their Ankh of Mishra when you hold a land. One Boomerang is kept for each Ball Lightning in the hand.",
                     "They take the only source of a color first. A Mishra's Factory is left alone while you have more than 10 life."),
                     Set.of("Sinkhole", "Strip Mine", "Boomerang")),
             new Concept("grixis-barrier", "Relic Barrier in their upkeep", List.of(
@@ -42,7 +45,7 @@ final class GrixisTempoAdvice implements DeckAdvice {
                     "Boomerang takes it back in your end step, and two mana are kept for that."),
                     Set.of("Ball Lightning")),
             new Concept("grixis-damage", "Ankh of Mishra and Black Vise", List.of(
-                    "Ankh of Mishra comes down early, and Black Vise first of all when the opponent holds at least four cards.",
+                    "Ankh of Mishra comes down first of all, before Boomerang and Sinkhole. Then Black Vise, when the opponent holds at least four cards.",
                     "With your own Ankh out, you play no more lands when you have five."),
                     Set.of("Ankh of Mishra", "Black Vise", Concept.LAND)),
             new Concept("grixis-rest", "The other cards", List.of(
@@ -83,8 +86,9 @@ final class GrixisTempoAdvice implements DeckAdvice {
             case "Black Vise" -> robot.opponent.handSize() >= 4 ? 95 : usual;
             case "Sinkhole" -> lands(robot.opponent) <= FEW_LANDS ? 90 : usual;
             // One land less in the first turns can win the game alone.
-            case "Boomerang" -> lands(robot.opponent) <= 2 ? 89 : usual;
-            case "Ankh of Mishra" -> 85;
+            case "Boomerang" -> lands(robot.opponent) <= 2 || robot.view.turn() <= LAST_EARLY_TURN ? 89 : usual;
+            // Before Boomerang and Sinkhole, so that it hurts to play the land again.
+            case "Ankh of Mishra" -> 97;
             case "Relic Barrier" -> robot.opponent.battlefield().stream().anyMatch(RobotPlayer::isManaArtifact) ? 80 : usual;
             case "Ball Lightning" -> 70;
             // After everything else in the hand.
@@ -111,10 +115,27 @@ final class GrixisTempoAdvice implements DeckAdvice {
         if (!robot.isMyMain() || robot.me.battlefield().stream().anyMatch(GrixisTempoAdvice::isBall)) return Optional.empty();
         Optional<PlayerDecision> large = best(robot, action, creature -> RobotPlayer.isCreature(creature) && RobotPlayer.worth(creature) >= LARGE, RobotPlayer::worth);
         if (large.isPresent()) return large;
+        if (robot.view.hand().stream().anyMatch(RobotPlayer::isLand)) {
+            Optional<PlayerDecision> ankh = best(robot, action, card -> card.name().equals("Ankh of Mishra"), RobotPlayer::worth);
+            if (ankh.isPresent()) return ankh;
+        }
         long balls = robot.view.hand().stream().filter(GrixisTempoAdvice::isBall).count(), boomerangs = robot.view.hand().stream().filter(card -> card.name().equals("Boomerang")).count();
         int lands = lands(robot.opponent);
+        if (boomerangs > balls && robot.view.turn() <= LAST_EARLY_TURN) {
+            Optional<PlayerDecision> source = best(robot, action, card -> worthOfReturning(robot, card) > 0, card -> worthOfReturning(robot, card));
+            if (source.isPresent()) return source;
+        }
         return boomerangs > balls && lands > 0 && lands <= (has(robot.me, "Ankh of Mishra") ? FEW_LANDS + 2 : FEW_LANDS)
                 ? land(robot, action) : Optional.empty();
+    }
+
+    /** A land costs them the land of a whole turn, and Sol Ring two mana. A Mox comes back for nothing. */
+    private static int worthOfReturning(RobotPlayer robot, CardView card) {
+        if (isFactory(card)) return 0;
+        if (RobotPlayer.isLand(card)) return 10 + manaWorth(robot, card);
+        if (card.name().equals("Sol Ring")) return 14;
+        if (RobotPlayer.isManaArtifact(card)) return RobotPlayer.manaValue(card) == 0 ? 0 : 9;
+        return RobotPlayer.isCreature(card) && RobotPlayer.lower(card).contains("{t}: add") ? 8 : 0;
     }
 
     private static Optional<PlayerDecision> land(RobotPlayer robot, LegalAction action) {

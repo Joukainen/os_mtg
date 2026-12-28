@@ -24,11 +24,13 @@ import java.util.stream.Stream;
  * and Black Vise do the damage.
  */
 final class DimirParfaitAdvice implements DeckAdvice {
-    private static final String BARRIER = "Relic Barrier", ORB = "Winter Orb", MINE = "Howling Mine", DREAMS = "Underworld Dreams", VISE = "Black Vise", ABYSS = "The Abyss";
+    private static final String BARRIER = "Relic Barrier", ORB = "Winter Orb", MINE = "Howling Mine", DREAMS = "Underworld Dreams", VISE = "Black Vise", ABYSS = "The Abyss", BALANCE = "Balance";
     /** The opponent should never get past this much mana while the own side develops. */
     private static final int FEW_LANDS = 4;
     private static final int LARGE = 6;
-    private static final int CLEARLY_MORE = 3;
+    /** The fourth turn of each player. */
+    private static final int LAST_EARLY_TURN = 8;
+    private static final int CLEARLY_MORE = 3, COST_OF_BALANCE = 2;
     private static final int LOW_LIFE = 10;
     /** What is worth a counterspell although it is cheap. */
     private static final Set<String> STRONG = Set.of("Ancestral Recall", "Time Walk", "Timetwister", "Wheel of Fortune", "Balance", "Mind Twist", "Demonic Tutor", "Disenchant", "Shatter",
@@ -43,20 +45,27 @@ final class DimirParfaitAdvice implements DeckAdvice {
                     "Winter Orb comes down when there is a Relic Barrier, when the opponent has at least three tapped lands, or when you have more mana artifacts than they do. Only one of them.",
                     "In the opponent's end step, Relic Barrier taps your own Winter Orb, so that all your lands untap. It is kept for that when you have at least two tapped lands.",
                     "In the opponent's upkeep, a free Relic Barrier taps their Moxen and other mana artifacts, or your own Howling Mine when it would only help them.",
+                    "With one Relic Barrier for both, it weighs them: when the mana it has without untapping is enough for each card in its hand, it leaves Winter Orb on and taps Howling Mine instead.",
                     "Before their attack, a free Relic Barrier taps an artifact creature, such as Mishra's Factory. With 10 life or less, that is more important than the Orb."),
                     Set.of("Winter Orb", "Relic Barrier")),
             new Concept("dimir-dreams", "Underworld Dreams and seven new cards", List.of(
                     "Wheel of Fortune and Timetwister are cast after the rest of the hand, with at most three cards left, or at most five when Underworld Dreams is out. They come first when the damage wins the game.",
                     "When Winter Orb and Relic Barrier are out, but not Underworld Dreams, the opponent only gets new cards if they hold at least three cards more than you.",
-                    "Howling Mine waits for Relic Barrier, or until drawing hurts the opponent. At most two.",
+                    "Howling Mine waits for Relic Barrier, or until drawing hurts the opponent: with Underworld Dreams, or with Black Vise when Winter Orb is out or they have at most two lands. At most two.",
                     "Ancestral Recall and Braingeyser are aimed at the opponent when the damage wins the game."),
                     Set.of("Underworld Dreams", "Wheel of Fortune", "Timetwister", "Howling Mine", "Ancestral Recall", "Braingeyser")),
             new Concept("dimir-lands", "Few lands for the opponent", List.of(
                     "Sinkhole comes early while the opponent has at most four lands.",
                     "Strip Mine is used while they have at most four lands, or Winter Orb is out, when you have at least three lands.",
                     "Both take the only source of a color first, and Library of Alexandria before that. A Mishra's Factory is left alone unless you have 10 life or less, or they have at most two lands.",
-                    "Under Winter Orb, Boomerang returns their untapped land in their upkeep. Otherwise it returns a large creature, or a land when they have one or two."),
+                    "In the first four turns, Boomerang returns what makes mana: lands, Sol Ring, and creatures such as Llanowar Elves. Later it returns a large creature, or a land when they have one or two.",
+                    "Under Winter Orb, Boomerang returns their untapped land in their upkeep.",
+                    "It returns their Ankh of Mishra when you hold a land, so that you can play it without damage."),
                     Set.of("Sinkhole", "Strip Mine", "Boomerang")),
+            new Concept("dimir-balance", "Balance", List.of(
+                    "It counts the cards in both hands, the lands and the creatures. Balance is cast when the opponent would lose at least three more than you, even in the first turn.",
+                    "Moxen, Black Vise and other cheap artifacts go first, since Balance does not touch them, but always so that Balance can still be paid for."),
+                    Set.of("Balance")),
             new Concept("dimir-counters", "What is worth a counterspell", List.of(
                     "The strongest cards however cheap, what is aimed at a permanent of yours that matters, and everything that costs three or more.",
                     "Not a creature that costs four or more when you hold Boomerang."),
@@ -97,6 +106,7 @@ final class DimirParfaitAdvice implements DeckAdvice {
             case "Strip Mine" -> action.targets().isEmpty() ? usual.get()
                     : main && (lands(robot.opponent) <= FEW_LANDS || isOut(robot.me, ORB)) && lands(robot.me) > 2 ? land(robot, action) : Optional.empty();
             case "Boomerang" -> boomerang(robot, action);
+            case BALANCE -> main && gainOfBalance(robot) >= CLEARLY_MORE ? Optional.of(RobotPlayer.plain(Action.CAST, action)) : Optional.empty();
             case "Counterspell", "Mana Drain" -> isWorthCountering(robot) ? usual.get() : Optional.empty();
             case "Chaos Orb" -> cast ? usual.get() : main && isWorthAFlip(robot) ? Optional.of(RobotPlayer.plain(Action.USE_ABILITY, action)) : Optional.empty();
             case "Timetwister", "Wheel of Fortune" -> main && wantsNewHands(robot) ? Optional.of(RobotPlayer.plain(Action.CAST, action)) : Optional.empty();
@@ -113,6 +123,11 @@ final class DimirParfaitAdvice implements DeckAdvice {
 
     @Override
     public int castOrder(RobotPlayer robot, CardView card, int usual) {
+        // What costs nothing or little is put on the table before Balance, where it is safe, as long as Balance can still be paid for.
+        if (inHand(robot, BALANCE) && gainOfBalance(robot) >= CLEARLY_MORE) {
+            if (card.name().equals(BALANCE)) return 94;
+            if (!RobotPlayer.isManaArtifact(card) && RobotPlayer.manaValue(card) > untapped(robot.me) - COST_OF_BALANCE) return Math.min(93, usual);
+        }
         return switch (card.name()) {
             case BARRIER -> count(robot.me, BARRIER) < 2 ? 97 : 40;
             case VISE -> robot.opponent.handSize() >= 5 ? 96 : robot.opponent.handSize() >= 3 ? 50 : 5;
@@ -156,7 +171,7 @@ final class DimirParfaitAdvice implements DeckAdvice {
         return switch (card.name()) {
             case ABYSS -> !isOut(robot.me, ABYSS) && creatures(robot).anyMatch(creature -> RobotPlayer.worth(creature) >= LARGE - 1) ? 97 : 10;
             case BARRIER -> !barrier ? 96 : count(robot.me, BARRIER) < 2 && isOut(robot.me, ORB) ? 75 : 30;
-            case "Balance" -> cards(robot.opponent) > cards(robot.me) + 2 ? 95 : 30;
+            case BALANCE -> gainOfBalance(robot) >= CLEARLY_MORE ? 95 : 30;
             case "Ancestral Recall" -> 89;
             case ORB -> isOut(robot.me, ORB) || inHand(robot, ORB) ? 5 : barrier ? 88 : 60;
             case "Sol Ring" -> 84;
@@ -181,6 +196,10 @@ final class DimirParfaitAdvice implements DeckAdvice {
     private static Optional<PlayerDecision> tap(RobotPlayer robot, LegalAction action) {
         if (robot.isMyTurn()) return Optional.empty();
         List<CardView> orbs = targets(robot, action).filter(artifact -> artifact.name().equals(ORB)).toList();
+        // The last Barrier does one or the other: open the Orb, or keep a card from the opponent.
+        Optional<CardView> mine = orbs.isEmpty() || robot.view.step() != GameStep.UPKEEP || orbs.size() < barriers(robot) || hurtsToDraw(robot) || !isHeldBack(robot) || !canStayLocked(robot)
+                ? Optional.empty() : targets(robot, action).filter(artifact -> artifact.name().equals(MINE)).findFirst();
+        if (mine.isPresent()) return mine.map(target -> RobotPlayer.aimedAt(action, target));
         boolean opens = !orbs.isEmpty() && orbs.size() <= barriers(robot) && isHeldBack(robot);
         int free = barriers(robot) - (opens ? orbs.size() : 0);
         return switch (robot.view.step()) {
@@ -190,6 +209,17 @@ final class DimirParfaitAdvice implements DeckAdvice {
                     : best(action, targets(robot, action).filter(artifact -> isTheirs(robot, artifact) && RobotPlayer.isCreature(artifact) && RobotPlayer.power(artifact) > 0), RobotPlayer::power);
             default -> Optional.empty();
         };
+    }
+
+    private static boolean canStayLocked(RobotPlayer robot) {
+        long free = robot.me.battlefield().stream().filter(card -> RobotPlayer.isLand(card) && !card.tapped()).count();
+        return canStayLocked((int) free, lands(robot.me), rocks(robot.me), robot.view.hand().stream().filter(card -> !RobotPlayer.isLand(card)).map(RobotPlayer::manaValue).toList());
+    }
+
+    /** Whether everything in the hand that all of its mana could pay for can also be paid for, one card at a time, when only one more land untaps. */
+    static boolean canStayLocked(int freeLands, int lands, int rocks, List<Integer> costs) {
+        int left = Math.min(lands, freeLands + 1) + rocks;
+        return left >= 2 && costs.stream().filter(cost -> cost <= lands + rocks).allMatch(cost -> cost <= left);
     }
 
     private static int worthOfTapping(RobotPlayer robot, CardView artifact) {
@@ -222,9 +252,27 @@ final class DimirParfaitAdvice implements DeckAdvice {
             return best(action, targets(robot, action).filter(land -> isTheirs(robot, land) && RobotPlayer.isLand(land)), land -> manaWorth(robot, land));
         }
         if (!robot.isMyMain()) return Optional.empty();
+        if (robot.view.hand().stream().anyMatch(RobotPlayer::isLand)) {
+            Optional<PlayerDecision> ankh = best(action, robot.theirs(action.targets()).filter(card -> card.name().equals("Ankh of Mishra")), RobotPlayer::worth);
+            if (ankh.isPresent()) return ankh;
+        }
+        // Under Winter Orb, their one untapped land is worth waiting for.
+        if (robot.view.turn() <= LAST_EARLY_TURN && !orb) {
+            Optional<PlayerDecision> source = best(action, robot.theirs(action.targets()).filter(card -> worthOfReturning(robot, card) > 0), card -> worthOfReturning(robot, card));
+            if (source.isPresent()) return source;
+        }
         // Casting it twice costs them ten mana, against two.
         Optional<PlayerDecision> large = best(action, robot.theirs(action.targets()).filter(creature -> RobotPlayer.isCreature(creature) && RobotPlayer.worth(creature) >= LARGE), RobotPlayer::worth);
         return large.isPresent() || orb || lands(robot.opponent) > 2 || lands(robot.opponent) == 0 ? large : land(robot, action);
+    }
+
+    /** A land costs them the land of a whole turn, and Sol Ring two mana. A Mox comes back for nothing. */
+    private static int worthOfReturning(RobotPlayer robot, CardView card) {
+        if (card.name().equals("Mishra's Factory")) return 0;
+        if (RobotPlayer.isLand(card)) return 10 + manaWorth(robot, card);
+        if (card.name().equals("Sol Ring")) return 14;
+        if (RobotPlayer.isManaArtifact(card)) return RobotPlayer.manaValue(card) == 0 ? 0 : 9;
+        return RobotPlayer.isCreature(card) && RobotPlayer.lower(card).contains("{t}: add") ? 8 : 0;
     }
 
     private static boolean isWorthCountering(RobotPlayer robot) {
@@ -251,6 +299,23 @@ final class DimirParfaitAdvice implements DeckAdvice {
         return 4 * (int) only + colors.size() + (land.name().equals("Library of Alexandria") ? 9 : 0);
     }
 
+    private static int gainOfBalance(RobotPlayer robot) {
+        return gainOfBalance(robot.me.handSize() - (inHand(robot, BALANCE) ? 1 : 0), lands(robot.me), creatures(robot.me), robot.opponent.handSize(), lands(robot.opponent), creatures(robot.opponent));
+    }
+
+    /**
+     * How many more cards the opponent loses than the robot.
+     *
+     * @param hand without Balance itself
+     */
+    static int gainOfBalance(int hand, int lands, int creatures, int theirHand, int theirLands, int theirCreatures) { return theirHand - hand + theirLands - lands + theirCreatures - creatures; }
+
+    private static int creatures(PlayerInfo player) { return (int) player.battlefield().stream().filter(RobotPlayer::isCreature).count(); }
+
+    private static int untapped(PlayerInfo player) {
+        return (int) player.battlefield().stream().filter(card -> !card.tapped() && (RobotPlayer.isLand(card) || RobotPlayer.isManaArtifact(card))).count();
+    }
+
     private static boolean isWorthAFlip(RobotPlayer robot) {
         int mana = lands(robot.opponent) + rocks(robot.opponent);
         return mana > 0 && mana <= FEW_LANDS || robot.opponent.battlefield().stream().anyMatch(card -> RobotPlayer.worth(card) >= LARGE - 1);
@@ -270,7 +335,7 @@ final class DimirParfaitAdvice implements DeckAdvice {
     }
 
     /** Then Howling Mine works against the opponent, who also lacks the mana to use the cards. */
-    private static boolean hurtsToDraw(RobotPlayer robot) { return dreams(robot) > 0 || isOut(robot.me, VISE) && isOut(robot.me, ORB) && robot.opponent.handSize() >= 3; }
+    private static boolean hurtsToDraw(RobotPlayer robot) { return dreams(robot) > 0 || isOut(robot.me, VISE) && (isOut(robot.me, ORB) || lands(robot.opponent) <= 2) && robot.opponent.handSize() >= 3; }
 
     private static int dreams(RobotPlayer robot) { return count(robot.me, DREAMS); }
 
@@ -285,8 +350,6 @@ final class DimirParfaitAdvice implements DeckAdvice {
     private static Stream<CardView> creatures(RobotPlayer robot) { return robot.opponent.battlefield().stream().filter(RobotPlayer::isCreature); }
 
     private static int arabian(PlayerInfo player) { return player.battlefield().stream().filter(card -> ARABIAN_NIGHTS.contains(card.name())).mapToInt(RobotPlayer::worth).sum(); }
-
-    private static int cards(PlayerInfo player) { return player.handSize() + lands(player) + (int) player.battlefield().stream().filter(RobotPlayer::isCreature).count(); }
 
     private static int rocks(PlayerInfo player) { return (int) player.battlefield().stream().filter(RobotPlayer::isManaArtifact).count(); }
 
