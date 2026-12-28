@@ -5,9 +5,13 @@ const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", 
 
 /** Where to look in a painting for a card: the painting and the place, as background-position. */
 const paintedLands = {
-  Plains: ["savannah", "22% 30%"], Island: ["tropical-island", "58% 26%"], Swamp: ["bayou", "63% 4%"], Mountain: ["badlands", "74% 14%"], Forest: ["bayou", "4% 26%"],
   Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-throne", "88% 6%"], Badlands: ["badlands-dusk", "10% 4%"], Bayou: ["bayou", "14% 42%"],
   "Volcanic Island": ["volcanic-serpent", "5% 0%"], "Underground Sea": ["underground-ship", "80% 14%"], Plateau: ["plateau", "4% 0%"], Scrubland: ["scrubland", "9% 0%"], Taiga: ["taiga", "18% 0%"]
+};
+/** The basic lands have paintings of their own, and more than one, so that the same land can look different from card to card. Each shows the whole height of its painting. */
+const paintedBasics = {
+  Plains: [["plains-1", "21% 50%"], ["plains-2", "11% 50%"], ["plains-winter", "2% 50%"]], Swamp: [["swamp-2", "10% 50%"], ["swamp-1", "3% 50%"]],
+  Island: [["island-2", "2% 50%"], ["island-1", "2% 50%"], ["island-falls", "43% 50%"], ["island-winter", "0% 50%"]], Mountain: [["mountain-1", "18% 50%"]], Forest: [["forest-1", "28% 50%"]]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
@@ -19,6 +23,27 @@ function paintedNumber(name) {
   let number = 7;
   for (const letter of name) number = (number * 31 + letter.codePointAt(0)) >>> 0;
   return number;
+}
+
+/** Which painting each basic land in this game has. It keeps it for the whole game, also when the page is loaded again. */
+let basicsSeen = { game: null, versions: {}, next: {} };
+
+/** The lands of a player take turns, so that four in a row are as different as they can be. Only this page knows which one it is. */
+function basicVersion(card, count) {
+  const game = state.view?.gameId;
+  if (!game || !card.id || count < 2) return 0;
+  if (basicsSeen.game !== game) {
+    let kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem("basics")); } catch { /* It starts anew. */ }
+    basicsSeen = kept?.game === game && kept.versions && kept.next ? kept : { game, versions: {}, next: {} };
+  }
+  if (!(card.id in basicsSeen.versions)) {
+    const line = `${card.ownerId || ""} ${card.name}`, turn = basicsSeen.next[line] ?? paintedNumber(game + line) % count;
+    basicsSeen.versions[card.id] = turn;
+    basicsSeen.next[line] = (turn + 1) % count;
+    try { sessionStorage.setItem("basics", JSON.stringify(basicsSeen)); } catch { /* Then they are dealt again when the page is loaded again. */ }
+  }
+  return basicsSeen.versions[card.id] % count;
 }
 
 /** The colours of the frame. A land has the colours of the mana it makes. */
@@ -92,9 +117,10 @@ window.painted = {
     element.style.setProperty("--frame-a", `var(--frame-${first})`);
     element.style.setProperty("--frame-b", `var(--frame-${last})`);
     const number = paintedNumber(card.name), choices = /\bLand\b/.test(type) && paintedColors[first] || paintedColors[(card.colors || [])[0] || ""];
-    const [painting, place] = paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
+    const basics = paintedBasics[card.name], [painting, place] = basics?.[basicVersion(card, basics.length)] || paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
+    if (basics) element.style.setProperty("--art-size", "cover"); else element.style.removeProperty("--art-size");
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
     // So does a card that has changed its form, such as a land that is a creature now.
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
