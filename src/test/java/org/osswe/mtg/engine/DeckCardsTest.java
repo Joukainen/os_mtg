@@ -627,13 +627,13 @@ class DeckCardsTest {
             var choice = game.pendingChoice(state);
             assertTrue(choice.stream().allMatch(next -> next.kind() == ChoiceKind.ORB_DRAW), "The opponent is not asked");
             while (choice.isPresent() && choice.get().kind() == ChoiceKind.ORB_DRAW) {
-                boolean draws = state.scheduled().blackjack().total(choice.get().playerId()) < 16;
+                boolean draws = state.scheduled().blackjack().total(choice.get().playerId()) < 15;
                 state = game.choose(state, choice.get().playerId(), draws ? List.of(orb) : List.of()).state();
                 choice = game.pendingChoice(state);
             }
             Blackjack round = state.scheduled().blackjack();
             int own = round.total(table.one), other = round.total(table.two);
-            boolean hit = own <= 21 && (gentleman ? other > 21 || own >= other : own >= 16);
+            boolean hit = own <= 21 && (gentleman ? other > 21 || own >= other : own >= 15);
             assertEquals(hit ? Blackjack.Result.HIT : Blackjack.Result.MISS, round.result());
             assertTrue(choice.isEmpty(), "Nothing is chosen after the cards");
             assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, state.cardInstances().get(giant).zone());
@@ -679,8 +679,8 @@ class DeckCardsTest {
         Set<String> all = new HashSet<>(round.hands().get(player));
         all.addAll(round.hands().get(t.two));
         assertEquals(52, all.size());
-        assertEquals(Blackjack.Result.HIT, alone("9♠", "7♥"));
-        assertEquals(Blackjack.Result.MISS, alone("8♠", "7♥"));
+        assertEquals(Blackjack.Result.HIT, alone("8♠", "7♥"));
+        assertEquals(Blackjack.Result.MISS, alone("7♠", "7♥"));
         assertEquals(Blackjack.Result.MISS, alone("10♠", "7♥", "5♥"));
     }
 

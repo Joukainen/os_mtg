@@ -1141,7 +1141,7 @@ function renderBlackjackChoice(root, decision, view) {
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
-    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
+    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.lowestHit)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
     addActionButton(root, "Play alone", no, "secondary");
@@ -1625,7 +1625,7 @@ function toggleSelected(id) {
 function showSelected() {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", state.selected.has(element.dataset.cardId)));
   const { buttons, ordered, confirm, flip } = state.pendingAction, chosen = [...state.selected];
-  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length === 1 ? "1 creature" : `${chosen.length} creatures`}: need ${window.blackjack.odds(chosen.length)}` : "Choose what to hit";
+  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length === 1 ? "1 creature" : `${chosen.length} creatures`}: need ${window.blackjack.odds(14 + chosen.length)}` : "Choose what to hit";
   if (confirm) confirm.textContent = chosen.length ? `Attack with ${chosen.length}` : "No attack";
   buttons.forEach((button, id) => {
     const mark = !chosen.includes(id) ? "" : ordered ? `${chosen.indexOf(id) + 1}. ` : "✓ ";

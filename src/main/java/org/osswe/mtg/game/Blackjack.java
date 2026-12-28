@@ -11,11 +11,11 @@ import java.util.random.RandomGenerator;
  * A quick blackjack that replaces the physical flip of Chaos Orb and Falling Star. This is a house rule of this game, decided by the
  * project owner on 2026-12-21. It is not from the card or from any tournament rules.
  *
- * <p>Alone, the flipping player hits with 16 to 21. In "gentleman blackjack", which the flipping player may choose, they
+ * <p>Alone, the flipping player hits with 15 to 21 (the owner's decision on 2026-12-28; it was 16 before). In "gentleman blackjack", which the flipping player may choose, they
  * need at least as much as the opponent; the owner decided on 2026-12-28 that a tie hits. More than 21 always loses. One deck of 52 cards is used for each flip.
  *
  * <p>Falling Star can be aimed at up to {@value #MOST_AIMS} creatures that are laid together, as the Swedish rules allow. Each creature after
- * the first makes it harder: 17 to 21 for two, up to exactly 21 for six. From two creatures, that number is needed against an opponent too.
+ * the first makes it harder: 16 to 21 for two, up to 20 or 21 for six. From two creatures, that number is needed against an opponent too.
  *
  * @param card      the name of the card that is flipped
  * @param aims      the permanents that are hit if the flip succeeds, which are chosen before any cards are drawn
@@ -26,7 +26,7 @@ public record Blackjack(String card, PlayerId flipper, List<UUID> aims, boolean 
     public enum Result { PLAYING, HIT, MISS }
 
     public static final int MOST_AIMS = 6;
-    private static final int LOWEST_HIT_ALONE = 16;
+    private static final int LOWEST_HIT_ALONE = 15;
 
     public Blackjack {
         aims = List.copyOf(aims);

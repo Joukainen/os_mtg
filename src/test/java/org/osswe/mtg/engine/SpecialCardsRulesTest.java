@@ -736,7 +736,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals(List.of(star), asked.options());
         state = game.choose(state, t.one, List.of()).state();
         while (game.pendingChoice(state).filter(choice -> choice.kind() == ChoiceKind.ORB_DRAW).isPresent()) {
-            state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 15 + aims.length ? List.of(star) : List.of()).state();
+            state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 14 + aims.length ? List.of(star) : List.of()).state();
         }
         assertEquals("Falling Star", state.scheduled().blackjack().card());
         return state;
@@ -796,8 +796,8 @@ class SpecialCardsRulesTest extends CardRulesTest {
             Blackjack round = state.scheduled().blackjack();
             boolean hit = round.result() == Blackjack.Result.HIT;
             seen.add(round.result());
-            assertEquals(18, round.lowestHit());
-            assertEquals(round.total(t.one) >= 18 && round.total(t.one) <= 21, hit);
+            assertEquals(17, round.lowestHit());
+            assertEquals(round.total(t.one) >= 17 && round.total(t.one) <= 21, hit);
             assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, zone(state, giant));
             assertEquals(hit ? 3 : 0, state.cardInstances().get(elemental).markedDamage());
             assertEquals(hit, state.cardInstances().get(elemental).tapped());
@@ -818,7 +818,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals(List.of(1, 6), List.of(choice.minimum(), choice.maximum()));
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.one, giants));
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.one, List.of()));
-        assertEquals(21, sequencer.choose(state, t.one, giants.subList(0, 6)).state().scheduled().blackjack().lowestHit());
+        assertEquals(20, sequencer.choose(state, t.one, giants.subList(0, 6)).state().scheduled().blackjack().lowestHit());
     }
 
     /** Against an opponent, beating them is enough for one creature. For more of them, the total must be high enough too. */
@@ -826,8 +826,8 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void severalCreaturesNeedTheSameTotalAgainstAnOpponent() {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();
         assertEquals(Blackjack.Result.HIT, against(List.of(a), "5♠", "7♥"));
-        assertEquals(Blackjack.Result.MISS, against(List.of(a, b), "9♠", "7♥"));
-        assertEquals(Blackjack.Result.HIT, against(List.of(a, b), "10♠", "7♥"));
+        assertEquals(Blackjack.Result.MISS, against(List.of(a, b), "8♠", "7♥"));
+        assertEquals(Blackjack.Result.HIT, against(List.of(a, b), "9♠", "7♥"));
     }
 
     /** The opponent has 11. */

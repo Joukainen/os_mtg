@@ -315,8 +315,8 @@ final class RobotPlayer {
             case "MAY", "PAY_COST" -> chosen(asked.prompt() != null && asked.prompt().contains("If you do, untap") ? List.of() : asked.options().subList(0, 1));
             case "ORB_AIM" -> chosen(theirsFirst(asked.options()).subList(0, 1));
             case "ORB_GENTLEMAN" -> chosen(asked.options());
-            // Against the one who flips, it is only asked while it has too little, and then standing would lose.
-            case "ORB_DRAW" -> chosen(!view.blackjack().flipperId().equals(view.you()) || view.blackjack().totals().getOrDefault(view.you(), 0) < view.blackjack().lowestHit() ? asked.options() : List.of());
+            // Against the one who flips, it is only asked while it has too little, and then standing would lose. 15 is seldom enough against an opponent.
+            case "ORB_DRAW" -> chosen(!view.blackjack().flipperId().equals(view.you()) || view.blackjack().totals().getOrDefault(view.you(), 0) < (view.blackjack().gentleman() ? Math.max(16, view.blackjack().lowestHit()) : view.blackjack().lowestHit()) ? asked.options() : List.of());
             case "CHOOSE_OPTION" -> chosen(asked.prompt() != null && asked.prompt().contains("reveal a card at random from your hand") ? commonInHand(asked) : some(asked.options(), Math.max(1, asked.minimum())));
             case "UNTAP_ONE_LAND", "UNTAP_ONLY_ONE" -> chosen(best(asked.options(), Math.max(1, asked.minimum()), card -> isLand(card) ? 1 + colorsOf(card).size() : worth(card)));
             case "CHOOSE_UPKEEP_TARGET", "CHOOSE_SOURCE" -> chosen(theirsFirst(asked.options()).subList(0, Math.min(asked.options().size(), Math.max(1, asked.minimum()))));

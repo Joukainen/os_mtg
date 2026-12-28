@@ -11,11 +11,11 @@ window.blackjack = (() => {
   /** The flip: which result it belongs to, the card in the air, and what is hidden and planned meanwhile. */
   let flown = "", flying = null;
 
-  // How often the best play of one hand reaches 16, 17 and so on without passing 21: each possible draw from a new deck, counted.
-  const chances = [80, 72, 62, 51, 38, 18];
-  const range = lowest => lowest < 21 ? `${lowest} to 21` : "exactly 21";
-  /** What it takes to hit this many permanents at once. */
-  const odds = count => `${range(15 + count)} (${chances[count - 1]}%)`;
+  // How often the best play of one hand reaches 15, 16 and so on without passing 21: each possible draw from a new deck, counted.
+  const chances = [87, 80, 72, 62, 51, 38];
+  const range = lowest => `${lowest} to 21`;
+  /** What it takes to hit alone when this is the lowest total that does. */
+  const odds = lowest => `${range(lowest)} (${chances[lowest - 15]}%)`;
   const aimText = ids => {
     const names = ids.map(id => describe(id).replace(", tapped", ""));
     return ids.length > 3 ? `${ids.length} creatures` : ids.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
@@ -73,7 +73,7 @@ window.blackjack = (() => {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.${tooLow(round) ? ` ${round.totals[round.flipperId]} is too low: ${yours ? "you" : "they"} needed ${range(round.lowestHit)}.` : ""}`;
     if (kind === "ORB_GENTLEMAN") {
-      return `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
+      return `Alone, you need ${odds(round.lowestHit)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     }
     if (kind === "ORB_DRAW") {
       if (!yours) return `Now it is your turn to draw. You need more than ${round.totals[round.flipperId]} to stop ${round.card}.`;
