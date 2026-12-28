@@ -240,14 +240,18 @@
 @media (prefers-reduced-motion: reduce) { .arc, #pile-viewer li { transition: none; } }
 
 /* The player whose turn it is sits in the burning ring of the logo. Two of them lie on each other, and one turns slowly, so that the fire is alive.
-   They are pictures that only turn and fade, which costs next to nothing. The middle of the ring in the picture is 49.5% from the left and 55% from the top. */
+   They are pictures that only turn and fade, which costs next to nothing. The flames on top of them are in js/turn-fire.js. The middle of the ring in the picture is 49.5% from the left and 55% from the top. */
 .turn-fire {
   position: absolute; left: 50%; top: 50%; width: 128%; aspect-ratio: 1; margin: -70.4% 0 0 -63.4%; opacity: 0; scale: .8; transform-origin: 49.5% 55%; transition: opacity .35s, scale .35s; pointer-events: none;
   background: radial-gradient(circle at 49.5% 55%, #f0702f8c 34%, #f0702f40 47%, transparent 60%); /* The light around the fire. */
   &::before, &::after { content: ""; position: absolute; inset: 0; background: url("/img/os-logo.png") center / 100% 100% no-repeat; mask: radial-gradient(circle at 49.5% 55%, transparent 50%, #000 52%); transform-origin: 49.5% 55%; }
   &::after { opacity: .75; rotate: 150deg; }
 }
-.seat.turn .turn-fire { opacity: 1; scale: 1; }
+.turn-fire canvas { position: absolute; z-index: 1; left: -25%; top: -25%; width: 150%; height: 150%; }
+.seat:is(.turn, .late) .turn-fire { opacity: 1; scale: 1; }
+.seat:not(.turn) .turn-fire { &::before, &::after { opacity: 0; } }
+/* In the last minute the light grows with the flames. */
+.seat.late .turn-fire { background: radial-gradient(circle at 49.5% 55%, #ff5a1f 30%, #f0502080 calc(44% + var(--heat) * 6%), transparent calc(58% + var(--heat) * 10%)); }
 /* The step that burns now is lighter than the fire around it. */
 .seat.turn .arc.now { stroke: #fff0c4; }
 .seat.turn .turn-fire::before { animation: turn-fire 2.3s ease-in-out infinite alternate; }

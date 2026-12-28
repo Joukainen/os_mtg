@@ -7,6 +7,8 @@ window.seats = (() => {
     ["Damage", "COMBAT_DAMAGE", "END_COMBAT"], ["Second main", "POSTCOMBAT_MAIN"], ["End", "END_STEP", "CLEANUP"]];
   const sides = ["own", "opponent"], stopsOf = { own: "ownTurnStops", opponent: "opponentTurnStops" };
   const seats = {}, piles = {}, shown = {};
+  /** Whose time runs out, and how hot that burns. */
+  let late = null;
   const painted = () => Boolean(document.documentElement.dataset.table);
 
   /* ---- The ring: one arc for each step, clockwise from the lower left. The opening at the bottom is for the life total. ---- */
@@ -54,9 +56,18 @@ window.seats = (() => {
     button.classList.toggle("active", step >= 0);
     const turn = view.phase === "PLAYING" && activeSide(view) === side;
     button.classList.toggle("turn", turn);
+    feedFire(side);
     button.title = side === "own" ? "Choose where the game stops in your turn" : `Choose where the game stops in ${nameOf(side)}'s turn`;
     button.setAttribute("aria-label", `${nameOf(side)}${turn ? ", whose turn it is" : ""}${step >= 0 ? `, in the step ${turnSteps[step][0]}` : ""}. ${button.title}`);
     if (seats[side].near >= 0) nameArc(side, seats[side].near);
+  }
+
+  /** Around the player in turn, and higher and higher around the one who runs out of time. That can be the other player, who then has flames but not the ring. */
+  function feedFire(side) {
+    const { button, fire } = seats[side], heat = late?.side === side ? late.heat : 0;
+    button.classList.toggle("late", heat > 0);
+    button.style.setProperty("--heat", heat.toFixed(2));
+    fire(button.classList.contains("turn") || heat > 0, heat);
   }
 
   /** The server always stops at a step that is marked here, also when it would have passed for you. */
@@ -277,6 +288,9 @@ window.seats = (() => {
   /** Seconds left until the other player can claim the win, or null. */
   function burn(seconds) {
     fuse.hidden = seconds === null || seconds > 60;
+    // The clock is always put away before it is shown again, so the fires wait until it is done.
+    late = fuse.hidden ? null : { side: state.view.waitingFor === state.view.you ? "own" : "opponent", heat: .3 + .7 * (1 - seconds / 60) };
+    queueMicrotask(() => sides.forEach(feedFire));
     if (fuse.hidden) return;
     fuse.style.setProperty("--burnt", `${100 - seconds / 60 * 100}%`);
     fuseTime.textContent = `0:${String(Math.min(59, seconds)).padStart(2, "0")}`;
@@ -291,10 +305,10 @@ window.seats = (() => {
   };
 
   for (const side of sides) {
-    const seat = button("", "seat", event => pressSeat(side, event)), label = document.createElement("span"), ring = makeRing(84, 5), face = document.createElement("span");
+    const seat = button("", "seat", event => pressSeat(side, event)), label = document.createElement("span"), ring = makeRing(84, 5), face = document.createElement("span"), fire = Object.assign(document.createElement("i"), { className: "turn-fire" });
     seat.id = `${side}-seat`;
     face.className = "face";
-    seat.append(Object.assign(document.createElement("i"), { className: "turn-fire" }), ring, face);
+    seat.append(fire, ring, face);
     const area = document.createElement("div"), library = document.createElement("div"), count = document.createElement("b"), list = document.createElement("ol"), number = document.createElement("b");
     const index = side === "own" ? 0 : 1, stair = button("", "stair", () => open(index, "graveyard")), exiled = button("", "exiled", () => open(index, "exile"));
     area.className = "piles";
@@ -321,7 +335,7 @@ window.seats = (() => {
     label.className = "arc-name";
     label.hidden = true;
     seat.append(label);
-    seats[side] = { button: seat, ring, face, label, near: -1 };
+    seats[side] = { button: seat, ring, face, label, near: -1, fire: window.turnFire.on(fire) };
     const point = event => { const index = aimedAt(side) ? -1 : arcUnder(side, event); if (index !== seats[side].near) nameArc(side, index); };
     seat.addEventListener("pointermove", point);
     // A finger is lifted at once, so the name stays a moment.
