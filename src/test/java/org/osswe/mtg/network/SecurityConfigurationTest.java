@@ -58,6 +58,13 @@ class SecurityConfigurationTest {
         assertEquals("nosniff", answer.getHeader("X-Content-Type-Options"));
     }
 
+    /** Cloudflare lies in between, and would otherwise put a script of its own into the pages. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/login.html", "/security.html", "/faq.html", "/tv.html"})
+    void nobodyMayChangeAPageOnTheWay(String path) throws Exception {
+        assertEquals(SecurityConfiguration.UNCHANGED, mvc.perform(get(path)).andReturn().getResponse().getHeader("Cache-Control"));
+    }
+
     /** The policy stops these in the browser, so a page that has them would not work. */
     @Test
     void noPageHasScriptsOrStylesOfItsOwn() throws Exception {
