@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-28 a",
+  version: "2026-12-28 b",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Questions and answers", "How to play against a friend, how much time you have, how Chaos Orb works and more. The link is at the bottom of the start page, and on the login page."],
     ["Robot Spellslingerx13", "A robot that plays Joukainen's own decks, with the advice Joukainen has given it. Challenge it from the list of players. Matches against robots never count for a rating."],
     ["Fallen Empires", "All 102 cards are here: Hymn to Tourach, the Thallids, Order of Leitbur and Order of the Ebon Hand, Goblin Grenade and High Tide. They are legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish, and they are not in the drafts."],
     ["Decks from Moxfield", "\"From Moxfield\" on the Decks page opens your decks there, and takes the list when you paste it here. \"Copy for Moxfield\" goes the other way."],

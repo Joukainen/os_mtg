@@ -25,6 +25,15 @@ a { color: #d6b766; }
 .text :is(p, ul) { margin: 0 0 10px; }
 .text ul { padding-left: 20px; }
 .text li { margin-bottom: 6px; }
+/* Questions that open. The answers belong to them, so they stand a little further in. */
+.faq details { border-top: 1px solid #efe4cb24; }
+.faq summary { padding: 9px 26px 9px 0; background: linear-gradient(#e0b04f, #e0b04f) right 6px center / 11px 1.5px no-repeat, linear-gradient(#e0b04f, #e0b04f) right 10.75px center / 1.5px 11px no-repeat; list-style: none; cursor: pointer; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary:hover { color: #f6cf74; }
+.faq summary:focus-visible { outline: 2px solid #e5c16e; outline-offset: 2px; border-radius: 8px; }
+.faq [open] > summary { color: #f6cf74; background-size: 11px 1.5px, 0 0; }
+.faq .more { margin: 0; padding-top: 12px; border-top: 1px solid #efe4cb24; }
+.faq details p { margin: 0 26px 12px 14px; color: #d9ccb0; }
 button:disabled { opacity: .6; cursor: default; }
 #delete-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid #efe4cb2e; }
 #delete-form h2 { margin: 0 0 8px; font: 500 20px/1.3 Georgia, serif; }

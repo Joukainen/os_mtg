@@ -41,6 +41,10 @@ public class AccountController {
     @GetMapping("/security")
     String securityPage() { return "forward:/security.html"; }
 
+    /** What new players ask about. */
+    @GetMapping("/faq")
+    String questionsPage() { return "forward:/faq.html"; }
+
     /** The logged-in player; the name is null for a visitor. */
     @GetMapping("/api/account")
     @ResponseBody
