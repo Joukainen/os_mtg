@@ -32,6 +32,8 @@ public final class GridDraft implements CardDraft {
     private static final int AS_LONG_AS = 15;
     /** A robot waits a little, so that the player can see what it takes. */
     static final Duration THINKING = Duration.ofSeconds(2);
+    /** It waits longer before nine new cards. It has often just taken the last ones, and the player must see that this is another grid. */
+    static final Duration READING = Duration.ofSeconds(5);
 
     /** @param cards in the order of the grid, without those that were gone */
     public record Taken(int grid, String player, int line, List<CardDefinition> cards) {}
@@ -149,7 +151,7 @@ public final class GridDraft implements CardDraft {
         if (isOver()) return false;
         Seat seat = seats.get(turn);
         boolean robot = seat.player.robot();
-        if (robot ? Duration.between(since, time.instant()).compareTo(THINKING) < 0 : !left().isZero()) return false;
+        if (robot ? Duration.between(since, time.instant()).compareTo(isFirst() ? READING : THINKING) < 0 : !left().isZero()) return false;
         if (!robot) seat.missed++;
         take(DraftRobot.chooseLine(IntStream.range(0, LINES).mapToObj(this::cardsIn).toList(), seat.picks, isFirst() ? seats.get(1 - turn).picks : null));
         return true;

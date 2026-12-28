@@ -109,8 +109,10 @@ class GridDraftTest {
                 draft.take("anna", draft.view().grid(), line);
                 continue;
             }
+            Duration wait = left(draft) == 9 ? GridDraft.READING : GridDraft.THINKING;
+            now = now.plus(wait.minusMillis(1));
             assertFalse(draft.timePasses());
-            now = now.plus(GridDraft.THINKING);
+            now = now.plusMillis(1);
             assertTrue(draft.timePasses());
         }
         assertTrue(draft.picks("robot").size() >= 45);
@@ -152,7 +154,7 @@ class GridDraftTest {
             while (GridDraft.places(line).stream().allMatch(place -> view.cards().get(place) == null)) line++;
             table.takeLine("anna", view.grid(), line);
         } else {
-            now = now.plus(GridDraft.THINKING);
+            now = now.plus(GridDraft.READING);
             table.timePasses(player -> false);
         }
     }

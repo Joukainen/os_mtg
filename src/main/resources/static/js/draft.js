@@ -84,9 +84,11 @@ window.draft = (() => {
     if ($("draft").hidden) { drawnPack = ""; drawnGrid = null; return; }
     $("draft").dataset.phase = view.phase;
     $("draft").classList.toggle("open-cards", Boolean(view.grid));
+    // The words must not be about the next grid while the cards of this one are still on their way.
+    if (view.grid) drawPicking();
     drawHead();
-    drawSeats();
-    drawPicking();
+    if (!moving) drawSeats();
+    if (!view.grid) drawPicking();
     drawRounds();
     drawTime();
   }
@@ -110,10 +112,16 @@ window.draft = (() => {
       const ghosts = view.open ? 0 : 8 - view.seats;
       if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
       if (host) main = "Start the draft";
+    } else if (grid && moving) {
+      const theirs = grid.last?.player !== you().name && drawnGrid.last === lastOf(grid);
+      title = `Grid ${drawnGrid.number} of ${grid.of}`;
+      text = theirs ? `${nameOf(view.players[1])} takes ${listed(grid.last.cards)}.` : "";
+      main = "Choose a row or a column";
+      ready = false;
     } else if (grid) {
       const yours = grid.turn === you().name, opponent = nameOf(view.players[1]), left = grid.cards.filter(Boolean).length;
       title = `Grid ${grid.number} of ${grid.of}`;
-      text = !yours ? `${opponent} chooses.` : left === 9 ? "Take a row or a column." : "Take a row or a column of what is left.";
+      text = !yours ? `${opponent} chooses ${left === 9 ? "first" : "from what is left"}.` : left === 9 ? "You choose first. Take a row or a column." : "Take a row or a column of what is left.";
       if (grid.last && grid.last.player !== you().name) note = `${opponent} took ${listed(grid.last.cards)}.`;
       if (grid.hurried && yours) note = "Your time ran out several times, so you have 5 seconds. Choose to get all of your time back.";
       main = line !== null ? `Take the ${lineNames[line]}` : yours ? "Choose a row or a column" : `Waiting for ${opponent}…`;
@@ -453,7 +461,7 @@ window.draft = (() => {
     const passed = performance.now() - at, { picking, playing, phase, grid } = view, turn = picking || grid, time = $("draft-time");
     const waits = waitsForMatch();
     const left = turn?.millisLeft != null ? turn.millisLeft - passed : phase === "PLAYING" && waits ? playing.secondsLeft * 1000 - passed : null;
-    time.hidden = left === null || Boolean(sent);
+    time.hidden = left === null || Boolean(sent) || moving;
     if (left === null) return;
     const seconds = Math.max(0, Math.ceil(left / 1000));
     time.textContent = turn ? `${seconds} s` : `Starts in ${seconds} s`;
