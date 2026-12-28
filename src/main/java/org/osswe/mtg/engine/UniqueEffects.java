@@ -37,7 +37,11 @@ final class UniqueEffects {
             case "exchange_life" -> {
                 if (about.isEmpty()) yield state;
                 PlayerState one = state.players().get(you), two = state.players().get(new PlayerId(about.getFirst()));
-                yield Zones.withPlayer(Zones.withPlayer(state, one.withLifeTotal(two.lifeTotal())), two.withLifeTotal(one.lifeTotal()));
+                // Each player gains or loses what it takes, and Lich changes such a gain like any other (CR 701.12c).
+                int change = two.lifeTotal() - one.lifeTotal();
+                PlayerState losing = change > 0 ? two : one;
+                yield effects.gainLife(Zones.withPlayer(state, losing.withLifeTotal(losing.lifeTotal() - Math.abs(change))), derived,
+                        change > 0 ? one.id() : two.id(), Math.abs(change), events);
             }
             // Martyr's Cry: "For each creature exiled this way, its controller draws a card."
             case "exile_creatures" -> {
@@ -690,7 +694,7 @@ final class UniqueEffects {
                 UUID card = hand.get(random.nextInt(hand.size()));
                 events.add(EngineEvent.of(EventType.CARD_REVEALED, first, card));
                 int price = derived.characteristics(card).isLand() ? 1 : derived.characteristics(card).manaCost().manaValue();
-                int able = state.players().get(new PlayerId(first)).lifeTotal() >= price ? 1 : 0;
+                int able = SpellEngine.canPayLife(state.players().get(new PlayerId(first)), price) ? 1 : 0;
                 yield Effects.remember(note(state, derived, card), memory -> memory.with("price", price).with("able", able));
             }
             case "discard_noted" -> noted == null || state.cardInstances().get(noted).zone() != Zone.HAND ? state

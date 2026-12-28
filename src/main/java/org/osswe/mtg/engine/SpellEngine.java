@@ -349,7 +349,7 @@ public final class SpellEngine {
         int x = request.chosenX();
         boolean paysLife = UniqueEffects.dividesLife(targetStep(card, request.mode()));
         if (x < 0 || (paysLife ? x != request.targets().size() : x > 0 && casting.manaCost(card).xSymbols() == 0)) throw new GameRuleViolation("Invalid value for X");
-        if (paysLife && player.lifeTotal() < x) throw new GameRuleViolation("There is not enough life to pay");
+        if (paysLife && !canPayLife(player, x)) throw new GameRuleViolation("There is not enough life to pay");
         if (Casting.of(card, request.mode()).isEmpty()) throw new GameRuleViolation("Choose one of the spell's effects");
 
         StackObject unaimed = casting.remembered(StackObject.spell(actor, request.cardId(), casting.effect(), List.of(), x));
@@ -364,7 +364,7 @@ public final class SpellEngine {
         }
         ActivatedAbility cost = casting.extraCost(card);
         if (cost != null) requireCostOptions(state, derived, unaimed, cost);
-        if (cost != null && player.lifeTotal() < cost.life()) throw new GameRuleViolation("There is not enough life to pay");
+        if (cost != null && !canPayLife(player, cost.life())) throw new GameRuleViolation("There is not enough life to pay");
 
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(unaimed.withTargets(targets));
@@ -513,7 +513,7 @@ public final class SpellEngine {
         if (ability.key().contains("unique:mask_cards:")) payment = FaceDown.payment(state, actor, available(state, actor, null, derived), payment);
         String unmet = ability.unmetCondition(state, derived, actor, permanent);
         if (unmet != null) throw new GameRuleViolation(unmet);
-        if (player.lifeTotal() < ability.life()) throw new GameRuleViolation("There is not enough life to pay");
+        if (!canPayLife(player, ability.life())) throw new GameRuleViolation("There is not enough life to pay");
         if (player.library().size() < ability.mill()) throw new GameRuleViolation("There are not enough cards to mill");
         if (ability.discardRandom() && player.hand().isEmpty()) throw new GameRuleViolation("There is no card to discard");
         CardInstance source = ability.tap() ? permanent.withTapped(true) : permanent;
@@ -699,6 +699,9 @@ public final class SpellEngine {
     }
 
     static boolean isInstantOrSorcery(CardDefinition card) { return hasType(card, "Instant") || hasType(card, "Sorcery"); }
+
+    /** Everybody can pay 0 life, also a player with Lich who is below zero (CR 119.4b). */
+    static boolean canPayLife(PlayerState player, int life) { return life <= 0 || player.lifeTotal() >= life; }
 
     static boolean isAura(CardDefinition card) { return hasType(card, "Aura"); }
 

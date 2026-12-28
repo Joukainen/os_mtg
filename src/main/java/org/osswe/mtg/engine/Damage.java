@@ -25,6 +25,9 @@ final class Damage {
 
     static boolean canBePrevented(GameState state) { return state.scheduled().facts(UNPREVENTABLE).isEmpty(); }
 
+    /** Only for gaining life, which can be drawing cards instead. Nothing is random in that. */
+    private static final Effects LIFE = new Effects(null, state -> new RulesSequencer().project(state));
+
     static boolean nobodyGainsLife(GameState state, DerivedGameState derived) {
         return state.players().values().stream().anyMatch(player -> has(derived, player, "nobody_gains_life"));
     }
@@ -105,8 +108,7 @@ final class Damage {
                     case "" -> left -= stopped;
                     case "gain" -> {
                         left -= stopped;
-                        PlayerState gaining = next.players().get(new PlayerId(recipient));
-                        if (!nobodyGainsLife(next, derived)) next = Zones.withPlayer(next, gaining.withLifeTotal(gaining.lifeTotal() + stopped));
+                        next = LIFE.gainLife(next, derived, new PlayerId(recipient), stopped, events);
                     }
                     case "half" -> left -= left / 2;
                     case ONLY_COMBAT -> left = 1;

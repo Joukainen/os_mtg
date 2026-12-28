@@ -100,6 +100,59 @@ class CubeCardsLastTest extends CubeCardsHelp {
         assertEquals(Zone.EXILE, zone(state, triskelion));
     }
 
+    // Mirror Universe
+
+    private GameState mirrored(int own, UUID mirror) {
+        t.library(t.one, 30);
+        t.library(t.two, 5);
+        GameState upkeep = passUntil(nextTurn(nextTurn(main())), GameStep.UPKEEP);
+        return run(use(Zones.withPlayer(upkeep, upkeep.players().get(t.one).withLifeTotal(own)), t.one, mirror, t.two.value()));
+    }
+
+    /** Also from below zero: the other player takes over the negative number, and the gain is replaced by cards. */
+    @Test
+    void lichAndMirrorUniverseWin() {
+        UUID mirror = mine("Mirror Universe"), lich = mine("Lich");
+        t.library(t.one, 60);
+        t.library(t.two, 5);
+        GameState upkeep = passUntil(nextTurn(nextTurn(main())), GameStep.UPKEEP);
+        for (int life : List.of(0, -3)) {
+            GameState used = pass(use(Zones.withPlayer(upkeep, upkeep.players().get(t.one).withLifeTotal(life)), t.one, mirror, t.two.value()));
+            EngineResult swapped = sequencer.pass(used, t.two);
+            assertEquals(List.of(life, life), List.of(life(swapped.state(), t.one), life(swapped.state(), t.two)));
+            assertEquals(20 - life, hand(swapped.state(), t.one) - hand(used, t.one));
+            on(swapped.state(), lich);
+            assertEquals(GameStatus.COMPLETED, swapped.state().status());
+            assertEquals(List.of(t.two.value()), swapped.events().stream().filter(event -> event.type() == EngineEvent.EventType.PLAYER_LOST).map(EngineEvent::playerId).toList());
+        }
+    }
+
+    @Test
+    void aliKeepsYouAliveUntilTheMirror() {
+        UUID mirror = mine("Mirror Universe"), bolt = hand(t.two, "Lightning Bolt");
+        mine("Ali from Cairo");
+        GameState main = main(), low = Zones.withPlayer(main, main.players().get(t.one).withLifeTotal(1));
+        assertEquals(1, life(run(cast(pass(low), t.two, bolt, t.one.value())), t.one));
+        GameState done = mirrored(1, mirror);
+        assertEquals(List.of(20, 1), List.of(life(done, t.one), life(done, t.two)));
+    }
+
+    @Test
+    void reverseDamageGivesLifeOrCardsWithLich() {
+        UUID bolt = hand(t.two, "Lightning Bolt"), reverse = hand(t.one, "Reverse Damage");
+        t.library(t.one, 10);
+        GameState cast = cast(pass(main()), t.two, bolt, t.one.value());
+        GameState shielded = run(cast(cast.priority().playerWithPriority().orElseThrow().equals(t.one) ? cast : pass(cast), t.one, reverse, null), List.of(bolt));
+        assertEquals(23, life(shielded, t.one));
+        UUID lich = mine("Lich");
+        GameState main = main(), with = Zones.withPlayer(main, main.players().get(t.one).withLifeTotal(0));
+        cast = cast(pass(with), t.two, bolt, t.one.value());
+        GameState drawn = run(cast(cast.priority().playerWithPriority().orElseThrow().equals(t.one) ? cast : pass(cast), t.one, reverse, null), List.of(bolt));
+        on(drawn, lich);
+        assertEquals(0, life(drawn, t.one));
+        assertEquals(hand(with, t.one) - 1 + 3, hand(drawn, t.one));
+    }
+
     // Enchantments that raise the dead
 
     @Test
