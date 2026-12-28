@@ -279,6 +279,12 @@
   & li.turn { box-shadow: inset 0 -3px var(--ember); }
   & .packs { order: 1; height: auto; font-size: 12px; font-weight: 400; }
 }
+/* Whose turn it is and what is taken stands above the cards, where everybody looks. */
+.draft.open-cards {
+  & header { display: grid; grid-template-columns: 1fr minmax(0, 3fr) 1fr; align-items: center; min-height: 58px; }
+  & #draft-text { color: var(--bone); font: 600 24px/1.2 var(--storybook); text-align: center; text-wrap: balance; }
+  &.your-turn #draft-text { color: #f6cf74; }
+}
 .draft-theirs[hidden], .draft-picks[hidden] { display: none; }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .draft.open-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
@@ -293,3 +299,6 @@
   }
 }
 @media (max-width: 760px) { .draft-pack.open-grid { --handle: 28px; gap: 6px; } }
+@media (max-width: 760px) {
+  .draft.open-cards header { grid-template-columns: 1fr auto; min-height: 84px; & #draft-text { grid-area: 2 / 1 / auto / -1; min-height: 44px; display: grid; place-items: center; font-size: 18px; } }
+}

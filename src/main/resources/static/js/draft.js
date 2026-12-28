@@ -8,8 +8,8 @@ window.draft = (() => {
   let chosen = null, sent = null;
   /** The pack that is drawn, and until when the former one is moving away. */
   let dealt = null, drawnPack = "", movingUntil = 0, packTimer = null, drag = null, pressedAt = null, taking = null;
-  /** The grid on the screen, the row or column that is chosen in it, and whether cards are on their way from it. */
-  let drawnGrid = null, line = null, moving = false;
+  /** The grid on the screen, the row or column that is chosen in it, and what is said while cards are on their way from it; otherwise empty. */
+  let drawnGrid = null, line = null, moving = "";
   /** The last choice that the server made for the player, because the time was up. */
   let late = "";
 
@@ -115,15 +115,14 @@ window.draft = (() => {
       if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
       if (host) main = "Start the draft";
     } else if (grid && moving) {
-      const known = grid.last && drawnGrid.last === lastOf(grid), theirs = known && grid.last.player !== you().name;
       title = `Grid ${drawnGrid.number} of ${grid.of}`;
-      text = theirs ? `${nameOf(view.players[1])} takes ${listed(grid.last.cards)}.` : known && late === lastOf(grid) ? `Your time ran out. You get ${listed(grid.last.cards)}.` : "";
+      text = moving;
       main = "Choose a row or a column";
       ready = false;
     } else if (grid) {
       const yours = grid.turn === you().name, opponent = nameOf(view.players[1]), left = grid.cards.filter(Boolean).length;
       title = `Grid ${grid.number} of ${grid.of}`;
-      text = !yours ? `${opponent} chooses ${left === 9 ? "first" : "from what is left"}.` : left === 9 ? "You choose first. Take a row or a column." : "Take a row or a column of what is left.";
+      text = !yours ? `${opponent} chooses ${left === 9 ? "first" : "from what is left"}…` : left === 9 ? "You choose first: take a row or a column." : "Your turn: take a row or a column of what is left.";
       if (grid.last && grid.last.player !== you().name) note = `${opponent} took ${listed(grid.last.cards)}.`;
       if (grid.last && late === lastOf(grid)) note = `Your time ran out, so you got ${listed(grid.last.cards)}.`;
       if (grid.hurried && yours) note = "Your time ran out several times, so you have 5 seconds. Choose to get all of your time back.";
@@ -151,6 +150,7 @@ window.draft = (() => {
         else if (!opponent.connected) note = `${nameOf(opponent)} is offline right now.`;
       }
     }
+    $("draft").classList.toggle("your-turn", Boolean(grid) && !moving && grid.turn === you().name);
     $("draft-title").textContent = title;
     $("draft-text").textContent = text;
     $("draft-note").textContent = note;
@@ -355,10 +355,11 @@ window.draft = (() => {
   /** The cards of a row or column fly to the one who takes them. What the opponent takes is marked first, so that there is time to see it. */
   function moveLine(number, to, wait) {
     const tiles = placesIn(number).map(place => $("draft-pack").querySelector(`[data-place="${place}"]`)).filter(Boolean);
+    const names = listed(tiles.map(tile => tile.dataset.name)), ends = Boolean($("draft-pack").querySelector(".gone"));
     const swoosh = () => window.sounds?.swoosh(tiles.length, to === "draft-picks");
     if (!tiles.length) return;
     if (motionOff() && !wait) { swoosh(); return; }
-    moving = true;
+    moving = to === "draft-theirs" ? `${nameOf(view.players[1])} takes ${names}.` : wait ? `Your time ran out. You get ${names}.` : `You take ${names}.`;
     showLine(null);
     showLine(number, "taken");
     setTimeout(() => {
@@ -370,7 +371,17 @@ window.draft = (() => {
         tile.animate([{ translate: "0 0", scale: 1, opacity: 1 }, { translate: `${target.left + target.width / 2 - box.left - box.width / 2}px ${target.top + target.height / 2 - box.top - box.height / 2}px`, scale: .35, opacity: .2 }],
           { duration: 360, delay: index * 60, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
       });
-      setTimeout(() => { moving = false; if (view) refresh(); }, motionOff() ? 0 : 500);
+      const done = () => { moving = ""; if (view) refresh(); };
+      if (!ends) { setTimeout(done, motionOff() ? 0 : 500); return; }
+      // Everybody can see that nobody gets the rest.
+      setTimeout(() => {
+        moving = "The other cards are gone.";
+        if (view?.grid) drawHead();
+        const rest = [...$("draft-pack").querySelectorAll(".draft-card:not(.taken)")];
+        if (!motionOff()) rest.forEach((tile, index) => tile.animate([{ translate: "0 0", rotate: "0deg", opacity: 1, filter: "none" }, { opacity: .8, filter: "grayscale(1) brightness(.6)", offset: .45 }, { translate: `0 ${innerHeight * .4}px`, rotate: `${index % 2 ? 14 : -14}deg`, opacity: 0, filter: "grayscale(1) brightness(.4)" }],
+          { duration: 800, delay: index * 45, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
+        setTimeout(done, 1050);
+      }, motionOff() ? 0 : 420);
     }, wait);
   }
 
