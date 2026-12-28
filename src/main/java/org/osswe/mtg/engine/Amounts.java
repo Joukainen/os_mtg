@@ -20,6 +20,9 @@ import java.util.UUID;
  * <li>{@code count=<filter>}, the permanents that match, where "you" is the controller
  * <li>{@code theirs=<filter>}, the same where "you" is the player the step is about
  * <li>{@code grave=<filter>}, matching cards in the controller's graveyard
+ * <li>{@code graves=<filter>}, matching cards in every graveyard, and {@code chosen=<filter>}, matching ones among the cards that were chosen
+ * <li>{@code my_dead}, the cards that went from the battlefield to the controller's graveyard this turn as creatures, and {@code directly_above}, 1 if
+ *     the card that lies on the source in the graveyard is a creature card, and otherwise 0
  * <li>{@code counters=<kind>} on the source, or {@code target_counters=<kind>} on the target
  * <li>{@code fact=<key>}, the total of what the player the step is about has had happen this turn
  * <li>{@code hand=<filter>}, only the matching cards, and {@code opponent_life}
@@ -100,9 +103,20 @@ final class Amounts {
             case "theirs" -> Targets.all(rest, player, source, state, derived).size();
             case "grave" -> (int) state.players().get(object.controllerId()).graveyard().stream()
                     .filter(id -> Targets.matches(rest, object.controllerId(), source, state, id, derived.characteristics(id))).count();
+            case "graves" -> (int) state.players().values().stream().flatMap(owner -> owner.graveyard().stream())
+                    .filter(id -> Targets.matches(rest, object.controllerId(), source, state, id, derived.characteristics(id))).count();
+            case "my_dead" -> (int) state.scheduled().facts("died").stream().map(fact -> state.cardInstances().get(fact.card().instanceId()))
+                    .filter(card -> card != null && !card.token() && card.ownerId().equals(object.controllerId())).count();
+            case "directly_above" -> {
+                List<UUID> graveyard = state.players().get(state.cardInstances().get(source).ownerId()).graveyard();
+                int above = graveyard.indexOf(source) + 1;
+                yield above > 0 && above < graveyard.size() && derived.characteristics(graveyard.get(above)).isCreature() ? 1 : 0;
+            }
             case "counters" -> counters(state, source, rest);
             case "target_counters" -> counters(state, subject, rest);
             case "fact" -> state.scheduled().facts(rest).stream().filter(fact -> fact.player().equals(player)).mapToInt(Scheduled.Fact::amount).sum();
+            case "chosen" -> rest.isEmpty() ? object.memory().numbers().getOrDefault("chosen", 0) : (int) object.memory().chosen().stream()
+                    .filter(id -> state.cardInstances().containsKey(id) && Targets.matches(rest, object.controllerId(), source, state, id, derived.characteristics(id))).count();
             default -> {
                 Integer remembered = object.memory().numbers().get(word);
                 if (remembered == null && FROM_ZERO.contains(word)) yield 0;
@@ -134,6 +148,7 @@ final class Amounts {
         if (condition.equals("yes") || condition.equals("no")) {
             return object.memory().numbers().getOrDefault("yes", 0) == (condition.equals("yes") ? 1 : 0);
         }
+        if (condition.equals("kicked")) return Casting.of(object).isKicked();
         if (condition.equals("by_opponent")) return !object.controllerId().equals(player);
         if (condition.equals("shares_color")) return sharesColor(state, derived, object);
         if (condition.equals("noted_player")) return state.cardInstances().get(source(object)).counters("note:player=" + state.activePlayerId().value()) > 0;
@@ -176,6 +191,11 @@ final class Amounts {
 
     /** A mana cost, where {@code {<amount>}} is replaced by that much generic mana and {@code <n>*{G}} repeats a symbol. */
     static ManaCost cost(String text, GameState state, DerivedGameState derived, StackObject object, UUID target, PlayerId player) {
+        // Flash: "its mana cost reduced by {2}."
+        if (text.equals("chosen_less_2")) {
+            ManaCost all = derived.characteristics(object.memory().chosen().getFirst()).manaCost();
+            return new ManaCost(Math.max(0, all.generic() - 2), all.white(), all.blue(), all.black(), all.red(), all.green(), all.colorless(), 0);
+        }
         if (text.contains("*{")) {
             int at = text.indexOf("*{");
             return ManaCost.parse(text.substring(at + 1).repeat(Math.max(0, value(text.substring(0, at), state, derived, object, target, player))));

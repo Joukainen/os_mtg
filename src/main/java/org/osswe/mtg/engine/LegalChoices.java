@@ -102,7 +102,7 @@ public final class LegalChoices {
                 if (!targets.isEmpty()) result.add(new LegalAction(ActionKind.USE_ABILITY, permanent, targets, null, null, false));
             }
         }
-        for (UUID card : player.hand()) {
+        for (UUID card : Stream.concat(player.hand().stream(), player.graveyard().stream().filter(id -> !ActivatedAbility.inGraveyard(definition(state, id).abilities()).isEmpty())).toList()) {
             for (ActivatedAbility ability : SpellEngine.abilities(state, derived, actor, card)) ability(state, derived, player, card, ability, tapper).ifPresent(result::add);
         }
         for (UUID permanent : onBattlefield(state, actor)) {
@@ -174,7 +174,7 @@ public final class LegalChoices {
     private static Stream<ManaCost> costsOf(GameState state, DerivedGameState derived, PlayerId actor, UUID card) {
         CardDefinition definition = definition(state, card);
         Zone zone = state.cardInstances().get(card).zone();
-        Stream<ManaCost> abilities = SpellEngine.abilities(state, derived, actor, card).stream().filter(ability -> zone == Zone.HAND)
+        Stream<ManaCost> abilities = SpellEngine.abilities(state, derived, actor, card).stream().filter(ability -> zone == Zone.HAND || ability.has("in_graveyard"))
                 .flatMap(ability -> SpellEngine.abilityCosts(state, derived, actor, card, ability, 0).stream());
         return definition.isLand() ? abilities : Stream.concat(Casting.all(definition).stream().filter(casting -> casting.from() == zone).map(Casting::mode).distinct()
                 .flatMap(mode -> SpellEngine.spellCosts(state, derived, actor, card, mode, 1, 0).stream()), abilities);
@@ -288,7 +288,7 @@ public final class LegalChoices {
                 .map(found -> new LegalAction(ActionKind.CAST, card, found.targets(), found.maximumX(), null, casting.sacrifices(), found.maximum(), mode, casting.text(definition), found.minimum(),
                         taps(tapper, found, SpellEngine.impliedX(state, derived, step, first(found)),
                                 x -> SpellEngine.spellCosts(state, derived, player.id(), card, mode, found.minimum(), x), card, null),
-                        step != null && step.amount().equals("divide_four") ? found.maximum() : 0,
+                        step != null && UniqueEffects.divided(step.amount()) > 0 ? found.maximum() : 0,
                         changed(cost, SpellEngine.spellCosts(state, derived, player.id(), card, mode, Math.min(1, found.minimum()), 0))));
     }
 
@@ -369,7 +369,7 @@ public final class LegalChoices {
         if (targets.size() < minimum) return Optional.empty();
         List<UUID> first = minimum == 2 ? legalPair(targets, trial) : targets.subList(0, minimum);
         if (first.isEmpty()) return Optional.empty();
-        if (!aura && step.amount().equals("divide_four")) return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, 4));
+        if (!aura && UniqueEffects.divided(step.amount()) > 0) return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, UniqueEffects.divided(step.amount())));
         if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && any) {
             int most = (int) state.players().values().stream().mapToLong(player -> targets.stream().filter(player.graveyard()::contains).count()).max().orElse(1);
             return !isLegal(() -> trial.perform(first, 0)) ? Optional.empty() : Optional.of(new Found(targets, null, 1, most));

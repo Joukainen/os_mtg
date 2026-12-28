@@ -88,11 +88,36 @@ final class UniqueEffects {
 
     /** Refuses targets that are legal one by one, but do not fit together. */
     static void requireTogether(String effect, GameState state, DerivedGameState derived, PlayerId you, List<UUID> chosen) {
+        if (effect.equals("weld")) {
+            if (welded(state, chosen) == null) throw new GameRuleViolation("These targets do not fit together");
+            return;
+        }
         if (!Set.of("glyph_of_delusion", "gauntlets").contains(effect)) return;
         List<DerivedCharacteristics> both = chosen.stream().map(derived::characteristics).filter(Objects::nonNull).toList();
         boolean fits = both.size() == 2 && chosen.stream().distinct().count() == 2 && (effect.equals("gauntlets") ? exchangeable(both.get(0), both.get(1), you) || exchangeable(both.get(1), both.get(0), you)
                 : blockedByWall(state, derived, chosen.get(0), chosen.get(1)) || blockedByWall(state, derived, chosen.get(1), chosen.get(0)));
         if (!fits) throw new GameRuleViolation("These targets do not fit together");
+    }
+
+    /** Goblin Welder: the artifact on the battlefield, and after it the card in the graveyard of the player who controls that artifact; null if they are something else. */
+    private static List<UUID> welded(GameState state, List<UUID> chosen) {
+        if (chosen.size() != 2) return null;
+        for (List<UUID> pair : List.of(chosen, chosen.reversed())) {
+            CardInstance artifact = state.cardInstances().get(pair.get(0));
+            if (artifact != null && artifact.zone() == Zone.BATTLEFIELD && state.players().get(artifact.controllerId()).graveyard().contains(pair.get(1))) return pair;
+        }
+        return null;
+    }
+
+    /** Fact or Fiction: what is in the pile that the opponent made, and what is not. */
+    static List<String> piles(GameState state, StackObject object) {
+        List<UUID> chosen = object.memory().chosen(), rest = new ArrayList<>(Effects.held(object, "held "));
+        rest.removeAll(chosen);
+        return List.of("First pile: " + names(state, chosen), "Second pile: " + names(state, rest));
+    }
+
+    private static String names(GameState state, List<UUID> cards) {
+        return cards.isEmpty() ? "nothing" : cards.stream().map(id -> Effects.definition(state, id).name()).sorted().collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static boolean exchangeable(DerivedCharacteristics mine, DerivedCharacteristics other, PlayerId you) {
@@ -105,11 +130,14 @@ final class UniqueEffects {
                 .anyMatch(fact -> attacker.equals(fact.target()) && fact.card().instanceId().equals(wall));
     }
 
+    /** How much damage an effect divides as the player chooses among its targets; 0 for all other effects. */
+    static int divided(String effect) { return effect.equals("divide_four") ? 4 : effect.equals("divide_three") ? 3 : 0; }
+
     /** Pyrotechnics: one target for each of the 4 damage. With fewer names than that, the damage is spread evenly. */
-    static List<UUID> divideFour(List<UUID> chosen) {
-        if (chosen.size() > 4) throw new GameRuleViolation("There can be at most 4 targets");
+    static List<UUID> divide(List<UUID> chosen, int damage) {
+        if (chosen.size() > damage) throw new GameRuleViolation("There can be at most " + damage + " targets");
         List<UUID> each = new ArrayList<>(chosen);
-        for (int i = 0; each.size() < 4; i++) each.add(chosen.get(i % chosen.size()));
+        for (int i = 0; each.size() < damage; i++) each.add(chosen.get(i % chosen.size()));
         return each;
     }
 
@@ -172,6 +200,104 @@ final class UniqueEffects {
                 Collections.shuffle(rest, random);
                 GameState next = state;
                 for (UUID id : rest) next = Zones.toLibrary(next, id, false);
+                yield next;
+            }
+            // Fact or Fiction
+            case "reveal_five" -> {
+                List<UUID> library = state.players().get(you).library(), top = library.subList(0, Math.min(library.size(), 5));
+                top.forEach(id -> events.add(EngineEvent.of(EventType.CARD_REVEALED, you.value(), id)));
+                yield Effects.remember(state, memory -> {
+                    Memory all = memory.withChosen(top);
+                    for (UUID id : top) all = all.with("held " + id, 1);
+                    return all;
+                });
+            }
+            case "take_pile" -> {
+                List<UUID> pile = object.memory().numbers().getOrDefault("option", 0) == 0 ? chosen
+                        : Effects.held(object, "held ").stream().filter(id -> !chosen.contains(id)).toList();
+                GameState next = state;
+                for (UUID id : Effects.held(object, "held ")) next = Zones.move(next, id, pile.contains(id) ? Zone.HAND : Zone.GRAVEYARD, null, next.stack());
+                yield next;
+            }
+            // Entomb and Buried Alive
+            case "to_graveyard" -> {
+                GameState next = state;
+                for (UUID id : about) next = Zones.move(next, id, Zone.GRAVEYARD, null, next.stack());
+                yield next;
+            }
+            // Cabal Therapy
+            case "discard_named" -> {
+                if (first == null) yield state;
+                PlayerId player = new PlayerId(first);
+                List<UUID> hand = state.players().get(player).hand();
+                hand.forEach(id -> events.add(EngineEvent.of(EventType.CARD_REVEALED, first, id)));
+                yield effects.discard(state, player, hand.stream().filter(id -> derived.characteristics(id).name().equals(named(state, object))).toList(), events);
+            }
+            // Predict
+            case "mill_named" -> {
+                List<UUID> library = first == null ? List.of() : state.players().get(new PlayerId(first)).library();
+                if (library.isEmpty()) yield Effects.remember(state, memory -> memory.with("yes", 0));
+                boolean found = derived.characteristics(library.getFirst()).name().equals(named(state, object));
+                yield Effects.remember(Zones.move(state, library.getFirst(), Zone.GRAVEYARD, null, state.stack()), memory -> memory.with("yes", found ? 1 : 0));
+            }
+            // Divining Witch
+            case "divine" -> {
+                List<UUID> library = List.copyOf(state.players().get(you).library());
+                GameState next = state;
+                for (int i = 0; i < library.size(); i++) {
+                    if (i >= 6) events.add(EngineEvent.of(EventType.CARD_REVEALED, you.value(), library.get(i)));
+                    boolean found = i >= 6 && derived.characteristics(library.get(i)).name().equals(named(state, object));
+                    next = Zones.move(next, library.get(i), found ? Zone.HAND : Zone.EXILE, null, next.stack());
+                    if (found) break;
+                }
+                yield next;
+            }
+            // Grindstone
+            case "grind" -> {
+                GameState next = state;
+                while (first != null) {
+                    List<UUID> library = next.players().get(new PlayerId(first)).library(), two = List.copyOf(library.subList(0, Math.min(2, library.size())));
+                    for (UUID id : two) next = Zones.move(next, id, Zone.GRAVEYARD, null, next.stack());
+                    if (two.size() < 2 || Collections.disjoint(derived.characteristics(two.get(0)).colors(), derived.characteristics(two.get(1)).colors())) break;
+                }
+                yield next;
+            }
+            // Exhume: what each player has chosen enters at the same time.
+            case "keep_chosen" -> Effects.remember(state, memory -> {
+                Memory all = memory;
+                for (UUID id : chosen) all = all.with("kept " + id, 1);
+                return all;
+            });
+            case "kept_enter" -> {
+                GameState next = state;
+                for (UUID id : Effects.held(object, "kept ")) next = Effects.enter(next, id, state.cardInstances().get(id).ownerId());
+                yield next;
+            }
+            case "living_death" -> {
+                List<UUID> dead = state.players().values().stream().flatMap(player -> player.graveyard().stream()).filter(id -> derived.characteristics(id).isCreature()).sorted().toList();
+                List<UUID> alive = state.players().values().stream().flatMap(player -> player.battlefield().stream()).filter(id -> derived.characteristics(id).isCreature()).sorted().toList();
+                GameState next = state;
+                for (UUID id : dead) next = Zones.move(next, id, Zone.EXILE, null, next.stack());
+                for (UUID id : alive) next = Effects.sacrifice(next, derived, id);
+                for (UUID id : dead) next = Effects.enter(next, id, state.cardInstances().get(id).ownerId());
+                yield next;
+            }
+            // Shallow Grave and Corpse Dance
+            case "top_creature" -> {
+                UUID top = state.players().get(you).graveyard().reversed().stream().filter(id -> derived.characteristics(id).isCreature()).findFirst().orElse(null);
+                yield Effects.remember(state, memory -> memory.withChosen(top == null ? List.of() : List.of(top)).with("chosen", top == null ? 0 : 1));
+            }
+            case "weld" -> {
+                List<UUID> pair = welded(state, about);
+                if (pair == null) yield state;
+                yield Effects.enter(Effects.sacrifice(state, derived, pair.get(0)), pair.get(1), state.cardInstances().get(pair.get(0)).controllerId());
+            }
+            // Scroll Rack
+            case "rack" -> {
+                GameState next = state;
+                for (UUID id : chosen) next = exile(next, id, Map.of("note:face_down", 1));
+                List<UUID> library = next.players().get(you).library();
+                for (UUID id : List.copyOf(library.subList(0, Math.min(chosen.size(), library.size())))) next = Zones.move(next, id, Zone.HAND, null, next.stack());
                 yield next;
             }
             case "from_outside" -> Effects.fromOutside(state, object);
@@ -304,7 +430,7 @@ final class UniqueEffects {
                 yield TemporaryEffects.addLasting(next, "land=" + word(step), Integer::parseInt, Set.of(land.objectReference()), null, "while_mire", you);
             }
             case "unmire" -> first == null ? state : Zones.withCard(state, state.cardInstances().get(first).withCounters("note:mired_by=" + source, 0));
-            case "divide_four" -> {
+            case "divide_four", "divide_three" -> {
                 GameState next = state;
                 for (UUID id : new LinkedHashSet<>(about)) next = Damage.deal(next, derived, source, you, id, Collections.frequency(about, id), false, events);
                 yield next;
@@ -470,6 +596,9 @@ final class UniqueEffects {
         }
         return Effects.remember(next, memory -> memory.withChosen(rest));
     }
+
+    /** The card name that was chosen. */
+    private static String named(GameState state, StackObject object) { return GameSetup.pool(state).names().get(object.memory().numbers().getOrDefault("option", 0)); }
 
     private static String name(SpellAbility step) { return TextChange.WORD_LAST.matcher(step.amount()).replaceFirst(""); }
 

@@ -59,6 +59,8 @@ public final class SpellEngine {
     static final String ENTERS_AS_COPY_OF_ARTIFACT = "enters_as_copy_of_artifact";
     static final String CAST_COST = "cast_cost:";
     private static final String CAST_ONLY = "cast_only=", X_ONLY = "x_only:";
+    /** {@code costs_less:<number>:<condition>} on a spell, and {@code flash} for casting it as if it were an instant (CR 702.8). */
+    static final String COSTS_LESS = "costs_less:", FLASH = "flash";
 
     /** Whether the engine implements everything this card does as a spell and as a permanent. */
     public static boolean isSupported(CardDefinition card) {
@@ -136,6 +138,9 @@ public final class SpellEngine {
         SpellAbility step = targetStep(card, mode);
         int more = step != null && step.dividesDamage() && targets > 1 ? targets - 1 : 0;
         String xColor = argument(card, X_ONLY);
+        // "If ..., this spell costs {6} less to cast."
+        String[] less = argument(card, COSTS_LESS).split(":", 2);
+        if (less.length == 2 && Amounts.holds(less[1], state, derived, StackObject.spell(actor, cardId, null, List.of(), x), null, actor)) more -= Integer.parseInt(less[0]);
         return ways(state, derived, actor, withColors(Casting.orPrinted(card, mode).manaCost(card), state, derived, cardId), x, more + change(state, derived, "spell_cost:", cardId), true, xColor);
     }
 
@@ -209,6 +214,9 @@ public final class SpellEngine {
         }));
     }
 
+    /** Abeyance: "can't cast instant or sorcery spells, and can't activate abilities that aren't mana abilities." */
+    private static boolean isSilenced(GameState state, PlayerId player) { return state.scheduled().facts("silenced").stream().anyMatch(fact -> fact.player().equals(player)); }
+
     // Targets
 
     /** The step of the spell that has a target; null if it has none, or for an Aura. */
@@ -247,7 +255,7 @@ public final class SpellEngine {
         if (!aura && step.operation() == SpellAbility.Operation.PUT_ON_TOP && chosen.stream().map(state.cardInstances()::get).filter(Objects::nonNull)
                 .map(CardInstance::ownerId).distinct().count() > 1) throw new GameRuleViolation("The cards must be in the same graveyard");
         // Naming a target more than once is how the damage of Pyrotechnics is divided.
-        if (!aura && step.amount().equals("divide_four")) return UniqueEffects.divideFour(chosen).stream().map(id -> findTarget(state, derived, object, id)
+        if (!aura && UniqueEffects.divided(step.amount()) > 0) return UniqueEffects.divide(chosen, UniqueEffects.divided(step.amount())).stream().map(id -> findTarget(state, derived, object, id)
                 .orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
         if (new HashSet<>(chosen).size() != chosen.size()) throw new GameRuleViolation("The targets must be different");
         return chosen.stream().map(id -> findTarget(state, derived, object, id).orElseThrow(() -> new GameRuleViolation("Illegal target"))).toList();
@@ -309,13 +317,14 @@ public final class SpellEngine {
         // CR 117.1a
         boolean sorceryTiming = actor.equals(state.activePlayerId()) && state.stack().isEmpty()
                 && (state.step() == GameStep.PRECOMBAT_MAIN || state.step() == GameStep.POSTCOMBAT_MAIN);
-        if (!hasType(card, "Instant") && !sorceryTiming && !commanded) {
+        if (!hasType(card, "Instant") && !card.abilities().contains(FLASH) && !sorceryTiming && !commanded) {
             throw new GameRuleViolation("This spell can only be cast in your main phase while the stack is empty");
         }
         if (state.cardInstances().get(request.cardId()).counters("note:locked") > 0) throw new GameRuleViolation("This card cannot be played yet");
         // Tidal Influence: "Cast this spell only if no permanents named Tidal Influence are on the battlefield."
         if (card.abilities().contains("cast_only_without_namesake") && state.players().values().stream().flatMap(each -> each.battlefield().stream())
                 .anyMatch(id -> derived.characteristics(id).name().equals(card.name()))) throw new GameRuleViolation("There is already a " + card.name() + " on the battlefield");
+        if (!commanded && isInstantOrSorcery(card) && isSilenced(state, actor)) throw new GameRuleViolation("You cannot cast instants or sorceries this turn");
         String only = argument(card, CAST_ONLY);
         if (!only.isEmpty()) {
             for (String condition : only.split(",")) {
@@ -339,10 +348,12 @@ public final class SpellEngine {
         }
         ActivatedAbility cost = casting.extraCost(card);
         if (cost != null) requireCostOptions(state, derived, unaimed, cost);
+        if (cost != null && player.lifeTotal() < cost.life()) throw new GameRuleViolation("There is not enough life to pay");
 
         List<StackObject> stack = new ArrayList<>(state.stack());
         stack.add(unaimed.withTargets(targets));
         GameState onStack = Zones.move(pay(state, derived, actor, payment, request.cardId()), request.cardId(), Zone.STACK, actor, stack);
+        if (cost != null && cost.life() > 0) onStack = Zones.withPlayer(onStack, onStack.players().get(actor).withLifeTotal(player.lifeTotal() - cost.life()));
         if (!onStack.scheduled().facts("any_type_mana").isEmpty()) {
             onStack = onStack.withScheduled(onStack.scheduled().with(edit -> edit.facts.remove(edit.facts.stream()
                     .filter(fact -> fact.key().equals("any_type_mana") && fact.player().equals(actor)).findFirst().orElse(null))));
@@ -386,7 +397,7 @@ public final class SpellEngine {
         }
         UUID source = Amounts.source(object);
         // A spell cannot pay for itself: it is on the stack by then, but this is also asked before it is moved there.
-        boolean tapsItself = choice.how().equals("tap") && ActivatedAbility.parse(object.abilityKey()).tap();
+        boolean tapsItself = choice.how().equals("tap") && object.kind() != StackObjectKind.SPELL && ActivatedAbility.parse(object.abilityKey()).tap();
         return from.stream().filter(id -> object.kind() != StackObjectKind.SPELL && !tapsItself || !id.equals(source)).filter(id -> choice.filter().isEmpty()
                 || Targets.matches(choice.filter(), player.id(), source, state, id, derived.characteristics(id))).toList();
     }
@@ -438,6 +449,10 @@ public final class SpellEngine {
             }
             return next;
         }
+        if (choice.how().equals("return")) {
+            for (UUID id : chosen) next = Zones.move(next, id, Zone.HAND, null, next.stack());
+            return next;
+        }
         for (UUID id : chosen) next = choice.how().equals("sac") ? Effects.sacrifice(next, derived, id) : Zones.move(next, id, Zone.EXILE, null, next.stack());
         return next;
     }
@@ -461,6 +476,7 @@ public final class SpellEngine {
         ActivatedAbility ability = abilities.getFirst();
         if (granted.isEmpty() && !mayUse(state, derived, actor, permanentId, ability)) throw new GameRuleViolation("Only its controller may activate this ability");
         if (ability.tap()) requireReady(state, derived, permanent);
+        if (!ability.makesMana() && isSilenced(state, actor)) throw new GameRuleViolation("You cannot activate abilities this turn");
         // Voodoo Doll: "X is the number of pin counters on this."
         int x = ability.fixedX() ? permanent.counters("pin") : wantedX;
         if (ability.has("x_not_zero") && x == 0) throw new GameRuleViolation("X cannot be 0");
@@ -474,6 +490,7 @@ public final class SpellEngine {
         String unmet = ability.unmetCondition(state, derived, actor, permanent);
         if (unmet != null) throw new GameRuleViolation(unmet);
         if (player.lifeTotal() < ability.life()) throw new GameRuleViolation("There is not enough life to pay");
+        if (player.library().size() < ability.mill()) throw new GameRuleViolation("There are not enough cards to mill");
         if (ability.discardRandom() && player.hand().isEmpty()) throw new GameRuleViolation("There is no card to discard");
         CardInstance source = ability.tap() ? permanent.withTapped(true) : permanent;
         if (ability.counters() != null) {
@@ -482,6 +499,7 @@ public final class SpellEngine {
             if (permanent.counters(parts[1]) < count) throw new GameRuleViolation("There are not enough counters");
             source = source.withCounters(parts[1], permanent.counters(parts[1]) - count);
         }
+        if (ability.gained() != null) source = source.withCounters(ability.gained(), source.counters(ability.gained()) + 1);
         StackObject unaimed = StackObject.ability(StackObjectKind.ACTIVATED_ABILITY, actor, source, ability.key(), List.of()).withChosenX(x);
         if (ability.manaCost().xSymbols() > 0) unaimed = unaimed.withMemory(FaceDown.spent(unaimed.memory(), payment));
         List<TargetReference> targets = chooseTargets(state, derived, unaimed, ability.effect().targeted() ? ability.effect() : null, chosen);
@@ -501,6 +519,8 @@ public final class SpellEngine {
         }
         if (ability.sacrifice()) next = Effects.sacrifice(next, derived, permanentId);
         if (ability.discardSelf()) next = Zones.discard(next, actor, List.of(permanentId), events);
+        for (int i = 0; i < ability.mill(); i++) next = Zones.move(next, next.players().get(actor).library().getFirst(), Zone.GRAVEYARD, null, next.stack());
+        if (ability.returnSelf()) next = Zones.move(next, permanentId, Zone.HAND, null, next.stack());
         if (ability.exileSelf()) next = Zones.move(next, permanentId, Zone.EXILE, null, next.stack());
         CardObjectReference used = permanent.objectReference();
         next = next.withScheduled(next.scheduled().with(edit -> edit.facts.add(new Fact("activated " + ability.key(), actor, used, null, 1))));
@@ -523,7 +543,8 @@ public final class SpellEngine {
         List<ActivatedAbility> granted = card == null ? List.of() : granted(state, actor, cardId);
         if (card == null || !granted.isEmpty()) return granted;
         return card.zone() == Zone.BATTLEFIELD ? ActivatedAbility.all(derived.characteristics(cardId).abilities())
-                : state.players().get(actor).hand().contains(cardId) ? ActivatedAbility.inHand(definition(state, cardId).abilities()) : List.of();
+                : state.players().get(actor).hand().contains(cardId) ? ActivatedAbility.inHand(definition(state, cardId).abilities())
+                : state.players().get(actor).graveyard().contains(cardId) ? ActivatedAbility.inGraveyard(definition(state, cardId).abilities()) : List.of();
     }
 
     /** What a spell lets the player do for the rest of the turn, such as Channel. The card is the one that gave it. */

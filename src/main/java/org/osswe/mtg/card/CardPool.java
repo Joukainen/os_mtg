@@ -24,6 +24,9 @@ public enum CardPool {
         private static final List<String> WITH_FALLEN_EMPIRES = CardCatalog.load().all().stream().map(CardDefinition::name).toList();
         private static final List<String> OLD_SCHOOL = WITH_FALLEN_EMPIRES.stream().filter(name -> !FALLEN_EMPIRES.contains(name)).toList();
         private static final List<String> PREMODERN = java.util.stream.Stream.concat(ONLY_PREMODERN.stream(), IN_BOTH.stream()).sorted().toList();
+        private static final Set<String> LANDS = CardCatalog.load(true).all().stream().filter(CardDefinition::isLand).map(CardDefinition::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        private static final java.util.Map<CardPool, List<String>> SPELLS = java.util.Arrays.stream(values()).collect(java.util.stream.Collectors.toUnmodifiableMap(pool -> pool,
+                pool -> pool.names().stream().filter(name -> !LANDS.contains(name)).toList()));
     }
 
     /** Whether the card belongs here. A card that the files do not know, as in a test, is taken for an old one. */
@@ -34,6 +37,9 @@ public enum CardPool {
             case PREMODERN -> Lists.ONLY_PREMODERN.contains(card) || Lists.IN_BOTH.contains(card);
         };
     }
+
+    /** The same without the lands, in alphabetical order. */
+    public List<String> spells() { return Lists.SPELLS.get(this); }
 
     /** The names of all the cards, in alphabetical order. */
     public List<String> names() {

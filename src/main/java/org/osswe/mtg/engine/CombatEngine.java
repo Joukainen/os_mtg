@@ -456,6 +456,7 @@ final class CombatEngine {
         DerivedCharacteristics a = derived.characteristics(attacker.instanceId()), b = derived.characteristics(blocker.instanceId());
         if (blocker.tapped() || a.abilities().contains("unblockable") || b.abilities().contains("cannot_block")) return false;
         if (a.abilities().contains(FLYING) && !b.abilities().contains(FLYING) && !b.abilities().contains(REACH)) return false;
+        if (a.abilities().contains("shadow") != b.abilities().contains("shadow")) return false;
         if (a.abilities().contains("fear") && !b.cardTypes().contains("Artifact") && !b.colors().contains("B")) return false;
         if (Protection.isProtected(a, b.colors())) return false;
         // Raging River: only creatures in the pile that was chosen for the attacker, or with flying.

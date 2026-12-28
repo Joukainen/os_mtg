@@ -11,10 +11,11 @@ import java.util.stream.Stream;
 /**
  * One way to cast a card: which of the effects of a "choose one" spell, and what is different from what is printed in its corner.
  *
- * <p>These ability keys give a card more ways. The cost is written as in {@link ActivatedAbility}, but only with mana and with what is chosen:
+ * <p>These ability keys give a card more ways. The cost is written as in {@link ActivatedAbility}, but only with mana, with life and with what is chosen:
  * <ul>
  * <li>{@code alternative:<cost>}, "you may" do something "rather than pay this spell's mana cost" (CR 118.9)
  * <li>{@code buyback:<cost>}, an additional cost that brings the card back to the hand as it resolves (CR 702.27)
+ * <li>{@code kicker:<cost>}, an optional additional cost; {@code [kicked]} in the steps asks whether it was paid (CR 702.33)
  * <li>{@code flashback:<cost>}, the cost for casting it from the graveyard, and then it is exiled (CR 702.34)
  * </ul>
  *
@@ -22,7 +23,7 @@ import java.util.stream.Stream;
  * @param effect the {@code spell:} key that was chosen; null if there is only one
  */
 record Casting(String way, String effect) {
-    private static final String ALTERNATIVE = "alternative:", BUYBACK = "buyback:", FLASHBACK = "flashback:";
+    private static final String ALTERNATIVE = "alternative:", BUYBACK = "buyback:", FLASHBACK = "flashback:", KICKER = "kicker:";
     /** In front of the way, among the numbers that a spell on the stack remembers. */
     private static final String REMEMBERED = "way ";
     private static final Casting PRINTED = new Casting(null, null);
@@ -35,7 +36,7 @@ record Casting(String way, String effect) {
                 .flatMap(way -> chosen.stream().map(effect -> new Casting(way, effect))).toList();
     }
 
-    static boolean isKey(String key) { return key.startsWith(ALTERNATIVE) || key.startsWith(BUYBACK) || key.startsWith(FLASHBACK); }
+    static boolean isKey(String key) { return key.startsWith(ALTERNATIVE) || key.startsWith(BUYBACK) || key.startsWith(FLASHBACK) || key.startsWith(KICKER); }
 
     /** The way that a player names, as in {@link #mode}. Empty if the card cannot be cast like that. */
     static Optional<Casting> of(CardDefinition card, String mode) {
@@ -59,6 +60,8 @@ record Casting(String way, String effect) {
     /** The zone that the card is cast from. */
     Zone from() { return is(FLASHBACK) ? Zone.GRAVEYARD : Zone.HAND; }
 
+    boolean isKicked() { return is(KICKER); }
+
     boolean returnsToHand() { return is(BUYBACK); }
 
     /** Whether the card is exiled instead of going anywhere else from the stack. */
@@ -73,7 +76,7 @@ record Casting(String way, String effect) {
     ManaCost manaCost(CardDefinition card) {
         if (way == null) return card.manaCost();
         ManaCost own = cost().manaCost(), printed = card.manaCost();
-        return !is(BUYBACK) ? own : new ManaCost(printed.generic() + own.generic(), printed.white() + own.white(), printed.blue() + own.blue(), printed.black() + own.black(),
+        return !is(BUYBACK) && !is(KICKER) ? own : new ManaCost(printed.generic() + own.generic(), printed.white() + own.white(), printed.blue() + own.blue(), printed.black() + own.black(),
                 printed.red() + own.red(), printed.green() + own.green(), printed.colorless() + own.colorless(), printed.xSymbols() + own.xSymbols());
     }
 
@@ -88,7 +91,7 @@ record Casting(String way, String effect) {
 
     private ActivatedAbility cost() {
         ActivatedAbility cost = parse(ownCost());
-        if (cost.tap() || cost.sacrifice() || cost.life() > 0 || cost.counters() != null || cost.exileSelf() || cost.discardSelf() || cost.discardRandom()) {
+        if (cost.tap() || cost.sacrifice() || cost.returnSelf() || cost.mill() > 0 || cost.gained() != null || cost.counters() != null || cost.exileSelf() || cost.discardSelf() || cost.discardRandom()) {
             throw new IllegalStateException("A spell cannot have this cost yet: " + way);
         }
         return cost;
@@ -104,7 +107,7 @@ record Casting(String way, String effect) {
         String chosen = effect == null ? null : SpellAbility.text(card.oracleText(), effect, card.abilities());
         if (way == null) return chosen;
         String line = card.oracleText().lines().filter(one -> is(ALTERNATIVE) ? one.contains("rather than pay this spell's mana cost")
-                : one.startsWith(is(BUYBACK) ? "Buyback" : "Flashback")).findFirst().orElse(way).replaceAll(" \\(.*\\)$", "");
+                : one.startsWith(is(BUYBACK) ? "Buyback" : is(KICKER) ? "Kicker" : "Flashback")).findFirst().orElse(way).replaceAll(" \\(.*\\)$", "");
         return chosen == null ? line : line + ". " + chosen;
     }
 }

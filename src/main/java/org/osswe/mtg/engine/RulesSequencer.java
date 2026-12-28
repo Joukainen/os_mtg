@@ -184,9 +184,11 @@ public final class RulesSequencer {
         GameState state = looked(given);
         List<UUID> limiting = pausedEffects.landLimits(state, actor);
         EngineResult played = actions.playLand(state, actor, cardId);
-        if (limiting.isEmpty()) return afterAction(played, actor);
+        String asks = SpellEngine.argument(Effects.definition(state, cardId), Effects.AS_ENTERS);
+        if (limiting.isEmpty() && asks.isEmpty()) return afterAction(played, actor);
         EventLog events = new EventLog();
         events.addAll(played.events());
+        if (!asks.isEmpty()) return result(unlessPaused(pausedEffects.now(played.state(), cardId, asks, actor, events), actor, events), events);
         return result(unlessPaused(pausedEffects.sacrificeForLand(played.state(), actor, limiting.getFirst(), events), actor, events), events);
     }
 
@@ -705,10 +707,11 @@ public final class RulesSequencer {
         return state.cardInstances().values().stream().filter(card -> card.zone() == Zone.BATTLEFIELD);
     }
 
-    /** Seven, unless a permanent of the player has {@code no_maximum_hand_size}, or {@code opponents_hand_size=<number>} on one that was chosen for them. That stays so when it is stolen. */
+    /** Seven, unless a permanent of the player has {@code no_maximum_hand_size}, anyone has {@code no_maximum_hand_size_for_anyone}, or {@code opponents_hand_size=<number>} on one that was chosen for them. That stays so when it is stolen. */
     private int maximumHandSize(GameState state, PlayerId player) {
         DerivedGameState derived = project(state);
-        if (Damage.has(derived, state.players().get(player), "no_maximum_hand_size")) return Integer.MAX_VALUE;
+        if (Damage.has(derived, state.players().get(player), "no_maximum_hand_size")
+                || state.players().values().stream().anyMatch(each -> Damage.has(derived, each, "no_maximum_hand_size_for_anyone"))) return Integer.MAX_VALUE;
         return onBattlefield(state).filter(card -> !card.ownerId().equals(player)).map(CardInstance::instanceId).flatMap(id -> derived.characteristics(id).abilities().stream())
                 .filter(key -> key.startsWith("opponents_hand_size=")).mapToInt(key -> Integer.parseInt(key.substring("opponents_hand_size=".length())))
                 .min().orElse(MAXIMUM_HAND_SIZE);

@@ -105,7 +105,7 @@ final class Targets {
                 : matches(word, controller, source, state, card, c));
     }
 
-    private static boolean isNotForPermanents(String option) { return option.startsWith(SPELL) || option.startsWith(IN_GRAVEYARD) || option.startsWith(ABILITY); }
+    private static boolean isNotForPermanents(String option) { return option.startsWith(SPELL) || option.startsWith(IN_GRAVEYARD) || option.startsWith(ANY_GRAVEYARD) || option.startsWith(ABILITY); }
 
     /** All permanents that match a filter right now, without targeting them. */
     static Set<CardObjectReference> all(String filter, PlayerId controller, UUID source, GameState state, DerivedGameState derived) {

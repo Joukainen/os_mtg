@@ -28,7 +28,7 @@ import java.util.stream.Stream;
  * <li>{@code you_cast this}, when the spell itself is cast, and {@code cycled this} when the card is
  * <li>{@code attack}, once however many creatures attack, {@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
  * <li>{@code damages <source> > <recipient>}, {@code blocks <blocker> > <attacker>} and {@code fights <one> > <other>}, where
- *     {@code fights} is blocking or being blocked. A recipient can also be {@code you}, {@code opponent} or {@code player}
+ *     {@code fights} is blocking or being blocked. {@code combat_damages <source> > <player>} is only about combat damage from attackers. A recipient can also be {@code you}, {@code opponent} or {@code player}
  * <li>{@code state}, which triggers whenever the condition holds and the ability is not already on the stack (CR 603.8)
  * </ul>
  * {@code from_graveyard:} or {@code from_exile:} in front of the key is for a card that has the ability in that zone. It only
@@ -341,6 +341,9 @@ final class TriggeredAbilities {
                         if (Amounts.characteristics(state, derived, card).cardTypes().contains("Artifact")) {
                             facts.add(new Fact("damaged_by_artifacts", hurt, reference(card), null, event.amount()));
                         }
+                    }
+                    if (toPlayer && state.step() == GameStep.COMBAT_DAMAGE && state.combat() != null && state.combat().attackers().stream().anyMatch(attacker -> attacker.instanceId().equals(card))) {
+                        fire("combat_damages", event.targetId(), card, new PlayerId(event.targetId()), event.amount());
                     }
                     fire("damages", event.targetId(), card, toPlayer ? new PlayerId(event.targetId()) : player, event.amount());
                 }

@@ -299,7 +299,7 @@ final class Effects {
             SpellAbility.Operation.DAMAGE_ALL_AND_PLAYERS, SpellAbility.Operation.DIVIDED_DAMAGE, SpellAbility.Operation.DAMAGE_AND_YOU, SpellAbility.Operation.DRAIN);
 
     private boolean asksMartyr(GameState state, DerivedGameState derived, StackObject object, SpellAbility step, int index) {
-        boolean deals = DAMAGE.contains(step.operation()) || step.operation() == SpellAbility.Operation.UNIQUE && Set.of("strike_back", "divide_four").contains(step.amount());
+        boolean deals = DAMAGE.contains(step.operation()) || step.operation() == SpellAbility.Operation.UNIQUE && Set.of("strike_back", "divide_four", "divide_three").contains(step.amount());
         return deals && !state.scheduled().facts("martyr").isEmpty() && object.memory().numbers().getOrDefault("martyr_asked", -1) != index
                 && who(state, derived, object, step).stream().anyMatch(state.cardInstances()::containsKey);
     }
@@ -326,8 +326,9 @@ final class Effects {
         GameState next = remember(state, memory -> memory.with("yes", chosen.isEmpty() ? 0 : 1));
         if (step.operation() == SpellAbility.Operation.LOOK) return state;
         if (step.operation() == SpellAbility.Operation.CHOOSE_NUMBER || step.operation() == SpellAbility.Operation.CHOOSE_NAME) {
-            List<UUID> options = question(state, project.apply(state), top(state), step).options();
-            int number = chosen.isEmpty() ? 0 : options.indexOf(chosen.getFirst());
+            Question asked = question(state, project.apply(state), top(state), step);
+            int number = chosen.isEmpty() ? 0 : step.operation() == SpellAbility.Operation.CHOOSE_NAME
+                    ? GameSetup.pool(state).names().indexOf(asked.labels().get(chosen.getFirst())) : asked.options().indexOf(chosen.getFirst());
             return remember(state, memory -> memory.with(step.operation() == SpellAbility.Operation.CHOOSE_NUMBER ? "number" : "option", number));
         }
         if (step.operation() == SpellAbility.Operation.NEW_TARGETS) return retarget(state, chosen);
@@ -417,7 +418,7 @@ final class Effects {
         }
         if (step.operation() == SpellAbility.Operation.CHOOSE_NAME) {
             Map<UUID, String> labels = new LinkedHashMap<>();
-            for (String name : GameSetup.pool(state).names()) labels.put(optionId(name), name);
+            for (String name : step.amount().equals("nonland") ? GameSetup.pool(state).spells() : GameSetup.pool(state).names()) labels.put(optionId(name), name);
             return new Question(player, List.copyOf(labels.keySet()), 1, 1, labels);
         }
         if (step.operation() == SpellAbility.Operation.NEW_TARGETS) {
@@ -439,7 +440,9 @@ final class Effects {
                 if (described.equals("any")) turnOrder(state).forEach(id -> found.add(id.value()));
                 yield found;
             }
-            case CHOOSE_HAND -> matching(state, derived, player, source, chooser.hand(), described);
+            // With "owned_by=" the hand of another player, which has been revealed.
+            case CHOOSE_HAND -> matching(state, derived, player, source, !described.contains("owned_by=") ? chooser.hand()
+                    : state.players().values().stream().flatMap(owner -> owner.hand().stream()).toList(), described);
             // With "owned_by=" the graveyard of another player.
             case CHOOSE_GRAVEYARD -> matching(state, derived, player, source, !described.contains("owned_by=") ? chooser.graveyard()
                     : state.players().values().stream().flatMap(owner -> owner.graveyard().stream()).toList(), described);
@@ -480,6 +483,7 @@ final class Effects {
             case "hack", "sleight" -> TextChange.options(state, firstTarget(object), step.amount());
             case "command_mode" -> Command.modeLabels(state, derived, object);
             case "outside" -> outside(state, player);
+            case "piles" -> UniqueEffects.piles(state, object);
             default -> List.of(step.amount().split("\\|"));
         };
     }
@@ -1113,9 +1117,11 @@ final class Effects {
             case "end_of_combat" -> GameStep.END_COMBAT;
             case "upkeep" -> GameStep.UPKEEP;
             case "draw_step" -> GameStep.DRAW;
+            // The upkeep of whoever has the next turn.
+            case "next_upkeep" -> GameStep.UPKEEP;
             default -> throw new IllegalStateException("Unknown moment: " + moment);
         };
-        boolean anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT;
+        boolean anyone = when == GameStep.END_STEP || when == GameStep.END_COMBAT || step.amount().equals("next_upkeep");
         StackObject ability = afterwards(state, object, step.targetFilter());
         // "The next end step" is the one of a later turn if this turn's has already begun.
         boolean passed = state.step().ordinal() >= when.ordinal() && (anyone || state.activePlayerId().equals(player));

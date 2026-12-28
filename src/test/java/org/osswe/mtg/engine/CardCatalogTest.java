@@ -77,7 +77,7 @@ class CardCatalogTest {
         }
     }
 
-    private static final Set<String> MORE_KEYS_WITHOUT_ARGUMENTS = Set.of("stays_tapped", "may_stay_tapped", "no_maximum_hand_size", "enters_tapped",
+    private static final Set<String> MORE_KEYS_WITHOUT_ARGUMENTS = Set.of("shadow", "flash", "no_maximum_hand_size_for_anyone", "stays_tapped", "may_stay_tapped", "no_maximum_hand_size", "enters_tapped",
             "cannot_attack", "cannot_block", "must_attack", "no_attack_tap", "attacks_with_haste", "no_wall_targets", "cannot_be_stolen", "control_enchanted",
             "indestructible", "always_regenerates", "shroud", "no_spell_targets", "no_aura_targets", "no_other_auras", "cannot_be_enchanted",
             "no_combat_damage_to", "no_combat_damage_by", "damage_removes_counters", "damage_leaves_one_life", "draws_instead_of_life", "no_loss_without_life",
@@ -107,8 +107,9 @@ class CardCatalogTest {
             case "spell_cost", "ability_cost" -> rest.matches("(-?\\d|(\\{[WUBRG]})+):" + FILTER);
             case "cast_only" -> Stream.of(rest.split(",")).allMatch(condition -> unmetCanRead(condition));
             case "cast_cost" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
-            case "alternative", "buyback", "flashback" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
-            case "cycling" -> ActivatedAbility.inHand(Set.of(key)).size() == 1;
+            case "alternative", "buyback", "flashback", "kicker" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
+            case "costs_less" -> rest.matches("\\d:[a-z]+=" + FILTER + "\\d+");
+            case "cycling", "landcycling" -> ActivatedAbility.inHand(Set.of(key)).size() == 1;
             case "x_only" -> rest.matches("[WUBRG]");
             case "mana_tap_hurts" -> rest.matches(MANA + "(\\|" + MANA + ")*:\\d");
             case "mana_tap_only" -> rest.matches(MANA + ":" + FILTER);
