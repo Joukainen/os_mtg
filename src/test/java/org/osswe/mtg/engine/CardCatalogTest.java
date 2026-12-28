@@ -110,7 +110,7 @@ class CardCatalogTest {
             case "alternative", "buyback", "flashback" -> ActivatedAbility.parse("activated:" + rest + "::draw:0:") != null;
             case "cycling" -> ActivatedAbility.inHand(Set.of(key)).size() == 1;
             case "x_only" -> rest.matches("[WUBRG]");
-            case "mana_tap_hurts" -> rest.matches(MANA + ":\\d");
+            case "mana_tap_hurts" -> rest.matches(MANA + "(\\|" + MANA + ")*:\\d");
             case "mana_tap_only" -> rest.matches(MANA + ":" + FILTER);
             case "mana_tap_counters" -> rest.matches(MANA + ":[a-z]+");
             case "mana_instead" -> rest.matches(".+:" + MANA);

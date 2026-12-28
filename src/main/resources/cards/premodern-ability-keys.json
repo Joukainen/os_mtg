@@ -1,5 +1,115 @@
 [
   {
+    "name": "Abduction",
+    "oracleText": "Enchant creature\nWhen this Aura enters, untap enchanted creature.\nYou control enchanted creature.\nWhen enchanted creature dies, return that card to the battlefield under its owner's control.",
+    "abilities": [
+      "control_enchanted",
+      "when:enters this::untap::@enchanted",
+      "when:dies enchanted_by_this::put_onto_battlefield:owner:@event"
+    ]
+  },
+  {
+    "name": "Absorb",
+    "oracleText": "Counter target spell. You gain 3 life.",
+    "abilities": [
+      "spell:counter::spell&gain_life:3:@you"
+    ]
+  },
+  {
+    "name": "Akroma, Angel of Wrath",
+    "oracleText": "Flying, first strike, vigilance, trample, haste, protection from black and from red",
+    "abilities": [
+      "flying",
+      "first_strike",
+      "vigilance",
+      "trample",
+      "haste",
+      "protection_B",
+      "protection_R"
+    ]
+  },
+  {
+    "name": "Altar of Dementia",
+    "oracleText": "Sacrifice a creature: Target player mills cards equal to the sacrificed creature's power.",
+    "abilities": [
+      "activated:sac(creature)::mill:paid_power:player"
+    ]
+  },
+  {
+    "name": "Apprentice Necromancer",
+    "oracleText": "{B}, {T}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield. That creature gains haste. At the beginning of the next end step, sacrifice it.",
+    "abilities": [
+      "activated:{B}_tap_sacrifice::put_onto_battlefield:chosen:card_in_your_graveyard creature&lasting:forever haste:@chosen&later:end_step:sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Aquamoeba",
+    "oracleText": "Discard a card: Switch this creature's power and toughness until end of turn.",
+    "abilities": [
+      "activated:discard()::until_end_of_turn:switch:"
+    ]
+  },
+  {
+    "name": "Argivian Find",
+    "oracleText": "Return target artifact or enchantment card from your graveyard to your hand.",
+    "abilities": [
+      "spell:return_to_hand::card_in_your_graveyard artifact|card_in_your_graveyard enchantment"
+    ]
+  },
+  {
+    "name": "Argothian Enchantress",
+    "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nWhenever you cast an enchantment spell, draw a card.",
+    "abilities": [
+      "shroud",
+      "when:cast enchantment you_control::draw:1:"
+    ]
+  },
+  {
+    "name": "Armadillo Cloak",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has trample.\nWhenever enchanted creature deals damage, you gain that much life.",
+    "abilities": [
+      "enchanted_pt:+2/+2",
+      "enchanted_ability:trample",
+      "when:damages enchanted_by_this > anything::gain_life:amount:"
+    ]
+  },
+  {
+    "name": "Arms Dealer",
+    "oracleText": "{1}{R}, Sacrifice a Goblin: This creature deals 4 damage to target creature.",
+    "abilities": [
+      "activated:{1}{R}_sac(goblin)::damage:4:creature"
+    ]
+  },
+  {
+    "name": "Artifact Mutation",
+    "oracleText": "Destroy target artifact. It can't be regenerated. Create X 1/1 green Saproling creature tokens, where X is that artifact's mana value.",
+    "abilities": [
+      "spell:remember:mv:worth&bury::artifact&create_token:worth Saproling:"
+    ]
+  },
+  {
+    "name": "Attrition",
+    "oracleText": "{B}, Sacrifice a creature: Destroy target nonblack creature.",
+    "abilities": [
+      "activated:{B}_sac(creature)::destroy::creature nonblack"
+    ]
+  },
+  {
+    "name": "Aura of Silence",
+    "oracleText": "Artifact and enchantment spells your opponents cast cost {2} more to cast.\nSacrifice this enchantment: Destroy target artifact or enchantment.",
+    "abilities": [
+      "spell_cost:2:artifact opponent_controls|enchantment opponent_controls",
+      "activated:sacrifice::destroy::artifact|enchantment"
+    ]
+  },
+  {
+    "name": "Auramancer",
+    "oracleText": "When this creature enters, you may return target enchantment card from your graveyard to your hand.",
+    "abilities": [
+      "when:enters this::may::&[yes]return_to_hand::card_in_your_graveyard enchantment"
+    ]
+  },
+  {
     "name": "Barbarian Ring",
     "oracleText": "{T}: Add {R}. This land deals 1 damage to you.\nThreshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.",
     "abilities": [
@@ -8,10 +118,131 @@
     ]
   },
   {
+    "name": "Bearscape",
+    "oracleText": "{1}{G}, Exile two cards from your graveyard: Create a 2/2 green Bear creature token.",
+    "abilities": [
+      "activated:{1}{G}_grave(2*)::create_token:Bear:"
+    ]
+  },
+  {
     "name": "Bloodstained Mire",
     "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
     "abilities": [
       "activated:tap_life1_sacrifice::choose_library:0-1:swamp|mountain&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Body Snatcher",
+    "oracleText": "When this creature enters, exile it unless you discard a creature card.\nWhen this creature dies, exile it and return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "when:enters this::choose_hand:0-1:creature&discard::@chosen&[chosen<1]exile::@this",
+      "when:dies this::exile::@this_card&put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Bog Witch",
+    "oracleText": "{B}, {T}, Discard a card: Add {B}{B}{B}.",
+    "abilities": [
+      "activated:{B}_tap_discard()::add_mana:BBB:"
+    ]
+  },
+  {
+    "name": "Bone Shredder",
+    "oracleText": "Flying\nEcho {2}{B} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, destroy target nonartifact, nonblack creature.",
+    "abilities": [
+      "flying",
+      "echo:{2}{B}",
+      "when:enters this::destroy::creature nonartifact nonblack"
+    ]
+  },
+  {
+    "name": "Brainstorm",
+    "oracleText": "Draw three cards, then put two cards from your hand on top of your library in any order.",
+    "abilities": [
+      "spell:draw:3:&choose_hand:2:&order::&put_on_top::@chosen"
+    ]
+  },
+  {
+    "name": "Breath of Life",
+    "oracleText": "Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "spell:put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Cabal Pit",
+    "oracleText": "{T}: Add {B}. This land deals 1 damage to you.\nThreshold — {B}, {T}, Sacrifice this land: Target creature gets -2/-2 until end of turn. Activate only if there are seven or more cards in your graveyard.",
+    "abilities": [
+      "mana_tap_hurts:B:1",
+      "activated:{B}_tap_sacrifice:grave=permanent>=7:until_end_of_turn:-2/-2:creature"
+    ]
+  },
+  {
+    "name": "Call of the Herd",
+    "oracleText": "Create a 3/3 green Elephant creature token.\nFlashback {3}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "abilities": [
+      "flashback:{3}{G}",
+      "spell:create_token:Elephant:"
+    ]
+  },
+  {
+    "name": "Careful Study",
+    "oracleText": "Draw two cards, then discard two cards.",
+    "abilities": [
+      "spell:draw:2:&choose_hand:2:&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Carrion Feeder",
+    "oracleText": "This creature can't block.\nSacrifice a creature: Put a +1/+1 counter on this creature.",
+    "abilities": [
+      "cannot_block",
+      "activated:sac(creature)::add_counters:1 +1/+1:"
+    ]
+  },
+  {
+    "name": "Catalog",
+    "oracleText": "Draw two cards, then discard a card.",
+    "abilities": [
+      "spell:draw:2:&choose_hand:1:&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Cathodion",
+    "oracleText": "When this creature dies, add {C}{C}{C}.",
+    "abilities": [
+      "when:dies this::add_mana:CCC:"
+    ]
+  },
+  {
+    "name": "Centaur Garden",
+    "oracleText": "{T}: Add {G}. This land deals 1 damage to you.\nThreshold — {G}, {T}, Sacrifice this land: Target creature gets +3/+3 until end of turn. Activate only if there are seven or more cards in your graveyard.",
+    "abilities": [
+      "mana_tap_hurts:G:1",
+      "activated:{G}_tap_sacrifice:grave=permanent>=7:until_end_of_turn:+3/+3:creature"
+    ]
+  },
+  {
+    "name": "Cephalid Broker",
+    "oracleText": "{T}: Target player draws two cards, then discards two cards.",
+    "abilities": [
+      "activated:tap::target::player&draw:2:@target&choose_hand:2:@target&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Cephalid Coliseum",
+    "oracleText": "{T}: Add {U}. This land deals 1 damage to you.\nThreshold — {U}, {T}, Sacrifice this land: Target player draws three cards, then discards three cards. Activate only if there are seven or more cards in your graveyard.",
+    "abilities": [
+      "mana_tap_hurts:U:1",
+      "activated:{U}_tap_sacrifice:grave=permanent>=7:target::player&draw:3:@target&choose_hand:3:@target&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Chatter of the Squirrel",
+    "oracleText": "Create a 1/1 green Squirrel creature token.\nFlashback {1}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "abilities": [
+      "flashback:{1}{G}",
+      "spell:create_token:Squirrel:"
     ]
   },
   {
@@ -23,10 +254,153 @@
     ]
   },
   {
+    "name": "Cloud of Faeries",
+    "oracleText": "Flying\nWhen this creature enters, untap up to two lands.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+    "abilities": [
+      "flying",
+      "cycling:{2}",
+      "when:enters this::choose:0-2:land&untap::@chosen"
+    ]
+  },
+  {
+    "name": "Compulsion",
+    "oracleText": "{1}{U}, Discard a card: Draw a card.\n{1}{U}, Sacrifice this enchantment: Draw a card.",
+    "abilities": [
+      "activated:{1}{U}_discard()::draw:1:",
+      "activated:{1}{U}_sacrifice::draw:1:"
+    ]
+  },
+  {
+    "name": "Crop Rotation",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for a land card, put that card onto the battlefield, then shuffle.",
+    "abilities": [
+      "cast_cost:sac(land)",
+      "spell:choose_library:0-1:land&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Crystal Chimes",
+    "oracleText": "{3}, {T}, Sacrifice this artifact: Return all enchantment cards from your graveyard to your hand.",
+    "abilities": [
+      "activated:3_tap_sacrifice::choose_graveyard:999:enchantment&return_to_hand::@chosen"
+    ]
+  },
+  {
     "name": "Cursed Scroll",
     "oracleText": "{3}, {T}: Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, this artifact deals 2 damage to any target.",
     "abilities": [
       "activated:3_tap::choose_name::&unique:reveal_named:&[yes]damage:2:any"
+    ]
+  },
+  {
+    "name": "Dawnstrider",
+    "oracleText": "{G}, {T}, Discard a card: Prevent all combat damage that would be dealt this turn.",
+    "abilities": [
+      "activated:{G}_tap_discard()::prevent_all_combat_damage::"
+    ]
+  },
+  {
+    "name": "Defiant Falcon",
+    "oracleText": "Flying\n{4}, {T}: Search your library for a Rebel permanent card with mana value 3 or less, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "flying",
+      "activated:4_tap::choose_library:0-1:rebel mv<=3&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Deranged Hermit",
+    "oracleText": "Echo {3}{G}{G} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, create four 1/1 green Squirrel creature tokens.\nSquirrel creatures get +1/+1.",
+    "abilities": [
+      "echo:{3}{G}{G}",
+      "when:enters this::create_token:4 Squirrel:",
+      "all_pt:+1/+1:creature squirrel"
+    ]
+  },
+  {
+    "name": "Devout Witness",
+    "oracleText": "{1}{W}, {T}, Discard a card: Destroy target artifact or enchantment.",
+    "abilities": [
+      "activated:{1}{W}_tap_discard()::destroy::artifact|enchantment"
+    ]
+  },
+  {
+    "name": "Diabolic Edict",
+    "oracleText": "Target player sacrifices a creature of their choice.",
+    "abilities": [
+      "spell:target::player&choose:1:@target creature you_control&sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Dingus Staff",
+    "oracleText": "Whenever a creature dies, this artifact deals 2 damage to that creature's controller.",
+    "abilities": [
+      "when:dies creature::damage:2:@controller"
+    ]
+  },
+  {
+    "name": "Doomed Necromancer",
+    "oracleText": "{B}, {T}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "activated:{B}_tap_sacrifice::put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Dust Bowl",
+    "oracleText": "{T}: Add {C}.\n{3}, {T}, Sacrifice a land: Destroy target nonbasic land.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:3_tap_sac(land)::destroy::land nonbasic"
+    ]
+  },
+  {
+    "name": "Enchantress's Presence",
+    "oracleText": "Whenever you cast an enchantment spell, draw a card.",
+    "abilities": [
+      "when:cast enchantment you_control::draw:1:"
+    ]
+  },
+  {
+    "name": "Enlightened Tutor",
+    "oracleText": "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.",
+    "abilities": [
+      "spell:choose_library:0-1:artifact|enchantment&reveal::@chosen&shuffle::&put_on_top::@chosen"
+    ]
+  },
+  {
+    "name": "Faerie Conclave",
+    "oracleText": "This land enters tapped.\n{T}: Add {U}.\n{1}{U}: This land becomes a 2/1 blue Faerie creature with flying until end of turn. It's still a land.",
+    "abilities": [
+      "enters_tapped",
+      "mana_tap:U",
+      "activated:{1}{U}::until_end_of_turn:subtype+Faerie;type+Creature;color=U;flying;=2/1:@this"
+    ]
+  },
+  {
+    "name": "Far Wanderings",
+    "oracleText": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.\nThreshold — If there are seven or more cards in your graveyard, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
+    "abilities": [
+      "spell:remember:grave=permanent:had&[had<7]choose_library:0-1:basic land&[had>=7]choose_library:0-3:basic land&put_onto_battlefield:tapped:@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Femeref Enchantress",
+    "oracleText": "Whenever an enchantment is put into a graveyard from the battlefield, draw a card.",
+    "abilities": [
+      "when:to_graveyard enchantment::draw:1:"
+    ]
+  },
+  {
+    "name": "Festering Goblin",
+    "oracleText": "When this creature dies, target creature gets -1/-1 until end of turn.",
+    "abilities": [
+      "when:dies this::until_end_of_turn:-1/-1:creature"
+    ]
+  },
+  {
+    "name": "Fierce Empath",
+    "oracleText": "When this creature enters, you may search your library for a creature card with mana value 6 or greater, reveal it, put it into your hand, then shuffle.",
+    "abilities": [
+      "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:creature mv>=6&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
     ]
   },
   {
@@ -54,6 +428,41 @@
     ]
   },
   {
+    "name": "Flooded Strand",
+    "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "activated:tap_life1_sacrifice::choose_library:0-1:plains|island&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Frantic Search",
+    "oracleText": "Draw two cards, then discard two cards. Untap up to three lands.",
+    "abilities": [
+      "spell:draw:2:&choose_hand:2:&discard::@chosen&choose:0-3:land&untap::@chosen"
+    ]
+  },
+  {
+    "name": "Fyndhorn Elves",
+    "oracleText": "{T}: Add {G}.",
+    "abilities": [
+      "mana_tap:G"
+    ]
+  },
+  {
+    "name": "Gaea's Cradle",
+    "oracleText": "{T}: Add {G} for each creature you control.",
+    "abilities": [
+      "activated:tap::add_mana:count=creature you_control*G:"
+    ]
+  },
+  {
+    "name": "Gainsay",
+    "oracleText": "Counter target blue spell.",
+    "abilities": [
+      "spell:counter::spell blue"
+    ]
+  },
+  {
     "name": "Gempalm Incinerator",
     "oracleText": "Cycling {1}{R} ({1}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have it deal X damage to target creature, where X is the number of Goblins on the battlefield.",
     "abilities": [
@@ -62,10 +471,70 @@
     ]
   },
   {
+    "name": "Gemstone Mine",
+    "oracleText": "This land enters with three mining counters on it.\n{T}, Remove a mining counter from this land: Add one mana of any color. If there are no mining counters on this land, sacrifice it.",
+    "abilities": [
+      "enters_with:3 mining",
+      "activated:tap_remove(1 mining)::choose_option:white|blue|black|red|green:&add_mana:1*chosen:&[counters=mining<1]sacrifice::@this"
+    ]
+  },
+  {
+    "name": "Genesis",
+    "oracleText": "At the beginning of your upkeep, if this creature is in your graveyard, you may pay {2}{G}. If you do, return target creature card from your graveyard to your hand.",
+    "abilities": [
+      "from_graveyard:when:upkeep you::pay:{2}{G}:&[yes]return_to_hand::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Glorious Anthem",
+    "oracleText": "Creatures you control get +1/+1.",
+    "abilities": [
+      "all_pt:+1/+1:creature you_control"
+    ]
+  },
+  {
+    "name": "Goblin Bombardment",
+    "oracleText": "Sacrifice a creature: This enchantment deals 1 damage to any target.",
+    "abilities": [
+      "activated:sac(creature)::damage:1:any"
+    ]
+  },
+  {
+    "name": "Goblin Burrows",
+    "oracleText": "{T}: Add {C}.\n{1}{R}, {T}: Target Goblin creature gets +2/+0 until end of turn.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:{1}{R}_tap::until_end_of_turn:+2/+0:creature goblin"
+    ]
+  },
+  {
     "name": "Goblin Lackey",
     "oracleText": "Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield.",
     "abilities": [
       "when:damages this > player::choose_hand:0-1:goblin&put_onto_battlefield::@chosen"
+    ]
+  },
+  {
+    "name": "Goblin Lookout",
+    "oracleText": "{T}, Sacrifice a Goblin: Goblin creatures get +2/+0 until end of turn.",
+    "abilities": [
+      "activated:tap_sac(goblin)::until_end_of_turn_all:+2/+0:creature goblin"
+    ]
+  },
+  {
+    "name": "Goblin Marshal",
+    "oracleText": "Echo {4}{R}{R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters or dies, create two 1/1 red Goblin creature tokens.",
+    "abilities": [
+      "echo:{4}{R}{R}",
+      "when:enters this::create_token:2 Goblin:",
+      "when:dies this::create_token:2 Goblin:"
+    ]
+  },
+  {
+    "name": "Goblin Matron",
+    "oracleText": "When this creature enters, you may search your library for a Goblin card, reveal that card, put it into your hand, then shuffle.",
+    "abilities": [
+      "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:goblin&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
     ]
   },
   {
@@ -101,11 +570,39 @@
     ]
   },
   {
+    "name": "Goblin Sledder",
+    "oracleText": "Sacrifice a Goblin: Target creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:sac(goblin)::until_end_of_turn:+1/+1:creature"
+    ]
+  },
+  {
+    "name": "Goblin Trenches",
+    "oracleText": "{2}, Sacrifice a land: Create two 1/1 red and white Goblin Soldier creature tokens.",
+    "abilities": [
+      "activated:2_sac(land)::create_token:2 Goblin Soldier:"
+    ]
+  },
+  {
+    "name": "Goblin Turncoat",
+    "oracleText": "Sacrifice a Goblin: Regenerate this creature.",
+    "abilities": [
+      "activated:sac(goblin)::regenerate::"
+    ]
+  },
+  {
     "name": "Goblin Warchief",
     "oracleText": "Goblin spells you cast cost {1} less to cast.\nGoblins you control have haste.",
     "abilities": [
       "spell_cost:-1:goblin you_control",
       "all_ability:haste:goblin you_control"
+    ]
+  },
+  {
+    "name": "Greater Good",
+    "oracleText": "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards.",
+    "abilities": [
+      "activated:sac(creature)::draw:paid_power:&choose_hand:3:&discard::@chosen"
     ]
   },
   {
@@ -116,10 +613,46 @@
     ]
   },
   {
+    "name": "Hanna, Ship's Navigator",
+    "oracleText": "{1}{W}{U}, {T}: Return target artifact or enchantment card from your graveyard to your hand.",
+    "abilities": [
+      "activated:{1}{W}{U}_tap::return_to_hand::card_in_your_graveyard artifact|card_in_your_graveyard enchantment"
+    ]
+  },
+  {
+    "name": "Heart Warden",
+    "oracleText": "{T}: Add {G}.\n{2}, Sacrifice this creature: Draw a card.",
+    "abilities": [
+      "mana_tap:G",
+      "activated:2_sacrifice::draw:1:"
+    ]
+  },
+  {
+    "name": "Horn of Greed",
+    "oracleText": "Whenever a player plays a land, that player draws a card.",
+    "abilities": [
+      "when:plays_land each::draw:1:@that_player"
+    ]
+  },
+  {
+    "name": "Illumination",
+    "oracleText": "Counter target artifact or enchantment spell. Its controller gains life equal to its mana value.",
+    "abilities": [
+      "spell:gain_life:mv:@controller&counter::spell artifact|spell enchantment"
+    ]
+  },
+  {
     "name": "Incinerate",
     "oracleText": "Incinerate deals 3 damage to any target. A creature dealt damage this way can't be regenerated this turn.",
     "abilities": [
       "spell:damage:3:any&[dealt>0]forbid_regeneration::@target"
+    ]
+  },
+  {
+    "name": "Intrepid Hero",
+    "oracleText": "{T}: Destroy target creature with power 4 or greater.",
+    "abilities": [
+      "activated:tap::destroy::creature power>=4"
     ]
   },
   {
@@ -130,6 +663,116 @@
     ]
   },
   {
+    "name": "Junk Diver",
+    "oracleText": "Flying\nWhen this creature dies, return another target artifact card from your graveyard to your hand.",
+    "abilities": [
+      "flying",
+      "when:dies this::return_to_hand::card_in_your_graveyard artifact another"
+    ]
+  },
+  {
+    "name": "Karmic Guide",
+    "oracleText": "Flying, protection from black\nEcho {3}{W}{W} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "flying",
+      "protection_B",
+      "echo:{3}{W}{W}",
+      "when:enters this::put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Karn, Silver Golem",
+    "oracleText": "Whenever Karn blocks or becomes blocked, it gets -4/+4 until end of turn.\n{1}: Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn.",
+    "abilities": [
+      "when:begins_blocking this::until_end_of_turn:-4/+4:@this",
+      "when:becomes_blocked this::until_end_of_turn:-4/+4:@this",
+      "activated:1::until_end_of_turn:type+Creature;=mv/mv:artifact noncreature"
+    ]
+  },
+  {
+    "name": "Kirtar's Wrath",
+    "oracleText": "Destroy all creatures. They can't be regenerated.\nThreshold — If there are seven or more cards in your graveyard, instead destroy all creatures, then create two 1/1 white Spirit creature tokens with flying. Creatures destroyed this way can't be regenerated.",
+    "abilities": [
+      "spell:remember:grave=permanent:had&bury_all::creature&[had>=7]create_token:2 Spirit:"
+    ]
+  },
+  {
+    "name": "Lin Sivvi, Defiant Hero",
+    "oracleText": "{X}, {T}: Search your library for a Rebel permanent card with mana value X or less, put it onto the battlefield, then shuffle.\n{3}: Put target Rebel card from your graveyard on the bottom of your library.",
+    "abilities": [
+      "activated:{X}_tap::choose_library:0-1:rebel mv<=X&put_onto_battlefield::@chosen&shuffle::",
+      "activated:3::put_on_top:bottom:card_in_your_graveyard rebel"
+    ]
+  },
+  {
+    "name": "Man-o'-War",
+    "oracleText": "When this creature enters, return target creature to its owner's hand.",
+    "abilities": [
+      "when:enters this::return_to_hand::creature"
+    ]
+  },
+  {
+    "name": "Mana Leak",
+    "oracleText": "Counter target spell unless its controller pays {3}.",
+    "abilities": [
+      "spell:pay:{3}:@controller&[no]counter::spell"
+    ]
+  },
+  {
+    "name": "Masticore",
+    "oracleText": "At the beginning of your upkeep, sacrifice this creature unless you discard a card.\n{2}: This creature deals 1 damage to target creature.\n{2}: Regenerate this creature.",
+    "abilities": [
+      "when:upkeep you::choose_hand:0-1:&discard::@chosen&[chosen<1]sacrifice::@this",
+      "activated:2::damage:1:creature",
+      "activated:2::regenerate::"
+    ]
+  },
+  {
+    "name": "Mental Note",
+    "oracleText": "Mill two cards.\nDraw a card.",
+    "abilities": [
+      "spell:mill:2:&draw:1:"
+    ]
+  },
+  {
+    "name": "Merfolk Looter",
+    "oracleText": "{T}: Draw a card, then discard a card.",
+    "abilities": [
+      "activated:tap::draw:1:&choose_hand:1:&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Metalworker",
+    "oracleText": "{T}: Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way.",
+    "abilities": [
+      "activated:tap::choose_hand:0-*:artifact&reveal::@chosen&add_mana:chosen*CC:"
+    ]
+  },
+  {
+    "name": "Mindless Automaton",
+    "oracleText": "This creature enters with two +1/+1 counters on it.\n{1}, Discard a card: Put a +1/+1 counter on this creature.\nRemove two +1/+1 counters from this creature: Draw a card.",
+    "abilities": [
+      "enters_with:2 +1/+1",
+      "activated:1_discard()::add_counters:1 +1/+1:",
+      "activated:remove(2 +1/+1)::draw:1:"
+    ]
+  },
+  {
+    "name": "Miraculous Recovery",
+    "oracleText": "Return target creature card from your graveyard to the battlefield. Put a +1/+1 counter on it.",
+    "abilities": [
+      "spell:put_onto_battlefield:chosen:card_in_your_graveyard creature&add_counters:1 +1/+1:@chosen"
+    ]
+  },
+  {
+    "name": "Miscalculation",
+    "oracleText": "Counter target spell unless its controller pays {2}.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+    "abilities": [
+      "cycling:{2}",
+      "spell:pay:{2}:@controller&[no]counter::spell"
+    ]
+  },
+  {
     "name": "Mogg Fanatic",
     "oracleText": "Sacrifice this creature: It deals 1 damage to any target.",
     "abilities": [
@@ -137,10 +780,173 @@
     ]
   },
   {
+    "name": "Mogg Raider",
+    "oracleText": "Sacrifice a Goblin: Target creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:sac(goblin)::until_end_of_turn:+1/+1:creature"
+    ]
+  },
+  {
+    "name": "Monk Idealist",
+    "oracleText": "When this creature enters, return target enchantment card from your graveyard to your hand.",
+    "abilities": [
+      "when:enters this::return_to_hand::card_in_your_graveyard enchantment"
+    ]
+  },
+  {
+    "name": "Mother of Runes",
+    "oracleText": "{T}: Target creature you control gains protection from the color of your choice until end of turn.",
+    "abilities": [
+      "activated:tap::target::creature you_control&choose_option:white|blue|black|red|green:&until_end_of_turn:<protection_W|protection_U|protection_B|protection_R|protection_G>:@target"
+    ]
+  },
+  {
+    "name": "Mystic Enforcer",
+    "oracleText": "Protection from black\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +3/+3 and has flying.",
+    "abilities": [
+      "protection_B",
+      "static:grave=permanent>=7:+3/+3;flying:@this"
+    ]
+  },
+  {
+    "name": "Mystical Tutor",
+    "oracleText": "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.",
+    "abilities": [
+      "spell:choose_library:0-1:instant|sorcery&reveal::@chosen&shuffle::&put_on_top::@chosen"
+    ]
+  },
+  {
+    "name": "Natural Order",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a green creature.\nSearch your library for a green creature card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "cast_cost:sac(creature green)",
+      "spell:choose_library:0-1:creature green&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Nature's Lore",
+    "oracleText": "Search your library for a Forest card, put that card onto the battlefield, then shuffle.",
+    "abilities": [
+      "spell:choose_library:0-1:forest&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Nimble Mongoose",
+    "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nThreshold — This creature gets +2/+2 as long as there are seven or more cards in your graveyard.",
+    "abilities": [
+      "shroud",
+      "static:grave=permanent>=7:+2/+2:@this"
+    ]
+  },
+  {
+    "name": "Nomad Stadium",
+    "oracleText": "{T}: Add {W}. This land deals 1 damage to you.\nThreshold — {W}, {T}, Sacrifice this land: You gain 4 life. Activate only if there are seven or more cards in your graveyard.",
+    "abilities": [
+      "mana_tap_hurts:W:1",
+      "activated:{W}_tap_sacrifice:grave=permanent>=7:gain_life:4:"
+    ]
+  },
+  {
+    "name": "Ophidian",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may draw a card. If you do, this creature assigns no combat damage this turn.",
+    "abilities": [
+      "when:unblocked this::may::&[yes]draw:1:&[yes]prevent_combat_damage_by::@this"
+    ]
+  },
+  {
+    "name": "Patchwork Gnomes",
+    "oracleText": "Discard a card: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "abilities": [
+      "activated:discard()::regenerate::"
+    ]
+  },
+  {
+    "name": "Pernicious Deed",
+    "oracleText": "{X}, Sacrifice this enchantment: Destroy each artifact, creature, and enchantment with mana value X or less.",
+    "abilities": [
+      "activated:{X}_sacrifice::destroy_all::mv<=X artifact|mv<=X creature|mv<=X enchantment"
+    ]
+  },
+  {
+    "name": "Phyrexian Altar",
+    "oracleText": "Sacrifice a creature: Add one mana of any color.",
+    "abilities": [
+      "activated:sac(creature)::choose_option:white|blue|black|red|green:&add_mana:1*chosen:"
+    ]
+  },
+  {
+    "name": "Phyrexian Delver",
+    "oracleText": "When this creature enters, return target creature card from your graveyard to the battlefield. You lose life equal to that card's mana value.",
+    "abilities": [
+      "when:enters this::remember:mv:worth&put_onto_battlefield::card_in_your_graveyard creature&lose_life:worth:@you"
+    ]
+  },
+  {
+    "name": "Phyrexian Plaguelord",
+    "oracleText": "{T}, Sacrifice this creature: Target creature gets -4/-4 until end of turn.\nSacrifice a creature: Target creature gets -1/-1 until end of turn.",
+    "abilities": [
+      "activated:tap_sacrifice::until_end_of_turn:-4/-4:creature",
+      "activated:sac(creature)::until_end_of_turn:-1/-1:creature"
+    ]
+  },
+  {
+    "name": "Phyrexian Tower",
+    "oracleText": "{T}: Add {C}.\n{T}, Sacrifice a creature: Add {B}{B}.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:tap_sac(creature)::add_mana:BB:"
+    ]
+  },
+  {
+    "name": "Pillage",
+    "oracleText": "Destroy target artifact or land. It can't be regenerated.",
+    "abilities": [
+      "spell:bury::artifact|land"
+    ]
+  },
+  {
+    "name": "Plague Spitter",
+    "oracleText": "At the beginning of your upkeep, this creature deals 1 damage to each creature and each player.\nWhen this creature dies, it deals 1 damage to each creature and each player.",
+    "abilities": [
+      "when:upkeep you::damage_all_and_players:1:creature",
+      "when:dies this::damage_all_and_players:1:creature"
+    ]
+  },
+  {
+    "name": "Polluted Delta",
+    "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "activated:tap_life1_sacrifice::choose_library:0-1:island|swamp&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
     "name": "Price of Progress",
     "oracleText": "Price of Progress deals damage to each player equal to twice the number of nonbasic lands that player controls.",
     "abilities": [
       "spell:damage:2*theirs=land nonbasic you_control:@each"
+    ]
+  },
+  {
+    "name": "Priest of Titania",
+    "oracleText": "{T}: Add {G} for each Elf on the battlefield.",
+    "abilities": [
+      "activated:tap::add_mana:count=elf*G:"
+    ]
+  },
+  {
+    "name": "Psychatog",
+    "oracleText": "Discard a card: This creature gets +1/+1 until end of turn.\nExile two cards from your graveyard: This creature gets +1/+1 until end of turn.",
+    "abilities": [
+      "activated:discard()::until_end_of_turn:+1/+1:",
+      "activated:grave(2*)::until_end_of_turn:+1/+1:"
+    ]
+  },
+  {
+    "name": "Putrid Imp",
+    "oracleText": "Discard a card: This creature gains flying until end of turn.\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and can't block.",
+    "abilities": [
+      "activated:discard()::until_end_of_turn:flying:",
+      "static:grave=permanent>=7:+1/+1;cannot_block:@this"
     ]
   },
   {
@@ -160,11 +966,138 @@
     ]
   },
   {
+    "name": "Ramosian Sergeant",
+    "oracleText": "{3}, {T}: Search your library for a Rebel permanent card with mana value 2 or less, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "activated:3_tap::choose_library:0-1:rebel mv<=2&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Rancid Earth",
+    "oracleText": "Destroy target land.\nThreshold — If there are seven or more cards in your graveyard, instead destroy that land and Rancid Earth deals 1 damage to each creature and each player.",
+    "abilities": [
+      "spell:remember:grave=permanent:had&destroy::land&[had>=7]damage_all_and_players:1:creature"
+    ]
+  },
+  {
+    "name": "Rancor",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand.",
+    "abilities": [
+      "enchanted_pt:+2/+0",
+      "enchanted_ability:trample",
+      "when:to_graveyard this::return_to_hand::@this_card"
+    ]
+  },
+  {
+    "name": "Razorfin Hunter",
+    "oracleText": "{T}: This creature deals 1 damage to any target.",
+    "abilities": [
+      "activated:tap::damage:1:any"
+    ]
+  },
+  {
+    "name": "Reanimate",
+    "oracleText": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+    "abilities": [
+      "spell:remember:mv:worth&put_onto_battlefield::card_in_graveyard creature&lose_life:worth:@you"
+    ]
+  },
+  {
+    "name": "Reckless One",
+    "oracleText": "Haste\nReckless One's power and toughness are each equal to the number of Goblins on the battlefield.",
+    "abilities": [
+      "haste",
+      "count_pt:n/n:goblin"
+    ]
+  },
+  {
+    "name": "Reya Dawnbringer",
+    "oracleText": "Flying\nAt the beginning of your upkeep, you may return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "flying",
+      "when:upkeep you::may::&[yes]put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
     "name": "Rishadan Port",
     "oracleText": "{T}: Add {C}.\n{1}, {T}: Tap target land.",
     "abilities": [
       "mana_tap:C",
       "activated:1_tap::tap::land"
+    ]
+  },
+  {
+    "name": "River Boa",
+    "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\n{G}: Regenerate this creature.",
+    "abilities": [
+      "landwalk_island",
+      "activated:{G}::regenerate::"
+    ]
+  },
+  {
+    "name": "Roar of the Wurm",
+    "oracleText": "Create a 6/6 green Wurm creature token.\nFlashback {3}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "abilities": [
+      "flashback:{3}{G}",
+      "spell:create_token:Wurm:"
+    ]
+  },
+  {
+    "name": "Rocky Tar Pit",
+    "oracleText": "This land enters tapped.\n{T}, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "enters_tapped",
+      "activated:tap_sacrifice::choose_library:0-1:swamp|mountain&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Rofellos, Llanowar Emissary",
+    "oracleText": "{T}: Add {G} for each Forest you control.",
+    "abilities": [
+      "activated:tap::add_mana:count=forest you_control*G:"
+    ]
+  },
+  {
+    "name": "Rotlung Reanimator",
+    "oracleText": "Whenever this creature or another Cleric dies, create a 2/2 black Zombie creature token.",
+    "abilities": [
+      "when:dies this|creature cleric::create_token:Zombie:"
+    ]
+  },
+  {
+    "name": "Sacred Mesa",
+    "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you sacrifice a Pegasus.\n{1}{W}: Create a 1/1 white Pegasus creature token with flying.",
+    "abilities": [
+      "when:upkeep you::choose:0-1:pegasus you_control&[yes]sacrifice::@chosen&[no]sacrifice::@this",
+      "activated:{1}{W}::create_token:Pegasus:"
+    ]
+  },
+  {
+    "name": "Saproling Cluster",
+    "oracleText": "{1}, Discard a card: Create a 1/1 green Saproling creature token. Any player may activate this ability.",
+    "abilities": [
+      "activated:1_discard():any_player:create_token:Saproling:"
+    ]
+  },
+  {
+    "name": "Seal of Cleansing",
+    "oracleText": "Sacrifice this enchantment: Destroy target artifact or enchantment.",
+    "abilities": [
+      "activated:sacrifice::destroy::artifact|enchantment"
+    ]
+  },
+  {
+    "name": "Seal of Fire",
+    "oracleText": "Sacrifice this enchantment: It deals 2 damage to any target.",
+    "abilities": [
+      "activated:sacrifice::damage:2:any"
+    ]
+  },
+  {
+    "name": "Serra's Sanctum",
+    "oracleText": "{T}: Add {W} for each enchantment you control.",
+    "abilities": [
+      "activated:tap::add_mana:count=enchantment you_control*W:"
     ]
   },
   {
@@ -176,6 +1109,14 @@
     ]
   },
   {
+    "name": "Shivan Reef",
+    "oracleText": "{T}: Add {C}.\n{T}: Add {U} or {R}. This land deals 1 damage to you.",
+    "abilities": [
+      "mana_tap:C",
+      "mana_tap_hurts:U|R:1"
+    ]
+  },
+  {
     "name": "Siege-Gang Commander",
     "oracleText": "When this creature enters, create three 1/1 red Goblin creature tokens.\n{1}{R}, Sacrifice a Goblin: This creature deals 2 damage to any target.",
     "abilities": [
@@ -184,10 +1125,134 @@
     ]
   },
   {
+    "name": "Silver Knight",
+    "oracleText": "First strike, protection from red",
+    "abilities": [
+      "first_strike",
+      "protection_R"
+    ]
+  },
+  {
+    "name": "Skirk Fire Marshal",
+    "oracleText": "Protection from red\nTap five untapped Goblins you control: This creature deals 10 damage to each creature and each player.",
+    "abilities": [
+      "protection_R",
+      "activated:tap(5*goblin untapped you_control)::damage_all_and_players:10:creature"
+    ]
+  },
+  {
     "name": "Skirk Prospector",
     "oracleText": "Sacrifice a Goblin: Add {R}.",
     "abilities": [
       "activated:sac(goblin)::add_mana:R:"
+    ]
+  },
+  {
+    "name": "Sky Diamond",
+    "oracleText": "This artifact enters tapped.\n{T}: Add {U}.",
+    "abilities": [
+      "enters_tapped",
+      "mana_tap:U"
+    ]
+  },
+  {
+    "name": "Smokestack",
+    "oracleText": "At the beginning of your upkeep, you may put a soot counter on this artifact.\nAt the beginning of each player's upkeep, that player sacrifices a permanent of their choice for each soot counter on this artifact.",
+    "abilities": [
+      "when:upkeep you::may::&[yes]add_counters:1 soot:@this",
+      "when:upkeep each::choose:counters=soot:@that_player permanent you_control&sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Sneak Attack",
+    "oracleText": "{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.",
+    "abilities": [
+      "activated:{R}::choose_hand:0-1:creature&put_onto_battlefield::@chosen&lasting:forever haste:@chosen&later:end_step:sacrifice::@chosen"
+    ]
+  },
+  {
+    "name": "Soldevi Adnate",
+    "oracleText": "{T}, Sacrifice a black or artifact creature: Add an amount of {B} equal to the sacrificed creature's mana value.",
+    "abilities": [
+      "activated:tap_sac(creature black|creature artifact)::add_mana:paid_mv*B:"
+    ]
+  },
+  {
+    "name": "Songs of the Damned",
+    "oracleText": "Add {B} for each creature card in your graveyard.",
+    "abilities": [
+      "spell:add_mana:grave=creature*B:"
+    ]
+  },
+  {
+    "name": "Sparksmith",
+    "oracleText": "{T}: This creature deals X damage to target creature and X damage to you, where X is the number of Goblins on the battlefield.",
+    "abilities": [
+      "activated:tap::damage_and_you:count=goblin/count=goblin:creature"
+    ]
+  },
+  {
+    "name": "Spirit of the Night",
+    "oracleText": "Flying, trample, haste, protection from black\nSpirit of the Night has first strike as long as it's attacking.",
+    "abilities": [
+      "flying",
+      "trample",
+      "haste",
+      "protection_B",
+      "static:this=attacking:first_strike:@this"
+    ]
+  },
+  {
+    "name": "Spiritmonger",
+    "oracleText": "Whenever this creature deals damage to a creature, put a +1/+1 counter on this creature.\n{B}: Regenerate this creature.\n{G}: This creature becomes the color of your choice until end of turn.",
+    "abilities": [
+      "when:damages this > creature::add_counters:1 +1/+1:@this",
+      "activated:{B}::regenerate::",
+      "activated:{G}::choose_option:white|blue|black|red|green:&until_end_of_turn:color=<W|U|B|R|G>:@this"
+    ]
+  },
+  {
+    "name": "Squee, Goblin Nabob",
+    "oracleText": "At the beginning of your upkeep, you may return this card from your graveyard to your hand.",
+    "abilities": [
+      "from_graveyard:when:upkeep you::may::&[yes]return_to_hand::@this"
+    ]
+  },
+  {
+    "name": "Squirrel Nest",
+    "oracleText": "Enchant land\nEnchanted land has \"{T}: Create a 1/1 green Squirrel creature token.\"",
+    "abilities": [
+      "enchanted_ability:activated:tap::create_token:Squirrel:"
+    ]
+  },
+  {
+    "name": "Stalking Stones",
+    "oracleText": "{T}: Add {C}.\n{6}: This land becomes a 3/3 Elemental artifact creature that's still a land. (This effect lasts indefinitely.)",
+    "abilities": [
+      "mana_tap:C",
+      "activated:6::lasting:forever subtype+Elemental;type+Artifact;type+Creature;=3/3:@this"
+    ]
+  },
+  {
+    "name": "Sterling Grove",
+    "oracleText": "Other enchantments you control have shroud. (They can't be the targets of spells or abilities.)\n{1}, Sacrifice this enchantment: Search your library for an enchantment card, reveal it, then shuffle and put that card on top.",
+    "abilities": [
+      "all_ability:shroud:enchantment another you_control",
+      "activated:1_sacrifice::choose_library:0-1:enchantment&reveal::@chosen&shuffle::&put_on_top::@chosen"
+    ]
+  },
+  {
+    "name": "Strands of Night",
+    "oracleText": "{B}{B}, Pay 2 life, Sacrifice a Swamp: Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "activated:{B}{B}_life2_sac(swamp)::put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Stronghold Assassin",
+    "oracleText": "{T}, Sacrifice a creature: Destroy target nonblack creature.",
+    "abilities": [
+      "activated:tap_sac(creature)::destroy::creature nonblack"
     ]
   },
   {
@@ -199,6 +1264,147 @@
     ]
   },
   {
+    "name": "Survival of the Fittest",
+    "oracleText": "{G}, Discard a creature card: Search your library for a creature card, reveal that card, put it into your hand, then shuffle.",
+    "abilities": [
+      "activated:{G}_discard(creature)::choose_library:0-1:creature&reveal::@chosen&return_to_hand::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Symbiotic Wurm",
+    "oracleText": "When this creature dies, create seven 1/1 green Insect creature tokens.",
+    "abilities": [
+      "when:dies this::create_token:7 Insect:"
+    ]
+  },
+  {
+    "name": "Terminate",
+    "oracleText": "Destroy target creature. It can't be regenerated.",
+    "abilities": [
+      "spell:bury::creature"
+    ]
+  },
+  {
+    "name": "Thornwind Faeries",
+    "oracleText": "Flying\n{T}: This creature deals 1 damage to any target.",
+    "abilities": [
+      "flying",
+      "activated:tap::damage:1:any"
+    ]
+  },
+  {
+    "name": "Tireless Tribe",
+    "oracleText": "Discard a card: This creature gets +0/+4 until end of turn.",
+    "abilities": [
+      "activated:discard()::until_end_of_turn:+0/+4:"
+    ]
+  },
+  {
+    "name": "Toymaker",
+    "oracleText": "{1}, {T}, Discard a card: Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn. (It retains its abilities.)",
+    "abilities": [
+      "activated:1_tap_discard()::until_end_of_turn:type+Creature;=mv/mv:artifact noncreature"
+    ]
+  },
+  {
+    "name": "Tragic Poet",
+    "oracleText": "{T}, Sacrifice this creature: Return target enchantment card from your graveyard to your hand.",
+    "abilities": [
+      "activated:tap_sacrifice::return_to_hand::card_in_your_graveyard enchantment"
+    ]
+  },
+  {
+    "name": "Treachery",
+    "oracleText": "Enchant creature\nWhen this Aura enters, untap up to five lands.\nYou control enchanted creature.",
+    "abilities": [
+      "control_enchanted",
+      "when:enters this::choose:0-5:land&untap::@chosen"
+    ]
+  },
+  {
+    "name": "Treetop Village",
+    "oracleText": "This land enters tapped.\n{T}: Add {G}.\n{1}{G}: This land becomes a 3/3 green Ape creature with trample until end of turn. It's still a land. (It can deal excess combat damage to the player or planeswalker it's attacking.)",
+    "abilities": [
+      "enters_tapped",
+      "mana_tap:G",
+      "activated:{1}{G}::until_end_of_turn:subtype+Ape;type+Creature;color=G;trample;=3/3:@this"
+    ]
+  },
+  {
+    "name": "Uktabi Orangutan",
+    "oracleText": "When this creature enters, destroy target artifact.",
+    "abilities": [
+      "when:enters this::destroy::artifact"
+    ]
+  },
+  {
+    "name": "Undertaker",
+    "oracleText": "{B}, {T}, Discard a card: Return target creature card from your graveyard to your hand.",
+    "abilities": [
+      "activated:{B}_tap_discard()::return_to_hand::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Unearth",
+    "oracleText": "Return target creature card with mana value 3 or less from your graveyard to the battlefield.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+    "abilities": [
+      "cycling:{2}",
+      "spell:put_onto_battlefield::card_in_your_graveyard creature mv<=3"
+    ]
+  },
+  {
+    "name": "Unfulfilled Desires",
+    "oracleText": "{1}, Pay 1 life: Draw a card, then discard a card.",
+    "abilities": [
+      "activated:1_life1::draw:1:&choose_hand:1:&discard::@chosen"
+    ]
+  },
+  {
+    "name": "Verdant Force",
+    "oracleText": "At the beginning of each upkeep, create a 1/1 green Saproling creature token.",
+    "abilities": [
+      "when:upkeep each::create_token:Saproling:"
+    ]
+  },
+  {
+    "name": "Vindicate",
+    "oracleText": "Destroy target permanent.",
+    "abilities": [
+      "spell:destroy::permanent"
+    ]
+  },
+  {
+    "name": "Volcanic Spray",
+    "oracleText": "Volcanic Spray deals 1 damage to each creature without flying and each player.\nFlashback {1}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "abilities": [
+      "flashback:{1}{R}",
+      "spell:damage_all_and_players:1:creature nonflying"
+    ]
+  },
+  {
+    "name": "Volrath's Stronghold",
+    "oracleText": "{T}: Add {C}.\n{1}{B}, {T}: Put target creature card from your graveyard on top of your library.",
+    "abilities": [
+      "mana_tap:C",
+      "activated:{1}{B}_tap::put_on_top::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Voltaic Key",
+    "oracleText": "{1}, {T}: Untap target artifact.",
+    "abilities": [
+      "activated:1_tap::untap::artifact"
+    ]
+  },
+  {
+    "name": "Wall of Blossoms",
+    "oracleText": "Defender\nWhen this creature enters, draw a card.",
+    "abilities": [
+      "defender",
+      "when:enters this::draw:1:"
+    ]
+  },
+  {
     "name": "Wasteland",
     "oracleText": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target nonbasic land.",
     "abilities": [
@@ -207,10 +1413,84 @@
     ]
   },
   {
+    "name": "Weathered Wayfarer",
+    "oracleText": "{W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle. Activate only if an opponent controls more lands than you.",
+    "abilities": [
+      "activated:{W}_tap:count=land opponent_controls>count=land you_control:choose_library:0-1:land&reveal::@chosen&return_to_hand::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Werebear",
+    "oracleText": "{T}: Add {G}.\nThreshold — This creature gets +3/+3 as long as there are seven or more cards in your graveyard.",
+    "abilities": [
+      "mana_tap:G",
+      "static:grave=permanent>=7:+3/+3:@this"
+    ]
+  },
+  {
+    "name": "Wild Mongrel",
+    "oracleText": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+    "abilities": [
+      "activated:discard()::choose_option:white|blue|black|red|green:&until_end_of_turn:+1/+1;color=<W|U|B|R|G>:@this"
+    ]
+  },
+  {
+    "name": "Windswept Heath",
+    "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.",
+    "abilities": [
+      "activated:tap_life1_sacrifice::choose_library:0-1:forest|plains&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Wirewood Herald",
+    "oracleText": "When this creature dies, you may search your library for an Elf card, reveal that card, put it into your hand, then shuffle.",
+    "abilities": [
+      "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:elf&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
+    ]
+  },
+  {
     "name": "Wooded Foothills",
     "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.",
     "abilities": [
       "activated:tap_life1_sacrifice::choose_library:0-1:mountain|forest&put_onto_battlefield::@chosen&shuffle::"
+    ]
+  },
+  {
+    "name": "Worn Powerstone",
+    "oracleText": "This artifact enters tapped.\n{T}: Add {C}{C}.",
+    "abilities": [
+      "enters_tapped",
+      "mana_tap:CC"
+    ]
+  },
+  {
+    "name": "Yavimaya Elder",
+    "oracleText": "When this creature dies, you may search your library for up to two basic land cards, reveal them, put them into your hand, then shuffle.\n{2}, Sacrifice this creature: Draw a card.",
+    "abilities": [
+      "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-2:basic land&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::",
+      "activated:2_sacrifice::draw:1:"
+    ]
+  },
+  {
+    "name": "Yavimaya Granger",
+    "oracleText": "Echo {2}{G} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+    "abilities": [
+      "echo:{2}{G}",
+      "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:basic land&[go>0]put_onto_battlefield:tapped:@chosen&[go>0]shuffle::"
+    ]
+  },
+  {
+    "name": "Zombify",
+    "oracleText": "Return target creature card from your graveyard to the battlefield.",
+    "abilities": [
+      "spell:put_onto_battlefield::card_in_your_graveyard creature"
+    ]
+  },
+  {
+    "name": "Zuran Spellcaster",
+    "oracleText": "{T}: This creature deals 1 damage to any target.",
+    "abilities": [
+      "activated:tap::damage:1:any"
     ]
   }
 ]

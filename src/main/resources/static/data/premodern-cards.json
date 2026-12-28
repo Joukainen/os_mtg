@@ -1,8 +1,215 @@
 {
   "schemaVersion": 1,
   "source": "src/main/resources/cards/premodern-{card-data,ability-keys}.json",
-  "cardCount": 28,
+  "cardCount": 198,
   "cards": [
+    {
+      "name": "Abduction",
+      "oracleId": "d0e1904e-1a37-41f6-8582-b9ea794bb886",
+      "manaCost": "{2}{U}{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant creature\nWhen this Aura enters, untap enchanted creature.\nYou control enchanted creature.\nWhen enchanted creature dies, return that card to the battlefield under its owner's control.",
+      "abilities": [
+        "control_enchanted",
+        "when:enters this::untap::@enchanted",
+        "when:dies enchanted_by_this::put_onto_battlefield:owner:@event"
+      ]
+    },
+    {
+      "name": "Absorb",
+      "oracleId": "132ca99a-a3c7-4ed6-b4d0-0edcd7140ca2",
+      "manaCost": "{W}{U}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "oracleText": "Counter target spell. You gain 3 life.",
+      "abilities": [
+        "spell:counter::spell&gain_life:3:@you"
+      ]
+    },
+    {
+      "name": "Akroma, Angel of Wrath",
+      "oracleId": "107f204c-9fd3-490d-8887-be63d14fc6a4",
+      "manaCost": "{5}{W}{W}{W}",
+      "typeLine": "Legendary Creature — Angel",
+      "colors": [
+        "W"
+      ],
+      "power": "6",
+      "toughness": "6",
+      "oracleText": "Flying, first strike, vigilance, trample, haste, protection from black and from red",
+      "abilities": [
+        "flying",
+        "first_strike",
+        "vigilance",
+        "trample",
+        "haste",
+        "protection_B",
+        "protection_R"
+      ]
+    },
+    {
+      "name": "Altar of Dementia",
+      "oracleId": "d64e9152-ef24-4394-aeb0-9c3befc56549",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Sacrifice a creature: Target player mills cards equal to the sacrificed creature's power.",
+      "abilities": [
+        "activated:sac(creature)::mill:paid_power:player"
+      ]
+    },
+    {
+      "name": "Apprentice Necromancer",
+      "oracleId": "d1a6aa5f-2ad6-4bc7-82f0-4262f66af730",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Zombie Wizard",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{B}, {T}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield. That creature gains haste. At the beginning of the next end step, sacrifice it.",
+      "abilities": [
+        "activated:{B}_tap_sacrifice::put_onto_battlefield:chosen:card_in_your_graveyard creature&lasting:forever haste:@chosen&later:end_step:sacrifice::@chosen"
+      ]
+    },
+    {
+      "name": "Aquamoeba",
+      "oracleId": "55de434c-0fb9-4127-81b6-47c1c0b088fe",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Elemental Beast",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "Discard a card: Switch this creature's power and toughness until end of turn.",
+      "abilities": [
+        "activated:discard()::until_end_of_turn:switch:"
+      ]
+    },
+    {
+      "name": "Argivian Find",
+      "oracleId": "0b6c74a7-d7d3-4c05-84b1-bcb580bb476f",
+      "manaCost": "{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Return target artifact or enchantment card from your graveyard to your hand.",
+      "abilities": [
+        "spell:return_to_hand::card_in_your_graveyard artifact|card_in_your_graveyard enchantment"
+      ]
+    },
+    {
+      "name": "Argothian Enchantress",
+      "oracleId": "11f17f85-ca97-4551-838f-7cb32f0e5f10",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Human Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nWhenever you cast an enchantment spell, draw a card.",
+      "abilities": [
+        "shroud",
+        "when:cast enchantment you_control::draw:1:"
+      ]
+    },
+    {
+      "name": "Armadillo Cloak",
+      "oracleId": "15397a59-70a8-441f-abf7-230405a1602b",
+      "manaCost": "{1}{G}{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has trample.\nWhenever enchanted creature deals damage, you gain that much life.",
+      "abilities": [
+        "enchanted_pt:+2/+2",
+        "enchanted_ability:trample",
+        "when:damages enchanted_by_this > anything::gain_life:amount:"
+      ]
+    },
+    {
+      "name": "Arms Dealer",
+      "oracleId": "8ebc4198-7317-4ffb-b8b8-14733c2077ff",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Goblin Rogue",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{R}, Sacrifice a Goblin: This creature deals 4 damage to target creature.",
+      "abilities": [
+        "activated:{1}{R}_sac(goblin)::damage:4:creature"
+      ]
+    },
+    {
+      "name": "Artifact Mutation",
+      "oracleId": "e77e8768-3ea8-44f9-aba6-1e023e006946",
+      "manaCost": "{R}{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G",
+        "R"
+      ],
+      "oracleText": "Destroy target artifact. It can't be regenerated. Create X 1/1 green Saproling creature tokens, where X is that artifact's mana value.",
+      "abilities": [
+        "spell:remember:mv:worth&bury::artifact&create_token:worth Saproling:"
+      ]
+    },
+    {
+      "name": "Attrition",
+      "oracleId": "a85ee0cf-39ce-49f2-874a-f6f54ca1775f",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "{B}, Sacrifice a creature: Destroy target nonblack creature.",
+      "abilities": [
+        "activated:{B}_sac(creature)::destroy::creature nonblack"
+      ]
+    },
+    {
+      "name": "Aura of Silence",
+      "oracleId": "e7faf8eb-e829-4109-8dfe-42865a23ba86",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Artifact and enchantment spells your opponents cast cost {2} more to cast.\nSacrifice this enchantment: Destroy target artifact or enchantment.",
+      "abilities": [
+        "spell_cost:2:artifact opponent_controls|enchantment opponent_controls",
+        "activated:sacrifice::destroy::artifact|enchantment"
+      ]
+    },
+    {
+      "name": "Auramancer",
+      "oracleId": "bd5eb181-6a69-4dc2-93a0-fa000291bc3d",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Wizard",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "When this creature enters, you may return target enchantment card from your graveyard to your hand.",
+      "abilities": [
+        "when:enters this::may::&[yes]return_to_hand::card_in_your_graveyard enchantment"
+      ]
+    },
     {
       "name": "Barbarian Ring",
       "oracleId": "eeb9377b-72c1-4214-9a66-0f55577c17d1",
@@ -16,6 +223,19 @@
       ]
     },
     {
+      "name": "Bearscape",
+      "oracleId": "7e481e22-4122-4259-8978-4727eb307195",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{1}{G}, Exile two cards from your graveyard: Create a 2/2 green Bear creature token.",
+      "abilities": [
+        "activated:{1}{G}_grave(2*)::create_token:Bear:"
+      ]
+    },
+    {
       "name": "Bloodstained Mire",
       "oracleId": "fc0707c7-d504-4ccf-a0d2-3eb6e26e7a57",
       "manaCost": "",
@@ -24,6 +244,214 @@
       "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
       "abilities": [
         "activated:tap_life1_sacrifice::choose_library:0-1:swamp|mountain&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Body Snatcher",
+      "oracleId": "e04688e0-672b-407f-a2c9-fd7292926483",
+      "manaCost": "{2}{B}{B}",
+      "typeLine": "Creature — Phyrexian Minion",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "When this creature enters, exile it unless you discard a creature card.\nWhen this creature dies, exile it and return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "when:enters this::choose_hand:0-1:creature&discard::@chosen&[chosen<1]exile::@this",
+        "when:dies this::exile::@this_card&put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Bog Witch",
+      "oracleId": "85573cba-07ae-4421-a167-a8569f85c0f7",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Human Spellshaper",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{B}, {T}, Discard a card: Add {B}{B}{B}.",
+      "abilities": [
+        "activated:{B}_tap_discard()::add_mana:BBB:"
+      ]
+    },
+    {
+      "name": "Bone Shredder",
+      "oracleId": "69aa1ac7-17da-4fc9-a3dc-df8a52841f4a",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Phyrexian Minion",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\nEcho {2}{B} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, destroy target nonartifact, nonblack creature.",
+      "abilities": [
+        "flying",
+        "echo:{2}{B}",
+        "when:enters this::destroy::creature nonartifact nonblack"
+      ]
+    },
+    {
+      "name": "Brainstorm",
+      "oracleId": "36cd2364-d113-47d1-b2c4-b088d9eb88dd",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Draw three cards, then put two cards from your hand on top of your library in any order.",
+      "abilities": [
+        "spell:draw:3:&choose_hand:2:&order::&put_on_top::@chosen"
+      ]
+    },
+    {
+      "name": "Breath of Life",
+      "oracleId": "30d9e200-b944-43ff-89b8-a550a788ae03",
+      "manaCost": "{3}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "spell:put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Cabal Pit",
+      "oracleId": "92392467-a22f-4dd7-a0eb-393bef956dc0",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {B}. This land deals 1 damage to you.\nThreshold — {B}, {T}, Sacrifice this land: Target creature gets -2/-2 until end of turn. Activate only if there are seven or more cards in your graveyard.",
+      "abilities": [
+        "mana_tap_hurts:B:1",
+        "activated:{B}_tap_sacrifice:grave=permanent>=7:until_end_of_turn:-2/-2:creature"
+      ]
+    },
+    {
+      "name": "Call of the Herd",
+      "oracleId": "ee243f81-f51c-4d9a-a396-f7cef84b46c1",
+      "manaCost": "{2}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Create a 3/3 green Elephant creature token.\nFlashback {3}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+      "abilities": [
+        "flashback:{3}{G}",
+        "spell:create_token:Elephant:"
+      ]
+    },
+    {
+      "name": "Careful Study",
+      "oracleId": "32e9aa23-fc0a-4b82-82f9-1659c304428c",
+      "manaCost": "{U}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Draw two cards, then discard two cards.",
+      "abilities": [
+        "spell:draw:2:&choose_hand:2:&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Carrion Feeder",
+      "oracleId": "a1cc5e37-b09a-4b7f-afd5-77c1c35aa425",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Zombie",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature can't block.\nSacrifice a creature: Put a +1/+1 counter on this creature.",
+      "abilities": [
+        "cannot_block",
+        "activated:sac(creature)::add_counters:1 +1/+1:"
+      ]
+    },
+    {
+      "name": "Catalog",
+      "oracleId": "965139fb-2e58-4ef2-b639-3ceaa2995c00",
+      "manaCost": "{2}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Draw two cards, then discard a card.",
+      "abilities": [
+        "spell:draw:2:&choose_hand:1:&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Cathodion",
+      "oracleId": "fcd4f816-2de1-4b30-82fb-cb87f45747ea",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Construct",
+      "colors": [],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "When this creature dies, add {C}{C}{C}.",
+      "abilities": [
+        "when:dies this::add_mana:CCC:"
+      ]
+    },
+    {
+      "name": "Centaur Garden",
+      "oracleId": "5cf92fd4-7c0b-4d8e-92f1-53dc2e0476fc",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {G}. This land deals 1 damage to you.\nThreshold — {G}, {T}, Sacrifice this land: Target creature gets +3/+3 until end of turn. Activate only if there are seven or more cards in your graveyard.",
+      "abilities": [
+        "mana_tap_hurts:G:1",
+        "activated:{G}_tap_sacrifice:grave=permanent>=7:until_end_of_turn:+3/+3:creature"
+      ]
+    },
+    {
+      "name": "Cephalid Broker",
+      "oracleId": "18bb35a8-01ac-414f-9a45-e550060ff905",
+      "manaCost": "{3}{U}",
+      "typeLine": "Creature — Octopus",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{T}: Target player draws two cards, then discards two cards.",
+      "abilities": [
+        "activated:tap::target::player&draw:2:@target&choose_hand:2:@target&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Cephalid Coliseum",
+      "oracleId": "c733873e-77db-471f-8061-139db24f7e7c",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {U}. This land deals 1 damage to you.\nThreshold — {U}, {T}, Sacrifice this land: Target player draws three cards, then discards three cards. Activate only if there are seven or more cards in your graveyard.",
+      "abilities": [
+        "mana_tap_hurts:U:1",
+        "activated:{U}_tap_sacrifice:grave=permanent>=7:target::player&draw:3:@target&choose_hand:3:@target&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Chatter of the Squirrel",
+      "oracleId": "b0aaa4b1-5188-43a6-997d-7a9b2ad452bc",
+      "manaCost": "{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Create a 1/1 green Squirrel creature token.\nFlashback {1}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+      "abilities": [
+        "flashback:{1}{G}",
+        "spell:create_token:Squirrel:"
       ]
     },
     {
@@ -43,6 +471,62 @@
       ]
     },
     {
+      "name": "Cloud of Faeries",
+      "oracleId": "adc1f3b4-cce7-42c9-a208-dbab1d1924f5",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Faerie",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\nWhen this creature enters, untap up to two lands.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+      "abilities": [
+        "flying",
+        "cycling:{2}",
+        "when:enters this::choose:0-2:land&untap::@chosen"
+      ]
+    },
+    {
+      "name": "Compulsion",
+      "oracleId": "3fafb6b2-5cae-45b6-8550-3ff8daa02802",
+      "manaCost": "{1}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "{1}{U}, Discard a card: Draw a card.\n{1}{U}, Sacrifice this enchantment: Draw a card.",
+      "abilities": [
+        "activated:{1}{U}_discard()::draw:1:",
+        "activated:{1}{U}_sacrifice::draw:1:"
+      ]
+    },
+    {
+      "name": "Crop Rotation",
+      "oracleId": "28b46183-c62f-47b1-9fee-3ba148202cab",
+      "manaCost": "{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for a land card, put that card onto the battlefield, then shuffle.",
+      "abilities": [
+        "cast_cost:sac(land)",
+        "spell:choose_library:0-1:land&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Crystal Chimes",
+      "oracleId": "fbff7452-1da4-4cd0-8247-a625e4b4da2b",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{3}, {T}, Sacrifice this artifact: Return all enchantment cards from your graveyard to your hand.",
+      "abilities": [
+        "activated:3_tap_sacrifice::choose_graveyard:999:enchantment&return_to_hand::@chosen"
+      ]
+    },
+    {
       "name": "Cursed Scroll",
       "oracleId": "514752ea-d453-41d4-97cf-b1dcdb4b4a08",
       "manaCost": "{1}",
@@ -51,6 +535,218 @@
       "oracleText": "{3}, {T}: Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, this artifact deals 2 damage to any target.",
       "abilities": [
         "activated:3_tap::choose_name::&unique:reveal_named:&[yes]damage:2:any"
+      ]
+    },
+    {
+      "name": "Dawnstrider",
+      "oracleId": "d2783a37-b6de-4184-b094-e1a23f185a94",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Dryad Spellshaper",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{G}, {T}, Discard a card: Prevent all combat damage that would be dealt this turn.",
+      "abilities": [
+        "activated:{G}_tap_discard()::prevent_all_combat_damage::"
+      ]
+    },
+    {
+      "name": "Defiant Falcon",
+      "oracleId": "dc206e6a-e447-48d4-a91a-7c746320e2b4",
+      "manaCost": "{1}{W}",
+      "typeLine": "Creature — Rebel Bird",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\n{4}, {T}: Search your library for a Rebel permanent card with mana value 3 or less, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "flying",
+        "activated:4_tap::choose_library:0-1:rebel mv<=3&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Deranged Hermit",
+      "oracleId": "b9cd714b-2ad8-4fdb-a8aa-82b17730e071",
+      "manaCost": "{3}{G}{G}",
+      "typeLine": "Creature — Elf",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Echo {3}{G}{G} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, create four 1/1 green Squirrel creature tokens.\nSquirrel creatures get +1/+1.",
+      "abilities": [
+        "echo:{3}{G}{G}",
+        "when:enters this::create_token:4 Squirrel:",
+        "all_pt:+1/+1:creature squirrel"
+      ]
+    },
+    {
+      "name": "Devout Witness",
+      "oracleId": "83647f5b-2b0f-4f9d-83c5-75c52460f35b",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Spellshaper",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{1}{W}, {T}, Discard a card: Destroy target artifact or enchantment.",
+      "abilities": [
+        "activated:{1}{W}_tap_discard()::destroy::artifact|enchantment"
+      ]
+    },
+    {
+      "name": "Diabolic Edict",
+      "oracleId": "058917c1-21ab-488a-9f9c-591c55f3c596",
+      "manaCost": "{1}{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Target player sacrifices a creature of their choice.",
+      "abilities": [
+        "spell:target::player&choose:1:@target creature you_control&sacrifice::@chosen"
+      ]
+    },
+    {
+      "name": "Dingus Staff",
+      "oracleId": "7127fc35-600c-4397-8c01-5327d3c4944b",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Whenever a creature dies, this artifact deals 2 damage to that creature's controller.",
+      "abilities": [
+        "when:dies creature::damage:2:@controller"
+      ]
+    },
+    {
+      "name": "Doomed Necromancer",
+      "oracleId": "155422a0-a0cd-4399-8ed9-fa68ac2c80a6",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Human Cleric Mercenary",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "{B}, {T}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "activated:{B}_tap_sacrifice::put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Dust Bowl",
+      "oracleId": "d3df7128-31dd-4d71-90be-87e2e9ff51b4",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{3}, {T}, Sacrifice a land: Destroy target nonbasic land.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:3_tap_sac(land)::destroy::land nonbasic"
+      ]
+    },
+    {
+      "name": "Enchantress's Presence",
+      "oracleId": "795b096a-2bce-4588-a2c9-abc5ea40dc0c",
+      "manaCost": "{2}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Whenever you cast an enchantment spell, draw a card.",
+      "abilities": [
+        "when:cast enchantment you_control::draw:1:"
+      ]
+    },
+    {
+      "name": "Enlightened Tutor",
+      "oracleId": "c5229c17-b7be-4b05-b683-f2277edc4849",
+      "manaCost": "{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.",
+      "abilities": [
+        "spell:choose_library:0-1:artifact|enchantment&reveal::@chosen&shuffle::&put_on_top::@chosen"
+      ]
+    },
+    {
+      "name": "Faerie Conclave",
+      "oracleId": "0c25f6b1-8fb3-4406-9605-0282d2dbbcec",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {U}.\n{1}{U}: This land becomes a 2/1 blue Faerie creature with flying until end of turn. It's still a land.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:U",
+        "activated:{1}{U}::until_end_of_turn:subtype+Faerie;type+Creature;color=U;flying;=2/1:@this"
+      ]
+    },
+    {
+      "name": "Far Wanderings",
+      "oracleId": "2ef797ef-c05f-4309-85c7-1bd151dac3fa",
+      "manaCost": "{2}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.\nThreshold — If there are seven or more cards in your graveyard, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
+      "abilities": [
+        "spell:remember:grave=permanent:had&[had<7]choose_library:0-1:basic land&[had>=7]choose_library:0-3:basic land&put_onto_battlefield:tapped:@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Femeref Enchantress",
+      "oracleId": "8b983a46-580f-4a94-8ef3-5253e503148e",
+      "manaCost": "{G}{W}",
+      "typeLine": "Creature — Human Druid",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Whenever an enchantment is put into a graveyard from the battlefield, draw a card.",
+      "abilities": [
+        "when:to_graveyard enchantment::draw:1:"
+      ]
+    },
+    {
+      "name": "Festering Goblin",
+      "oracleId": "66fb4764-d309-4c30-a2a4-474f9030dc87",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Zombie Goblin",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "When this creature dies, target creature gets -1/-1 until end of turn.",
+      "abilities": [
+        "when:dies this::until_end_of_turn:-1/-1:creature"
+      ]
+    },
+    {
+      "name": "Fierce Empath",
+      "oracleId": "5104053a-d394-4b00-82a4-60fd9f051a6e",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Elf",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "When this creature enters, you may search your library for a creature card with mana value 6 or greater, reveal it, put it into your hand, then shuffle.",
+      "abilities": [
+        "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:creature mv>=6&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
       ]
     },
     {
@@ -96,6 +792,69 @@
       ]
     },
     {
+      "name": "Flooded Strand",
+      "oracleId": "f3c7af78-a77d-4134-82a2-a5ce84285a84",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "activated:tap_life1_sacrifice::choose_library:0-1:plains|island&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Frantic Search",
+      "oracleId": "16e015b2-f8a3-4b1a-80be-58a8f5fb5e8c",
+      "manaCost": "{2}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Draw two cards, then discard two cards. Untap up to three lands.",
+      "abilities": [
+        "spell:draw:2:&choose_hand:2:&discard::@chosen&choose:0-3:land&untap::@chosen"
+      ]
+    },
+    {
+      "name": "Fyndhorn Elves",
+      "oracleId": "df317532-7d36-40fd-938f-e972749c8792",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Elf Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Add {G}.",
+      "abilities": [
+        "mana_tap:G"
+      ]
+    },
+    {
+      "name": "Gaea's Cradle",
+      "oracleId": "7c427c3d-ecd8-45ef-bebd-8f10f4a311db",
+      "manaCost": "",
+      "typeLine": "Legendary Land",
+      "colors": [],
+      "oracleText": "{T}: Add {G} for each creature you control.",
+      "abilities": [
+        "activated:tap::add_mana:count=creature you_control*G:"
+      ]
+    },
+    {
+      "name": "Gainsay",
+      "oracleId": "5115eb6b-efae-4561-912a-f7909cc75775",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target blue spell.",
+      "abilities": [
+        "spell:counter::spell blue"
+      ]
+    },
+    {
       "name": "Gempalm Incinerator",
       "oracleId": "467ea3e3-7767-405a-9d1a-8fa5de696376",
       "manaCost": "{2}{R}",
@@ -112,6 +871,71 @@
       ]
     },
     {
+      "name": "Gemstone Mine",
+      "oracleId": "0c828f10-4775-492f-9224-1e2814ad2cad",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters with three mining counters on it.\n{T}, Remove a mining counter from this land: Add one mana of any color. If there are no mining counters on this land, sacrifice it.",
+      "abilities": [
+        "enters_with:3 mining",
+        "activated:tap_remove(1 mining)::choose_option:white|blue|black|red|green:&add_mana:1*chosen:&[counters=mining<1]sacrifice::@this"
+      ]
+    },
+    {
+      "name": "Genesis",
+      "oracleId": "15afdd88-05fc-4335-8a55-c6ee702f3bef",
+      "manaCost": "{4}{G}",
+      "typeLine": "Creature — Incarnation",
+      "colors": [
+        "G"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "At the beginning of your upkeep, if this creature is in your graveyard, you may pay {2}{G}. If you do, return target creature card from your graveyard to your hand.",
+      "abilities": [
+        "from_graveyard:when:upkeep you::pay:{2}{G}:&[yes]return_to_hand::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Glorious Anthem",
+      "oracleId": "e3886fe8-9b76-4613-8891-4ec74657c087",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Creatures you control get +1/+1.",
+      "abilities": [
+        "all_pt:+1/+1:creature you_control"
+      ]
+    },
+    {
+      "name": "Goblin Bombardment",
+      "oracleId": "edad60c6-80de-4033-af1b-a703ac332983",
+      "manaCost": "{1}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Sacrifice a creature: This enchantment deals 1 damage to any target.",
+      "abilities": [
+        "activated:sac(creature)::damage:1:any"
+      ]
+    },
+    {
+      "name": "Goblin Burrows",
+      "oracleId": "ad65bb8e-57de-49f3-ba7c-be62cf3fe3df",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{1}{R}, {T}: Target Goblin creature gets +2/+0 until end of turn.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:{1}{R}_tap::until_end_of_turn:+2/+0:creature goblin"
+      ]
+    },
+    {
       "name": "Goblin Lackey",
       "oracleId": "213fbbdd-f1bc-4bba-9124-7b26e9a706c8",
       "manaCost": "{R}",
@@ -124,6 +948,53 @@
       "oracleText": "Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield.",
       "abilities": [
         "when:damages this > player::choose_hand:0-1:goblin&put_onto_battlefield::@chosen"
+      ]
+    },
+    {
+      "name": "Goblin Lookout",
+      "oracleId": "e4ac0c25-cdfa-49a4-9b2c-b848f50c604d",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}, Sacrifice a Goblin: Goblin creatures get +2/+0 until end of turn.",
+      "abilities": [
+        "activated:tap_sac(goblin)::until_end_of_turn_all:+2/+0:creature goblin"
+      ]
+    },
+    {
+      "name": "Goblin Marshal",
+      "oracleId": "4bc91d7d-37aa-475c-8fe9-763975d51add",
+      "manaCost": "{4}{R}{R}",
+      "typeLine": "Creature — Goblin Warrior",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Echo {4}{R}{R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters or dies, create two 1/1 red Goblin creature tokens.",
+      "abilities": [
+        "echo:{4}{R}{R}",
+        "when:enters this::create_token:2 Goblin:",
+        "when:dies this::create_token:2 Goblin:"
+      ]
+    },
+    {
+      "name": "Goblin Matron",
+      "oracleId": "145737a7-c597-4dec-b752-207c2d0501e3",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "When this creature enters, you may search your library for a Goblin card, reveal that card, put it into your hand, then shuffle.",
+      "abilities": [
+        "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:goblin&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
       ]
     },
     {
@@ -191,6 +1062,50 @@
       ]
     },
     {
+      "name": "Goblin Sledder",
+      "oracleId": "ae93292a-458a-441b-a7de-4b10f0d20cc0",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Sacrifice a Goblin: Target creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:sac(goblin)::until_end_of_turn:+1/+1:creature"
+      ]
+    },
+    {
+      "name": "Goblin Trenches",
+      "oracleId": "b43f40e6-c0ad-4a12-b75d-f2ba12629bfe",
+      "manaCost": "{1}{R}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R",
+        "W"
+      ],
+      "oracleText": "{2}, Sacrifice a land: Create two 1/1 red and white Goblin Soldier creature tokens.",
+      "abilities": [
+        "activated:2_sac(land)::create_token:2 Goblin Soldier:"
+      ]
+    },
+    {
+      "name": "Goblin Turncoat",
+      "oracleId": "297c2ddf-6d2d-4ed4-ab37-716514d5e3b6",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Goblin Mercenary",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Sacrifice a Goblin: Regenerate this creature.",
+      "abilities": [
+        "activated:sac(goblin)::regenerate::"
+      ]
+    },
+    {
       "name": "Goblin Warchief",
       "oracleId": "39882df0-c20f-469d-94ba-1617224e71a1",
       "manaCost": "{1}{R}{R}",
@@ -204,6 +1119,19 @@
       "abilities": [
         "spell_cost:-1:goblin you_control",
         "all_ability:haste:goblin you_control"
+      ]
+    },
+    {
+      "name": "Greater Good",
+      "oracleId": "dc0593c2-ccb4-4648-a592-c5bcd121dc72",
+      "manaCost": "{2}{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards.",
+      "abilities": [
+        "activated:sac(creature)::draw:paid_power:&choose_hand:3:&discard::@chosen"
       ]
     },
     {
@@ -222,6 +1150,62 @@
       ]
     },
     {
+      "name": "Hanna, Ship's Navigator",
+      "oracleId": "3b008c71-e2a0-4f56-83d3-655c5dd58e0e",
+      "manaCost": "{1}{W}{U}",
+      "typeLine": "Legendary Creature — Human Artificer",
+      "colors": [
+        "U",
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{1}{W}{U}, {T}: Return target artifact or enchantment card from your graveyard to your hand.",
+      "abilities": [
+        "activated:{1}{W}{U}_tap::return_to_hand::card_in_your_graveyard artifact|card_in_your_graveyard enchantment"
+      ]
+    },
+    {
+      "name": "Heart Warden",
+      "oracleId": "babcc551-39bb-4b1c-92a0-e60b236a59b2",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elf Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Add {G}.\n{2}, Sacrifice this creature: Draw a card.",
+      "abilities": [
+        "mana_tap:G",
+        "activated:2_sacrifice::draw:1:"
+      ]
+    },
+    {
+      "name": "Horn of Greed",
+      "oracleId": "b8181d53-1954-4f46-8670-8696440208e8",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Whenever a player plays a land, that player draws a card.",
+      "abilities": [
+        "when:plays_land each::draw:1:@that_player"
+      ]
+    },
+    {
+      "name": "Illumination",
+      "oracleId": "cd1a6508-aaba-4515-9496-057915d02040",
+      "manaCost": "{W}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Counter target artifact or enchantment spell. Its controller gains life equal to its mana value.",
+      "abilities": [
+        "spell:gain_life:mv:@controller&counter::spell artifact|spell enchantment"
+      ]
+    },
+    {
       "name": "Incinerate",
       "oracleId": "d8fd7a34-8418-4e98-b79b-119c4348c667",
       "manaCost": "{1}{R}",
@@ -232,6 +1216,21 @@
       "oracleText": "Incinerate deals 3 damage to any target. A creature dealt damage this way can't be regenerated this turn.",
       "abilities": [
         "spell:damage:3:any&[dealt>0]forbid_regeneration::@target"
+      ]
+    },
+    {
+      "name": "Intrepid Hero",
+      "oracleId": "63c1dfcc-9d47-4dee-b4e6-1f50e716cf9e",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Destroy target creature with power 4 or greater.",
+      "abilities": [
+        "activated:tap::destroy::creature power>=4"
       ]
     },
     {
@@ -250,6 +1249,208 @@
       ]
     },
     {
+      "name": "Junk Diver",
+      "oracleId": "08c595da-9305-42a9-b72f-5ccc546edc01",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Bird",
+      "colors": [],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\nWhen this creature dies, return another target artifact card from your graveyard to your hand.",
+      "abilities": [
+        "flying",
+        "when:dies this::return_to_hand::card_in_your_graveyard artifact another"
+      ]
+    },
+    {
+      "name": "Karmic Guide",
+      "oracleId": "8c31fec9-e4b3-4761-990e-7be38eb05604",
+      "manaCost": "{3}{W}{W}",
+      "typeLine": "Creature — Angel Spirit",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Flying, protection from black\nEcho {3}{W}{W} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "flying",
+        "protection_B",
+        "echo:{3}{W}{W}",
+        "when:enters this::put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Karn, Silver Golem",
+      "oracleId": "8a7c6391-020a-4d7a-8abb-702631bbee56",
+      "manaCost": "{5}",
+      "typeLine": "Legendary Artifact Creature — Golem",
+      "colors": [],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "Whenever Karn blocks or becomes blocked, it gets -4/+4 until end of turn.\n{1}: Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn.",
+      "abilities": [
+        "when:begins_blocking this::until_end_of_turn:-4/+4:@this",
+        "when:becomes_blocked this::until_end_of_turn:-4/+4:@this",
+        "activated:1::until_end_of_turn:type+Creature;=mv/mv:artifact noncreature"
+      ]
+    },
+    {
+      "name": "Kirtar's Wrath",
+      "oracleId": "4f66d82a-492f-4638-9f77-190d4a33ad7f",
+      "manaCost": "{4}{W}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Destroy all creatures. They can't be regenerated.\nThreshold — If there are seven or more cards in your graveyard, instead destroy all creatures, then create two 1/1 white Spirit creature tokens with flying. Creatures destroyed this way can't be regenerated.",
+      "abilities": [
+        "spell:remember:grave=permanent:had&bury_all::creature&[had>=7]create_token:2 Spirit:"
+      ]
+    },
+    {
+      "name": "Lin Sivvi, Defiant Hero",
+      "oracleId": "6c3847b6-9bfb-49b5-8f1a-bdb40e6900f1",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Legendary Creature — Human Rebel",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "{X}, {T}: Search your library for a Rebel permanent card with mana value X or less, put it onto the battlefield, then shuffle.\n{3}: Put target Rebel card from your graveyard on the bottom of your library.",
+      "abilities": [
+        "activated:{X}_tap::choose_library:0-1:rebel mv<=X&put_onto_battlefield::@chosen&shuffle::",
+        "activated:3::put_on_top:bottom:card_in_your_graveyard rebel"
+      ]
+    },
+    {
+      "name": "Man-o'-War",
+      "oracleId": "67a3541c-8408-40c8-b44f-90035b860f57",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Jellyfish",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "When this creature enters, return target creature to its owner's hand.",
+      "abilities": [
+        "when:enters this::return_to_hand::creature"
+      ]
+    },
+    {
+      "name": "Mana Leak",
+      "oracleId": "c61fe162-2202-4e56-9ba0-393547f9875f",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target spell unless its controller pays {3}.",
+      "abilities": [
+        "spell:pay:{3}:@controller&[no]counter::spell"
+      ]
+    },
+    {
+      "name": "Masticore",
+      "oracleId": "621476a4-44bf-4f55-adb1-880cdd213f38",
+      "manaCost": "{4}",
+      "typeLine": "Artifact Creature — Masticore",
+      "colors": [],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "At the beginning of your upkeep, sacrifice this creature unless you discard a card.\n{2}: This creature deals 1 damage to target creature.\n{2}: Regenerate this creature.",
+      "abilities": [
+        "when:upkeep you::choose_hand:0-1:&discard::@chosen&[chosen<1]sacrifice::@this",
+        "activated:2::damage:1:creature",
+        "activated:2::regenerate::"
+      ]
+    },
+    {
+      "name": "Mental Note",
+      "oracleId": "e8d5f31c-7abf-4fbb-977e-8353a97daf7a",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Mill two cards.\nDraw a card.",
+      "abilities": [
+        "spell:mill:2:&draw:1:"
+      ]
+    },
+    {
+      "name": "Merfolk Looter",
+      "oracleId": "67362406-b1ca-49e2-800d-9050bfe8742a",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Merfolk Rogue",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Draw a card, then discard a card.",
+      "abilities": [
+        "activated:tap::draw:1:&choose_hand:1:&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Metalworker",
+      "oracleId": "9ed9accb-9f0c-40fa-aeea-2d1e1c9d1bd1",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Construct",
+      "colors": [],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}: Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way.",
+      "abilities": [
+        "activated:tap::choose_hand:0-*:artifact&reveal::@chosen&add_mana:chosen*CC:"
+      ]
+    },
+    {
+      "name": "Mindless Automaton",
+      "oracleId": "e7441107-57b1-4e88-a9d8-3eb7c338ef07",
+      "manaCost": "{4}",
+      "typeLine": "Artifact Creature — Construct",
+      "colors": [],
+      "power": "0",
+      "toughness": "0",
+      "oracleText": "This creature enters with two +1/+1 counters on it.\n{1}, Discard a card: Put a +1/+1 counter on this creature.\nRemove two +1/+1 counters from this creature: Draw a card.",
+      "abilities": [
+        "enters_with:2 +1/+1",
+        "activated:1_discard()::add_counters:1 +1/+1:",
+        "activated:remove(2 +1/+1)::draw:1:"
+      ]
+    },
+    {
+      "name": "Miraculous Recovery",
+      "oracleId": "cea73a4b-e10a-4517-a92b-24a08321009f",
+      "manaCost": "{4}{W}",
+      "typeLine": "Instant",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Return target creature card from your graveyard to the battlefield. Put a +1/+1 counter on it.",
+      "abilities": [
+        "spell:put_onto_battlefield:chosen:card_in_your_graveyard creature&add_counters:1 +1/+1:@chosen"
+      ]
+    },
+    {
+      "name": "Miscalculation",
+      "oracleId": "9078db26-3a54-4a11-9aae-e45c38da7226",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Counter target spell unless its controller pays {2}.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+      "abilities": [
+        "cycling:{2}",
+        "spell:pay:{2}:@controller&[no]counter::spell"
+      ]
+    },
+    {
       "name": "Mogg Fanatic",
       "oracleId": "7efd5d62-6da2-428a-98e3-5b842f668656",
       "manaCost": "{R}",
@@ -265,6 +1466,272 @@
       ]
     },
     {
+      "name": "Mogg Raider",
+      "oracleId": "240746f5-caab-46b9-914f-c2c7ecce6ca9",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Sacrifice a Goblin: Target creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:sac(goblin)::until_end_of_turn:+1/+1:creature"
+      ]
+    },
+    {
+      "name": "Monk Idealist",
+      "oracleId": "1f47ff5a-dd93-46de-a1ca-b412631218bf",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Monk Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "When this creature enters, return target enchantment card from your graveyard to your hand.",
+      "abilities": [
+        "when:enters this::return_to_hand::card_in_your_graveyard enchantment"
+      ]
+    },
+    {
+      "name": "Mother of Runes",
+      "oracleId": "60433b48-d27f-413c-905c-43839b1943f1",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Target creature you control gains protection from the color of your choice until end of turn.",
+      "abilities": [
+        "activated:tap::target::creature you_control&choose_option:white|blue|black|red|green:&until_end_of_turn:<protection_W|protection_U|protection_B|protection_R|protection_G>:@target"
+      ]
+    },
+    {
+      "name": "Mystic Enforcer",
+      "oracleId": "cf3b79cc-ce97-48e9-a578-625e323d1b62",
+      "manaCost": "{2}{G}{W}",
+      "typeLine": "Creature — Human Nomad Mystic",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "Protection from black\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +3/+3 and has flying.",
+      "abilities": [
+        "protection_B",
+        "static:grave=permanent>=7:+3/+3;flying:@this"
+      ]
+    },
+    {
+      "name": "Mystical Tutor",
+      "oracleId": "fb81f95c-70f8-4eb7-8d15-15d0ae23ec03",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.",
+      "abilities": [
+        "spell:choose_library:0-1:instant|sorcery&reveal::@chosen&shuffle::&put_on_top::@chosen"
+      ]
+    },
+    {
+      "name": "Natural Order",
+      "oracleId": "8c1fe337-375a-4add-93b6-0ac39ed72b4f",
+      "manaCost": "{2}{G}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "As an additional cost to cast this spell, sacrifice a green creature.\nSearch your library for a green creature card, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "cast_cost:sac(creature green)",
+        "spell:choose_library:0-1:creature green&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Nature's Lore",
+      "oracleId": "78826359-fe63-44ad-adc4-a17ffcd710e4",
+      "manaCost": "{1}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Search your library for a Forest card, put that card onto the battlefield, then shuffle.",
+      "abilities": [
+        "spell:choose_library:0-1:forest&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Nimble Mongoose",
+      "oracleId": "1059f089-2693-4c89-92c5-39fe49beebb3",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Mongoose",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nThreshold — This creature gets +2/+2 as long as there are seven or more cards in your graveyard.",
+      "abilities": [
+        "shroud",
+        "static:grave=permanent>=7:+2/+2:@this"
+      ]
+    },
+    {
+      "name": "Nomad Stadium",
+      "oracleId": "4034bec6-e3c7-4d3f-81df-7c903977a606",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {W}. This land deals 1 damage to you.\nThreshold — {W}, {T}, Sacrifice this land: You gain 4 life. Activate only if there are seven or more cards in your graveyard.",
+      "abilities": [
+        "mana_tap_hurts:W:1",
+        "activated:{W}_tap_sacrifice:grave=permanent>=7:gain_life:4:"
+      ]
+    },
+    {
+      "name": "Ophidian",
+      "oracleId": "953bdefa-4639-4524-af5c-5055d1289f40",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Snake",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "Whenever this creature attacks and isn't blocked, you may draw a card. If you do, this creature assigns no combat damage this turn.",
+      "abilities": [
+        "when:unblocked this::may::&[yes]draw:1:&[yes]prevent_combat_damage_by::@this"
+      ]
+    },
+    {
+      "name": "Patchwork Gnomes",
+      "oracleId": "00ad27a1-9162-408d-ac75-970e45d7e06c",
+      "manaCost": "{3}",
+      "typeLine": "Artifact Creature — Gnome",
+      "colors": [],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Discard a card: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+      "abilities": [
+        "activated:discard()::regenerate::"
+      ]
+    },
+    {
+      "name": "Pernicious Deed",
+      "oracleId": "62e44e0d-eda0-4275-8367-49dab9a087c3",
+      "manaCost": "{1}{B}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B",
+        "G"
+      ],
+      "oracleText": "{X}, Sacrifice this enchantment: Destroy each artifact, creature, and enchantment with mana value X or less.",
+      "abilities": [
+        "activated:{X}_sacrifice::destroy_all::mv<=X artifact|mv<=X creature|mv<=X enchantment"
+      ]
+    },
+    {
+      "name": "Phyrexian Altar",
+      "oracleId": "8d02b297-97c4-4379-9862-0a462400f66f",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "Sacrifice a creature: Add one mana of any color.",
+      "abilities": [
+        "activated:sac(creature)::choose_option:white|blue|black|red|green:&add_mana:1*chosen:"
+      ]
+    },
+    {
+      "name": "Phyrexian Delver",
+      "oracleId": "a13cbac0-4c76-4970-b61e-5f4e020ee95c",
+      "manaCost": "{3}{B}{B}",
+      "typeLine": "Creature — Phyrexian Zombie",
+      "colors": [
+        "B"
+      ],
+      "power": "3",
+      "toughness": "2",
+      "oracleText": "When this creature enters, return target creature card from your graveyard to the battlefield. You lose life equal to that card's mana value.",
+      "abilities": [
+        "when:enters this::remember:mv:worth&put_onto_battlefield::card_in_your_graveyard creature&lose_life:worth:@you"
+      ]
+    },
+    {
+      "name": "Phyrexian Plaguelord",
+      "oracleId": "aff9e844-9e03-490b-b44f-10d385738cc6",
+      "manaCost": "{3}{B}{B}",
+      "typeLine": "Creature — Phyrexian Carrier",
+      "colors": [
+        "B"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "{T}, Sacrifice this creature: Target creature gets -4/-4 until end of turn.\nSacrifice a creature: Target creature gets -1/-1 until end of turn.",
+      "abilities": [
+        "activated:tap_sacrifice::until_end_of_turn:-4/-4:creature",
+        "activated:sac(creature)::until_end_of_turn:-1/-1:creature"
+      ]
+    },
+    {
+      "name": "Phyrexian Tower",
+      "oracleId": "1861e642-21d5-4232-89f3-b5557f2946c1",
+      "manaCost": "",
+      "typeLine": "Legendary Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{T}, Sacrifice a creature: Add {B}{B}.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:tap_sac(creature)::add_mana:BB:"
+      ]
+    },
+    {
+      "name": "Pillage",
+      "oracleId": "0b137853-7cb9-424b-8285-12938991eafb",
+      "manaCost": "{1}{R}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Destroy target artifact or land. It can't be regenerated.",
+      "abilities": [
+        "spell:bury::artifact|land"
+      ]
+    },
+    {
+      "name": "Plague Spitter",
+      "oracleId": "5feedfb0-30e6-400d-9e28-d541ea1aa14e",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Phyrexian Horror",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "At the beginning of your upkeep, this creature deals 1 damage to each creature and each player.\nWhen this creature dies, it deals 1 damage to each creature and each player.",
+      "abilities": [
+        "when:upkeep you::damage_all_and_players:1:creature",
+        "when:dies this::damage_all_and_players:1:creature"
+      ]
+    },
+    {
+      "name": "Polluted Delta",
+      "oracleId": "ef86989d-ce80-4e55-aece-7d11710eeffa",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "activated:tap_life1_sacrifice::choose_library:0-1:island|swamp&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
       "name": "Price of Progress",
       "oracleId": "e9da499c-fa43-4e94-8395-5c030ff39502",
       "manaCost": "{1}{R}",
@@ -275,6 +1742,54 @@
       "oracleText": "Price of Progress deals damage to each player equal to twice the number of nonbasic lands that player controls.",
       "abilities": [
         "spell:damage:2*theirs=land nonbasic you_control:@each"
+      ]
+    },
+    {
+      "name": "Priest of Titania",
+      "oracleId": "3a198a16-17b9-481e-b516-5bc945c7e247",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elf Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Add {G} for each Elf on the battlefield.",
+      "abilities": [
+        "activated:tap::add_mana:count=elf*G:"
+      ]
+    },
+    {
+      "name": "Psychatog",
+      "oracleId": "d7c4da85-d1a5-4a27-812d-65d8ee1494dd",
+      "manaCost": "{1}{U}{B}",
+      "typeLine": "Creature — Atog",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "Discard a card: This creature gets +1/+1 until end of turn.\nExile two cards from your graveyard: This creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:discard()::until_end_of_turn:+1/+1:",
+        "activated:grave(2*)::until_end_of_turn:+1/+1:"
+      ]
+    },
+    {
+      "name": "Putrid Imp",
+      "oracleId": "7192ff07-9a84-49ad-a40c-ce255ce21544",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Zombie Imp",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Discard a card: This creature gains flying until end of turn.\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and can't block.",
+      "abilities": [
+        "activated:discard()::until_end_of_turn:flying:",
+        "static:grave=permanent>=7:+1/+1;cannot_block:@this"
       ]
     },
     {
@@ -306,6 +1821,110 @@
       ]
     },
     {
+      "name": "Ramosian Sergeant",
+      "oracleId": "9b0a14b9-977d-4e25-a519-eaddb0f94b6a",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Rebel",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{3}, {T}: Search your library for a Rebel permanent card with mana value 2 or less, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "activated:3_tap::choose_library:0-1:rebel mv<=2&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Rancid Earth",
+      "oracleId": "c1972a20-5308-4ee4-b234-751b805d30e4",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Destroy target land.\nThreshold — If there are seven or more cards in your graveyard, instead destroy that land and Rancid Earth deals 1 damage to each creature and each player.",
+      "abilities": [
+        "spell:remember:grave=permanent:had&destroy::land&[had>=7]damage_all_and_players:1:creature"
+      ]
+    },
+    {
+      "name": "Rancor",
+      "oracleId": "9d2d6479-531c-4ce1-b52b-00e36fa63b64",
+      "manaCost": "{G}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand.",
+      "abilities": [
+        "enchanted_pt:+2/+0",
+        "enchanted_ability:trample",
+        "when:to_graveyard this::return_to_hand::@this_card"
+      ]
+    },
+    {
+      "name": "Razorfin Hunter",
+      "oracleId": "45baa5d1-79aa-4583-b938-0d5feaa5aa0c",
+      "manaCost": "{U}{R}",
+      "typeLine": "Creature — Merfolk Goblin",
+      "colors": [
+        "R",
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: This creature deals 1 damage to any target.",
+      "abilities": [
+        "activated:tap::damage:1:any"
+      ]
+    },
+    {
+      "name": "Reanimate",
+      "oracleId": "a044474a-cd72-4e9d-bd8d-a08f2de9cdc0",
+      "manaCost": "{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+      "abilities": [
+        "spell:remember:mv:worth&put_onto_battlefield::card_in_graveyard creature&lose_life:worth:@you"
+      ]
+    },
+    {
+      "name": "Reckless One",
+      "oracleId": "6c8a8a7a-ee4f-4005-b6a2-fc418e396748",
+      "manaCost": "{3}{R}",
+      "typeLine": "Creature — Goblin Avatar",
+      "colors": [
+        "R"
+      ],
+      "power": "*",
+      "toughness": "*",
+      "oracleText": "Haste\nReckless One's power and toughness are each equal to the number of Goblins on the battlefield.",
+      "abilities": [
+        "haste",
+        "count_pt:n/n:goblin"
+      ]
+    },
+    {
+      "name": "Reya Dawnbringer",
+      "oracleId": "08d1a5d1-141d-48e3-ac22-c2529191cb13",
+      "manaCost": "{6}{W}{W}{W}",
+      "typeLine": "Legendary Creature — Angel",
+      "colors": [
+        "W"
+      ],
+      "power": "4",
+      "toughness": "6",
+      "oracleText": "Flying\nAt the beginning of your upkeep, you may return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "flying",
+        "when:upkeep you::may::&[yes]put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
       "name": "Rishadan Port",
       "oracleId": "f3e8dc56-2810-474e-a6a7-9c3555f94ae9",
       "manaCost": "",
@@ -315,6 +1934,142 @@
       "abilities": [
         "mana_tap:C",
         "activated:1_tap::tap::land"
+      ]
+    },
+    {
+      "name": "River Boa",
+      "oracleId": "86187aed-77ce-4b2d-aab0-0a8f807a9451",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Snake",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\n{G}: Regenerate this creature.",
+      "abilities": [
+        "landwalk_island",
+        "activated:{G}::regenerate::"
+      ]
+    },
+    {
+      "name": "Roar of the Wurm",
+      "oracleId": "b8b9e6fd-b3ed-4fbc-8753-74018fa33caa",
+      "manaCost": "{6}{G}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Create a 6/6 green Wurm creature token.\nFlashback {3}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+      "abilities": [
+        "flashback:{3}{G}",
+        "spell:create_token:Wurm:"
+      ]
+    },
+    {
+      "name": "Rocky Tar Pit",
+      "oracleId": "8709b5b1-ef9e-45b2-bf4f-ef4c4d613dcd",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "enters_tapped",
+        "activated:tap_sacrifice::choose_library:0-1:swamp|mountain&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Rofellos, Llanowar Emissary",
+      "oracleId": "3015882b-4897-4d2c-8e33-6731c85a0d03",
+      "manaCost": "{G}{G}",
+      "typeLine": "Legendary Creature — Elf Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "{T}: Add {G} for each Forest you control.",
+      "abilities": [
+        "activated:tap::add_mana:count=forest you_control*G:"
+      ]
+    },
+    {
+      "name": "Rotlung Reanimator",
+      "oracleId": "de7f1725-833c-4784-94b1-7a33e36aec94",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Zombie Cleric",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Whenever this creature or another Cleric dies, create a 2/2 black Zombie creature token.",
+      "abilities": [
+        "when:dies this|creature cleric::create_token:Zombie:"
+      ]
+    },
+    {
+      "name": "Sacred Mesa",
+      "oracleId": "8776d14f-a5a2-4ef3-98d0-e1148e579e4d",
+      "manaCost": "{2}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you sacrifice a Pegasus.\n{1}{W}: Create a 1/1 white Pegasus creature token with flying.",
+      "abilities": [
+        "when:upkeep you::choose:0-1:pegasus you_control&[yes]sacrifice::@chosen&[no]sacrifice::@this",
+        "activated:{1}{W}::create_token:Pegasus:"
+      ]
+    },
+    {
+      "name": "Saproling Cluster",
+      "oracleId": "3b64051e-d320-4991-bc9e-6e1435a23c17",
+      "manaCost": "{1}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{1}, Discard a card: Create a 1/1 green Saproling creature token. Any player may activate this ability.",
+      "abilities": [
+        "activated:1_discard():any_player:create_token:Saproling:"
+      ]
+    },
+    {
+      "name": "Seal of Cleansing",
+      "oracleId": "a75dbe70-7e3e-446f-9a76-9fbb414f2e7c",
+      "manaCost": "{1}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Sacrifice this enchantment: Destroy target artifact or enchantment.",
+      "abilities": [
+        "activated:sacrifice::destroy::artifact|enchantment"
+      ]
+    },
+    {
+      "name": "Seal of Fire",
+      "oracleId": "348a345e-4639-41ca-b015-a5d43459eb64",
+      "manaCost": "{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Sacrifice this enchantment: It deals 2 damage to any target.",
+      "abilities": [
+        "activated:sacrifice::damage:2:any"
+      ]
+    },
+    {
+      "name": "Serra's Sanctum",
+      "oracleId": "34187c71-6033-4058-aadc-2bc266f762be",
+      "manaCost": "",
+      "typeLine": "Legendary Land",
+      "colors": [],
+      "oracleText": "{T}: Add {W} for each enchantment you control.",
+      "abilities": [
+        "activated:tap::add_mana:count=enchantment you_control*W:"
       ]
     },
     {
@@ -329,6 +2084,18 @@
       "abilities": [
         "buyback:{3}",
         "spell:destroy::artifact"
+      ]
+    },
+    {
+      "name": "Shivan Reef",
+      "oracleId": "0fe16212-66c3-4e45-a641-7391e9b2e304",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{T}: Add {U} or {R}. This land deals 1 damage to you.",
+      "abilities": [
+        "mana_tap:C",
+        "mana_tap_hurts:U|R:1"
       ]
     },
     {
@@ -348,6 +2115,38 @@
       ]
     },
     {
+      "name": "Silver Knight",
+      "oracleId": "aa7cd6e6-35a6-4c18-9d66-dc2a95206401",
+      "manaCost": "{W}{W}",
+      "typeLine": "Creature — Human Knight",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "First strike, protection from red",
+      "abilities": [
+        "first_strike",
+        "protection_R"
+      ]
+    },
+    {
+      "name": "Skirk Fire Marshal",
+      "oracleId": "87105cdf-c28e-4fd9-83d0-0fef1704b174",
+      "manaCost": "{3}{R}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Protection from red\nTap five untapped Goblins you control: This creature deals 10 damage to each creature and each player.",
+      "abilities": [
+        "protection_R",
+        "activated:tap(5*goblin untapped you_control)::damage_all_and_players:10:creature"
+      ]
+    },
+    {
       "name": "Skirk Prospector",
       "oracleId": "c18013e4-0b99-44e3-a2b2-027ace68723a",
       "manaCost": "{R}",
@@ -360,6 +2159,206 @@
       "oracleText": "Sacrifice a Goblin: Add {R}.",
       "abilities": [
         "activated:sac(goblin)::add_mana:R:"
+      ]
+    },
+    {
+      "name": "Sky Diamond",
+      "oracleId": "2224b6e0-c5ff-45d0-84e3-83758c5fc99f",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "This artifact enters tapped.\n{T}: Add {U}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:U"
+      ]
+    },
+    {
+      "name": "Smokestack",
+      "oracleId": "fda61506-ed79-47fd-badd-639185297913",
+      "manaCost": "{4}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "At the beginning of your upkeep, you may put a soot counter on this artifact.\nAt the beginning of each player's upkeep, that player sacrifices a permanent of their choice for each soot counter on this artifact.",
+      "abilities": [
+        "when:upkeep you::may::&[yes]add_counters:1 soot:@this",
+        "when:upkeep each::choose:counters=soot:@that_player permanent you_control&sacrifice::@chosen"
+      ]
+    },
+    {
+      "name": "Sneak Attack",
+      "oracleId": "e7aee670-e6ac-4b3a-b3d1-7b7013db8f3d",
+      "manaCost": "{3}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.",
+      "abilities": [
+        "activated:{R}::choose_hand:0-1:creature&put_onto_battlefield::@chosen&lasting:forever haste:@chosen&later:end_step:sacrifice::@chosen"
+      ]
+    },
+    {
+      "name": "Soldevi Adnate",
+      "oracleId": "e3174070-542f-429e-9149-b572f6614537",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}, Sacrifice a black or artifact creature: Add an amount of {B} equal to the sacrificed creature's mana value.",
+      "abilities": [
+        "activated:tap_sac(creature black|creature artifact)::add_mana:paid_mv*B:"
+      ]
+    },
+    {
+      "name": "Songs of the Damned",
+      "oracleId": "39419d29-47e7-4d71-953b-96a2e14ae964",
+      "manaCost": "{B}",
+      "typeLine": "Instant",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Add {B} for each creature card in your graveyard.",
+      "abilities": [
+        "spell:add_mana:grave=creature*B:"
+      ]
+    },
+    {
+      "name": "Sparksmith",
+      "oracleId": "b27bc09a-ebea-498c-87f2-753852569a73",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: This creature deals X damage to target creature and X damage to you, where X is the number of Goblins on the battlefield.",
+      "abilities": [
+        "activated:tap::damage_and_you:count=goblin/count=goblin:creature"
+      ]
+    },
+    {
+      "name": "Spirit of the Night",
+      "oracleId": "73016220-2436-4072-96dd-65c0cb05fff4",
+      "manaCost": "{6}{B}{B}{B}",
+      "typeLine": "Legendary Creature — Demon Spirit",
+      "colors": [
+        "B"
+      ],
+      "power": "6",
+      "toughness": "5",
+      "oracleText": "Flying, trample, haste, protection from black\nSpirit of the Night has first strike as long as it's attacking.",
+      "abilities": [
+        "flying",
+        "trample",
+        "haste",
+        "protection_B",
+        "static:this=attacking:first_strike:@this"
+      ]
+    },
+    {
+      "name": "Spiritmonger",
+      "oracleId": "3913c7f2-86b7-4dd4-84a6-9bd4c1c66781",
+      "manaCost": "{3}{B}{G}",
+      "typeLine": "Creature — Beast",
+      "colors": [
+        "B",
+        "G"
+      ],
+      "power": "6",
+      "toughness": "6",
+      "oracleText": "Whenever this creature deals damage to a creature, put a +1/+1 counter on this creature.\n{B}: Regenerate this creature.\n{G}: This creature becomes the color of your choice until end of turn.",
+      "abilities": [
+        "when:damages this > creature::add_counters:1 +1/+1:@this",
+        "activated:{B}::regenerate::",
+        "activated:{G}::choose_option:white|blue|black|red|green:&until_end_of_turn:color=<W|U|B|R|G>:@this"
+      ]
+    },
+    {
+      "name": "Squee, Goblin Nabob",
+      "oracleId": "0ef760f4-bbec-4735-8d60-fc24d973452a",
+      "manaCost": "{2}{R}",
+      "typeLine": "Legendary Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "At the beginning of your upkeep, you may return this card from your graveyard to your hand.",
+      "abilities": [
+        "from_graveyard:when:upkeep you::may::&[yes]return_to_hand::@this"
+      ]
+    },
+    {
+      "name": "Squirrel Nest",
+      "oracleId": "2d584333-b25e-4291-a2c9-80c6d9f8732a",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Enchant land\nEnchanted land has \"{T}: Create a 1/1 green Squirrel creature token.\"",
+      "abilities": [
+        "enchanted_ability:activated:tap::create_token:Squirrel:"
+      ]
+    },
+    {
+      "name": "Stalking Stones",
+      "oracleId": "f3658894-3d3d-4cd4-b0ac-c53e1d08747c",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{6}: This land becomes a 3/3 Elemental artifact creature that's still a land. (This effect lasts indefinitely.)",
+      "abilities": [
+        "mana_tap:C",
+        "activated:6::lasting:forever subtype+Elemental;type+Artifact;type+Creature;=3/3:@this"
+      ]
+    },
+    {
+      "name": "Sterling Grove",
+      "oracleId": "2c275a85-5a15-46cd-a6e7-add63f9b853d",
+      "manaCost": "{G}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G",
+        "W"
+      ],
+      "oracleText": "Other enchantments you control have shroud. (They can't be the targets of spells or abilities.)\n{1}, Sacrifice this enchantment: Search your library for an enchantment card, reveal it, then shuffle and put that card on top.",
+      "abilities": [
+        "all_ability:shroud:enchantment another you_control",
+        "activated:1_sacrifice::choose_library:0-1:enchantment&reveal::@chosen&shuffle::&put_on_top::@chosen"
+      ]
+    },
+    {
+      "name": "Strands of Night",
+      "oracleId": "0e8ae1f7-8926-414a-8434-db0b0f877505",
+      "manaCost": "{2}{B}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "{B}{B}, Pay 2 life, Sacrifice a Swamp: Return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "activated:{B}{B}_life2_sac(swamp)::put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Stronghold Assassin",
+      "oracleId": "35826db0-b6ff-47b5-be16-c5b878d9e842",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Phyrexian Zombie Assassin",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "{T}, Sacrifice a creature: Destroy target nonblack creature.",
+      "abilities": [
+        "activated:tap_sac(creature)::destroy::creature nonblack"
       ]
     },
     {
@@ -377,6 +2376,274 @@
       ]
     },
     {
+      "name": "Survival of the Fittest",
+      "oracleId": "119d719d-e965-45b4-9bc9-ac03211b10c2",
+      "manaCost": "{1}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{G}, Discard a creature card: Search your library for a creature card, reveal that card, put it into your hand, then shuffle.",
+      "abilities": [
+        "activated:{G}_discard(creature)::choose_library:0-1:creature&reveal::@chosen&return_to_hand::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Symbiotic Wurm",
+      "oracleId": "99e3b8ee-29e3-41de-af31-a4e8800c4619",
+      "manaCost": "{5}{G}{G}{G}",
+      "typeLine": "Creature — Wurm",
+      "colors": [
+        "G"
+      ],
+      "power": "7",
+      "toughness": "7",
+      "oracleText": "When this creature dies, create seven 1/1 green Insect creature tokens.",
+      "abilities": [
+        "when:dies this::create_token:7 Insect:"
+      ]
+    },
+    {
+      "name": "Terminate",
+      "oracleId": "6257c2fd-005f-41e3-8a72-af76df1eb134",
+      "manaCost": "{B}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "B",
+        "R"
+      ],
+      "oracleText": "Destroy target creature. It can't be regenerated.",
+      "abilities": [
+        "spell:bury::creature"
+      ]
+    },
+    {
+      "name": "Thornwind Faeries",
+      "oracleId": "941a0e8d-c407-476b-9d0e-cffc1f8c6003",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Creature — Faerie",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Flying\n{T}: This creature deals 1 damage to any target.",
+      "abilities": [
+        "flying",
+        "activated:tap::damage:1:any"
+      ]
+    },
+    {
+      "name": "Tireless Tribe",
+      "oracleId": "5dfbcdb4-d2ad-477d-b37d-db4725410b27",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Nomad",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "Discard a card: This creature gets +0/+4 until end of turn.",
+      "abilities": [
+        "activated:discard()::until_end_of_turn:+0/+4:"
+      ]
+    },
+    {
+      "name": "Toymaker",
+      "oracleId": "eb80f233-76b5-4c72-8a4a-f22e56314690",
+      "manaCost": "{2}",
+      "typeLine": "Artifact Creature — Spellshaper",
+      "colors": [],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}, {T}, Discard a card: Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn. (It retains its abilities.)",
+      "abilities": [
+        "activated:1_tap_discard()::until_end_of_turn:type+Creature;=mv/mv:artifact noncreature"
+      ]
+    },
+    {
+      "name": "Tragic Poet",
+      "oracleId": "97bdfbe0-7048-4157-8a58-5b17410750ab",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}, Sacrifice this creature: Return target enchantment card from your graveyard to your hand.",
+      "abilities": [
+        "activated:tap_sacrifice::return_to_hand::card_in_your_graveyard enchantment"
+      ]
+    },
+    {
+      "name": "Treachery",
+      "oracleId": "8ed57194-7508-4aef-9373-64f7e80612d8",
+      "manaCost": "{3}{U}{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant creature\nWhen this Aura enters, untap up to five lands.\nYou control enchanted creature.",
+      "abilities": [
+        "control_enchanted",
+        "when:enters this::choose:0-5:land&untap::@chosen"
+      ]
+    },
+    {
+      "name": "Treetop Village",
+      "oracleId": "b53f216d-1592-4eee-b204-502a805fbc8c",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {G}.\n{1}{G}: This land becomes a 3/3 green Ape creature with trample until end of turn. It's still a land. (It can deal excess combat damage to the player or planeswalker it's attacking.)",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:G",
+        "activated:{1}{G}::until_end_of_turn:subtype+Ape;type+Creature;color=G;trample;=3/3:@this"
+      ]
+    },
+    {
+      "name": "Uktabi Orangutan",
+      "oracleId": "6cc07a7e-e70c-45c5-83c5-a2704e57dbc5",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Ape",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "When this creature enters, destroy target artifact.",
+      "abilities": [
+        "when:enters this::destroy::artifact"
+      ]
+    },
+    {
+      "name": "Undertaker",
+      "oracleId": "a8ffbf6d-44e9-44e4-846c-4f894078130e",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Human Spellshaper",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{B}, {T}, Discard a card: Return target creature card from your graveyard to your hand.",
+      "abilities": [
+        "activated:{B}_tap_discard()::return_to_hand::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Unearth",
+      "oracleId": "4e0b647a-6e1a-421b-bca9-8d5e346bda80",
+      "manaCost": "{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Return target creature card with mana value 3 or less from your graveyard to the battlefield.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+      "abilities": [
+        "cycling:{2}",
+        "spell:put_onto_battlefield::card_in_your_graveyard creature mv<=3"
+      ]
+    },
+    {
+      "name": "Unfulfilled Desires",
+      "oracleId": "a5827d57-ae8b-44b0-a81b-3d191a0ba2fa",
+      "manaCost": "{1}{U}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B",
+        "U"
+      ],
+      "oracleText": "{1}, Pay 1 life: Draw a card, then discard a card.",
+      "abilities": [
+        "activated:1_life1::draw:1:&choose_hand:1:&discard::@chosen"
+      ]
+    },
+    {
+      "name": "Verdant Force",
+      "oracleId": "7a21ea22-3cd7-4c11-8895-5943c0d93a0d",
+      "manaCost": "{5}{G}{G}{G}",
+      "typeLine": "Creature — Elemental",
+      "colors": [
+        "G"
+      ],
+      "power": "7",
+      "toughness": "7",
+      "oracleText": "At the beginning of each upkeep, create a 1/1 green Saproling creature token.",
+      "abilities": [
+        "when:upkeep each::create_token:Saproling:"
+      ]
+    },
+    {
+      "name": "Vindicate",
+      "oracleId": "63c1ac21-e3d8-40c2-8c09-3f31c52992ef",
+      "manaCost": "{1}{W}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B",
+        "W"
+      ],
+      "oracleText": "Destroy target permanent.",
+      "abilities": [
+        "spell:destroy::permanent"
+      ]
+    },
+    {
+      "name": "Volcanic Spray",
+      "oracleId": "dcf3cd72-3c3d-4847-83be-105966b0cd6a",
+      "manaCost": "{1}{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Volcanic Spray deals 1 damage to each creature without flying and each player.\nFlashback {1}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+      "abilities": [
+        "flashback:{1}{R}",
+        "spell:damage_all_and_players:1:creature nonflying"
+      ]
+    },
+    {
+      "name": "Volrath's Stronghold",
+      "oracleId": "73b8cf90-3c71-4f8b-a29f-61894b7f27c9",
+      "manaCost": "",
+      "typeLine": "Legendary Land",
+      "colors": [],
+      "oracleText": "{T}: Add {C}.\n{1}{B}, {T}: Put target creature card from your graveyard on top of your library.",
+      "abilities": [
+        "mana_tap:C",
+        "activated:{1}{B}_tap::put_on_top::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Voltaic Key",
+      "oracleId": "09aeea91-b1dc-443f-a509-4758f052c0a7",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}: Untap target artifact.",
+      "abilities": [
+        "activated:1_tap::untap::artifact"
+      ]
+    },
+    {
+      "name": "Wall of Blossoms",
+      "oracleId": "ef4d5fb3-70a3-433d-a9d3-18b2beb8d79f",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Plant Wall",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "4",
+      "oracleText": "Defender\nWhen this creature enters, draw a card.",
+      "abilities": [
+        "defender",
+        "when:enters this::draw:1:"
+      ]
+    },
+    {
       "name": "Wasteland",
       "oracleId": "09a70ae8-3859-4a09-901d-dce063fa3b5f",
       "manaCost": "",
@@ -389,6 +2656,78 @@
       ]
     },
     {
+      "name": "Weathered Wayfarer",
+      "oracleId": "1093fdb6-bd4f-46a8-92e3-5aa46b52bb4f",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Nomad Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle. Activate only if an opponent controls more lands than you.",
+      "abilities": [
+        "activated:{W}_tap:count=land opponent_controls>count=land you_control:choose_library:0-1:land&reveal::@chosen&return_to_hand::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Werebear",
+      "oracleId": "96cf3320-c730-4618-8768-28a179f4d9c0",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Human Bear Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Add {G}.\nThreshold — This creature gets +3/+3 as long as there are seven or more cards in your graveyard.",
+      "abilities": [
+        "mana_tap:G",
+        "static:grave=permanent>=7:+3/+3:@this"
+      ]
+    },
+    {
+      "name": "Wild Mongrel",
+      "oracleId": "e9441ab3-7a17-4f9b-a873-e5e82f6e9690",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Dog",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+      "abilities": [
+        "activated:discard()::choose_option:white|blue|black|red|green:&until_end_of_turn:+1/+1;color=<W|U|B|R|G>:@this"
+      ]
+    },
+    {
+      "name": "Windswept Heath",
+      "oracleId": "29737a60-3ebd-40d9-b935-c4f54b90d45d",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.",
+      "abilities": [
+        "activated:tap_life1_sacrifice::choose_library:0-1:forest|plains&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Wirewood Herald",
+      "oracleId": "7a838374-fc40-4fb6-9d38-a96f01e7038a",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elf",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "When this creature dies, you may search your library for an Elf card, reveal that card, put it into your hand, then shuffle.",
+      "abilities": [
+        "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:elf&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::"
+      ]
+    },
+    {
       "name": "Wooded Foothills",
       "oracleId": "6587a463-a108-4854-b6d1-944e89b8c8a4",
       "manaCost": "",
@@ -397,6 +2736,78 @@
       "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.",
       "abilities": [
         "activated:tap_life1_sacrifice::choose_library:0-1:mountain|forest&put_onto_battlefield::@chosen&shuffle::"
+      ]
+    },
+    {
+      "name": "Worn Powerstone",
+      "oracleId": "b166b670-febc-4821-855e-f8d465644c03",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "This artifact enters tapped.\n{T}: Add {C}{C}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:CC"
+      ]
+    },
+    {
+      "name": "Yavimaya Elder",
+      "oracleId": "7fd4c452-07f2-492c-9c78-d1c6362d9eec",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Human Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "When this creature dies, you may search your library for up to two basic land cards, reveal them, put them into your hand, then shuffle.\n{2}, Sacrifice this creature: Draw a card.",
+      "abilities": [
+        "when:dies this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-2:basic land&[go>0]reveal::@chosen&[go>0]return_to_hand::@chosen&[go>0]shuffle::",
+        "activated:2_sacrifice::draw:1:"
+      ]
+    },
+    {
+      "name": "Yavimaya Granger",
+      "oracleId": "fac9ff8d-8342-4099-b224-d48a044bcc9a",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Elf",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Echo {2}{G} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+      "abilities": [
+        "echo:{2}{G}",
+        "when:enters this::remember:0:go&may::&[yes]remember:1:go&[go>0]choose_library:0-1:basic land&[go>0]put_onto_battlefield:tapped:@chosen&[go>0]shuffle::"
+      ]
+    },
+    {
+      "name": "Zombify",
+      "oracleId": "bb95db4d-5017-4121-bf79-d68476602d8c",
+      "manaCost": "{3}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Return target creature card from your graveyard to the battlefield.",
+      "abilities": [
+        "spell:put_onto_battlefield::card_in_your_graveyard creature"
+      ]
+    },
+    {
+      "name": "Zuran Spellcaster",
+      "oracleId": "bc7b90b1-3517-4e5d-9bd8-68b4d8a259fd",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Human Wizard",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: This creature deals 1 damage to any target.",
+      "abilities": [
+        "activated:tap::damage:1:any"
       ]
     }
   ]
