@@ -98,7 +98,7 @@ window.home = (() => {
 if (document.fullscreenEnabled) {
   const button = document.getElementById("fullscreen-button");
   button.hidden = false;
-  button.addEventListener("click", () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); });
+  button.addEventListener("click", () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => showError("This browser does not allow full screen here. Try F11.")); });
   document.addEventListener("fullscreenchange", () => {
     const words = document.fullscreenElement ? "Leave full screen" : "Full screen";
     button.title = words;
