@@ -61,6 +61,21 @@ window.sounds = (() => {
     shuffle(audio, out, start) {
       for (const half of [0, .48]) for (let i = 0; i < 14; i++) rush(audio, out, 1500 + i * 60, 3400, .28, start + .22 + half + i * .019, .003, start + .25 + half + i * .019);
     },
+    /** Cards that are taken in a draft fly through the air, one after the other, to the right for the player and to the left for the opponent. */
+    swoosh(audio, out, start, { cards = 1, mine = true } = {}) {
+      const hall = room(audio, out, .6, .16), pitch = mine ? 1 : .72;
+      for (let i = 0; i < cards; i++) {
+        const time = start + i * .075, higher = pitch * (1 + i * .16), side = audio.createStereoPanner();
+        side.pan.setValueAtTime(0, time);
+        side.pan.linearRampToValueAtTime(mine ? .65 : -.65, time + .34);
+        side.connect(hall);
+        rush(audio, side, 420 * higher, 3100 * higher, .75, time, .17, time + .38);
+        rush(audio, side, 900 * higher, 5200 * higher, .22, time + .03, .15, time + .3);
+        // The card lands on the pile.
+        rush(audio, side, 1500 * pitch, 2300 * pitch, .3, time + .36, .003, time + .41);
+        tone(audio, side, "triangle", 210 * pitch, 130 * pitch, .16, time + .36, .003, time + .45);
+      }
+    },
     /** Two dice hit the bottom of a tray, and then lie still. */
     dice(audio, out, start) {
       const hall = room(audio, out, .5, .18);
@@ -208,5 +223,5 @@ window.sounds = (() => {
   /** Something else than a game needs the player. */
   const call = () => play("yourTurn");
 
-  return { hear, call, tale: name => play(name), trample: (wait, later) => play("trample", later, wait), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
+  return { hear, call, tale: name => play(name), trample: (wait, later) => play("trample", later, wait), swoosh: (cards, mine) => play("swoosh", { cards, mine }), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
 })();

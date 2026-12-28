@@ -267,7 +267,7 @@
   & .draft-card.taken .game-card { box-shadow: 0 0 0 4px #e8dcc2, 0 12px 22px #000b; }
   & .gone { border: 2px dashed #efe4cb2e; border-radius: 5px; }
 }
-.line-handle { position: relative; padding: 0; border: 0; border-radius: 99px; background: #efe4cb1f; cursor: pointer; transition: background .12s;
+.line-handle { position: relative; padding: 0; border: 0; border-radius: 99px; background: #efe4cb1f; cursor: pointer; touch-action: manipulation; transition: background .12s;
   &::before { content: ""; position: absolute; top: 50%; left: 50%; width: 9px; height: 9px; border: solid var(--bone); border-width: 0 3px 3px 0; translate: -50% -50%; rotate: 45deg; margin-top: -2px; }
   &.row::before { rotate: -45deg; margin: 0 0 0 -2px; }
   &:hover:not(:disabled) { background: #c99b4580; }

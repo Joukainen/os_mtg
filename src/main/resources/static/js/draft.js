@@ -7,7 +7,7 @@ window.draft = (() => {
   /** The card that is chosen but not taken, and the one that is sent and not answered. */
   let chosen = null, sent = null;
   /** The pack that is drawn, and until when the former one is moving away. */
-  let dealt = null, drawnPack = "", movingUntil = 0, packTimer = null, drag = null, taking = null;
+  let dealt = null, drawnPack = "", movingUntil = 0, packTimer = null, drag = null, pressedAt = null, taking = null;
   /** The grid on the screen, the row or column that is chosen in it, and whether cards are on their way from it. */
   let drawnGrid = null, line = null, moving = false;
 
@@ -350,11 +350,14 @@ window.draft = (() => {
   /** The cards of a row or column fly to the one who takes them. What the opponent takes is marked first, so that there is time to see it. */
   function moveLine(number, to, wait) {
     const tiles = placesIn(number).map(place => $("draft-pack").querySelector(`[data-place="${place}"]`)).filter(Boolean);
-    if (!tiles.length || motionOff() && !wait) return;
+    const swoosh = () => window.sounds?.swoosh(tiles.length, to === "draft-picks");
+    if (!tiles.length) return;
+    if (motionOff() && !wait) { swoosh(); return; }
     moving = true;
     showLine(null);
     showLine(number, "taken");
     setTimeout(() => {
+      swoosh();
       // On a phone only one of the piles is open, so the cards go to the name.
       const pile = $(to), target = (pile.offsetWidth ? pile : $("draft-seats").children[to === "draft-picks" ? 1 : 0])?.getBoundingClientRect();
       if (target && !motionOff()) tiles.forEach((tile, index) => {
@@ -389,6 +392,7 @@ window.draft = (() => {
     clearError();
     const picking = view.picking, box = start || tile.getBoundingClientRect();
     sent = chosen = name;
+    window.sounds?.swoosh(1, true);
     window.feel?.read(null);
     drawPicks([...picking.picks, name]);
     drawHead();
@@ -530,7 +534,12 @@ window.draft = (() => {
     pack.addEventListener("click", event => {
       const tile = event.target.closest(".draft-card");
       const pressed = event.target.closest(".line-handle");
-      if (pressed) chooseLine(Number(pressed.dataset.line));
+      if (pressed) {
+        // The second press on the same arrow takes the cards. A finger makes no double click on every phone, so the time is measured here.
+        const number = Number(pressed.dataset.line), again = pressedAt?.number === number && line === number && event.timeStamp - pressedAt.time < 450;
+        pressedAt = again ? null : { number, time: event.timeStamp };
+        if (again) takeLine(number); else chooseLine(number);
+      }
       else if (tile && view.grid) chooseLine(cardsIn(lineThrough(Number(tile.dataset.place))).length ? lineThrough(Number(tile.dataset.place)) : line);
       else if (tile) choose(tile.dataset.name);
       // A finger cannot point, so the card is shown when it is chosen.
