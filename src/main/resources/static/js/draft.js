@@ -10,6 +10,8 @@ window.draft = (() => {
   let dealt = null, drawnPack = "", movingUntil = 0, packTimer = null, drag = null, pressedAt = null, taking = null;
   /** The grid on the screen, the row or column that is chosen in it, and whether cards are on their way from it. */
   let drawnGrid = null, line = null, moving = false;
+  /** The last choice that the server made for the player, because the time was up. */
+  let late = "";
 
   const nameOf = seat => shownName(seat);
   const you = () => view.players[0];
@@ -113,9 +115,9 @@ window.draft = (() => {
       if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
       if (host) main = "Start the draft";
     } else if (grid && moving) {
-      const theirs = grid.last?.player !== you().name && drawnGrid.last === lastOf(grid);
+      const known = grid.last && drawnGrid.last === lastOf(grid), theirs = known && grid.last.player !== you().name;
       title = `Grid ${drawnGrid.number} of ${grid.of}`;
-      text = theirs ? `${nameOf(view.players[1])} takes ${listed(grid.last.cards)}.` : "";
+      text = theirs ? `${nameOf(view.players[1])} takes ${listed(grid.last.cards)}.` : known && late === lastOf(grid) ? `Your time ran out. You get ${listed(grid.last.cards)}.` : "";
       main = "Choose a row or a column";
       ready = false;
     } else if (grid) {
@@ -123,6 +125,7 @@ window.draft = (() => {
       title = `Grid ${grid.number} of ${grid.of}`;
       text = !yours ? `${opponent} chooses ${left === 9 ? "first" : "from what is left"}.` : left === 9 ? "You choose first. Take a row or a column." : "Take a row or a column of what is left.";
       if (grid.last && grid.last.player !== you().name) note = `${opponent} took ${listed(grid.last.cards)}.`;
+      if (grid.last && late === lastOf(grid)) note = `Your time ran out, so you got ${listed(grid.last.cards)}.`;
       if (grid.hurried && yours) note = "Your time ran out several times, so you have 5 seconds. Choose to get all of your time back.";
       main = line !== null ? `Take the ${lineNames[line]}` : yours ? "Choose a row or a column" : `Waiting for ${opponent}…`;
       ready = isYourGrid() && line !== null && !sent;
@@ -278,6 +281,8 @@ window.draft = (() => {
     // The player sees what the opponent takes before anything else happens.
     if (drawnGrid?.id === view.id && drawnGrid.number === grid.last?.number && drawnGrid.last !== lastOf(grid)) {
       drawnGrid.last = lastOf(grid);
+      // What the player takes has been drawn already, unless the server chose.
+      if (grid.last.player === you().name) late = lastOf(grid);
       moveLine(grid.last.line, grid.last.player === you().name ? "draft-picks" : "draft-theirs", 900);
       if (moving) return;
     }
