@@ -478,8 +478,12 @@ class DraftLobbyTest {
             refused("ILLEGAL_ACTION", other, "TAKE_LINE", chosen);
             refused("INVALID_PAYLOAD", turn, "TAKE_LINE", Map.of("line", 1));
             accepted(turn, "TAKE_LINE", chosen);
+            if (choice < 35) assertEquals(choice % 2 == 0 ? 3 : 2, drafts.get(turn).get("grid").get("recent").get(0).size());
             if (choice == 6) {
+                // The version before did not know how many cards were taken each time.
+                saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceAll(",\"sizes\":\\[[\\d,]*]", "").replace("\"draftFormat\":6", "\"draftFormat\":5").getBytes(StandardCharsets.UTF_8));
                 startServer();
+                assertEquals(0, drafts.get("anna").get("grid").get("recent").size());
                 assertEquals(other, drafts.get("anna").get("grid").get("turn").asString());
             }
         }
@@ -505,7 +509,7 @@ class DraftLobbyTest {
         Map<String, List<String>> packs = new HashMap<>();
         for (String player : List.of("anna", "Bo", "cilla")) packs.put(player, pack(player));
         // The former version did not know strong packs, or ask whether the robots may learn.
-        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace(",\"robot\":false}", "}").replace("\"draftFormat\":5", "\"draftFormat\":1").replace(",\"grid\":false}", "}").replace("\"strong\":false,", "")
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace(",\"robot\":false}", "}").replace("\"draftFormat\":6", "\"draftFormat\":1").replace(",\"grid\":false}", "}").replace("\"strong\":false,", "")
                 .getBytes(StandardCharsets.UTF_8));
         startServer();
         for (String player : List.of("anna", "Bo", "cilla")) assertEquals(packs.get(player), pack(player));

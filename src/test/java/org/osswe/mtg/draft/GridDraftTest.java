@@ -42,6 +42,7 @@ class GridDraftTest {
         draft.take(other(first), 1, 4);
         assertEquals(List.of(cards.get(4), cards.get(7)), draft.picks(other(first)));
         assertEquals(new GridDraft.Taken(1, other(first), 4, List.of(cards.get(4), cards.get(7))), draft.view().last());
+        assertEquals(List.of(draft.picks(first)), draft.recent(first, 3));
         // The one who chose last is the first one now.
         assertEquals(2, draft.view().grid());
         assertEquals(9, left(draft));
@@ -68,6 +69,11 @@ class GridDraftTest {
             draft.picks(player).forEach(card -> assertTrue(all.add(card)));
         }
         assertEquals(GridDraft.GRIDS, draft.view().grid());
+        List<CardDefinition> anna = draft.picks("anna");
+        List<List<CardDefinition>> recent = draft.recent("anna", 3);
+        assertEquals(3, recent.size());
+        assertEquals(anna.getLast(), recent.getFirst().getLast());
+        assertEquals(anna.subList(anna.size() - recent.stream().mapToInt(List::size).sum(), anna.size()), recent.reversed().stream().flatMap(List::stream).toList());
         assertNull(draft.view().turn());
         assertFalse(draft.timePasses());
     }
@@ -138,6 +144,7 @@ class GridDraftTest {
         assertEquals(table.gridView().cards(), restored.gridView().cards());
         assertEquals(table.gridView().turn(), restored.gridView().turn());
         assertEquals(table.picks("anna"), restored.picks("anna"));
+        assertEquals(table.recent("anna", 3), restored.recent("anna", 3));
         while (restored.phase() == DraftTable.Phase.DRAFTING) next(restored);
         assertEquals(DraftTable.Phase.BUILDING, restored.phase());
         restored.build("anna", DraftRobot.complete(CATALOG, restored.picks("anna"), Map.of()), true);

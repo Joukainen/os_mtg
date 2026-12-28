@@ -54,11 +54,14 @@ public final class GridDraft implements CardDraft {
     /** Everything that is needed to go on after a restart, with cards by name. It has the cards nobody has seen, so it must never be sent to a player. */
     public record Saved(Draft.Settings settings, int grid, int turn, List<String> open, List<SavedSeat> seats, List<List<String>> unopened) {}
 
-    public record SavedSeat(String name, boolean robot, List<String> picks) {}
+    /** @param sizes how many cards the player took each time */
+    public record SavedSeat(String name, boolean robot, List<String> picks, List<Integer> sizes) {}
 
     private static final class Seat {
         Draft.Player player;
         final List<CardDefinition> picks = new ArrayList<>();
+        /** How many of them were taken each time. */
+        final List<Integer> sizes = new ArrayList<>();
         /** How many choices in a row the time has run out for. */
         int missed;
 
@@ -105,6 +108,7 @@ public final class GridDraft implements CardDraft {
         seats = saved.seats().stream().map(former -> {
             Seat seat = new Seat(new Draft.Player(former.name(), former.robot()));
             former.picks().forEach(name -> seat.picks.add(card(catalog, name)));
+            seat.sizes.addAll(former.sizes());
             return seat;
         }).toList();
         unopened = new ArrayList<>(saved.unopened().stream().map(cards -> cards.stream().map(name -> card(catalog, name)).toList()).toList());
@@ -116,7 +120,7 @@ public final class GridDraft implements CardDraft {
 
     public Saved saved() {
         return new Saved(settings, grid, turn, Arrays.stream(open).map(card -> card == null ? null : card.name()).toList(),
-                seats.stream().map(seat -> new SavedSeat(seat.player.name(), seat.player.robot(), names(seat.picks))).toList(), unopened.stream().map(GridDraft::names).toList());
+                seats.stream().map(seat -> new SavedSeat(seat.player.name(), seat.player.robot(), names(seat.picks), List.copyOf(seat.sizes))).toList(), unopened.stream().map(GridDraft::names).toList());
     }
 
     private static List<String> names(List<CardDefinition> cards) { return cards.stream().map(CardDefinition::name).toList(); }
@@ -134,6 +138,18 @@ public final class GridDraft implements CardDraft {
     @Override public void leave(String player) { seat(player).player = new Draft.Player(player, true); }
 
     @Override public List<CardDefinition> picks(String player) { return List.copyOf(seat(player).picks); }
+
+    /** What the player took the last times, the newest first. */
+    public List<List<CardDefinition>> recent(String player, int times) {
+        Seat seat = seat(player);
+        List<List<CardDefinition>> recent = new ArrayList<>();
+        int end = seat.picks.size();
+        for (int size : seat.sizes.reversed().stream().limit(times).toList()) {
+            recent.add(List.copyOf(seat.picks.subList(end - size, end)));
+            end -= size;
+        }
+        return recent;
+    }
 
     /**
      * @param grid the one that the player looked at. The time can have run out, and then this is a choice from cards that are gone
@@ -194,6 +210,7 @@ public final class GridDraft implements CardDraft {
         Seat seat = seats.get(turn);
         last = new Taken(grid, seat.player.name(), line, cardsIn(line));
         seat.picks.addAll(last.cards());
+        seat.sizes.add(last.cards().size());
         places(line).forEach(place -> open[place] = null);
         since = time.instant();
         if (first) {

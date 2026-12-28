@@ -38,7 +38,7 @@ final class Drafts {
     static final Duration ABSENT = Duration.ofMinutes(2);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
-    private static final int FORMAT = 5;
+    private static final int FORMAT = 6;
 
     private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
 
@@ -77,8 +77,12 @@ final class Drafts {
             // The robots did not play.
             if (old.get("draftFormat").asInt() < 4) table.get("entrants").forEach(entrant -> ((ObjectNode) entrant).put("robot", false));
             // There were only packs.
-            ((ObjectNode) table.get("options")).put("grid", false);
-            table.putNull("grid");
+            if (old.get("draftFormat").asInt() < 5) {
+                ((ObjectNode) table.get("options")).put("grid", false);
+                table.putNull("grid");
+            }
+            // Nobody knew how many cards were taken each time.
+            table.path("grid").path("seats").forEach(seat -> ((ObjectNode) seat).putArray("sizes"));
             old.put("draftFormat", FORMAT);
         }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));

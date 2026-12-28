@@ -225,6 +225,9 @@ public final class DraftTable {
     /** What both players may see of a grid. */
     public GridDraft.View gridView() { return grid.view(); }
 
+    /** What the player took from a grid the last times, the newest first. */
+    public List<List<CardDefinition>> recent(String player, int times) { return grid.recent(player, times); }
+
     /** What the player has taken. */
     public List<CardDefinition> picks(String player) { return cards().picks(player); }
 

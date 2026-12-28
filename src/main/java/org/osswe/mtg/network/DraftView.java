@@ -67,11 +67,16 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      * @param turn       who chooses now
      * @param picks      what you have taken, in order
      * @param theirs     what the opponent has taken, in order
+     * @param recent     what you took the last three times, the newest first
+     * @param theirRecent the same for the opponent
      * @param last       the last choice; null before the first one
      * @param millisLeft for this choice, when the message was sent
      * @param hurried    whether the one who chooses has less time, because it ran out several times
      */
-    record Grid(int number, int of, List<String> cards, String turn, List<String> picks, List<String> theirs, Taken last, long millisLeft, long millisFull, boolean hurried) {}
+    record Grid(int number, int of, List<String> cards, String turn, List<String> picks, List<String> theirs, List<List<String>> recent, List<List<String>> theirRecent, Taken last, long millisLeft, long millisFull, boolean hurried) {}
+
+    /** How many of the last choices are shown, so that nobody has to remember them. */
+    private static final int RECENT = 3;
 
     /** @param line 0 to 2 is a row from the top, and 3 to 5 a column from the left */
     record Taken(int number, String player, int line, List<String> cards) {}
@@ -110,7 +115,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
                 Entrant opponent = table.entrants().stream().filter(entrant -> entrant != you).findFirst().orElseThrow();
                 int picked = table.picks(opponent.player()).size();
                 seats.add(opponent.robot() ? new Seat(opponent.player(), null, null, true, false, true, 0, picked, phase != DraftTable.Phase.DRAFTING) : seat(opponent, 0, picked, shown, online));
-                if (phase == DraftTable.Phase.DRAFTING) grid = grid(table.gridView(), picks, names(table.picks(opponent.player())));
+                if (phase == DraftTable.Phase.DRAFTING) grid = grid(table, player, opponent.player());
             } else for (Draft.Other other : view.others()) {
                 boolean ghost = table.isGhost(other.name());
                 if (ghost && phase != DraftTable.Phase.DRAFTING) continue;
@@ -136,13 +141,16 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
         return new Seat(player.name(), player.affiliation(), player.avatar(), entrant.left(), false, entrant.left() || online.test(entrant.player()), packs, picked, entrant.ready());
     }
 
-    private static Grid grid(GridDraft.View view, List<String> picks, List<String> theirs) {
+    private static Grid grid(DraftTable table, String player, String opponent) {
+        GridDraft.View view = table.gridView();
         GridDraft.Taken last = view.last();
         List<String> cards = new ArrayList<>();
         view.cards().forEach(card -> cards.add(card == null ? null : card.name()));
-        return new Grid(view.grid(), view.grids(), cards, view.turn(), picks, theirs, last == null ? null : new Taken(last.grid(), last.player(), last.line(), names(last.cards())),
+        return new Grid(view.grid(), view.grids(), cards, view.turn(), names(table.picks(player)), names(table.picks(opponent)), recent(table, player), recent(table, opponent), last == null ? null : new Taken(last.grid(), last.player(), last.line(), names(last.cards())),
                 view.left().toMillis(), view.full().toMillis(), view.hurried());
     }
+
+    private static List<List<String>> recent(DraftTable table, String player) { return table.recent(player, RECENT).stream().map(DraftView::names).toList(); }
 
     private static List<String> names(List<CardDefinition> cards) { return cards.stream().map(CardDefinition::name).toList(); }
 }

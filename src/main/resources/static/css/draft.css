@@ -285,6 +285,16 @@
   & #draft-text { color: var(--bone); font: 600 24px/1.2 var(--storybook); text-align: center; text-wrap: balance; }
   &.your-turn #draft-text { color: #f6cf74; }
 }
+/* What each of them took the last three times, the newest first. Only the names, below the lands. */
+.recent-picks { flex: none; display: grid; gap: 5px; padding-top: 6px;
+  & h4 { padding: 0 0 1px; }
+  & > div { display: grid; align-content: start; gap: 1px; }
+  & > div:nth-of-type(2) { opacity: .8; }
+  & > div:nth-of-type(3) { opacity: .6; }
+  & span[data-name] { display: block; height: 20px; overflow: clip; border-radius: 3px; }
+  & span[data-name] > .game-card { width: 100%; min-width: 0; aspect-ratio: 1; height: auto; transform: none; pointer-events: none; }
+}
+@media (max-width: 760px) { .recent-picks { flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); & h4 { grid-column: 1 / -1; } } }
 .draft-theirs[hidden], .draft-picks[hidden] { display: none; }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .draft.open-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);

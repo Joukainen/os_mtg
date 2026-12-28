@@ -214,6 +214,7 @@ window.draft = (() => {
     pack.classList.remove("open-grid");
     $("draft-pack").hidden = !picking;
     $("draft-picks").hidden = !picking && !view.playing;
+    if (!picking) $("draft-picks").querySelector(".recent-picks")?.remove();
     // Between the matches there is time to look at the deck.
     if (view.playing) window.match.layCurve($("draft-picks"), view.playing.deck, "picks");
     if (!picking) { chosen = null; drawnPack = ""; return; }
@@ -292,8 +293,8 @@ window.draft = (() => {
     window.feel?.read(null);
     pack.hidden = $("draft-picks").hidden = $("draft-theirs").hidden = false;
     pack.classList.add("open-grid");
-    drawPicks(grid.picks);
-    lay($("draft-theirs"), grid.theirs);
+    lay($("draft-picks"), grid.picks, grid.recent);
+    lay($("draft-theirs"), grid.theirs, grid.theirRecent);
     if (!grid.theirs.length) $("draft-theirs").querySelector(".creature-label").textContent = `The cards ${nameOf(view.players[1])} takes come here`;
     const yours = grid.turn === you().name;
     pack.replaceChildren(document.createElement("span"), ...[3, 4, 5].map(number => handle(number, yours)), ...[0, 1, 2].flatMap(row => [handle(row, yours), ...placesIn(row).map(place => {
@@ -362,6 +363,7 @@ window.draft = (() => {
     moving = to === "draft-theirs" ? `${nameOf(view.players[1])} takes ${names}.` : wait ? `Your time ran out. You get ${names}.` : `You take ${names}.`;
     showLine(null);
     showLine(number, "taken");
+    for (const button of $("draft-pack").querySelectorAll(".line-handle")) button.disabled = true;
     setTimeout(() => {
       swoosh();
       // On a phone only one of the piles is open, so the cards go to the name.
@@ -388,10 +390,28 @@ window.draft = (() => {
   /** What you have taken, as it would lie on the table in front of you. */
   function drawPicks(picks) { lay($("draft-picks"), picks); }
 
-  function lay(root, picks) {
+  /** @param recent the cards from the last choices in a grid, the newest first */
+  function lay(root, picks, recent = []) {
+    root.querySelector(".recent-picks")?.remove();
     const copies = {};
     for (const name of picks) copies[name] = (copies[name] || 0) + 1;
     window.match.layCurve(root, copies, "picks");
+    if (!recent.length) return;
+    const list = document.createElement("div"), title = document.createElement("h4");
+    list.className = "recent-picks";
+    title.textContent = "Last taken";
+    list.append(title, ...recent.map(cards => {
+      const group = document.createElement("div");
+      group.append(...cards.map(name => {
+        const strip = document.createElement("span");
+        strip.dataset.name = name;
+        strip.append(drawnCard(window.match.cardOf(name)));
+        strip.firstChild.tabIndex = -1;
+        return strip;
+      }));
+      return group;
+    }));
+    root.querySelector(".curve-side").append(list);
   }
 
   function choose(name) {
