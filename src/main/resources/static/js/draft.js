@@ -8,11 +8,13 @@ window.draft = (() => {
   let chosen = null, sent = null;
   /** The pack that is drawn, and until when the former one is moving away. */
   let dealt = null, drawnPack = "", movingUntil = 0, packTimer = null, drag = null, taking = null;
+  /** The grid on the screen, the row or column that is chosen in it, and whether cards are on their way from it. */
+  let drawnGrid = null, line = null, moving = false;
 
   const nameOf = seat => shownName(seat);
   const you = () => view.players[0];
   const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  const kindOf = table => table.cube ? `The cube "${table.cube.name ?? table.cube}"` : `${table.strong ? "Strong" : "Standard"} packs ${table.withPower ? "with" : "without"} power`;
+  const kindOf = table => (table.open ? "Grid: " : "") + (table.cube ? `The cube "${table.cube.name ?? table.cube}"` : `${table.strong ? "Strong" : "Standard"} ${table.open ? "cards" : "packs"} ${table.withPower ? "with" : "without"} power`);
   const inGame = () => !$("game").hidden;
 
   /* ---- The open tables ---- */
@@ -37,7 +39,8 @@ window.draft = (() => {
     at = performance.now();
     sent = null;
     if (!isYourPack()) chosen = null;
-    const begins = before?.id === view.id && before.phase === "OPEN" && view.phase === "DRAFTING";
+    if (!isYourGrid()) line = null;
+    const begins = !view.open && before?.id === view.id && before.phase === "OPEN" && view.phase === "DRAFTING";
     dealt = begins ? view.id : dealt === view.id && window.boosters.isRunning() ? dealt : null;
     if (!dealt) window.boosters.stop();
     refresh();
@@ -55,6 +58,7 @@ window.draft = (() => {
   function isCalled(before) {
     if (before.phase !== view.phase && ["DRAFTING", "BUILDING"].includes(view.phase)) return true;
     if (view.phase === "PLAYING" && waitsForMatch() && before.playing?.round !== view.playing.round) return true;
+    if (view.grid) return document.hidden && view.grid.turn === you().name && before.grid?.turn !== you().name;
     return document.hidden && Boolean(view.picking?.cards.length) && before.picking?.cards.join() !== view.picking.cards.join();
   }
 
@@ -64,6 +68,7 @@ window.draft = (() => {
     const passed = performance.now() - at, seconds = left => Math.max(0, Math.ceil((left - passed) / 1000));
     if (view && !inGame()) {
       if (view.picking?.millisLeft != null) title = `${seconds(view.picking.millisLeft)} s to pick a card`;
+      else if (view.grid?.turn === you().name) title = `${seconds(view.grid.millisLeft)} s to choose`;
       else if (view.building && !view.building.ready) title = "Build your deck";
       else if (view.phase === "PLAYING" && waitsForMatch()) title = `Match in ${seconds(view.playing.secondsLeft * 1000)} s`;
     }
@@ -76,8 +81,9 @@ window.draft = (() => {
     $("draft").hidden = !show || view.phase === "BUILDING";
     if (show && view.building) buildDeck();
     else if (!inGame()) window.match.build(null);
-    if ($("draft").hidden) { drawnPack = ""; return; }
+    if ($("draft").hidden) { drawnPack = ""; drawnGrid = null; return; }
     $("draft").dataset.phase = view.phase;
+    $("draft").classList.toggle("open-cards", Boolean(view.grid));
     drawHead();
     drawSeats();
     drawPicking();
@@ -90,7 +96,7 @@ window.draft = (() => {
   const isYourPack = () => Boolean(view.picking) && packName() === drawnPack;
 
   function drawHead() {
-    const { phase, picking, playing } = view;
+    const { phase, picking, playing, grid } = view;
     const seated = view.players.length, empty = view.seats - seated;
     let title, text = "", main = "", ready = true, note = "";
     if (phase === "OPEN") {
@@ -100,9 +106,18 @@ window.draft = (() => {
       note = host ? (empty ? `${plural(empty, "robot")} ${empty === 1 ? "takes" : "take"} the empty ${empty === 1 ? "seat" : "seats"} if you start now.` : "The table is full.")
         : `${view.host} starts the draft.`;
       if (state.lobby?.ownRobot && empty) note += ` ${state.lobby.ownRobot} sits down if it is free, and plays you in the first round.`;
-      const ghosts = 8 - view.seats;
+      if (view.open) text += " Nine cards lie open. Take a row or a column, and your opponent takes one of what is left.";
+      const ghosts = view.open ? 0 : 8 - view.seats;
       if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
       if (host) main = "Start the draft";
+    } else if (grid) {
+      const yours = grid.turn === you().name, opponent = nameOf(view.players[1]), left = grid.cards.filter(Boolean).length;
+      title = `Grid ${grid.number} of ${grid.of}`;
+      text = !yours ? `${opponent} chooses.` : left === 9 ? "Take a row or a column." : "Take a row or a column of what is left.";
+      if (grid.last && grid.last.player !== you().name) note = `${opponent} took ${listed(grid.last.cards)}.`;
+      if (grid.hurried && yours) note = "Your time ran out several times, so you have 5 seconds. Choose to get all of your time back.";
+      main = line !== null ? `Take the ${lineNames[line]}` : yours ? "Choose a row or a column" : `Waiting for ${opponent}…`;
+      ready = isYourGrid() && line !== null && !sent;
     } else if (phase === "DRAFTING") {
       const waits = !picking.cards.length, from = picking.toRight ? view.players[1] : view.players.at(-1);
       title = waits ? "Waiting for a pack" : `Pack ${picking.pack}, card ${picking.packSize - picking.cards.length + 1} of ${picking.packSize}`;
@@ -149,11 +164,13 @@ window.draft = (() => {
     return `${best.slice(0, -1).join(", ")} and ${best.at(-1)} share the first place.`;
   }
 
+  const listed = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
   /** You sit in the middle, with your left neighbour to the left, like at a real table. */
   function drawSeats() {
     const { phase, players, picking } = view, others = players.slice(1), toLeft = phase === "OPEN" ? [] : others.slice(0, Math.ceil(others.length / 2)).reverse();
     const order = phase === "OPEN" ? [...players, ...Array(view.seats - players.length).fill(null)] : [...toLeft, players[0], ...others.slice(toLeft.length).reverse()];
-    $("draft-seats").dataset.direction = phase !== "DRAFTING" ? "" : picking.toRight ? "right" : "left";
+    $("draft-seats").dataset.direction = phase !== "DRAFTING" || !picking ? "" : picking.toRight ? "right" : "left";
     $("draft-seats").replaceChildren(...order.map(seat => {
       const item = document.createElement("li"), name = document.createElement("span"), packs = document.createElement("span");
       if (!seat) { item.className = "empty"; name.textContent = "Empty"; item.append(name); return item; }
@@ -165,7 +182,9 @@ window.draft = (() => {
       markDeveloper(name, seat);
       if (!seat.connected) item.title = "Offline right now";
       packs.className = "packs";
-      if (phase === "DRAFTING") {
+      item.classList.toggle("turn", Boolean(view.grid) && view.grid.turn === seat.name);
+      if (view.grid) packs.textContent = plural(seat.picked, "card");
+      else if (phase === "DRAFTING") {
         packs.append(...Array.from({ length: seat.packs }, () => document.createElement("i")));
         packs.setAttribute("aria-label", seat.packs ? `${plural(seat.packs, "pack")} waiting` : "no pack");
       }
@@ -177,7 +196,11 @@ window.draft = (() => {
   /* ---- Picking ---- */
 
   function drawPicking() {
+    if (view.grid) { drawGrid(); return; }
+    drawnGrid = null;
+    $("draft-theirs").hidden = true;
     const { picking } = view, pack = $("draft-pack");
+    pack.classList.remove("open-grid");
     $("draft-pack").hidden = !picking;
     $("draft-picks").hidden = !picking && !view.playing;
     // Between the matches there is time to look at the deck.
@@ -214,6 +237,11 @@ window.draft = (() => {
 
   /** The largest cards that all fit without scrolling. Of what is about as large, the pack that is most like a square is best for the eyes. */
   function fit() {
+    if (view.grid) {
+      const pack = $("draft-pack"), box = pack.getBoundingClientRect(), zoom = pack.currentCSSZoom || 1;
+      pack.style.setProperty("--card-width", `${Math.max(56, Math.floor(Math.min((box.width / zoom - 80) / 3, (box.height / zoom - 80) / 3 * 5 / 7, 250)))}px`);
+      return;
+    }
     const pack = $("draft-pack"), there = pack.children.length, cards = Math.max(8, there), gap = 12, box = pack.getBoundingClientRect(), zoom = pack.currentCSSZoom || 1;
     const width = box.width / zoom - 8, height = box.height / zoom - 8;
     const ways = Array.from({ length: cards }, (_, index) => {
@@ -228,11 +256,115 @@ window.draft = (() => {
     pack.style.setProperty("--columns", Math.max(1, Math.min(best.across, there >= 8 ? best.across : together)));
   }
 
+  /* ---- A grid of open cards for two ---- */
+
+  const lineNames = ["top row", "middle row", "bottom row", "left column", "middle column", "right column"];
+  const placesIn = number => [0, 1, 2].map(step => number < 3 ? number * 3 + step : step * 3 + number - 3);
+  const cardsIn = number => placesIn(number).map(place => view.grid.cards[place]).filter(Boolean);
+  const isYourGrid = () => Boolean(view?.grid) && !moving && drawnGrid?.number === view.grid.number && drawnGrid.last === lastOf(view.grid) && view.grid.turn === you().name;
+  const lastOf = grid => grid.last ? `${grid.last.number} ${grid.last.player}` : "";
+
+  function drawGrid() {
+    const { grid } = view, pack = $("draft-pack");
+    if (moving) return;
+    // The player sees what the opponent takes before anything else happens.
+    if (drawnGrid?.id === view.id && drawnGrid.number === grid.last?.number && drawnGrid.last !== lastOf(grid)) {
+      drawnGrid.last = lastOf(grid);
+      moveLine(grid.last.line, grid.last.player === you().name ? "draft-picks" : "draft-theirs", 900);
+      if (moving) return;
+    }
+    const isNew = drawnGrid?.number !== grid.number;
+    drawnGrid = { id: view.id, number: grid.number, last: lastOf(grid) };
+    line = null;
+    window.feel?.read(null);
+    pack.hidden = $("draft-picks").hidden = $("draft-theirs").hidden = false;
+    pack.classList.add("open-grid");
+    drawPicks(grid.picks);
+    lay($("draft-theirs"), grid.theirs);
+    if (!grid.theirs.length) $("draft-theirs").querySelector(".creature-label").textContent = `The cards ${nameOf(view.players[1])} takes come here`;
+    const yours = grid.turn === you().name;
+    pack.replaceChildren(document.createElement("span"), ...[3, 4, 5].map(number => handle(number, yours)), ...[0, 1, 2].flatMap(row => [handle(row, yours), ...placesIn(row).map(place => {
+      const name = grid.cards[place];
+      if (!name) return Object.assign(document.createElement("span"), { className: "gone" });
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "draft-card";
+      tile.dataset.name = name;
+      tile.dataset.place = place;
+      tile.setAttribute("aria-pressed", "false");
+      tile.append(drawnCard(window.match.cardOf(name)), window.match.costOf(name));
+      tile.querySelector(".game-card").tabIndex = -1;
+      return tile;
+    })]));
+    fit();
+    if (isNew && !motionOff()) pack.animate([{ translate: "0 24px", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.3,1)" });
+    drawHead();
+  }
+
+  function handle(number, yours) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `line-handle ${number < 3 ? "row" : "column"}`;
+    button.dataset.line = number;
+    button.setAttribute("aria-label", `Choose the ${lineNames[number]}`);
+    button.disabled = !yours || !cardsIn(number).length;
+    return button;
+  }
+
+  function chooseLine(number) {
+    if (sent || !isYourGrid() || !cardsIn(number).length) return;
+    line = number;
+    showLine(number);
+    drawHead();
+  }
+
+  /** The first press on a card takes its row, and the next one its column. */
+  const lineThrough = place => line === Math.floor(place / 3) ? 3 + place % 3 : Math.floor(place / 3);
+
+  function showLine(number, marked = "aria-pressed") {
+    const places = number === null ? [] : placesIn(number);
+    for (const tile of $("draft-pack").querySelectorAll(".draft-card")) {
+      if (marked === "aria-pressed") tile.setAttribute(marked, String(places.includes(Number(tile.dataset.place))));
+      else tile.classList.toggle(marked, places.includes(Number(tile.dataset.place)));
+    }
+    if (marked === "aria-pressed") for (const button of $("draft-pack").querySelectorAll(".line-handle")) button.classList.toggle("chosen", Number(button.dataset.line) === number);
+  }
+
+  function takeLine(number) {
+    if (sent || !isYourGrid() || !send("TAKE_LINE", { payload: { grid: view.grid.number, line: number } })) return;
+    clearError();
+    sent = "line";
+    drawnGrid.last = `${view.grid.number} ${you().name}`;
+    moveLine(number, "draft-picks", 0);
+    drawHead();
+  }
+
+  /** The cards of a row or column fly to the one who takes them. What the opponent takes is marked first, so that there is time to see it. */
+  function moveLine(number, to, wait) {
+    const tiles = placesIn(number).map(place => $("draft-pack").querySelector(`[data-place="${place}"]`)).filter(Boolean);
+    if (!tiles.length || motionOff() && !wait) return;
+    moving = true;
+    showLine(null);
+    showLine(number, "taken");
+    setTimeout(() => {
+      // On a phone only one of the piles is open, so the cards go to the name.
+      const pile = $(to), target = (pile.offsetWidth ? pile : $("draft-seats").children[to === "draft-picks" ? 1 : 0])?.getBoundingClientRect();
+      if (target && !motionOff()) tiles.forEach((tile, index) => {
+        const box = tile.getBoundingClientRect();
+        tile.animate([{ translate: "0 0", scale: 1, opacity: 1 }, { translate: `${target.left + target.width / 2 - box.left - box.width / 2}px ${target.top + target.height / 2 - box.top - box.height / 2}px`, scale: .35, opacity: .2 }],
+          { duration: 360, delay: index * 60, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+      });
+      setTimeout(() => { moving = false; if (view) refresh(); }, motionOff() ? 0 : 500);
+    }, wait);
+  }
+
   /** What you have taken, as it would lie on the table in front of you. */
-  function drawPicks(picks) {
+  function drawPicks(picks) { lay($("draft-picks"), picks); }
+
+  function lay(root, picks) {
     const copies = {};
     for (const name of picks) copies[name] = (copies[name] || 0) + 1;
-    window.match.layCurve($("draft-picks"), copies, "picks");
+    window.match.layCurve(root, copies, "picks");
   }
 
   function choose(name) {
@@ -274,6 +406,7 @@ window.draft = (() => {
     if (!view || !sent) return;
     sent = null;
     drawnPack = "";
+    drawnGrid = null;
     refresh();
   }
 
@@ -317,18 +450,19 @@ window.draft = (() => {
 
   function drawTime() {
     if (!view || $("draft").hidden) return;
-    const passed = performance.now() - at, { picking, playing, phase } = view, time = $("draft-time");
+    const passed = performance.now() - at, { picking, playing, phase, grid } = view, turn = picking || grid, time = $("draft-time");
     const waits = waitsForMatch();
-    const left = picking?.millisLeft != null ? picking.millisLeft - passed : phase === "PLAYING" && waits ? playing.secondsLeft * 1000 - passed : null;
+    const left = turn?.millisLeft != null ? turn.millisLeft - passed : phase === "PLAYING" && waits ? playing.secondsLeft * 1000 - passed : null;
     time.hidden = left === null || Boolean(sent);
     if (left === null) return;
     const seconds = Math.max(0, Math.ceil(left / 1000));
-    time.textContent = picking ? `${seconds} s` : `Starts in ${seconds} s`;
-    time.style.setProperty("--left", picking ? Math.max(0, left / picking.millisFull) : 0);
-    time.classList.toggle("soon", picking ? seconds <= 8 : false);
+    time.textContent = turn ? `${seconds} s` : `Starts in ${seconds} s`;
+    time.style.setProperty("--left", turn ? Math.max(0, left / turn.millisFull) : 0);
+    time.classList.toggle("soon", turn ? seconds <= 8 : false);
     // The chosen card is better than what a robot would have taken.
     // A page that nobody looks at is only woken once a second.
     if (picking && left <= (document.hidden ? 1500 : 350) && chosen && !sent) take(chosen);
+    if (grid && left <= (document.hidden ? 1500 : 350) && line !== null && !sent) takeLine(line);
   }
 
   /* ---- The pointer and the keyboard ---- */
@@ -342,15 +476,15 @@ window.draft = (() => {
     const panel = $("draft"), pack = $("draft-pack");
     try { $("draft-power").value = localStorage.getItem("draft-power") === "no" ? "no" : "yes"; $("draft-best-of").value = localStorage.getItem("draft-best-of") === "3" ? "3" : "1"; $("draft-size").value = localStorage.getItem("draft-size") || "8"; $("draft-packs").value = localStorage.getItem("draft-packs") || "standard"; } catch { }
     $("open-draft").addEventListener("click", () => {
-      const seats = Number($("draft-size").value), withPower = $("draft-power").value === "yes", strong = $("draft-packs").value === "strong", bestOf = Number($("draft-best-of").value);
-      try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", seats); localStorage.setItem("draft-best-of", bestOf); localStorage.setItem("draft-packs", $("draft-packs").value); } catch { }
+      const open = $("draft-size").value === "grid", seats = open ? 2 : Number($("draft-size").value), withPower = $("draft-power").value === "yes", strong = $("draft-packs").value === "strong", bestOf = Number($("draft-best-of").value);
+      try { localStorage.setItem("draft-power", withPower ? "yes" : "no"); localStorage.setItem("draft-size", $("draft-size").value); localStorage.setItem("draft-best-of", bestOf); localStorage.setItem("draft-packs", $("draft-packs").value); } catch { }
       const cube = $("draft-cube").value;
-      lobbyCommand("OPEN_DRAFT", cube ? { seats, cube, bestOf } : { seats, withPower, strong, bestOf });
+      lobbyCommand("OPEN_DRAFT", cube ? { seats, cube, bestOf, open } : { seats, withPower, strong, bestOf, open });
     });
     $("draft-see-cube").addEventListener("click", () => window.cube.look(view.cube));
     pack.addEventListener("pointerdown", event => {
       const tile = event.target.closest(".draft-card");
-      if (!tile || event.button || !event.isPrimary || sent || !isYourPack()) return;
+      if (!tile || view.grid || event.button || !event.isPrimary || sent || !isYourPack()) return;
       drag = { tile, x: event.clientX, y: event.clientY, ghost: null };
     });
     addEventListener("pointermove", event => {
@@ -387,17 +521,26 @@ window.draft = (() => {
     addEventListener("pointercancel", letGo);
     pack.addEventListener("click", event => {
       const tile = event.target.closest(".draft-card");
-      if (tile) choose(tile.dataset.name);
+      const pressed = event.target.closest(".line-handle");
+      if (pressed) chooseLine(Number(pressed.dataset.line));
+      else if (tile && view.grid) chooseLine(cardsIn(lineThrough(Number(tile.dataset.place))).length ? lineThrough(Number(tile.dataset.place)) : line);
+      else if (tile) choose(tile.dataset.name);
       // A finger cannot point, so the card is shown when it is chosen.
       if (tile && event.pointerType === "touch") window.feel?.read(tile, window.match.cardOf(tile.dataset.name));
     });
-    $("draft-picks").addEventListener("click", event => {
+    // On a phone there is only room for one of the piles at a time.
+    $("draft-seats").addEventListener("click", event => {
+      if (!view?.grid) return;
+      const seat = event.target.closest("li");
+      if (seat) panel.classList.toggle("see-theirs", !seat.classList.contains("you"));
+    });
+    for (const pile of ["draft-picks", "draft-theirs"]) $(pile).addEventListener("click", event => {
       const card = event.target.closest("[data-name]");
       if (event.pointerType === "touch") window.feel?.read(card, card && window.match.cardOf(card.dataset.name));
     });
     pack.addEventListener("dblclick", event => {
       const tile = event.target.closest(".draft-card");
-      if (tile) take(tile.dataset.name);
+      if (tile && !view.grid) take(tile.dataset.name);
     });
     panel.addEventListener("pointerover", event => {
       if (event.pointerType !== "mouse" || drag) return;
@@ -407,6 +550,7 @@ window.draft = (() => {
     $("draft-main").addEventListener("click", () => {
       if (view.phase === "OPEN") lobbyCommand("START_DRAFT");
       else if (view.phase === "PLAYING") lobbyCommand("READY_FOR_MATCH");
+      else if (view.grid) { if (line !== null) takeLine(line); }
       else if (chosen) take(chosen);
     });
     $("draft-learning-box").addEventListener("change", event => lobbyCommand("TRAIN_ROBOTS", { allowed: event.target.checked }));
@@ -420,7 +564,7 @@ window.draft = (() => {
       if (!$("draft-main").hidden && !$("draft-main").disabled) $("draft-main").click();
     });
     addEventListener("keyup", event => { if (event.key === " " && !panel.hidden && document.activeElement?.closest("#draft")) event.preventDefault(); });
-    new ResizeObserver(() => { if (view?.picking) fit(); }).observe(pack);
+    new ResizeObserver(() => { if (view?.picking || view?.grid) fit(); }).observe(pack);
     setInterval(() => { drawTime(); showTitle(); }, 100);
   }
 

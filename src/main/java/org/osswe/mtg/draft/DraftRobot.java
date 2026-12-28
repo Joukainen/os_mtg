@@ -40,6 +40,37 @@ final class DraftRobot {
         return pack.stream().max(Comparator.<CardDefinition>comparingDouble(card -> worth(card, own, picks.size())).thenComparing(CardDefinition::name)).orElseThrow();
     }
 
+    /** How much of what the opponent then can take counts, when a robot chooses first. */
+    private static final double DENIED = .5;
+
+    /**
+     * Chooses a row or a column of open cards. Everything is open, so it can also see what the opponent wants.
+     *
+     * @param lines     the cards in each of them; empty if there is nothing left
+     * @param opponents what the opponent has, if the opponent takes one of the other lines afterwards; otherwise null
+     */
+    static int chooseLine(List<List<CardDefinition>> lines, List<CardDefinition> picks, List<CardDefinition> opponents) {
+        int best = -1;
+        double most = 0;
+        for (int line = 0; line < lines.size(); line++) {
+            List<CardDefinition> cards = lines.get(line);
+            if (cards.isEmpty()) continue;
+            double worth = together(cards, picks);
+            if (opponents != null) worth -= DENIED * lines.stream().filter(other -> other != cards)
+                    .mapToDouble(other -> together(other.stream().filter(card -> !cards.contains(card)).toList(), opponents)).max().orElse(0);
+            if (best >= 0 && worth <= most) continue;
+            best = line;
+            most = worth;
+        }
+        return best;
+    }
+
+    /** A card that nobody would play does no harm. */
+    private static double together(List<CardDefinition> cards, List<CardDefinition> picks) {
+        Set<String> own = twoColors(picks);
+        return cards.stream().mapToDouble(card -> Math.max(0, worth(card, own, picks.size()))).sum();
+    }
+
     private static Set<String> twoColors(List<CardDefinition> cards) {
         Map<String, Integer> colors = new HashMap<>();
         for (CardDefinition card : cards) for (String color : card.colors()) colors.merge(color, 1, Integer::sum);

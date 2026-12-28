@@ -459,6 +459,45 @@ class DraftLobbyTest {
     }
 
     @Test
+    void twoPlayersDraftOpenCards() {
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", true, "open", true));
+        JsonNode table = lobbies.get("Bo").get("drafts").get(0);
+        assertTrue(table.get("open").asBoolean());
+        accepted("Bo", "JOIN_DRAFT", Map.of("draft", table.get("id").asString()));
+        accepted("anna", "START_DRAFT", null);
+        refused("INVALID_PAYLOAD", "cilla", "OPEN_DRAFT", Map.of("seats", 3, "withPower", true, "open", true));
+        refused("ILLEGAL_ACTION", "anna", "PICK", Map.of("card", "Black Lotus"));
+        for (int choice = 0; choice < 36; choice++) {
+            JsonNode grid = drafts.get("anna").get("grid");
+            assertEquals(choice / 2 + 1, grid.get("number").asInt());
+            assertEquals(grid.get("cards"), drafts.get("Bo").get("grid").get("cards"));
+            assertEquals(grid.get("picks"), drafts.get("Bo").get("grid").get("theirs"));
+            String turn = grid.get("turn").asString(), other = turn.equals("anna") ? "Bo" : "anna";
+            // The first one takes the middle column, and the other one the lowest row.
+            Map<String, Integer> chosen = Map.of("grid", choice / 2 + 1, "line", choice % 2 == 0 ? 4 : 2);
+            refused("ILLEGAL_ACTION", other, "TAKE_LINE", chosen);
+            refused("INVALID_PAYLOAD", turn, "TAKE_LINE", Map.of("line", 1));
+            accepted(turn, "TAKE_LINE", chosen);
+            if (choice == 6) {
+                startServer();
+                assertEquals(other, drafts.get("anna").get("grid").get("turn").asString());
+            }
+        }
+        Set<String> all = new HashSet<>();
+        for (String player : List.of("anna", "Bo")) {
+            assertTrue(drafts.get(player).get("grid").isNull());
+            all.addAll(texts(drafts.get(player).get("building").get("drafted")));
+        }
+        assertEquals(18 * 5, all.size());
+        buildAll("anna", "Bo");
+        readyAll("anna", "Bo");
+        assertTrue(isInGame("anna") && isInGame("Bo"));
+        accepted("Bo", "CONCEDE", null);
+        assertEquals("OVER", phase("anna"));
+        assertEquals("anna", playing("Bo").get("standings").get(0).get("player").asString());
+    }
+
+    @Test
     void theDraftGoesOnAfterARestart() {
         open(3, 1, "anna", "Bo", "cilla");
         accepted("anna", "START_DRAFT", null);
@@ -466,7 +505,7 @@ class DraftLobbyTest {
         Map<String, List<String>> packs = new HashMap<>();
         for (String player : List.of("anna", "Bo", "cilla")) packs.put(player, pack(player));
         // The former version did not know strong packs, or ask whether the robots may learn.
-        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace(",\"robot\":false}", "}").replace("\"draftFormat\":4", "\"draftFormat\":1").replace("\"strong\":false,", "")
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace(",\"robot\":false}", "}").replace("\"draftFormat\":5", "\"draftFormat\":1").replace(",\"grid\":false}", "}").replace("\"strong\":false,", "")
                 .getBytes(StandardCharsets.UTF_8));
         startServer();
         for (String player : List.of("anna", "Bo", "cilla")) assertEquals(packs.get(player), pack(player));

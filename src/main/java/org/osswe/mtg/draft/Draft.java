@@ -20,7 +20,7 @@ import java.util.random.RandomGenerator;
  * <p>Nobody waits for the whole table: a player who is quick gets the next pack as soon as the neighbour has passed it.
  * Not safe for several threads. Use a {@link java.security.SecureRandom} for real drafts, so that nobody can predict the packs.
  */
-public final class Draft {
+public final class Draft implements CardDraft {
     public static final int MOST_SEATS = 8;
 
     /**
@@ -139,12 +139,14 @@ public final class Draft {
     public Settings settings() { return settings; }
 
     /** A robot picks for a player who has left. */
-    public void leave(String player) {
+    @Override public void leave(String player) {
         seat(player).player = new Player(player, true);
         goOn();
     }
 
-    public boolean isOver() { return unopened.isEmpty() && seats.stream().allMatch(seat -> seat.packs.isEmpty()); }
+    @Override public List<CardDefinition> picks(String player) { return List.copyOf(seat(player).picks); }
+
+    @Override public boolean isOver() { return unopened.isEmpty() && seats.stream().allMatch(seat -> seat.packs.isEmpty()); }
 
     /** Takes a card from the pack in front of the player, and passes the rest on. */
     public void pick(String player, String card) {
@@ -158,7 +160,7 @@ public final class Draft {
     }
 
     /** Picks for the players who have no time left. Call it now and then. Returns whether anything has changed. */
-    public boolean timePasses() {
+    @Override public boolean timePasses() {
         List<Seat> late = seats.stream().filter(seat -> !seat.packs.isEmpty() && left(seat).isZero()).toList();
         for (Seat seat : late) {
             seat.missed++;

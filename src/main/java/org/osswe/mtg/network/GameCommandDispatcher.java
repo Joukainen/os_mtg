@@ -105,11 +105,13 @@ public class GameCommandDispatcher {
      * The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out.
      *
      * @param cube one that the player has saved. The cards in it then decide instead of {@code withPower} and {@code strong}
+     * @param open whether two players choose rows and columns of open cards; false if it is left out
      */
-    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf, UUID cube) {
+    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf, UUID cube, Boolean open) {
         OpenDraftPayload {
             if (seats == null || withPower == null && cube == null) throw new IllegalArgumentException("seats, and withPower or a cube, are required");
             if (strong == null) strong = false;
+            if (open == null) open = false;
             bestOf = checkedBestOf(bestOf);
         }
     }
@@ -125,6 +127,13 @@ public class GameCommandDispatcher {
     record PickPayload(String card) {
         PickPayload {
             if (card == null) throw new IllegalArgumentException("A card is required");
+        }
+    }
+
+    /** The payload of {@code TAKE_LINE}, in a draft of open cards. {@code line} is 0 to 2 for a row from the top, and 3 to 5 for a column from the left. */
+    record TakeLinePayload(Integer grid, Integer line) {
+        TakeLinePayload {
+            if (grid == null || line == null) throw new IllegalArgumentException("A grid and a line are required");
         }
     }
 
@@ -325,8 +334,9 @@ public class GameCommandDispatcher {
                 }
                 case "OPEN_DRAFT" -> {
                     OpenDraftPayload draft = payload(command, OpenDraftPayload.class);
-                    lobby.openDraft(authenticatedPlayer, draft.cube() == null ? new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf())
-                            : new DraftTable.Options(draft.seats(), draft.bestOf(), cubes.apply(authenticatedPlayer, draft.cube()).orElseThrow(() -> new GameRuleViolation("You have no such cube"))));
+                    DraftTable.Options options = draft.cube() == null ? new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf())
+                            : new DraftTable.Options(draft.seats(), draft.bestOf(), cubes.apply(authenticatedPlayer, draft.cube()).orElseThrow(() -> new GameRuleViolation("You have no such cube")));
+                    lobby.openDraft(authenticatedPlayer, draft.open() ? options.asGrid() : options);
                     yield Optional.empty();
                 }
                 case "JOIN_DRAFT" -> {
@@ -343,6 +353,11 @@ public class GameCommandDispatcher {
                 }
                 case "PICK" -> {
                     lobby.pick(authenticatedPlayer, payload(command, PickPayload.class).card());
+                    yield Optional.empty();
+                }
+                case "TAKE_LINE" -> {
+                    TakeLinePayload chosen = payload(command, TakeLinePayload.class);
+                    lobby.takeLine(authenticatedPlayer, chosen.grid(), chosen.line());
                     yield Optional.empty();
                 }
                 case "BUILD_DECK" -> {

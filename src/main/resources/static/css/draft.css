@@ -261,3 +261,35 @@
 :root .pack-table .pack-pile.card-back { width: calc(var(--wide) * .86); height: calc(var(--wide) * 1.2); border-radius: 5px; box-shadow: calc(5px * var(--left, 1)) calc(7px * var(--left, 1)) 0 #1c0f0a, calc(9px * var(--left, 1)) calc(13px * var(--left, 1)) 18px #000b; }
 .pack-count { position: absolute; bottom: calc(var(--wide) * .45); translate: calc(var(--wide) * .5 + 46px) 0; min-width: 44px; color: #f6cf74; font: 600 34px/1 var(--storybook); font-variant-numeric: lining-nums tabular-nums; text-align: left; }
 @media (max-width: 760px) { .pack-table { --wide: min(19vw, 15dvh); } .pack-row { grid-template-columns: repeat(4, auto); } }
+/* A grid of open cards for two. The opponent's cards lie to the left, and yours to the right. */
+.draft-pack.open-grid { --handle: 34px; grid-template-columns: var(--handle) repeat(3, var(--card-width, 120px)); grid-template-rows: var(--handle) repeat(3, calc(var(--card-width, 120px) * 1.4)); gap: 10px; place-items: stretch;
+  & .draft-card { cursor: pointer; }
+  & .draft-card.taken .game-card { box-shadow: 0 0 0 4px #e8dcc2, 0 12px 22px #000b; }
+  & .gone { border: 2px dashed #efe4cb2e; border-radius: 5px; }
+}
+.line-handle { position: relative; padding: 0; border: 0; border-radius: 99px; background: #efe4cb1f; cursor: pointer; transition: background .12s;
+  &::before { content: ""; position: absolute; top: 50%; left: 50%; width: 9px; height: 9px; border: solid var(--bone); border-width: 0 3px 3px 0; translate: -50% -50%; rotate: 45deg; margin-top: -2px; }
+  &.row::before { rotate: -45deg; margin: 0 0 0 -2px; }
+  &:hover:not(:disabled) { background: #c99b4580; }
+  &.chosen { background: var(--ember); }
+  &:disabled { opacity: .25; cursor: default; }
+}
+.draft.open-cards .draft-seats {
+  & li { opacity: 1; }
+  & li.turn { box-shadow: inset 0 -3px var(--ember); }
+  & .packs { order: 1; height: auto; font-size: 12px; font-weight: 400; }
+}
+.draft-theirs[hidden], .draft-picks[hidden] { display: none; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .draft.open-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+    & .draft-pack { grid-area: 3 / 2; } & .draft-picks { grid-area: 3 / 3; } & .draft-picks.theirs { grid-area: 3 / 1; }
+  }
+}
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .draft.open-cards {
+    & .draft-seats li { cursor: pointer; }
+    & .draft-picks { grid-row: 4; }
+    &:not(.see-theirs) .draft-picks.theirs, &.see-theirs .draft-picks:not(.theirs) { display: none; }
+  }
+}
+@media (max-width: 760px) { .draft-pack.open-grid { --handle: 28px; gap: 6px; } }

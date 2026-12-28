@@ -263,6 +263,8 @@ public class GameLobby {
 
     synchronized void pick(String player, String card) { drafts.table(player).pick(player, card); }
 
+    synchronized void takeLine(String player, int grid, int line) { drafts.table(player).takeLine(player, grid, line); }
+
     synchronized void buildDeck(String player, Map<String, Integer> deck, boolean ready) { drafts.table(player).build(player, deck, ready); }
 
     synchronized void allowLearning(String player, boolean allowed) { drafts.table(player).allowLearning(player, allowed); }
@@ -551,7 +553,7 @@ public class GameLobby {
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
                         table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf(),
-                        table.options().cube() == null ? null : table.options().cube().name())).toList(),
+                        table.options().cube() == null ? null : table.options().cube().name(), table.options().grid())).toList(),
                 drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
