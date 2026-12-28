@@ -23,6 +23,8 @@ window.battlefield = (() => {
 
   // The layout is only where the cards start. The player can put a card of their own anywhere on their side, or on another card, such as a Relic Barrier
   // on the Winter Orb it is meant for. It is a reminder and nothing more: the rules never hear of it. A place is kept until the card leaves the battlefield.
+  // The lands are the ground the rest stands on, so they always lie where the layout puts them, also a land that is a creature for now.
+  const isFixed = id => /\bLand\b/.test(findVisibleCard(id)?.typeLine || "");
   const KEPT = "places";
   /** Where a card lies, as the middle of it from the middle of the board, in heights of the board; and which card another one lies on, and how far from it, in widths of a card. */
   let moved = { game: null, spots: {}, on: {} };
@@ -43,9 +45,10 @@ window.battlefield = (() => {
     const here = new Map(groups.map(group => [group.card.id, group]));
     let changed = false;
     for (const id of [...Object.keys(moved.spots), ...Object.keys(moved.on)]) {
-      if (here.has(id) && (!moved.on[id] || here.has(moved.on[id].host))) continue;
+      const fixed = isFixed(id);
+      if (!fixed && here.has(id) && (!moved.on[id] || here.has(moved.on[id].host))) continue;
       // What lay on a card that is gone stays where it was.
-      const spot = here.has(id) && spotOf(here.get(id).element);
+      const spot = !fixed && here.has(id) && spotOf(here.get(id).element);
       delete moved.spots[id];
       delete moved.on[id];
       if (spot) moved.spots[id] = spot;
@@ -75,7 +78,7 @@ window.battlefield = (() => {
   function drop(id, event, above = 0) {
     const board = $("own-board"), box = board.getBoundingClientRect(), near = box.height * .2, zoom = box.height / board.clientHeight;
     const x = Math.max(box.left, Math.min(event.clientX, box.right)), y = Math.max(box.top, Math.min(event.clientY, box.bottom));
-    if (!painted() || !large.matches || !state.view || Math.hypot(x - event.clientX, y - event.clientY) > near) return false;
+    if (!painted() || !large.matches || !state.view || isFixed(id) || Math.hypot(x - event.clientX, y - event.clientY) > near) return false;
     const under = document.elementsFromPoint(x, y).map(element => element.closest("#own-board .game-card")).find(element => element && ![element.dataset.cardId, element.dataset.on].includes(id));
     const host = under && (under.dataset.on || under.dataset.cardId), at = host && laid(state.cards.get(host));
     delete moved.spots[id];
@@ -388,5 +391,5 @@ window.battlefield = (() => {
   const resized = new ResizeObserver(() => { if (state.view && painted() && !$("game").hidden) lay(state.view); });
   for (const side of ["own", "opponent"]) resized.observe($(`${side}-board`));
 
-  return { lay, drop, putBack, isMoved: id => Boolean(moved.spots[id] || moved.on[id]) };
+  return { lay, drop, putBack, isFixed, isMoved: id => Boolean(moved.spots[id] || moved.on[id]) };
 })();

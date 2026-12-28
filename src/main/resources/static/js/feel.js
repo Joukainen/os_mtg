@@ -231,8 +231,8 @@ window.feel = (() => {
     // While the opponent attacks, a creature can be pulled to what it should block already before the game asks.
     const { awake, wakes } = couldBlock(decision, state.view), early = free && !state.pendingAction && [...awake, ...wakes].some(card => card.id === id);
     if (blocks || attacks || early) pull = { id, source, early, blocks: early ? state.view.attacks.map(attack => attack.attackerId) : blocks, startX: event.clientX, startY: event.clientY };
-    // Any other card is picked up and laid somewhere else on the player's own side. That never uses it.
-    else if (window.near?.isOn() && !held && !state.pendingAction?.action) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
+    // Any other card but a land is picked up and laid somewhere else on the player's own side. That never uses it.
+    else if (window.near?.isOn() && !held && !state.pendingAction?.action && !window.battlefield.isFixed(source.dataset.on || id)) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
   });
 
   function dropArrow(event) {

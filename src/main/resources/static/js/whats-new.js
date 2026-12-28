@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-28 d",
+  version: "2026-12-28 e",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Questions and answers", "How to play against a friend, how much time you have, how Chaos Orb works and more. The link is at the bottom of the start page, and on the login page."],
@@ -33,7 +33,7 @@ const whatsNew = {
     ["Stops in one click", "Click a small arc in the ring around a portrait, and the game always stops in that step, or no longer does. Point at it to see its name. The large ring opens when you click the portrait itself, and on a phone."],
     ["See battlefield", "When you search your library, the button above the cards lays them aside, so that you can look at the table and both graveyards before you choose."],
     ["A tidier table", "Artifacts lie to the left, creatures in the middle and enchantments to the right. All your lands lie in one row beside your portrait, with the Moxen on its other side. The cards are larger on both sides, and a number shows how many equal cards lie in a pile."],
-    ["Move your cards", "Drag any of your cards in play to where you want it, or lay it on another card as a reminder, such as a Relic Barrier on your Winter Orb. It is never used by being moved, and it stays there until it leaves play. \"Tidy my side\" behind More puts everything back. Only you see it for now."],
+    ["Move your cards", "Your lands always lie in the row nearest you. Drag any other card you have in play to where you want it, or lay it on another card as a reminder, such as a Relic Barrier on your Winter Orb. It is never used by being moved, and it stays there until it leaves play. \"Tidy my side\" behind More puts everything back. Only you see it for now."],
     ["Double click", "It always uses the card: a land or a Mox makes mana, and a Relic Barrier lets you choose what to tap."],
     ["The graveyard", "It runs down from the library, with the newest card nearest you. A label says what it is and how many cards it has. It gets a second lane when the first is full. Exiled cards lie sideways on the outside."],
     ["A new start page", "Choose who to play against, and say what you play in one sentence. Decks and Draft have pages of their own, and your avatar leads to your clan and account."],
