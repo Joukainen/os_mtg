@@ -285,7 +285,7 @@ window.feel = (() => {
       await picture.decode().catch(() => {});
       if (readTimer !== asked || !source.isConnected || drag || pull?.moved) return;
     }
-    const z = zoom(), box = source.getBoundingClientRect(), wide = painting ? Math.min(420, innerWidth / z - 16) : 236;
+    const z = zoom(), box = source.getBoundingClientRect(), wide = painting ? Math.min(280, innerWidth / z - 16) : 236;
     showCost(element, card);
     element.setAttribute("aria-hidden", "true");
     // Without a game, there is nothing drawn where the cards move.
