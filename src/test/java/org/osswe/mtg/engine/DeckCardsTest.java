@@ -667,6 +667,28 @@ class DeckCardsTest {
         assertNull(state.scheduled().blackjack());
     }
 
+    /** Asked at a real table on 2026-12-29 and answered by a judge: the ability has no target, so it is flipped at something else. */
+    @Test
+    void chaosOrbIsStillFlippedWhenAPermanentIsReturnedInResponse() {
+        UUID orb = card(t.one, Zone.BATTLEFIELD, "Chaos Orb"), winterOrb = card(t.two, Zone.BATTLEFIELD, "Winter Orb");
+        UUID giant = card(t.two, Zone.BATTLEFIELD, "Hill Giant"), boomerang = card(t.two, Zone.HAND, "Boomerang"), late = card(t.two, Zone.HAND, "Boomerang");
+        t.mana(t.one, ManaPool.of("C"));
+        t.mana(t.two, ManaPool.of("UUUU"));
+        GameState state = sequencer.activateAbility(main(), t.one, orb, null).state();
+        assertTrue(sequencer.pendingChoice(state).isEmpty(), "Nothing is chosen before the ability resolves");
+        state = cast(sequencer.pass(state, t.one).state(), t.two, boomerang, winterOrb, "UU");
+        state = passBoth(state);
+        assertEquals(Zone.HAND, state.cardInstances().get(winterOrb).zone());
+        assertEquals(1, state.stack().size(), "Chaos Orb is still waiting to resolve");
+        state = passBoth(state);
+        var choice = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(ChoiceKind.ORB_AIM, choice.kind());
+        assertEquals(t.one, choice.playerId());
+        assertEquals(List.of(giant), choice.options());
+        GameState flipping = sequencer.choose(state, t.one, List.of(giant)).state();
+        assertThrows(GameRuleViolation.class, () -> cast(flipping, t.two, late, giant, "UU"), "It is too late to respond once the flip has begun");
+    }
+
     @Test
     void blackjackCountsAcesAndNeverRepeatsACard() {
         PlayerId player = t.one;
