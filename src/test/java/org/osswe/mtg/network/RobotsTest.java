@@ -492,6 +492,19 @@ class RobotsTest {
     }
 
     @Test
+    void theOwnerCanTurnOffHowItDrafts(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder), proxy = OwnRobot.proxy13(folder.resolve("dimir.txt"), List.of());
+        RobotSchool own = new RobotSchool(folder.resolve("own"), java.time.InstantSource.system());
+        own.enrol(robot);
+        assertFalse(own.draftsByPlan(robot.name()), "It has no plan");
+        own.enrol(proxy);
+        assertTrue(own.draftsByPlan(proxy.name()));
+        own.turn("Joukainen", OwnRobot.DRAFT_PLAN, false);
+        assertFalse(own.draftsByPlan(proxy.name()));
+        assertFalse(own.draftsByPlan("Robot 1"));
+    }
+
+    @Test
     void theOwnerSetsHowEachDeckIsPlayed(@TempDir Path folder) throws IOException {
         OwnRobot robot = annasRobot(folder);
         startServerWith(robot);

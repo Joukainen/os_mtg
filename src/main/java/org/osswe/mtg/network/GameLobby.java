@@ -355,9 +355,10 @@ public class GameLobby {
         roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
     }
 
-    synchronized void addOwner(String robot, String owner) { 
+    /** @param draftsByPlan whether it follows the plan of its owner in a draft now */
+    synchronized void addOwner(String robot, String owner, BooleanSupplier draftsByPlan) {
         ownRobots.put(AccountService.key(owner), robot);
-        drafts.addOwner(robot, owner);
+        drafts.addOwner(robot, owner, draftsByPlan);
     }
 
     /** The one who has waited longest for an answer to a challenge. */

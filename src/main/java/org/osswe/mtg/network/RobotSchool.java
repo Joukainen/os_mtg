@@ -313,8 +313,16 @@ class RobotSchool {
     private static List<String> names(List<OwnRobot.Known> decks) { return decks.stream().map(known -> known.deck().name()).toList(); }
 
     private static List<Known> known(Pupil pupil) {
-        return pupil.robot.decks().stream().flatMap(known -> known.advice().concepts().stream()
-                .map(concept -> new Known(concept.id(), known.deck().name(), concept.title(), concept.text(), !pupil.kept.off().contains(concept.id())))).toList();
+        return Stream.concat(pupil.robot.decks().stream().flatMap(known -> known.advice().concepts().stream().map(concept -> known(pupil, known.deck().name(), concept))),
+                pupil.robot.drafting().stream().map(concept -> known(pupil, OwnRobot.IN_A_DRAFT, concept))).toList();
+    }
+
+    private static Known known(Pupil pupil, String deck, Concept concept) { return new Known(concept.id(), deck, concept.title(), concept.text(), !pupil.kept.off().contains(concept.id())); }
+
+    /** Whether it drafts by the plan it has, which its owner can turn off. */
+    synchronized boolean draftsByPlan(String robot) {
+        Pupil pupil = pupils.get(robot);
+        return pupil != null && known(pupil).stream().anyMatch(known -> known.id().equals(OwnRobot.DRAFT_PLAN) && known.on());
     }
 
     /** Turns something the robot knew from the beginning off or on. */

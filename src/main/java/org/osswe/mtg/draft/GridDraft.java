@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
 
@@ -80,9 +81,15 @@ public final class GridDraft implements CardDraft {
     private int turn;
     private Instant since;
     private Taken last;
+    /** Which robots follow the {@link DraftPlan}. */
+    private final Predicate<String> planned;
 
     /** @param strong whether there are more of the strongest cards */
-    public GridDraft(List<Draft.Player> players, Cube cube, boolean strong, Draft.Settings settings, RandomGenerator random, InstantSource time) {
+    public GridDraft(List<Draft.Player> players, Cube cube, boolean strong, Draft.Settings settings, RandomGenerator random, InstantSource time) { this(players, cube, strong, settings, random, time, robot -> false); }
+
+    /** @param planned which robots follow the {@link DraftPlan}, by name */
+    GridDraft(List<Draft.Player> players, Cube cube, boolean strong, Draft.Settings settings, RandomGenerator random, InstantSource time, Predicate<String> planned) {
+        this.planned = planned;
         if (players.size() != 2 || players.getFirst().name().equals(players.getLast().name())) throw new IllegalArgumentException("This draft is for two players");
         this.settings = settings;
         this.time = time;
@@ -98,7 +105,10 @@ public final class GridDraft implements CardDraft {
     }
 
     /** The player gets the full time for the choice again. */
-    public GridDraft(Saved saved, CardCatalog catalog, InstantSource time) {
+    public GridDraft(Saved saved, CardCatalog catalog, InstantSource time) { this(saved, catalog, time, robot -> false); }
+
+    GridDraft(Saved saved, CardCatalog catalog, InstantSource time, Predicate<String> planned) {
+        this.planned = planned;
         settings = saved.settings();
         this.time = time;
         grid = saved.grid();
@@ -169,7 +179,7 @@ public final class GridDraft implements CardDraft {
         boolean robot = seat.player.robot();
         if (robot ? Duration.between(since, time.instant()).compareTo(isFirst() ? READING : THINKING) < 0 : !left().isZero()) return false;
         if (!robot) seat.missed++;
-        take(DraftRobot.chooseLine(IntStream.range(0, LINES).mapToObj(this::cardsIn).toList(), seat.picks, isFirst() ? seats.get(1 - turn).picks : null));
+        take(DraftRobot.chooseLine(IntStream.range(0, LINES).mapToObj(this::cardsIn).toList(), seat.picks, isFirst() ? seats.get(1 - turn).picks : null, robot && planned.test(seat.player.name())));
         return true;
     }
 

@@ -54,6 +54,31 @@ class DraftRobotTest {
         assertEquals("Grizzly Bears", choose(List.of(), "Channel", "Grizzly Bears", "Kobolds of Kher Keep", "Wall of Wood"));
     }
 
+    private static String planned(List<String> picks, String... pack) { return DraftRobot.choose(cards(List.of(pack)), cards(picks), true).name(); }
+
+    @Test
+    void theOwnersRobotLooksForMana() {
+        assertEquals("Fellwar Stone", planned(List.of(), "Gray Ogre", "Fellwar Stone"));
+    }
+
+    @Test
+    void theOwnersRobotWantsAWayToCheatAndTwoFinishers() {
+        assertTrue(DraftPlan.extra(card("Animate Dead"), cards(List.of("Lord of the Pit")), 5) > DraftPlan.extra(card("Animate Dead"), cards(List.of("Hill Giant")), 5));
+        assertTrue(DraftPlan.isFinisher(card("Fireball")) && DraftPlan.isFinisher(card("Serra Angel")) && !DraftPlan.isFinisher(card("Wall of Swords")));
+        assertTrue(DraftPlan.extra(card("Fireball"), cards(List.of("Serra Angel")), 20) > DraftPlan.extra(card("Fireball"), cards(List.of("Serra Angel", "Shivan Dragon")), 20));
+    }
+
+    @Test
+    void theOwnersRobotSeesWhatMakesItsCardsBetter() {
+        assertTrue(DraftPlan.together(card("Howling Mine"), cards(List.of("Underworld Dreams"))) > 0);
+        assertEquals(DraftPlan.together(card("Underworld Dreams"), cards(List.of("Howling Mine"))), DraftPlan.together(card("Howling Mine"), cards(List.of("Underworld Dreams"))));
+        assertTrue(DraftPlan.together(card("Triskelion"), cards(List.of("Tawnos's Coffin", "Hell's Caretaker"))) > DraftPlan.together(card("Triskelion"), cards(List.of("Tawnos's Coffin"))));
+        assertEquals(0, DraftPlan.together(card("Hill Giant"), cards(List.of("Howling Mine"))));
+        assertEquals(0, DraftPlan.together(card("Howling Mine"), cards(List.of("Stasis"))), "It cannot play Stasis yet");
+    }
+
+    private static CardDefinition card(String name) { return CATALOG.find(name).orElseThrow(); }
+
     @Test
     void theLandsOfTheDeckMakeItsColors() {
         Map<String, Integer> deck = deck(Stream.of("Taiga", "Tundra", "Badlands", "City of Brass", "Mishra's Factory", "Strip Mine", "Library of Alexandria", "Maze of Ith",

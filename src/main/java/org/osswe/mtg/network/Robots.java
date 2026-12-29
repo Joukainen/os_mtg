@@ -106,7 +106,7 @@ class Robots {
         own.put(robot.name(), robot);
         seats.put(robot.name(), new Seat());
         school.enrol(robot);
-        lobby.addOwner(robot.name(), robot.owner());
+        lobby.addOwner(robot.name(), robot.owner(), () -> school.draftsByPlan(robot.name()));
     }
 
     /** They have a thread of their own, so that nobody waits for a robot that thinks. */

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -55,6 +56,12 @@ final class Drafts {
     private final Map<String, Instant> away = new HashMap<>();
     /** The robots that belong to somebody, by name, with their owners. */
     private final Map<String, String> owners = new HashMap<>();
+    /** Whether they follow the plan of their owner in a draft now, by name. */
+    private final Map<String, BooleanSupplier> plans = new HashMap<>();
+    private final DraftTable.Owners robotOwners = new DraftTable.Owners() {
+        @Override public boolean owns(String player, String robot) { return Drafts.this.owns(player, robot); }
+        @Override public boolean isPlanned(String robot) { return plans.getOrDefault(robot, () -> false).getAsBoolean(); }
+    };
 
     Drafts(CardCatalog catalog, Draft.Settings settings, GameStore store, InstantSource time, TrainingGames training) {
         this.catalog = catalog;
@@ -86,14 +93,14 @@ final class Drafts {
             old.put("draftFormat", FORMAT);
         }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
-        DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), time, this::owns);
+        DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), time, robotOwners);
         tables.put(table.id(), table);
         table.players().forEach(player -> connectionChanged(player, false));
     }
 
     void open(String player, DraftTable.Options options) {
         leaveOld(player);
-        DraftTable table = new DraftTable(catalog, options, settings, player, new SecureRandom(), time, this::owns);
+        DraftTable table = new DraftTable(catalog, options, settings, player, new SecureRandom(), time, robotOwners);
         tables.put(table.id(), table);
         learnFrom(player, table);
     }
@@ -115,7 +122,10 @@ final class Drafts {
 
     private boolean owns(String player, String robot) { return owners.containsKey(robot) && AccountService.key(owners.get(robot)).equals(AccountService.key(player)); }
 
-    void addOwner(String robot, String owner) { owners.put(robot, owner); }
+    void addOwner(String robot, String owner, BooleanSupplier hasPlan) {
+        owners.put(robot, owner);
+        plans.put(robot, hasPlan);
+    }
 
     /** @param isFree whether a robot can sit down. The robots of those at the table come first, and then {@code others} */
     void start(String player, Predicate<String> isFree, List<String> others) {

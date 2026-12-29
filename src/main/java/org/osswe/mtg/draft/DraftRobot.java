@@ -35,9 +35,12 @@ final class DraftRobot {
     private DraftRobot() {}
 
     /** It only knows what a player in the same seat knows. The same pack and picks always give the same answer. */
-    static CardDefinition choose(List<CardDefinition> pack, List<CardDefinition> picks) {
+    static CardDefinition choose(List<CardDefinition> pack, List<CardDefinition> picks) { return choose(pack, picks, false); }
+
+    /** @param planned whether it follows the {@link DraftPlan} */
+    static CardDefinition choose(List<CardDefinition> pack, List<CardDefinition> picks, boolean planned) {
         Set<String> own = twoColors(picks);
-        return pack.stream().max(Comparator.<CardDefinition>comparingDouble(card -> worth(card, own, picks.size())).thenComparing(CardDefinition::name)).orElseThrow();
+        return pack.stream().max(Comparator.<CardDefinition>comparingDouble(card -> worth(card, own, picks, planned)).thenComparing(CardDefinition::name)).orElseThrow();
     }
 
     /** How much of what the opponent then can take counts, when a robot chooses first. */
@@ -49,15 +52,17 @@ final class DraftRobot {
      * @param lines     the cards in each of them; empty if there is nothing left
      * @param opponents what the opponent has, if the opponent takes one of the other lines afterwards; otherwise null
      */
-    static int chooseLine(List<List<CardDefinition>> lines, List<CardDefinition> picks, List<CardDefinition> opponents) {
+    static int chooseLine(List<List<CardDefinition>> lines, List<CardDefinition> picks, List<CardDefinition> opponents) { return chooseLine(lines, picks, opponents, false); }
+
+    static int chooseLine(List<List<CardDefinition>> lines, List<CardDefinition> picks, List<CardDefinition> opponents, boolean planned) {
         int best = -1;
         double most = 0;
         for (int line = 0; line < lines.size(); line++) {
             List<CardDefinition> cards = lines.get(line);
             if (cards.isEmpty()) continue;
-            double worth = together(cards, picks);
+            double worth = together(cards, picks, planned);
             if (opponents != null) worth -= DENIED * lines.stream().filter(other -> other != cards)
-                    .mapToDouble(other -> together(other.stream().filter(card -> !cards.contains(card)).toList(), opponents)).max().orElse(0);
+                    .mapToDouble(other -> together(other.stream().filter(card -> !cards.contains(card)).toList(), opponents, false)).max().orElse(0);
             if (best >= 0 && worth <= most) continue;
             best = line;
             most = worth;
@@ -66,9 +71,13 @@ final class DraftRobot {
     }
 
     /** A card that nobody would play does no harm. */
-    private static double together(List<CardDefinition> cards, List<CardDefinition> picks) {
+    private static double together(List<CardDefinition> cards, List<CardDefinition> picks, boolean planned) {
         Set<String> own = twoColors(picks);
-        return cards.stream().mapToDouble(card -> Math.max(0, worth(card, own, picks.size()))).sum();
+        return cards.stream().mapToDouble(card -> Math.max(0, worth(card, own, picks, planned))).sum();
+    }
+
+    private static double worth(CardDefinition card, Set<String> own, List<CardDefinition> picks, boolean planned) {
+        return worth(card, own, picks.size()) + (planned ? DraftPlan.extra(card, picks.stream().filter(mine -> own.containsAll(mine.colors())).toList(), picks.size()) : 0);
     }
 
     private static Set<String> twoColors(List<CardDefinition> cards) {
@@ -83,7 +92,9 @@ final class DraftRobot {
      *
      * @param deck what the player has chosen, by name; it can be empty
      */
-    static Map<String, Integer> complete(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> deck) {
+    static Map<String, Integer> complete(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> deck) { return complete(catalog, drafted, deck, false); }
+
+    static Map<String, Integer> complete(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> deck, boolean planned) {
         List<CardDefinition> cards = new ArrayList<>(), left = new ArrayList<>(drafted);
         Map<String, Integer> full = new HashMap<>(deck);
         deck.forEach((name, copies) -> {
@@ -96,9 +107,13 @@ final class DraftRobot {
                 .sorted(Comparator.comparing((CardDefinition land) -> -colorsOf(land).size()).thenComparing(CardDefinition::name)).toList();
         left.removeIf(card -> card.isLand() || !own.containsAll(card.colors()));
         left.sort(Comparator.<CardDefinition>comparingDouble(card -> worth(card, own, 0)).reversed().thenComparing(CardDefinition::name));
-        for (CardDefinition card : left) {
+        while (!left.isEmpty()) {
             // Two artifacts that are cheap mana stand for one land.
             if (chosen.size() >= DRAFTED + chosen.stream().filter(DraftRobot::isCheapMana).count() / 2 || cards.size() >= Deck.LIMITED_MINIMUM_SIZE) break;
+            // The plan is about the whole deck, so what is already in it changes what the next card is worth.
+            CardDefinition card = !planned ? left.getFirst()
+                    : left.stream().max(Comparator.comparingDouble(next -> worth(next, own, 0) + DraftPlan.extra(next, chosen, DRAFTED))).orElseThrow();
+            left.remove(card);
             chosen.add(card);
             cards.add(card);
             full.merge(card.name(), 1, Integer::sum);
@@ -141,11 +156,17 @@ final class DraftRobot {
         double worth = card.typeLine().contains("Creature") ? creature(card) - cost * .6
                 : card.isLand() ? .5 : 1 + (STOPS_A_CREATURE.matcher(card.oracleText()).find() ? 1.7 : 0) + (DRAWS.matcher(card.oracleText()).find() ? 1 : 0) - Math.abs(cost - 2) * .2;
         if (Cube.POWER.contains(card.name())) worth += POWER;
-        else if (Cube.STRONG.contains(card.name()) && !SPECIAL.contains(card.name()) && (!card.isLand() || isGoodLand(card, own))) worth += STRONG;
+        else if (isStrong(card) && (!card.isLand() || isGoodLand(card, own))) worth += STRONG;
         // The first picks can be of any color. Later, a card of another color is worth less and less.
         if (own.size() == 2 && !own.containsAll(card.colors())) worth -= Math.min(picked, 20) * .25;
         return worth;
     }
+
+    /** Power, and the strong cards that help every deck. */
+    static boolean isStrong(CardDefinition card) { return Cube.POWER.contains(card.name()) || Cube.STRONG.contains(card.name()) && !SPECIAL.contains(card.name()); }
+
+    /** Whether the robots do not know how to play it. */
+    static boolean isSpecial(CardDefinition card) { return SPECIAL.contains(card.name()); }
 
     /** Most games are won by creatures that attack. */
     private static double creature(CardDefinition card) {
@@ -169,5 +190,5 @@ final class DraftRobot {
     }
 
     /** A power such as {@code *} counts as nothing. */
-    private static int number(String value) { return value != null && value.matches("\\d+") ? Integer.parseInt(value) : 0; }
+    static int number(String value) { return value != null && value.matches("\\d+") ? Integer.parseInt(value) : 0; }
 }
