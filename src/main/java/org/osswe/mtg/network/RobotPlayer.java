@@ -34,6 +34,11 @@ final class RobotPlayer {
     /** After this many things in one turn it only passes, so that it can never keep a turn going forever. */
     private static final int MOST_ACTIONS = 25;
     private static final int FEW_CARDS = 3;
+    /** Mana Vault: what it costs to untap, and what it makes. */
+    private static final int COST_OF_UNTAPPING = 4, MANA_OF_VAULT = 3;
+    /** From here on, it always pays to untap what hurts it, and from {@code LAST_LIFE} on, it only taps it when it can pay the next time. */
+    private static final int LOW_LIFE = 10, LAST_LIFE = 5;
+    private static final Pattern HURTS_WHILE_TAPPED = Pattern.compile("if this \\w+ is tapped, it deals \\d+ damage to you");
 
     private static final Pattern DAMAGE = Pattern.compile("deals (\\d+|x) damage(?: divided as you choose among| to) (?:any |up to |one |target|each of)");
     private static final Pattern HARMFUL = Pattern.compile("destroy (?:up to \\w+ )?target|deals (?:\\d+|x) damage (?:divided|to (?:any|target))|exile target|counter target"
@@ -99,7 +104,7 @@ final class RobotPlayer {
     /** What it wants to do now, the best first. */
     private Stream<PlayerDecision> actions(DecisionView asked) {
         boolean myMain = isMyMain();
-        List<LegalAction> actions = asked.actions().stream().flatMap(action -> advice.allowed(this, action).stream()).toList();
+        List<LegalAction> actions = asked.actions().stream().flatMap(action -> advice.allowed(this, action).stream()).flatMap(action -> withoutHarm(action).stream()).toList();
         Stream<PlayerDecision> lands = !myMain ? Stream.empty() : actions.stream().filter(action -> action.kind() == ActionKind.PLAY_LAND)
                 .sorted(Comparator.comparingInt((LegalAction action) -> landWorth(known.get(action.cardId()))).reversed())
                 .flatMap(action -> advised(action, () -> Optional.of(new Move(Action.PLAY_LAND, action.cardId()).decision())));
@@ -109,6 +114,58 @@ final class RobotPlayer {
         Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY).flatMap(action -> advised(action, () -> use(action, myMain)));
         return Stream.of(advice.first(this, actions), lands, spells, abilities).flatMap(each -> each);
     }
+
+    /** Leaves out what would tap a Mana Vault that it cannot untap again before the damage is too much. The last points of damage are always worth it. */
+    private Optional<LegalAction> withoutHarm(LegalAction action) {
+        if (me.life() > LAST_LIFE || manaSources(false).mapToInt(RobotPlayer::manaOf).sum() >= COST_OF_UNTAPPING) return Optional.of(action);
+        List<CardView> vaults = me.battlefield().stream().filter(card -> !card.tapped() && hurtsWhileTapped(card)).toList();
+        if (vaults.isEmpty() || isLethal(action)) return Optional.of(action);
+        if (vaults.stream().anyMatch(vault -> action.taps().contains(vault.id()))) return Optional.empty();
+        if (action.maximumX() == null) return Optional.of(action);
+        int x = action.maximumX() - MANA_OF_VAULT * vaults.size();
+        return x < 1 ? Optional.empty() : Optional.of(new LegalAction(action.kind(), action.cardId(), action.targets(), x, action.mana(), action.sacrifice(), action.maximumTargets(),
+                action.ability(), action.text(), action.minimumTargets(), action.taps(), action.divided(), action.changedCost()));
+    }
+
+    private boolean isLethal(LegalAction action) {
+        CardView card = known.get(action.cardId());
+        if (card == null || !action.targets().contains(opponent.id())) return false;
+        Matcher damages = DAMAGE.matcher(textOf(action, card));
+        if (!damages.find()) return false;
+        return opponent.life() <= (damages.group(1).equals("x") ? action.maximumX() == null ? 0 : action.maximumX() : Integer.parseInt(damages.group(1)));
+    }
+
+    private static boolean hurtsWhileTapped(CardView card) { return HURTS_WHILE_TAPPED.matcher(lower(card)).find(); }
+
+    /** What makes mana and stays on the table, without what hurts while it is tapped. */
+    private Stream<CardView> manaSources(boolean untapped) {
+        return me.battlefield().stream().filter(card -> isLand(card) && !colorsOf(card).isEmpty() || lower(card).contains("{t}: add"))
+                .filter(card -> !hurtsWhileTapped(card) && !(isCreature(card) && card.summoningSick()) && !(untapped && card.tapped()));
+    }
+
+    private static int manaOf(CardView card) { return lower(card).contains("{t}: add {c}{c}") ? 2 : 1; }
+
+    /**
+     * How it answers when it may pay to untap Mana Vault in its upkeep. Paying takes four mana and gives three back, so it costs one mana
+     * and spares one life each turn. It is left out while the life is high and a card in the hand needs that mana.
+     */
+    private List<UUID> untapping(DecisionView asked) {
+        int mana = manaSources(true).mapToInt(RobotPlayer::manaOf).sum() + pooled();
+        if (mana < COST_OF_UNTAPPING) return List.of();
+        int more = view.hand().stream().anyMatch(RobotPlayer::isLand) ? 1 : 0, after = mana - COST_OF_UNTAPPING + MANA_OF_VAULT;
+        boolean needsIt = view.hand().stream().filter(card -> !isLand(card)).anyMatch(card -> manaValue(card) <= mana + more
+                && (manaValue(card) > after + more || coloredMana(card) > mana - COST_OF_UNTAPPING + more));
+        if (me.life() > LOW_LIFE && needsIt) return List.of();
+        // Colorless mana first, and what hurts or is used up only when nothing else is left.
+        return asked.options().stream().min(Comparator.comparingInt((UUID id) -> {
+            CardView source = known.get(id);
+            return source == null || hurtsWhileTapped(source) ? 0 : lower(source).contains("damage to you") ? 20 : isLand(source) ? 1 + colorsOf(source).size() : 1;
+        })).map(List::of).orElse(List.of());
+    }
+
+    private int pooled() { return me.mana().white() + me.mana().blue() + me.mana().black() + me.mana().red() + me.mana().green() + me.mana().colorless(); }
+
+    private static int coloredMana(CardView card) { return card.manaCost() == null ? 0 : (int) card.manaCost().chars().filter(symbol -> "WUBRG".indexOf(symbol) >= 0).count(); }
 
     private Stream<PlayerDecision> advised(LegalAction action, Supplier<Optional<PlayerDecision>> usual) {
         CardView card = known.get(action.cardId());
@@ -311,8 +368,7 @@ final class RobotPlayer {
             case "RETURN_TO_HAND", "COPY_ARTIFACT" -> chosen(best(asked.options(), asked.maximum(), RobotPlayer::worth));
             case "ORDER_CARDS", "ORDER_TRIGGERS" -> chosen(asked.options());
             case "LOOK_AT_CARDS", "NEW_TARGETS" -> chosen(List.of());
-            // Paying to untap something is seldom worth the whole turn.
-            case "MAY", "PAY_COST" -> chosen(asked.prompt() != null && asked.prompt().contains("If you do, untap") ? List.of() : asked.options().subList(0, 1));
+            case "MAY", "PAY_COST" -> chosen(asked.prompt() != null && asked.prompt().contains("If you do, untap") ? untapping(asked) : asked.options().subList(0, 1));
             case "ORB_AIM" -> chosen(theirsFirst(asked.options()).subList(0, 1));
             case "ORB_GENTLEMAN" -> chosen(asked.options());
             // Against the one who flips, it is only asked while it has too little, and then standing would lose. 15 is seldom enough against an opponent.
