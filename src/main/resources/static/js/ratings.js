@@ -6,6 +6,8 @@ window.ratings = (() => {
   const kindNames = { CASUAL: "Casual", RANKED: "Ranked" };
   const kinds = {};
   let since = null;
+  /** Whether this player must add an email address before ranked. The server decides, and this only saves a useless press. */
+  let needsEmail = false;
 
   function pictureOf(rank) {
     const picture = document.createElement("img");
@@ -52,7 +54,14 @@ window.ratings = (() => {
     return `${rank ? `${rankNames[rank]}. ` : ""}Rating ${rating}, ${played}.${placement ? ` ${left}.` : ""}`;
   }
 
+  async function askAboutEmail() {
+    const { used, confirmed } = await (await fetch("/api/account/email", { cache: "no-store" })).json();
+    needsEmail = used && !confirmed;
+    if (state.lobby) showKinds(state.lobby);
+  }
+
   function look(kind) {
+    if (kind === "RANKED" && needsEmail) return location.assign("/login#email");
     try {
       const search = { kind, ...deckPayload() };
       if (kind === "CASUAL") Object.assign(search, { bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() });
@@ -71,14 +80,7 @@ window.ratings = (() => {
   function lobby(news) {
     state.ranks = new Map([news.you, ...news.players].map(player => [player.name, player.rank]));
     $("find-match").hidden = Boolean(news.match);
-    for (const kind of Object.keys(kindNames)) {
-      const { root, text, button } = kinds[kind], rating = news.ratings[kind.toLowerCase()];
-      root.querySelector(".rank-badge").querySelector(".rank-picture")?.remove();
-      root.querySelector(".rank-badge").append(pictureOf(rating.rank));
-      const looking = news.looking[kind.toLowerCase()];
-      text.textContent = describe(rating, kind) + (looking && !news.search ? ` ${looking === 1 ? "Somebody is" : `${looking} players are`} looking for a match now.` : "");
-      button.hidden = Boolean(news.search);
-    }
+    showKinds(news);
     if (news.search && !state.lobby?.search) since = performance.now();
     const status = $("search-status");
     if (!news.search) status.replaceChildren();
@@ -86,6 +88,21 @@ window.ratings = (() => {
       const time = document.createElement("span");
       time.id = "search-time";
       status.append(`Looking for an opponent: ${kindNames[news.search.kind].toLowerCase()}, ${lengthText(news.search.bestOf)}${window.rulesets.byRules(news.search.ruleset)}.`, time, " ", lobbyButton("Stop looking", () => lobbyCommand("STOP_SEARCH"), true));
+    }
+  }
+
+  function showKinds(news) {
+    for (const kind of Object.keys(kindNames)) {
+      const { root, text, button } = kinds[kind], rating = news.ratings[kind.toLowerCase()];
+      root.querySelector(".rank-badge").querySelector(".rank-picture")?.remove();
+      root.querySelector(".rank-badge").append(pictureOf(rating.rank));
+      const looking = news.looking[kind.toLowerCase()];
+      text.textContent = describe(rating, kind) + (looking && !news.search ? ` ${looking === 1 ? "Somebody is" : `${looking} players are`} looking for a match now.` : "");
+      const asks = kind === "RANKED" && needsEmail;
+      if (asks) text.textContent += " Ranked needs an email address.";
+      button.textContent = asks ? "Add email" : "Find";
+      button.setAttribute("aria-label", asks ? "Add an email address for ranked" : `Find a ${kindNames[kind].toLowerCase()} match`);
+      button.hidden = Boolean(news.search);
     }
   }
 
@@ -173,6 +190,7 @@ window.ratings = (() => {
       $("match-kinds").append(root);
     }
     setInterval(showSearch, 1000);
+    askAboutEmail().catch(() => { });
   }
 
   return { lobby, showSearch, result, stakeText, mark, initialize };

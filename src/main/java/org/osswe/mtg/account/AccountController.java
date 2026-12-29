@@ -20,19 +20,23 @@ public class AccountController {
         @Override public String toString() { return "Forgotten[]"; }
     }
 
-    /** @param email only when the server needs one */
+    record Address(String email, String password) {
+        @Override public String toString() { return "Address[]"; }
+    }
+
+    record Code(String code) {
+        @Override public String toString() { return "Code[]"; }
+    }
+
+    /** @param email null or empty for an account without one */
     record Registration(String name, String password, String email) {
         /** Keeps the password out of logs. */
         @Override public String toString() { return "Registration[name=" + name + "]"; }
     }
 
-    private final AccountService accounts;
     private final EmailAccounts emails;
 
-    public AccountController(AccountService accounts, EmailAccounts emails) {
-        this.accounts = accounts;
-        this.emails = emails;
-    }
+    public AccountController(EmailAccounts emails) { this.emails = emails; }
 
     @GetMapping("/login")
     String loginPage() { return "forward:/login.html"; }
@@ -52,15 +56,28 @@ public class AccountController {
         return Collections.singletonMap("name", player == null ? null : player.getName());
     }
 
-    /** Whether an account needs an email address on this server. */
-    @GetMapping("/api/account/email")
+    /** Whether ranked needs an email address on this server, and whether the logged-in player has one. */
+    @GetMapping(AttemptFilter.ADDRESS)
     @ResponseBody
-    Map<String, Boolean> email() { return Map.of("needed", emails.needed()); }
+    Map<String, Boolean> email(Principal player) { return Map.of("used", emails.used(), "confirmed", player != null && emails.hasAddress(player.getName())); }
+
+    /** Sends a code to the address. Says the same if it has an account already. */
+    @PostMapping(AttemptFilter.ADDRESS)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @ResponseBody
+    void changeAddress(Principal player, @RequestBody Address address) { emails.beginAddress(player.getName(), address.password(), address.email()); }
+
+    @PostMapping(AttemptFilter.CONFIRM_ADDRESS)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseBody
+    void confirmAddress(Principal player, @RequestBody Code code) { emails.confirmAddress(player.getName(), code.code()); }
 
     /** 201 when the account is made, and 202 when it waits for the code that was sent. */
     @PostMapping(AttemptFilter.REGISTER)
     ResponseEntity<Map<String, String>> register(@RequestBody Registration registration) {
-        if (!emails.needed()) return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("name", accounts.register(registration.name(), registration.password())));
+        if (!emails.used() || registration.email() == null || registration.email().isBlank()) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("name", emails.registerWithout(registration.name(), registration.password())));
+        }
         emails.begin(registration.name(), registration.password(), registration.email());
         return ResponseEntity.accepted().body(Map.of("name", registration.name().strip()));
     }
@@ -80,8 +97,8 @@ public class AccountController {
     ResponseEntity<Map<String, String>> invalid(AccountService.InvalidAccount invalid) {
         HttpStatus status = switch (invalid.code()) {
             case "NAME_TAKEN", "EMAIL_TAKEN" -> HttpStatus.CONFLICT;
-            case "INVALID_CODE" -> HttpStatus.FORBIDDEN;
-            case "TOO_MANY_MESSAGES" -> HttpStatus.TOO_MANY_REQUESTS;
+            case "INVALID_CODE", "WRONG_PASSWORD" -> HttpStatus.FORBIDDEN;
+            case "TOO_MANY_MESSAGES", "TOO_MANY_ACCOUNTS" -> HttpStatus.TOO_MANY_REQUESTS;
             case "CLOSED", "NOT_SENT" -> HttpStatus.SERVICE_UNAVAILABLE;
             default -> HttpStatus.BAD_REQUEST;
         };

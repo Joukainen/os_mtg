@@ -23,8 +23,9 @@ import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
 /**
- * Accounts that need an email address: one for each address, and it is confirmed with a code. The address itself is never stored, only a keyed
- * hash of it, which is enough to recognize it. So the owner cannot write to the players, and a copy of the database tells nobody's address.
+ * The email address of an account: one account for each address, and it is confirmed with a code. An account can be made without one, and get it
+ * later. Ranked needs it, and so does a player who wants a new password. The address itself is never stored, only a keyed hash of it, which is
+ * enough to recognize it. So the owner cannot write to the players, and a copy of the database tells nobody's address.
  */
 public class EmailAccounts {
     private static final Logger LOG = LoggerFactory.getLogger(EmailAccounts.class);
@@ -46,11 +47,12 @@ public class EmailAccounts {
     private final AttemptLimiter messages;
     private final AttemptLimiter forgotten;
     private final AttemptLimiter allMessages;
+    private final AttemptLimiter withoutAddress;
     private final SecureRandom random = new SecureRandom();
 
     /**
      * @param mail     null when nothing can be sent
-     * @param required whether nobody can make an account without an address. Otherwise it is only asked for when something can be sent
+     * @param required whether ranked needs an address even while nothing can be sent. Otherwise it is only asked for when something can be sent
      * @param reserved names that can only be taken with a code from the server itself, since they are shown with the mark of the game
      */
     public EmailAccounts(JdbcClient database, TransactionOperations together, AccountService accounts, Mail mail, boolean required, byte[] key, Clock clock, Executor background, List<String> reserved) {
@@ -67,17 +69,32 @@ public class EmailAccounts {
         // Counted for itself, so that nobody can stop a player from getting a new password by asking for new accounts with their address.
         forgotten = new AttemptLimiter(3, Duration.ofHours(1), clock);
         allMessages = new AttemptLimiter(200, Duration.ofHours(1), clock);
+        withoutAddress = new AttemptLimiter(200, Duration.ofHours(1), clock);
     }
 
-    public boolean needed() { return required || mail != null; }
+    /** Whether this server knows the players by their addresses. */
+    public boolean used() { return required || mail != null; }
+
+    /** Whether the account has an address that is confirmed. */
+    public boolean hasAddress(String name) {
+        return database.sql("SELECT count(*) FROM account_email WHERE name_key = ?").param(AccountService.key(name)).query(Integer.class).single() > 0;
+    }
+
+    /** So that nobody climbs the ranks with many accounts. */
+    public boolean mayPlayRanked(String name) { return !used() || hasAddress(name); }
+
+    /** Makes an account at once, without an address. Returns the name as it is shown to others. */
+    public String registerWithout(String name, String password) {
+        AccountService.Prepared account = accounts.prepare(name, password);
+        if (used() && isReserved(account.name())) throw new InvalidAccount("INVALID_NAME", "This name belongs to somebody who builds the game");
+        if (used() && !withoutAddress.allow("")) throw new InvalidAccount("TOO_MANY_ACCOUNTS", "Very many make an account right now. Try again in an hour, or use an email address");
+        return accounts.add(account);
+    }
 
     /** Sends a code for a new account. Whether the address has one already is only told to whoever reads its mail. */
     public void begin(String name, String password, String address) {
         AccountService.Prepared account = accounts.prepare(name, password);
-        String hash = hash(address);
-        if (mail == null) throw new InvalidAccount("CLOSED", "New accounts cannot be made right now");
-        if (!messages.allow(hash)) throw new InvalidAccount("TOO_MANY_MESSAGES", "This address has been sent several codes. Try again in an hour");
-        if (!allMessages.allow("")) throw new InvalidAccount("NOT_SENT", "Very many ask for a code right now. Try again in an hour");
+        String hash = hashToWriteTo(address);
         Optional<String> owner = owner(hash);
         String code = null;
         if (owner.isEmpty()) {
@@ -103,6 +120,62 @@ public class EmailAccounts {
             if (code != null) database.sql("DELETE FROM signup WHERE code_hash = ?").param(AccountService.sha256(code)).update();
             throw new InvalidAccount("NOT_SENT", "The message could not be sent. Check the address, or try again later");
         }
+    }
+
+    /**
+     * Sends a code to a player who wants to give the account an address, or another one. The password is needed, since whoever has the address can
+     * choose a new password. Whether the address has an account already is only told to whoever reads its mail.
+     */
+    public void beginAddress(String player, String password, String address) {
+        accounts.requirePassword(player, password);
+        String hash = hashToWriteTo(address), nameKey = AccountService.key(player);
+        Optional<String> owner = owner(hash);
+        String code = newCode();
+        try {
+            if (owner.isPresent()) {
+                mail.send(address.strip(), "This address is already in use", "Somebody, probably you, wanted to use this address for the player " + player + " at Old School Table.\n\nIt already belongs to the player "
+                        + owner.get() + ", and an address can only have one account.\n\nIf it was not you, you can ignore this message.\n");
+                return;
+            }
+            database.sql("INSERT OR REPLACE INTO email_change (name_key, code_hash, email_hash, valid_until) VALUES (?, ?, ?, ?)")
+                    .params(nameKey, AccountService.sha256(code), hash, clock.instant().getEpochSecond() + VALID.toSeconds()).update();
+            mail.send(address.strip(), "Your code for Old School Table", "The player " + player + " wants to use this address.\n\nYour code is " + shown(code) + "\n\nWrite it on the page where you asked for it. It works for half an hour.\n\n"
+                    + "If you did not ask for it, you can ignore this message. Never give the code to anybody.\n");
+        } catch (IOException | RuntimeException failure) {
+            LOG.error("A code for an address could not be sent: {}", failure.toString());
+            database.sql("DELETE FROM email_change WHERE name_key = ?").param(nameKey).update();
+            throw new InvalidAccount("NOT_SENT", "The message could not be sent. Check the address, or try again later");
+        }
+    }
+
+    /** Gives the account the address that the code was sent to. */
+    public void confirmAddress(String player, String code) {
+        String nameKey = AccountService.key(player);
+        String hash = database.sql("SELECT email_hash FROM email_change WHERE name_key = ? AND valid_until > ? AND code_hash = ?")
+                .params(nameKey, clock.instant().getEpochSecond(), AccountService.sha256(plain(code == null ? "" : code))).query(String.class).optional()
+                .orElseThrow(() -> new InvalidAccount("INVALID_CODE", "This code is wrong, used or too old"));
+        together.executeWithoutResult(all -> {
+            try {
+                // Nothing happens if the account has just been deleted.
+                database.sql("INSERT INTO account_email (name_key, email_hash) SELECT name_key, ? FROM account WHERE name_key = ? ON CONFLICT (name_key) DO UPDATE SET email_hash = excluded.email_hash")
+                        .params(hash, nameKey).update();
+            } catch (DataAccessException used) {
+                throw new InvalidAccount("EMAIL_TAKEN", "There is already an account with this address");
+            }
+            database.sql("DELETE FROM email_change WHERE email_hash = ? OR name_key = ?").params(hash, nameKey).update();
+            database.sql("DELETE FROM signup WHERE email_hash = ?").param(hash).update();
+            // One that was sent to the old address.
+            database.sql("DELETE FROM password_reset WHERE name_key = ?").param(nameKey).update();
+        });
+    }
+
+    /** Refuses when no message can be sent to this address now. */
+    private String hashToWriteTo(String address) {
+        String hash = hash(address);
+        if (mail == null) throw new InvalidAccount("CLOSED", "The server cannot send messages right now");
+        if (!messages.allow(hash)) throw new InvalidAccount("TOO_MANY_MESSAGES", "This address has been sent several codes. Try again in an hour");
+        if (!allMessages.allow("")) throw new InvalidAccount("NOT_SENT", "Very many ask for a code right now. Try again in an hour");
+        return hash;
     }
 
     /** Makes the account with the code that was sent. Returns the name as it is shown to others. */

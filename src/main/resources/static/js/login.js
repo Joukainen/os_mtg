@@ -3,8 +3,8 @@
 const byId = id => document.getElementById(id);
 /** LOG_IN; CREATE and then CONFIRM with the code from the message; FORGOT, which sends a code; and RESET for a new password with a code. */
 let mode = "LOG_IN";
-/** Whether an account needs an email address on this server. */
-let needsEmail = false;
+/** Whether ranked needs an email address on this server. An account can always be made without one. */
+let usesEmail = false;
 
 /** Every change must carry the token that the server gave in a cookie. */
 function post(url, body, type) {
@@ -16,8 +16,12 @@ function post(url, body, type) {
 
 async function showAccount() {
   const { name } = await (await fetch("/api/account", { cache: "no-store" })).json();
-  needsEmail = (await (await fetch("/api/account/email", { cache: "no-store" })).json()).needed;
-  byId("forgot").hidden = mode !== "LOG_IN" || !needsEmail;
+  const email = await (await fetch("/api/account/email", { cache: "no-store" })).json();
+  usesEmail = email.used;
+  byId("forgot").hidden = mode !== "LOG_IN" || !usesEmail;
+  byId("address").hidden = !usesEmail;
+  byId("address-about").textContent = email.confirmed ? "Your email address is confirmed. You can play ranked." : "You have no email address here. You need one for ranked matches, and to choose a new password if you lose yours.";
+  byId("address-open").textContent = email.confirmed ? "Change my email address" : "Add an email address";
   byId("account-form").hidden = name !== null;
   byId("logged-in").hidden = name === null;
   byId("player").textContent = name ?? "";
@@ -37,12 +41,14 @@ function showForm(next, about = "") {
   const show = (field, shown, input) => { byId(field).hidden = !shown; byId(input).required = shown; };
   show("name-field", logIn || create || reset, "name");
   show("password-field", logIn || create || reset, "password");
-  show("email-field", create && needsEmail || forgot, "email");
+  show("email-field", create && usesEmail || forgot, "email");
+  byId("email").required = forgot;
+  byId("email-label").textContent = forgot ? "Email address" : "Email address, if you like";
   byId("email-hint").hidden = forgot;
   show("code-field", confirm || reset, "code");
   if (create || forgot) byId("code").value = "";
   byId("avatars").hidden = !create;
-  byId("forgot").hidden = !logIn || !needsEmail;
+  byId("forgot").hidden = !logIn || !usesEmail;
   byId("use-code").hidden = !logIn;
   byId("message").textContent = "";
 }
@@ -63,7 +69,7 @@ async function submit() {
     return "";
   }
   if (mode === "CREATE") {
-    const { problem, status } = await ask("/api/account/register", needsEmail ? { name, password, email } : { name, password });
+    const { problem, status } = await ask("/api/account/register", usesEmail && email ? { name, password, email } : { name, password });
     if (problem) return problem;
     if (status === 202) {
       showForm("CONFIRM", `We have sent a message to ${email}. Write the code from it here within half an hour. Look among the unwanted messages too.`);
@@ -141,7 +147,55 @@ byId("delete-form").addEventListener("submit", async event => {
   }
 });
 
-showAccount().catch(() => {
+/** First the address and the password, and then the code. */
+function askForAddress(step) {
+  const asks = step === "ADDRESS", confirms = step === "CODE";
+  byId("address-form").hidden = !step;
+  byId("address-open").hidden = Boolean(step);
+  byId("address-asks").hidden = !asks;
+  byId("address-confirms").hidden = !confirms;
+  byId("address-email").required = byId("address-password").required = asks;
+  byId("address-code").required = confirms;
+  byId("address-submit").textContent = confirms ? "Finish" : "Send me a code";
+  byId("address-password").value = byId("address-code").value = byId("address-message").textContent = "";
+  if (step) byId(asks ? "address-email" : "address-code").focus();
+}
+
+async function submitAddress() {
+  if (!byId("address-confirms").hidden) {
+    const { problem } = await ask("/api/account/email/confirm", { code: byId("address-code").value });
+    if (problem) return problem;
+    askForAddress(null);
+    await showAccount();
+    return "";
+  }
+  const email = byId("address-email").value.trim();
+  const { problem } = await ask("/api/account/email", { email, password: byId("address-password").value });
+  if (problem) return problem;
+  byId("address-sent").textContent = `We have sent a message to ${email}. Write the code from it here within half an hour. Look among the unwanted messages too.`;
+  askForAddress("CODE");
+  return "";
+}
+
+byId("address-open").addEventListener("click", () => askForAddress("ADDRESS"));
+byId("address-cancel").addEventListener("click", () => askForAddress(null));
+byId("address-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  byId("address-submit").disabled = true;
+  byId("address-message").textContent = "";
+  try {
+    byId("address-message").textContent = await submitAddress();
+  } catch {
+    byId("address-message").textContent = "The server does not answer.";
+  } finally {
+    byId("address-submit").disabled = false;
+  }
+});
+
+showAccount().then(() => {
+  // From the button for ranked in the game.
+  if (location.hash === "#email" && !byId("logged-in").hidden && !byId("address").hidden) askForAddress("ADDRESS");
+}).catch(() => {
   byId("account-form").hidden = false;
   byId("message").textContent = "The server does not answer.";
 });

@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS usage_day (
     games       INTEGER  NOT NULL
 );
 
--- The email address an account was made with, as a keyed hash. The address itself is not stored. An account from before addresses were needed is missing.
+-- The email address an account was made with, as a keyed hash. The address itself is not stored. An account without one is missing.
 CREATE TABLE IF NOT EXISTS account_email (
     name_key   VARCHAR(40) PRIMARY KEY,
     email_hash CHAR(64)    NOT NULL UNIQUE
@@ -96,6 +96,14 @@ CREATE TABLE IF NOT EXISTS signup (
     password_hash VARCHAR(200) NOT NULL,
     email_hash    CHAR(64)     NOT NULL,
     valid_until   BIGINT       NOT NULL
+);
+
+-- Addresses that wait for the code that was sent, for players who have an account. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS email_change (
+    name_key    VARCHAR(40) PRIMARY KEY,
+    code_hash   CHAR(64)    NOT NULL,
+    email_hash  CHAR(64)    NOT NULL,
+    valid_until BIGINT      NOT NULL
 );
 
 -- Decks that a player has sent to another, until the other keeps it or throws it away. The time is in seconds since 1970.

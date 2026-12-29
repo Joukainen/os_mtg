@@ -31,9 +31,11 @@ public final class AttemptFilter extends OncePerRequestFilter {
     public static final String FORGOT = "/api/account/forgot";
     public static final String DELETE = "/api/account/delete";
     public static final String RESET = "/api/account/reset";
+    public static final String ADDRESS = "/api/account/email";
+    public static final String CONFIRM_ADDRESS = "/api/account/email/confirm";
 
     /** The same matching as in the rest of Spring, so that no other way to write an address, such as "/%6Cogin", gets past the limits. */
-    private static final List<Map.Entry<String, PathPatternRequestMatcher>> LIMITED = Stream.of(LOGIN, REGISTER, CONFIRM, FORGOT, DELETE, RESET)
+    private static final List<Map.Entry<String, PathPatternRequestMatcher>> LIMITED = Stream.of(LOGIN, REGISTER, CONFIRM, FORGOT, DELETE, RESET, ADDRESS, CONFIRM_ADDRESS)
             .map(path -> Map.entry(path, PathPatternRequestMatcher.pathPattern(HttpMethod.POST, path))).toList();
     /** Longer than any name can be. */
     private static final int LONGEST_NAME = 60;
@@ -48,7 +50,7 @@ public final class AttemptFilter extends OncePerRequestFilter {
         private static final long serialVersionUID = 1L;
         @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > MOST_KNOWN; }
     }));
-    private final AttemptLimiter deletions;
+    private final AttemptLimiter passwords;
     private final AttemptLimiter resets;
     private final AttemptLimiter confirmations;
     private final AttemptLimiter messages;
@@ -59,7 +61,7 @@ public final class AttemptFilter extends OncePerRequestFilter {
         // Also stops somebody who has many addresses. It does not count for a player who has logged in from the same place before.
         namesEverywhere = new AttemptLimiter(300, Duration.ofHours(1), clock);
         registrations = new AttemptLimiter(20, Duration.ofHours(1), clock);
-        deletions = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
+        passwords = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         resets = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         confirmations = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         messages = new AttemptLimiter(5, Duration.ofHours(1), clock);
@@ -73,9 +75,9 @@ public final class AttemptFilter extends OncePerRequestFilter {
             case LOGIN -> addresses.allow(from) && names.allow(nameAndPlace(request)) && (known.contains(nameAndPlace(request)) || namesEverywhere.allow(nameOf(request)));
             case REGISTER -> registrations.allow(from);
             // Somebody who finds an open browser must not be able to guess the password there.
-            case DELETE -> deletions.allow(from);
+            case DELETE, ADDRESS -> passwords.allow(from);
             // The codes have 8 characters of 31 kinds and are valid for half an hour.
-            case CONFIRM -> confirmations.allow(from);
+            case CONFIRM, CONFIRM_ADDRESS -> confirmations.allow(from);
             case FORGOT -> messages.allow(from);
             case RESET -> resets.allow(from);
             default -> true;

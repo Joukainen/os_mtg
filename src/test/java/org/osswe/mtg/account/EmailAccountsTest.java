@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Accounts that need an email address. Nothing is sent over the network: the messages end in a list, or in a server in this test. */
+/** The email addresses of accounts. Nothing is sent over the network: the messages end in a list, or in a server in this test. */
 class EmailAccountsTest {
     private static final String PASSWORD = "correct horse battery";
 
@@ -155,9 +155,96 @@ class EmailAccountsTest {
     }
 
     @Test
-    void nobodyGetsAnAccountWhileNothingCanBeSent() {
+    void anAccountCanBeMadeWithoutAnAddressButNotPlayRanked() {
+        assertEquals("Anna", emails.registerWithout(" Anna ", PASSWORD));
+        accounts.requirePassword("Anna", PASSWORD);
+        assertTrue(sent.isEmpty());
+        assertFalse(emails.mayPlayRanked("Anna"));
+        refused("NAME_TAKEN", () -> emails.registerWithout("anna", PASSWORD));
+        refused("INVALID_NAME", () -> emails.registerWithout(null, PASSWORD));
+        refused("INVALID_NAME", () -> emails.registerWithout("joukainen", PASSWORD));
+        join("Bo", "bo@example.org");
+        assertTrue(emails.mayPlayRanked("BO"));
+        accounts.delete("Bo");
+        assertEquals("Bo", emails.registerWithout("Bo", PASSWORD));
+        assertFalse(emails.mayPlayRanked("Bo"));
+    }
+
+    @Test
+    void anAddressCanBeAddedAndChangedLater() {
+        emails.registerWithout("Anna", PASSWORD);
+        refused("WRONG_PASSWORD", () -> emails.beginAddress("Anna", "not the password", "anna@example.org"));
+        refused("INVALID_EMAIL", () -> emails.beginAddress("Anna", PASSWORD, "anna"));
+        assertTrue(sent.isEmpty());
+        emails.beginAddress("Anna", PASSWORD, "anna@example.org");
+        String code = sent.getLast().code();
+        assertFalse(emails.mayPlayRanked("Anna"));
+        emails.registerWithout("Bo", PASSWORD);
+        for (String wrong : new String[] {null, "", "AAAA-AAAA"}) refused("INVALID_CODE", () -> emails.confirmAddress("Anna", wrong));
+        refused("INVALID_CODE", () -> emails.confirmAddress("Bo", code));
+        emails.confirmAddress("Anna", code.toLowerCase());
+        assertTrue(emails.mayPlayRanked("Anna"));
+        refused("INVALID_CODE", () -> emails.confirmAddress("Anna", code));
+
+        emails.forgot("anna@example.org");
+        String forOldAddress = sent.getLast().code();
+        emails.beginAddress("Anna", PASSWORD, "new@example.org");
+        emails.confirmAddress("Anna", sent.getLast().code());
+        refused("INVALID_CODE", () -> accounts.reset("Anna", forOldAddress, "another long password"));
+        int before = sent.size();
+        emails.forgot("anna@example.org");
+        assertEquals(before, sent.size());
+        emails.forgot("new@example.org");
+        assertTrue(sent.getLast().text().contains("name is Anna"));
+        assertEquals(1, rows("account_email"));
+        assertEquals(0, rows("email_change"));
+    }
+
+    @Test
+    void anAddressCannotBeTakenFromAnotherAccount() {
+        join("Anna", "anna@example.org");
+        emails.registerWithout("Bo", PASSWORD);
+        emails.beginAddress("Bo", PASSWORD, "anna@example.org");
+        assertTrue(sent.getLast().text().contains("belongs to the player Anna"));
+        assertEquals(0, rows("email_change"));
+
+        // Both ask for an address that is free, and one of them is first.
+        emails.registerWithout("Cecilia", PASSWORD);
+        emails.beginAddress("Bo", PASSWORD, "free@example.org");
+        String bo = sent.getLast().code();
+        emails.beginAddress("Cecilia", PASSWORD, "free@example.org");
+        emails.confirmAddress("Cecilia", sent.getLast().code());
+        refused("INVALID_CODE", () -> emails.confirmAddress("Bo", bo));
+        emails.beginAddress("Bo", PASSWORD, "late@example.org");
+        String late = sent.getLast().code();
+        join("Dag", "late@example.org");
+        refused("EMAIL_TAKEN", () -> emails.confirmAddress("Bo", late));
+        assertFalse(emails.mayPlayRanked("Bo"));
+        assertTrue(emails.mayPlayRanked("Anna") && emails.mayPlayRanked("Cecilia") && emails.mayPlayRanked("Dag"));
+    }
+
+    @Test
+    void anAddressThatIsNotConfirmedInTimeIsForgotten() {
+        emails.registerWithout("Anna", PASSWORD);
+        emails.beginAddress("Anna", PASSWORD, "anna@example.org");
+        assertFalse(database.sql("SELECT * FROM email_change").query().listOfRows().toString().contains("example"));
+        now = now.plus(Duration.ofMinutes(30));
+        refused("INVALID_CODE", () -> emails.confirmAddress("Anna", sent.getLast().code()));
+        broken = true;
+        refused("NOT_SENT", () -> emails.beginAddress("Anna", PASSWORD, "anna@example.org"));
+        assertEquals(0, rows("email_change"));
+        broken = false;
+        emails.beginAddress("Anna", PASSWORD, "anna@example.org");
+        accounts.delete("Anna");
+        assertEquals(0, rows("email_change"));
+    }
+
+    @Test
+    void onlyAccountsWithoutAnAddressAreMadeWhileNothingCanBeSent() {
         EmailAccounts closed = emails(null);
-        assertTrue(closed.needed());
+        assertEquals("Bo", closed.registerWithout("Bo", PASSWORD));
+        assertFalse(closed.mayPlayRanked("Bo"));
+        refused("CLOSED", () -> closed.beginAddress("Bo", PASSWORD, "bo@example.org"));
         refused("CLOSED", () -> closed.begin("Anna", PASSWORD, "anna@example.org"));
         refused("CLOSED", () -> closed.forgot("anna@example.org"));
     }
