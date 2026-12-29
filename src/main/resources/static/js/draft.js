@@ -393,9 +393,7 @@ window.draft = (() => {
   /** @param recent the cards from the last choices in a grid, the newest first */
   function lay(root, picks, recent = []) {
     root.querySelector(".recent-picks")?.remove();
-    const copies = {};
-    for (const name of picks) copies[name] = (copies[name] || 0) + 1;
-    window.match.layCurve(root, copies, "picks");
+    window.match.layCurve(root, Object.fromEntries(window.match.countOf(picks)), "picks");
     if (!recent.length) return;
     const list = document.createElement("div"), title = document.createElement("h4");
     list.className = "recent-picks";

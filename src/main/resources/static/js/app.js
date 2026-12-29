@@ -1745,21 +1745,22 @@ function renderBlockChoice(root, decision) {
 }
 
 function renderDamageChoice(root, decision) {
-  const damage = {};
+  const damage = new Map();
   for (const division of decision.divisions || []) {
     const attacker = findVisibleCard(division.attackerId);
     const heading = document.createElement("p");
     heading.textContent = `Assign ${division.power} damage from ${attacker?.name || "attacker"}`;
     root.append(heading);
     // Start with a legal division: lethal damage in order, and the rest to the player or the last blocker.
-    const suggested = damage[division.attackerId] = {};
+    const suggested = new Map();
+    damage.set(division.attackerId, suggested);
     let left = division.power;
     for (const [id, lethal] of Object.entries(division.lethal || {})) {
-      suggested[id] = Math.min(left, lethal);
-      left -= suggested[id];
+      suggested.set(id, Math.min(left, lethal));
+      left -= suggested.get(id);
     }
     const last = division.tramplesOver || Object.keys(division.lethal || {}).at(-1);
-    if (last && left) suggested[last] = (suggested[last] || 0) + left;
+    if (last && left) suggested.set(last, (suggested.get(last) || 0) + left);
     const recipients = [...Object.keys(division.lethal || {}), ...(division.tramplesOver ? [division.tramplesOver] : [])];
     const fields = document.createElement("div");
     fields.className = "damage-fields";
@@ -1772,16 +1773,18 @@ function renderDamageChoice(root, decision) {
       input.type = "number";
       input.min = "0";
       input.max = String(division.power);
-      input.value = String(suggested[id] || 0);
+      input.value = String(suggested.get(id) || 0);
       input.addEventListener("input", () => {
-        suggested[id] = Number(input.value);
+        suggested.set(id, Number(input.value));
       });
       label.append(input);
       fields.append(label);
     }
     root.append(fields);
   }
-  addActionButton(root, "Confirm damage", () => decide({ action: "ASSIGN_DAMAGE", damage }), "lead");
+  addActionButton(root, "Confirm damage", () => {
+    decide({ action: "ASSIGN_DAMAGE", damage: Object.fromEntries([...damage].map(([attacker, dealt]) => [attacker, Object.fromEntries(dealt)])) });
+  }, "lead");
 }
 
 function decide(payload) {

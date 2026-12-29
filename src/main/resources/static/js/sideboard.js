@@ -48,6 +48,13 @@ window.match = (() => {
     changed = false;
   }
 
+  /** How many there are of each name. */
+  function countOf(names) {
+    const copies = new Map();
+    for (const name of names) copies.set(name, (copies.get(name) || 0) + 1);
+    return copies;
+  }
+
   /** Those who have drafted can use as many basic lands as they want, so they lie beside the drafted cards. */
   function withLands(main, sideboard, limited) {
     return { main: { ...main }, sideboard: { ...sideboard, ...limited && Object.fromEntries(Object.keys(basicLands).map(name => [name, Infinity])) } };
@@ -63,10 +70,12 @@ window.match = (() => {
       return;
     }
     if (!same) {
-      const left = {};
-      for (const name of next.drafted) left[name] = (left[name] || 0) + 1;
-      for (const name of Object.keys(next.deck)) if (left[name] && !(left[name] -= next.deck[name])) delete left[name];
-      cards = withLands(next.deck, left, true);
+      const left = countOf(next.drafted);
+      for (const [name, copies] of Object.entries(next.deck)) {
+        if (left.get(name) > copies) left.set(name, left.get(name) - copies);
+        else left.delete(name);
+      }
+      cards = withLands(next.deck, Object.fromEntries(left), true);
       changed = false;
     }
     $("sideboarding").hidden = false;
@@ -562,7 +571,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, layCurve, bringIntoView, showMana,
+    cardOf, costOf, countOf, layCurve, bringIntoView, showMana,
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */
