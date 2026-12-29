@@ -12,6 +12,8 @@ window.draft = (() => {
   let drawnGrid = null, line = null, moving = "";
   /** The last choice that the server made for the player, because the time was up. */
   let late = "";
+  /** The cards that the server has taken for the player, since the player last took one. */
+  let missed = [];
 
   const nameOf = seat => shownName(seat);
   const you = () => view.players[0];
@@ -39,6 +41,9 @@ window.draft = (() => {
     number = message.revision;
     view = message.payload;
     at = performance.now();
+    const taken = before?.id === view.id && before.picking && view.picking ? view.picking.picks.slice(before.picking.picks.length) : null;
+    if (!taken) missed = [];
+    else for (const name of taken) missed = name === sent ? [] : [...missed, name];
     sent = null;
     if (!isYourPack()) chosen = null;
     if (!isYourGrid()) line = null;
@@ -132,7 +137,8 @@ window.draft = (() => {
       const waits = !picking.cards.length, from = picking.toRight ? view.players[1] : view.players.at(-1);
       title = waits ? "Waiting for a pack" : `Pack ${picking.pack}, card ${picking.packSize - picking.cards.length + 1} of ${picking.packSize}`;
       text = waits ? `${nameOf(from)} has it.` : `Then it goes to ${nameOf(picking.toRight ? view.players.at(-1) : view.players[1])}.`;
-      if (picking.hurried && !waits) note = "Your time ran out several times, so you have 5 seconds for each card. Take one to get all of your time back.";
+      if (missed.length) note = `Your time ran out, so you got ${listed(missed)}.`;
+      if (picking.hurried && !waits) note += `${note && " "}You have 5 seconds for each card now. Take one to get all of your time back.`;
       main = chosen ? `Take ${chosen}` : "Choose a card";
       ready = Boolean(chosen) && !sent;
     } else {
