@@ -887,6 +887,8 @@ class NetworkGameTest {
         int compared = 0, games = Integer.getInteger("secrecy.games", 4);
         // Cards that have been somewhere else than in a hand or a library, or have been shown.
         Set<String> known = new HashSet<>();
+        // How many times each card had moved after the former command.
+        Map<UUID, Long> moves = new HashMap<>();
         Map<String, Integer> found = new TreeMap<>();
         for (int seed = Integer.getInteger("secrecy.from", 0), end = seed + games; seed < end; seed++) {
             Random random = new Random(seed);
@@ -902,7 +904,18 @@ class NetworkGameTest {
                 if (view("anna").get("phase").asString().equals("FINISHED")) break;
                 GameRoom room = lobby.roomOf("anna").orElseThrow();
                 GameState real = (GameState) field.get(room);
-                for (CardInstance card : real.cardInstances().values()) if (card.zone() != Zone.HAND && card.zone() != Zone.LIBRARY) known.add(card.instanceId().toString());
+                // The games that wait for a subgame to end lie open too.
+                for (GameState game = real; game != null; game = game.scheduled().outer()) {
+                    for (CardInstance card : game.cardInstances().values()) if (card.zone() != Zone.HAND && card.zone() != Zone.LIBRARY) known.add(card.instanceId().toString());
+                }
+                // A card can be played and be hidden again after one command: with Shahrazad, a land and Ankh of Mishra can end the subgame, and all of it
+                // goes back to the library. What is sent is not enough to say so. The game itself must also have moved the card twice.
+                for (String viewer : List.of("anna", "bo")) for (JsonNode message : received.get(viewer)) for (JsonNode event : message.path("payload").path("events")) {
+                    if (!event.path("type").asString("").equals("CARD_MOVED") || !List.of("STACK", "BATTLEFIELD", "GRAVEYARD", "EXILE").contains(event.path("to").asString(""))) continue;
+                    CardInstance card = real.cardInstances().get(UUID.fromString(event.get("cardId").asString()));
+                    if (card != null && card.zoneChangeCount() >= moves.getOrDefault(card.instanceId(), Long.MAX_VALUE - 2) + 2) known.add(card.instanceId().toString());
+                }
+                real.cardInstances().forEach((id, card) -> moves.put(id, card.zoneChangeCount()));
                 for (String viewer : List.of("anna", "bo")) for (JsonNode message : received.get(viewer)) {
                     for (JsonNode event : message.path("payload").path("events")) if (event.path("type").asString("").equals("CARD_REVEALED")) known.add(event.get("cardId").asString());
                     // Such as with Field of Dreams or Revelation in play, which show these cards to everybody.
@@ -920,11 +933,13 @@ class NetworkGameTest {
                     while (id.find()) {
                         CardInstance card = known.contains(id.group()) || known.contains(viewer + id.group()) ? null : real.cardInstances().get(UUID.fromString(id.group()));
                         if (card != null && !you.isEmpty() && !card.ownerId().value().toString().equals(you)) {
-                            found.merge("The id of a hidden card: " + text.substring(Math.max(0, id.start() - 160), id.start()), 1, Integer::sum);
+                            String moved = StreamSupport.stream(received.get(viewer).spliterator(), false).flatMap(sent -> StreamSupport.stream(sent.path("payload").path("events").spliterator(), false))
+                                    .filter(event -> event.toString().contains(card.instanceId().toString())).map(event -> event.path("type").asString("") + " " + event.path("from").asString("") + ">" + event.path("to").asString("")).toList().toString();
+                            found.merge("The id of a hidden card: " + real.cardDefinitions().get(card.cardDefinitionId()).name() + " in " + card.zone() + " " + moved + " " + text.substring(Math.max(0, id.start() - 160), id.start()), 1, Integer::sum);
                         }
                     }
                 }
-                for (String viewer : List.of("anna", "bo")) {
+                if (!Boolean.getBoolean("secrecy.quick")) for (String viewer : List.of("anna", "bo")) {
                     String before = json.writeValueAsString(withoutClock(room.view(viewer)));
                     field.set(room, withOtherHiddenCards(real, room.view(viewer), before, random));
                     String after = json.writeValueAsString(withoutClock(room.view(viewer)));
@@ -935,7 +950,7 @@ class NetworkGameTest {
             }
         }
         assertEquals(Map.of(), found);
-        assertTrue(compared > 100, "Compared " + compared);
+        assertTrue(compared > 100 || Boolean.getBoolean("secrecy.quick"), "Compared " + compared);
     }
 
     /** Somebody who writes their own messages gets no further than somebody who uses the page: what is refused changes nothing, and nothing makes the server stumble. */
