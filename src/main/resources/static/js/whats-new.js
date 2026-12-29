@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-29 b",
+  version: "2026-12-29 c",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. Both see everything. A robot sits down if you are alone."],

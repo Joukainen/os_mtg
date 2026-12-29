@@ -109,6 +109,14 @@
     & .mana-cost { display: none; }
   }
   .curve-side .color-share { flex: 0 1 min(156px, 17dvh); min-height: 58px; & svg { height: 100%; margin: 0 auto; } }
+  /* While the deck is built, the lands lie at the top, so that no table of colors can push them out of sight. What is below them scrolls in a low window. */
+  .sideboarding.limited .sideboard-cards.curve .curve-side {
+    overflow: hidden auto; scrollbar-width: thin;
+    & .land-label { order: -2; padding-top: 0; }
+    & .stack.lands { order: -1; flex: none; margin-bottom: 8px; }
+    & .color-share { flex: none; height: min(156px, 17dvh); }
+  }
+  .sideboarding.limited .sideboard-cards.curve:not(.many-lands) .curve-side .stack.lands { height: calc(var(--land-strips, 0) * 22px + 84px); }
 }
 /* The colors are those of the mana signs, always in the same order. The gaps are the color of what lies behind. */
 .color-share {
