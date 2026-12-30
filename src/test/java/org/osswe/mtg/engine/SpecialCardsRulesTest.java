@@ -33,6 +33,29 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals("Copy Artifact", Effects.definition(state, copy).name());
     }
 
+    /** The copy is a colorless enchantment land. Disenchant reaches it at any time, Divine Offering only while it is an artifact. */
+    @Test
+    void aCopiedFactoryIsAnEnchantmentAllTheTimeAndAnArtifactOnlyWhileItIsActivated() {
+        UUID factory = mine("Mishra's Factory"), copy = hand(t.one, "Copy Artifact");
+        UUID disenchant = hand(t.two, "Disenchant"), offering = hand(t.two, "Divine Offering"), tranquility = hand(t.one, "Tranquility");
+        GameState state = resolve(useKey(main(), t.one, factory, "become_creature", null));
+        GameState idle = choose(resolve(cast(state, t.one, copy, null)), factory), asked = pass(idle);
+        assertEquals(Set.of(), sequencer.project(idle).characteristics(copy).colors());
+        assertThrows(GameRuleViolation.class, () -> cast(asked, t.two, offering, copy));
+        GameState gone = resolve(cast(asked, t.two, disenchant, copy));
+        assertEquals(Zone.GRAVEYARD, zone(gone, copy));
+        assertEquals(Zone.BATTLEFIELD, zone(gone, factory));
+        GameState swept = resolve(cast(idle, t.one, tranquility, null));
+        assertEquals(Zone.GRAVEYARD, zone(swept, copy));
+        assertEquals(Zone.BATTLEFIELD, zone(swept, factory));
+        GameState active = pass(resolve(useKey(idle, t.one, copy, "become_creature", null)));
+        assertEquals(Set.of("Enchantment", "Land", "Artifact", "Creature"), sequencer.project(active).characteristics(copy).cardTypes());
+        int life = active.players().get(t.two).lifeTotal();
+        GameState offered = resolve(cast(active, t.two, offering, copy));
+        assertEquals(Zone.GRAVEYARD, zone(offered, copy));
+        assertEquals(life, offered.players().get(t.two).lifeTotal());
+    }
+
     /** With the Factory activated in response, the Disk destroys both. */
     @Test
     void anActivatedFactoryDiesToADiskToo() {
