@@ -194,13 +194,16 @@ window.battlefield = (() => {
     let at = 0, width = 0;
     for (const pile of piles) {
       const sideways = pile.length > 1 && pile.every(({ card, element }) => card.tapped && !element.classList.contains("half-turn"));
-      const seen = typeof share === "function" ? share(pile) : share, close = seen * Math.min(1, step), first = at, last = first + close * (pile.length - 1);
-      pile.forEach(({ element, under }, index) => {
+      const seen = typeof share === "function" ? share(pile) : share, close = seen * Math.min(1, step), first = at;
+      const cards = pile.map(({ element, under }, index) => {
+        const card = [];
         if (index) at += close;
-        for (const each of under) { cells.push({ element: each, at }); at += Number(each.style.getPropertyValue("--peek")); }
-        // The name of a card that is turned all the way is to the right, so there the next one lies to the left of it.
-        cells.push({ element, at: sideways ? first + last - at : at });
+        for (const each of under) { card.push({ element: each, at }); at += Number(each.style.getPropertyValue("--peek")); }
+        card.push({ element, at });
+        return card;
       });
+      // The name of a card that is turned all the way is to the right, so there the first one is on top. All of them lie still.
+      cells.push(...(sideways ? cards.reverse() : cards).flat());
       width = at + 1;
       marks.push({ pile, middle: (first + at + 1) / 2, end: TALL });
       at += step;
@@ -235,9 +238,12 @@ window.battlefield = (() => {
    * to the left of the portrait, and what else makes mana to the right of it. The groups beside the portrait begin at the same line in both
    * rows, and no row lies over the other. New cards come on the outside, and a card that is turned keeps its place, so that the others lie still.
    */
-  function layTable({ lands, notable, mana, effects, creatures }, asked, height, from, to, hole, above, most) {
-    const artifacts = withPartners(effects.filter(({ zone }) => zone === "artifacts")).reverse(), enchantments = [...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments"))];
-    const makers = byName(mana), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
+  function layTable({ lands, notable, mana, effects, creatures }, own, asked, height, from, to, hole, above, most) {
+    // Everything is laid from left to right on the screen, also what the opponent has, where the outside is the other way.
+    const outside = (piles, toTheLeft) => toTheLeft === own ? [...piles].reverse() : piles;
+    const artifacts = outside(withPartners(effects.filter(({ zone }) => zone === "artifacts")), true);
+    const enchantments = outside([...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments"))], false);
+    const makers = outside(byName(mana), false), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
     const part = (tight, from, to) => Math.max(0, Math.min(1, (tight - from) / (to - from)));
     // First the air goes, then the cards get smaller, and only at last do they lie over each other.
     const stepAt = tight => 1 + AIR - .1 * part(tight, 0, .15) - .46 * part(tight, .65, 1), nearStepAt = tight => stepAt(tight) - .17 * part(tight, .65, 1);
@@ -250,7 +256,7 @@ window.battlefield = (() => {
     };
     // All lands lie together in one row to the left of the portrait, so that they can be counted at a glance. The first lies nearest it. What else makes mana lies to the right.
     const groundAt = (tight, size) => {
-      const ground = rowOf([...lands].reverse(), nearStepAt(tight), pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1))), shore = hole.from - ground.width * size;
+      const ground = rowOf(outside(lands, true), nearStepAt(tight), pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1))), shore = hole.from - ground.width * size;
       return { fits: shore >= from, rows: [[ground, shore, true]] };
     };
     const othersAt = (tight, size) => {
@@ -323,7 +329,7 @@ window.battlefield = (() => {
       // The corners belong to the library and the graveyard, the name and hand of the opponent, what has happened, and your own large button with what you pay above it.
       const corner = Math.max(inset, own ? window.near?.isOn() ? dockWide + 30 : EDGE + 10 : column + 44);
       const deck = inset + stackWide + 18, air = seatWide * .28, hole = { from: (width - seatWide) / 2 - air, to: (width + seatWide) / 2 + air };
-      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seatHigh - 14, most);
+      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, own, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seatHigh - 14, most);
       largest = table.size;
       for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of table.placed) {
         const start = own ? x : width - x - units * size, top = own === Boolean(near) ? height - EDGE - size * tall : EDGE;

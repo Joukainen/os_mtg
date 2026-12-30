@@ -9,6 +9,7 @@ const whatsNew = {
     ["The hall has grown", "Robot Thegridprotector has got a bigger fire, and a whole factory behind him."],
     ["Read the cards in your hand", "Point at a card in your hand, and it comes up large with its whole text, like the cards on the table. More than half of them had more text than there was room for."],
     ["Why a card was lost", "The log says what caused it, such as \"City of Brass went to the graveyard because of City in a Bottle\"."],
+    ["Cards lie still", "When both cards in a pile were tapped, they changed places, so that it could look as if you had tapped the wrong one. Now they stay where they are. New cards of your opponent come on the outside, like yours."],
     ["A new way in", "The login page is a cellar with candles now, and the door is in the middle."],
     ["Robot Spellslingerx13 is easier to find", "He now stands before the other robots in the list of players. When others were online, he could end up out of sight at the bottom."],
     ["Draft alarm", "Waiting for a draft while you do something else? Turn on the alarm on the Draft page. A loud bell rings, and a message comes up on your screen, when you are invited, when your draft starts, or when somebody opens a table. You choose which. Keep the page open in a tab."],
