@@ -1,0 +1,55 @@
+/* The draft lies on a table of wood: the pack on a mat of felt, and a candle that burns down while you choose. The pieces were painted for this game. */
+.draft {
+  /* How much of the mat is edge, and how tall the parchment and the candle are. */
+  --edge: 17px; --scroll: 66px; --candle: 144px;
+  background: linear-gradient(#0000 60%, #0006), url("/img/draft/table.jpg") center / cover, #2a1c12;
+
+  & header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px 14px; min-height: var(--scroll); }
+  /* The ribbon hangs lower at its ends, so the words stand a little above the middle. */
+  & .draft-scroll {
+    grid-column: 2; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: center; gap: 0 16px; min-width: min(560px, 100%); min-height: var(--scroll); padding: 0 calc(var(--scroll) * 1) calc(var(--scroll) * .19);
+    border-image: url("/img/draft/scroll.webp") 0 160 fill / 0 calc(var(--scroll) * .755) stretch; color: #2b1a0e; text-align: center; filter: drop-shadow(0 4px 5px #0009);
+  }
+  & h2 { font-size: 24px; }
+  & header p { color: #4a321d; font-size: 16px; }
+  & #draft-see-cube { grid-column: 3; justify-self: start; }
+
+  /* The wax gets shorter with the time that is left. The flame and the wax are the upper part of one painting, and the holder is the lower part. */
+  & #draft-time {
+    --wide: calc(var(--candle) * .378); --cup: calc(var(--candle) * .273);
+    position: absolute; right: 0; top: 0; z-index: 1; display: flex; align-items: flex-end; justify-content: flex-end; min-width: 0; height: var(--candle); padding: 0 calc(var(--wide) + 8px) calc(var(--cup) * .45) 0; background: none; color: #ffe2a6; font: 600 27px/1 var(--storybook); font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 1px 3px #000c; pointer-events: none;
+    &[hidden] { display: none; }
+    &::before, &::after { content: ""; position: absolute; right: 0; width: var(--wide); background: url("/img/draft/candle.webp") top / 100% auto no-repeat; }
+    &::before { bottom: var(--cup); height: calc(var(--candle) * (.36 + .367 * var(--left, 0))); }
+    &::after { bottom: 0; height: var(--cup); background-position: bottom; }
+  }
+  & #draft-time.soon { background: none; color: #ff9a6b; }
+
+  & .draft-seats { border-bottom: 0; padding-bottom: 5px; & li { color: #e2d3b4; text-shadow: 0 1px 2px #000c; } & li.you { color: #ffe2a6; } & li:is(.robot, .empty) { opacity: .8; } }
+  & .draft-seats[data-direction]:not([data-direction=""])::after { bottom: 0; }
+
+  /* The brass corners keep their size, whatever the size of the mat. */
+  & :is(.draft-pack, .draft-picks) { border: var(--edge) solid #0000; border-radius: 0; }
+  & .draft-pack { border-image: url("/img/draft/mat.webp") 78 fill / calc(var(--edge) * 2.4) stretch; }
+  & .draft-picks { padding: 8px 8px 8px 10px; border-image: url("/img/draft/frame.webp") 78 / calc(var(--edge) * 2.4) stretch; background: #1a110be6 padding-box; &.over { background: #3b2914e6 padding-box; } }
+
+  & footer :is(#draft-main, #draft-leave, #draft-leave.alone) { border-radius: 0; background: none; transition: filter .12s; &:hover:not(:disabled) { background: none; filter: brightness(1.14); } }
+  & footer #draft-leave:not(.alone) { padding: 12px 26px; border-image: url("/img/draft/leather.webp") 46 fill / 13px stretch; }
+  & footer :is(#draft-main, #draft-leave.alone) { min-width: 280px; padding: 15px 30px; border-image: url("/img/draft/brass.webp") 36 fill / 15px stretch; color: #1a0f07; text-shadow: 0 1px 0 #ffe9b066; }
+  & #draft-main:disabled { opacity: 1; filter: brightness(.78) saturate(.75); }
+  & #draft-note { color: #efe1c4; text-shadow: 0 1px 2px #000c; }
+  & .draft-rounds { box-sizing: border-box; border: var(--edge) solid #0000; border-image: url("/img/draft/frame.webp") 78 / calc(var(--edge) * 2.4) stretch; background: #1a110be6 padding-box; }
+  & .draft-away { background: #1a110b; }
+}
+/* Whose turn it is stands on the parchment. */
+.draft.open-cards {
+  & header { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  & #draft-text { color: #2b1a0e; font-size: 21px; }
+  &.your-turn #draft-text { color: #8a2f0c; }
+}
+@media (max-width: 1250px) { .draft { --edge: 14px; --scroll: 56px; --candle: 118px; & h2 { font-size: 20px; } & header p { font-size: 14px; } & .draft-scroll { min-width: 0; } & .draft-seats { padding-right: 90px; } } }
+@media (max-width: 760px) {
+  .draft { --edge: 8px; --scroll: 50px; --candle: 84px; }
+  .draft header { grid-template-columns: minmax(0, 1fr) 84px; & .draft-scroll { grid-column: 1; padding-inline: 34px; } & h2 { font-size: 16px; } & p { font-size: 12.5px; } & #draft-time { font-size: 18px; } }
+  .draft .draft-seats { padding-right: 0; }
+}

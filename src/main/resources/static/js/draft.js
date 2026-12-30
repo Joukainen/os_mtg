@@ -253,20 +253,27 @@ window.draft = (() => {
     // The pack comes from the neighbour who had it.
     if (picking.cards.length && !motionOff()) {
       const from = picking.cards.length === picking.packSize ? 0 : picking.toRight ? -90 : 90;
-      pack.animate([{ translate: `${from}px ${from ? 0 : 24}px`, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 190, easing: "cubic-bezier(.2,.8,.3,1)" });
+      slide([{ translate: `${from}px ${from ? 0 : 24}px`, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 190, easing: "cubic-bezier(.2,.8,.3,1)" });
     }
     drawHead();
   }
 
+  /** Moves the cards of the pack together. The mat they lie on stays where it is. */
+  function slide(frames, options) {
+    return Promise.all([...$("draft-pack").children].map(tile => tile.animate(frames, options).finished));
+  }
+
   /** The largest cards that all fit without scrolling. Of what is about as large, the pack that is most like a square is best for the eyes. */
   function fit() {
+    // The edge of the mat is no place for cards.
+    const edge = 2 * parseFloat(getComputedStyle($("draft-pack")).borderLeftWidth) || 0;
     if (view.grid) {
       const pack = $("draft-pack"), box = pack.getBoundingClientRect(), zoom = pack.currentCSSZoom || 1;
-      pack.style.setProperty("--card-width", `${Math.max(56, Math.floor(Math.min((box.width / zoom - 80) / 3, (box.height / zoom - 80) / 3 * 5 / 7, 250)))}px`);
+      pack.style.setProperty("--card-width", `${Math.max(56, Math.floor(Math.min((box.width / zoom - edge - 80) / 3, (box.height / zoom - edge - 80) / 3 * 5 / 7, 250)))}px`);
       return;
     }
     const pack = $("draft-pack"), there = pack.children.length, cards = Math.max(8, there), gap = 12, box = pack.getBoundingClientRect(), zoom = pack.currentCSSZoom || 1;
-    const width = box.width / zoom - 8, height = box.height / zoom - 8;
+    const width = box.width / zoom - edge - 8, height = box.height / zoom - edge - 8;
     const ways = Array.from({ length: cards }, (_, index) => {
       const across = index + 1, down = Math.ceil(cards / across), wide = Math.min((width - index * gap) / across, (height - (down - 1) * gap) / down * 5 / 7, 230);
       return { across, down, wide, unlike: Math.abs(Math.log(across * 5 / (down * 7))) };
@@ -322,7 +329,7 @@ window.draft = (() => {
       return tile;
     })]));
     fit();
-    if (isNew && !motionOff()) pack.animate([{ translate: "0 24px", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.3,1)" });
+    if (isNew && !motionOff()) slide([{ translate: "0 24px", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.3,1)" });
     drawHead();
   }
 
@@ -501,8 +508,8 @@ window.draft = (() => {
     ghost.animate([{ translate: "0 0", scale: 1 }, { translate: `${to.left - box.left}px ${to.top - box.top}px`, scale: Math.max(.2, to.width / tile.offsetWidth) }],
       { duration: 280, easing: "cubic-bezier(.4,0,.2,1)" }).finished.then(land, land);
     tile.style.visibility = "hidden";
-    $("draft-pack").animate([{ translate: "0 0", opacity: 1 }, { translate: `${picking.toRight ? 90 : -90}px 0`, opacity: 0 }], { duration: 170, easing: "ease-in", fill: "forwards" })
-      .finished.then(animation => { taking = setTimeout(() => animation.cancel(), 60); }, () => { });
+    slide([{ translate: "0 0", opacity: 1 }, { translate: `${picking.toRight ? 90 : -90}px 0`, opacity: 0 }], { duration: 170, easing: "ease-in", fill: "forwards" })
+      .then(moved => { taking = setTimeout(() => moved.forEach(animation => animation.cancel()), 60); }, () => { });
   }
 
   /** The server refused something, so nothing of it was kept. */

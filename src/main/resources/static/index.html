@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/seats.css">
   <link rel="stylesheet" href="/css/sideboard.css">
   <link rel="stylesheet" href="/css/draft.css">
+  <link rel="stylesheet" href="/css/draft-table.css">
   <link rel="stylesheet" href="/css/blackjack.css">
   <link rel="stylesheet" href="/css/avatars.css">
   <link rel="stylesheet" href="/css/rulesets.css">
@@ -292,7 +293,7 @@
       </footer>
     </section>
     <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
-      <header><h2 id="draft-title"></h2><p id="draft-text"></p><button type="button" class="decision-button secondary" id="draft-see-cube" hidden>See the cards</button><span id="draft-time" role="timer"></span></header>
+      <header><div class="draft-scroll"><h2 id="draft-title"></h2><p id="draft-text"></p></div><button type="button" class="decision-button secondary" id="draft-see-cube" hidden>See the cards</button><span id="draft-time" role="timer"></span></header>
       <ol class="draft-seats" id="draft-seats" aria-label="The table"></ol>
       <div class="draft-pack" id="draft-pack"></div>
       <div class="draft-picks" id="draft-picks"></div>
