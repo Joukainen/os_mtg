@@ -33,6 +33,7 @@ const paintedCards = {
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Mana Drain": ["mana-drain", "50% 45%"],
+  "Millstone": ["millstone", "50% 45%"],
   "Mishra's Factory": ["mishras-factory", "50% 45%"],
   "Mox Emerald": ["mox-emerald", "50% 45%"],
   "Mox Jet": ["mox-jet", "50% 45%"],
