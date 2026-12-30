@@ -2,13 +2,15 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 l",
+  version: "2026-12-30 m",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Read a card under the pointer", "The large card shows its whole text again, for every card on the table."],
+    ["A mulligan you can follow", "Your whole hand goes back into the library, and then seven new cards come. Before, a card that you drew again looked as if it had never left your hand. The shuffle itself was right all the time."],
     ["Ten new battlefields", "All ten tables are painted anew, with a floor of stone for the cards to lie on, and fires and lanterns that burn beside it."],
     ["A new start page", "The playmat lies on the same table as the draft, with our own cards on it, and the menu lies on a board of leather below it."],
     ["A new draft table", "The pack lies on a mat of green felt, and the candle burns down while you choose. You build your deck on the same table."],
-    ["The first cards with paintings of their own", "Twelve cards now have their own painting: Chaos Orb, Winter Orb, Relic Barrier, Howling Mine, Black Vise, Ankh of Mishra, Atog, Ball Lightning, Boomerang, Prodigal Sorcerer, Sinkhole and Underworld Dreams. More are on the way."],
+    ["The first cards with paintings of their own", "Sixteen cards now have their own painting: Black Lotus, Mox Sapphire, Mox Pearl, Timetwister, Chaos Orb, Winter Orb, Relic Barrier, Howling Mine, Black Vise, Ankh of Mishra, Atog, Ball Lightning, Boomerang, Prodigal Sorcerer, Sinkhole and Underworld Dreams. More are on the way."],
     ["What a Counterspell aims at", "When there is more than one spell on the stack, a blue line goes from a spell to the spell or ability it aims at."],
     ["A picture of the shuffle numbers", "When a match begins, \"Save a picture\" keeps the nine numbers with both names and the time. After the match, \"All in one picture\" has the same button, so you can lay the two beside each other."],
     ["Better advice about lands", "In a draft, the suggested lands are right also while you have too many cards. One card of a third color gets lands too, Maze of Ith does not count as mana, and an elf does not count as a Forest."],

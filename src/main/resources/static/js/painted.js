@@ -234,6 +234,12 @@ function placeOfZone(owner, zone) {
   return name ? $(`${owner}-${name}`) : null;
 }
 
+/** The middle of a library. Before the game begins it is not on the table, and then it is thought to lie in the corner of its owner. */
+function libraryAt(owner) {
+  const element = placeOfZone(owner, "LIBRARY"), zoom = zoomOfPage();
+  return element?.getBoundingClientRect().width ? middleOf(element) : { x: innerWidth / zoom * .9, y: innerHeight / zoom * (owner === "own" ? .8 : -.1), shown: true };
+}
+
 /** A spell on the stack is shown as the card itself, with who cast it and what it aims at. */
 function paintStack(view) {
   const inPlay = new Set(view.players.flatMap(player => player.battlefield.map(card => card.id)));
@@ -521,6 +527,11 @@ function dealing(events) {
   return most < 2 ? { wait: () => 0, time: 0 } : { wait: event => turns.has(event) ? start + turns.get(event) * 110 : 0, time: start + (most - 1) * 110 + 340 };
 }
 
+/** In a mulligan, the whole hand goes into the library before the new one comes, one card after the other. In milliseconds. */
+const redeal = { apart: 45, away: 300, pause: 220, start: count => count ? (count - 1) * redeal.apart + redeal.away + redeal.pause : 0, time: 45 * 6 + 300 + 220 + 6 * 110 + 340 };
+/** The players who are dealt a whole new hand before the game begins. */
+const redealtIn = (events, view) => new Set(view.phase === "OPENING_HANDS" ? events.filter(event => event.type === "LIBRARY_SHUFFLED").map(event => event.playerId) : []);
+
 /** The player's own turn is over although they did not end it, and they still hold something they could have wanted to play. */
 const endedByItself = (view, before) => Boolean(before) && before.gameId === view.gameId && before.activePlayer === before.you && view.activePlayer !== view.you && view.phase !== "FINISHED"
   && ["PLAY_LAND", "CAST", "USE_ABILITY"].includes(state.sentPayload?.action) && (before.hand || []).some(card => !/\bLand\b/.test(card.typeLine || ""));
@@ -528,7 +539,7 @@ const endedByItself = (view, before) => Boolean(before) && before.gameId === vie
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
   const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : endedByItself(view, before) ? 1400 : 450 : 0;
-  return pace(dealing(events).time + Math.max(turn, window.blackjack.timeFor(view, before), ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
+  return pace(dealing(events).time + Math.max(turn, redealtIn(events, view).size ? redeal.time : 0, window.blackjack.timeFor(view, before), ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
 }
 
 /** Keeps an update until the one before it has been seen. Returns false when it should be shown at once. */
@@ -654,6 +665,20 @@ window.painted.play = (events, view, previous) => {
   drawLines(view);
   if (still) return true;
 
+  // A card that is drawn again after a mulligan has been in the library too, so it leaves with the others.
+  const redealt = redealtIn(events, view), handed = new Map(redealt.has(view.you) ? view.hand.map((card, index) => [card.id, index]) : []), returned = handed.size ? (previous.hand || []).filter(card => motion.before.has(card.id)) : [];
+  const pile = handed.size ? libraryAt("own") : null, over = redeal.start(returned.length) + (handed.size - 1) * 110 + 340;
+  // The table is not laid before the game begins, so the library is shown for as long as it is needed.
+  if (pile?.shown) for (let i = 0; i < 4; i++) playOnce(addEffect("card-back", { x: pile.x - i, y: pile.y - i * 2 }), [{ transform: "translate(-50%, -50%)", opacity: 0 }, { transform: "translate(-50%, -50%)", opacity: 1, offset: .08 },
+    { transform: "translate(-50%, -50%)", opacity: 1, offset: .9 }, { transform: "translate(-50%, -50%)", opacity: 0 }], { duration: pace(over) });
+  returned.forEach((card, index) => {
+    const old = motion.before.get(card.id), end = pile, ghost = ghostOf(old), from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`;
+    ghost.classList.add("handed");
+    playOnce(ghost, [{ transform: from, opacity: 1 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.3)`, opacity: 1, offset: .92 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.3)`, opacity: 0 }],
+      { duration: pace(redeal.away), delay: pace(index * redeal.apart), easing: "ease-in" });
+    motion.before.delete(card.id);
+  });
+
   // Combat first: each creature strikes what it damages. Everything that follows from it waits for the hit.
   const fighters = new Set(events.filter(event => event.type === "COMBAT_DAMAGE_DEALT").map(event => event.cardId));
   const isPlayer = id => view.players.some(player => player.id === id);
@@ -698,7 +723,8 @@ window.painted.play = (events, view, previous) => {
     }
     // Something new on the table comes from where it was: a library, the opponent's hand, or nowhere for a token.
     const move = events.find(event => event.type === "CARD_MOVED" && event.cardId === id), owner = move?.playerId === view.you ? "own" : "opponent";
-    const from = placeOfZone(owner, move?.from), start = from ? middleOf(from) : now, options = { duration: pace(340), delay: gone + pace(dealt.wait(move)), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
+    const place = handed.get(id), from = place === undefined && placeOfZone(owner, move?.from), start = place !== undefined ? pile : from ? middleOf(from) : now;
+    const options = { duration: pace(340), delay: place === undefined ? gone + pace(dealt.wait(move)) : pace(redeal.start(returned.length) + place * 110), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
     element.animate([{ translate: `${start.x - now.x}px ${start.y - now.y}px`, scale: ".3" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
     element.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
   }
@@ -710,6 +736,12 @@ window.painted.play = (events, view, previous) => {
     const options = { duration: pace(340), delay: pace(dealt.wait(taken[index])), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
     back.animate([{ translate: `${middleOf(from).x - now.x}px ${middleOf(from).y - now.y}px`, scale: ".4" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
     back.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
+  });
+
+  // The opponent's mulligan is the same, seen from behind: the backs go to the library and come out again.
+  if (redealt.size && !redealt.has(view.you) || redealt.size > 1) [...$("opponent-fan").children].forEach((back, index) => {
+    const now = middleOf(back), end = libraryAt("opponent"), away = { translate: `${end.x - now.x}px ${end.y - now.y}px`, scale: ".4" }, whole = redeal.start(7) + 340, still = { translate: "0px 0px", scale: "1" };
+    back.animate([still, { ...away, offset: redeal.away / whole }, { ...away, offset: 1 - 340 / whole }, still], { duration: pace(whole), delay: pace(index * redeal.apart), easing: "ease-in-out", composite: "add" });
   });
 
   if (trampled.size) window.sounds?.trample(hit / 1000, surge * .9 / 1000);

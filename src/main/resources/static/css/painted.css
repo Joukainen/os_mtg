@@ -276,7 +276,7 @@
   & #effects .piled { width: min(140px, 27vw, 20vh); box-shadow: 0 0 0 2px var(--whose), 0 20px 28px #000a; }
   & #effects .mine { --whose: var(--bone); } & #effects .theirs { --whose: var(--verdigris); }
   & #effects .piled.legendary { box-shadow: 0 0 0 3px var(--brass), 0 0 60px 14px #c99b45aa, 0 24px 34px #000c; }
-  & #effects :is(.piled, .from-stack) .card-rules { display: block; }
+  & #effects :is(.piled, .from-stack, .handed) .card-rules { display: block; }
   & #effects .from-stack { z-index: 40; }
   & .pile-label { position: absolute; inset: auto 0 0; padding: 2px; text-align: center; font: 700 12px/1.4 var(--plain-text); background: var(--whose); color: var(--ink); }
   & #effects .piled.target-available { pointer-events: auto; cursor: crosshair; }
