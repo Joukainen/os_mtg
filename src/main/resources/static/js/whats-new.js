@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-31 b",
+  version: "2026-12-31 c",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Twelve paintings that know each other", "Balance, Braingeyser, City in a Bottle, City of Brass, Divine Offering, Fireball, Gloom, Maze of Ith, Psionic Blast, Recall, Su-Chi and Wheel of Fortune have paintings of their own. Some of them have met before. Put them beside each other, and look closely."],
     ["Choose your sleeves", "Click your picture at the top right, and choose the backs of your cards. Your opponent sees them too."],
     ["The hall has grown", "Robot Thegridprotector has got a bigger fire, and a whole factory behind him."],
     ["Read the cards in your hand", "Point at a card in your hand, and it comes up large with its whole text, like the cards on the table. More than half of them had more text than there was room for."],
