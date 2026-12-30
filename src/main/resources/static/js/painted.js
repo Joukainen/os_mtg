@@ -13,6 +13,11 @@ const paintedBasics = {
   Plains: [["plains-1", "21% 50%"], ["plains-2", "11% 50%"], ["plains-winter", "2% 50%"]], Swamp: [["swamp-2", "10% 50%"], ["swamp-1", "3% 50%"], ["swamp-winter", "0% 50%"]],
   Island: [["island-2", "2% 50%"], ["island-1", "2% 50%"], ["island-falls", "43% 50%"], ["island-winter", "0% 50%"]], Mountain: [["mountain-1", "18% 50%"], ["mountain-winter", "0% 50%"]], Forest: [["forest-1", "28% 50%"], ["forest-2", "14% 50%"], ["forest-winter", "95% 50%"]]
 };
+/** The other cards that have a painting of their own, in img/cards, and which part of it to show. */
+const paintedCards = {
+  "Chaos Orb": ["chaos-orb", "50% 45%"],
+  "Winter Orb": ["winter-orb", "50% 45%"]
+};
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
 
@@ -123,6 +128,14 @@ window.painted = {
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
     if (basics) element.style.setProperty("--art-size", "cover"); else element.style.removeProperty("--art-size");
+    const own = Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
+    if (own) {
+      element.style.setProperty("--art", `url("/img/cards/${own[0]}.jpg")`);
+      element.style.setProperty("--art-place", own[1]);
+      element.style.setProperty("--art-size", "cover");
+    }
+    // The painting shows what the card is, so it needs no sign for its type.
+    element.toggleAttribute("data-painted", Boolean(own));
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
     // So does a card that has changed its form, such as a land that is a creature now.
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);

@@ -91,7 +91,7 @@
     & .card-art::after { content: ""; position: absolute; inset: 14% 25%; background: #fff6e0; opacity: .88; mask: var(--sign) center / contain no-repeat; filter: drop-shadow(0 1px 1px #000); }
     &:hover, &:focus-visible, &.selected { box-shadow: 0 0 0 3px var(--brass), 0 10px 18px #000a; }
   }
-  & [data-kind="land"] .card-art::after { display: none; }
+  & :is([data-kind="land"], [data-painted]) .card-art::after { display: none; }
   /* A creature that came this turn: waves in broken circles of chrome, from one point in the middle of the card. */
   & .summoning-sick .card-art::after { opacity: .25; }
   & .waves {
