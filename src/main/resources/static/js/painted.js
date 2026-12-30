@@ -37,6 +37,7 @@ const paintedCards = {
   "Dark Ritual": ["dark-ritual", "50% 45%"],
   "Demonic Tutor": ["demonic-tutor", "50% 45%"],
   "Disenchant": ["disenchant", "50% 45%"],
+  "Divine Offering": ["divine-offering", "50% 45%"],
   "Fireball": ["fireball", "50% 45%"],
   "Gloom": ["gloom", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
