@@ -2,10 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 t",
+  version: "2026-12-30 u",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],
+    ["When the match is over", "The winner sees the table on the morning after, and the other sees it at night. The battlefield stays for a moment first, and \"See the table\" brings it back."],
     ["The hall of Thegridprotector", "Play against this robot, and you sit in its own hall, with a forge, a floor of iron plates, and somebody who keeps an eye on you. If you would rather have your own table, choose it at the top as always."],
     ["A back for the cards", "All cards have a painted back now: a ring of fire on black leather."],
     ["Robot Spellslingerx13 has a face", "Blue eyes under a hood, and a smile you should not trust."],

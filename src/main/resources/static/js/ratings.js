@@ -99,6 +99,7 @@ window.ratings = (() => {
     if (news.rank) line.append(pictureOf(news.rank));
     line.append(`${news.newRank ? `You are now ${news.rank === "THE_NINE_MOXEN" ? "among The Nine Moxen" : `a ${rankNames[news.rank]}`}. ` : ""}${kindNames[news.kind]} rating ${news.rating} (${signed(news.change)})`);
     banner.append(line);
+    window.ending?.refresh();
   }
 
   const signed = number => `${number > 0 ? "+" : number < 0 ? "−" : "±"}${Math.abs(number)}`;

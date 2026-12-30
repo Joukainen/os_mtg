@@ -555,6 +555,7 @@ function renderGame(view, events = [], previous = null) {
   if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
   window.ratings.result();
   window.shuffle.drawn(view);
+  window.ending?.drawn(view, previous);
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);

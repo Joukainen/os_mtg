@@ -912,6 +912,11 @@ class NetworkGameTest {
                 // goes back to the library. What is sent is not enough to say so. The game itself must also have moved the card twice.
                 for (String viewer : List.of("anna", "bo")) for (JsonNode message : received.get(viewer)) for (JsonNode event : message.path("payload").path("events")) {
                     if (!event.path("type").asString("").equals("CARD_MOVED") || !List.of("STACK", "BATTLEFIELD", "GRAVEYARD", "EXILE").contains(event.path("to").asString(""))) continue;
+                    // Which card it was is only left out when it is exiled face down, such as with Knowledge Vault.
+                    if (event.path("cardId").asString("").isEmpty()) {
+                        if (!event.get("to").asString().equals("EXILE")) found.merge("A card without an id went to " + event.get("to").asString(), 1, Integer::sum);
+                        continue;
+                    }
                     CardInstance card = real.cardInstances().get(UUID.fromString(event.get("cardId").asString()));
                     if (card != null && card.zoneChangeCount() >= moves.getOrDefault(card.instanceId(), Long.MAX_VALUE - 2) + 2) known.add(card.instanceId().toString());
                 }
