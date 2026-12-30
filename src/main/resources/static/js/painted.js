@@ -36,6 +36,7 @@ const paintedCards = {
   "Mox Sapphire": ["mox-sapphire", "50% 45%"],
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
+  "Serra Angel": ["serra-angel", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
   "Sol Ring": ["sol-ring", "50% 45%"],
   "Swords to Plowshares": ["swords-to-plowshares", "50% 45%"],
