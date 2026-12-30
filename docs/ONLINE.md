@@ -83,10 +83,10 @@ wait until the old answers are forgotten before the name servers are changed. Cl
 
 ## Codes by email
 
-Players can make an account without an email address. They need one for ranked matches and to choose a new password themselves, and one address has one account. The codes are sent with [AgentMail](https://docs.agentmail.to).
+Players need an email address for an account, and one address has one account. The codes are sent with [AgentMail](https://docs.agentmail.to).
 Make an inbox there and a key that can only send and delete messages in that inbox, and run `sudo osswe mail`. The key is in `/etc/osswe-mail.env`, which
 only root can read. The server stores a hash of the address, made with `games.key`, and deletes the message at AgentMail after 15 minutes, unless it is restarted
-before that. Without `games.key`, the addresses are not recognized any more. Without a key for AgentMail, ranked is closed for players without an address, unless `OS_SWE_MAIL_REQUIRED=false`.
+before that. Without `games.key`, the addresses are not recognized any more. `OS_SWE_MAIL_REQUIRED=false` turns off the need for an address.
 
 ## Traces in your Google Drive
 

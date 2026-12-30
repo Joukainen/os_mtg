@@ -213,16 +213,6 @@ class RatingTest {
     }
 
     @Test
-    void rankedNeedsAnEmailAddress() {
-        lobby.rankedFor(java.util.Set.of("Bo")::contains);
-        assertEquals("ILLEGAL_ACTION", send("anna", "FIND_MATCH", search("RANKED")).orElseThrow().code());
-        assertTrue(view("anna").get("search").isNull());
-        look("Bo", "RANKED");
-        look("anna", "CASUAL");
-        assertFalse(view("anna").get("search").isNull());
-    }
-
-    @Test
     void rankedCannotBePlayedByOtherRules() {
         for (Map<String, Object> other : List.<Map<String, Object>>of(Map.of("bestOf", 1), Map.of("ruleset", "ATLANTIC"))) {
             Map<String, Object> search = search("RANKED");

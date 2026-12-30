@@ -20,9 +20,9 @@
         <input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
       </div>
       <div id="email-field" hidden>
-        <label for="email" id="email-label">Email address</label>
+        <label for="email">Email address</label>
         <input id="email" type="email" autocomplete="email" maxlength="200">
-        <p class="hint" id="email-hint">You only need one for ranked matches, and to choose a new password if you lose yours. You can add it later. The address is not stored, only a fingerprint of it.</p>
+        <p class="hint" id="email-hint">You get a code there. The address is not stored, only a fingerprint that lets you choose a new password later. One account for each address.</p>
       </div>
       <div id="code-field" hidden>
         <label for="code">Code</label>
@@ -56,31 +56,9 @@
     <section id="logged-in" hidden>
       <h1>Welcome, <span id="player"></span></h1>
       <a class="button" href="/">Go to the game</a>
-      <div id="address" hidden>
-        <p class="hint" id="address-about"></p>
-        <button type="button" class="link" id="address-open"></button>
-        <form id="address-form" class="part" hidden>
-          <h2>Your email address</h2>
-          <div id="address-asks">
-            <p>You get a code there. The address is not stored, only a fingerprint of it. One account for each address.</p>
-            <label for="address-email">Email address</label>
-            <input id="address-email" type="email" autocomplete="email" maxlength="200" required>
-            <label for="address-password">Your password</label>
-            <input id="address-password" type="password" autocomplete="current-password" required>
-          </div>
-          <div id="address-confirms" hidden>
-            <p id="address-sent"></p>
-            <label for="address-code">Code</label>
-            <input id="address-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
-          </div>
-          <p class="message" id="address-message" role="alert"></p>
-          <button type="submit" id="address-submit"></button>
-          <button type="button" class="link" id="address-cancel">Not now</button>
-        </form>
-      </div>
       <button type="button" class="link" id="logout">Log out</button>
       <button type="button" class="link" id="delete-open">Delete my account</button>
-      <form id="delete-form" class="part" hidden>
+      <form id="delete-form" hidden>
         <h2>Delete your account?</h2>
         <p>Your account, your decks and your clan name are deleted at once, and you are logged out everywhere. This cannot be undone. Backup copies are gone after a little over two weeks. Somebody else can take your name afterwards.</p>
         <label for="delete-password">Your password</label>
@@ -95,7 +73,7 @@
       <h2>New here?</h2>
       <a href="/faq">Questions and answers</a>
       <h2>Safety and your data</h2>
-      <p>No advertisements and no tracking. Your password, and your email address if you give one, are only kept as fingerprints that cannot be read back, and you can delete your account yourself.</p>
+      <p>No advertisements and no tracking. Your password and your email address are only kept as fingerprints that cannot be read back, and you can delete your account yourself.</p>
       <a href="/security">See everything the server keeps</a>
       <h2>Open code, checked by GitHub</h2>
       <p>GitHub compares the public files of this site with the open code, so that everybody can see if they are not the same.</p>

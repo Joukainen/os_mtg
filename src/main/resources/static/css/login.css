@@ -35,9 +35,9 @@ a { color: #d6b766; }
 .faq .more { margin: 0; padding-top: 12px; border-top: 1px solid #efe4cb24; }
 .faq details p { margin: 0 26px 12px 14px; color: #d9ccb0; }
 button:disabled { opacity: .6; cursor: default; }
-.part { margin-top: 18px; padding-top: 18px; border-top: 1px solid #efe4cb2e; }
-.part h2 { margin: 0 0 8px; font: 500 20px/1.3 Georgia, serif; }
-.part p { margin: 0 0 8px; }
+#delete-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid #efe4cb2e; }
+#delete-form h2 { margin: 0 0 8px; font: 500 20px/1.3 Georgia, serif; }
+#delete-form p { margin: 0 0 8px; }
 #deleted { margin: 16px 0 0; color: inherit; }
 .danger { background: #a5402b; color: #ffe9e2; }
 .link { margin-top: 8px; padding: 7px; background: none; color: #e3bb6a; font-weight: 400; text-decoration: underline; }

@@ -18,7 +18,7 @@
     <h2>What the server keeps</h2>
     <ul>
       <li>Your player name, and your clan if you write one. You do not need to use your real name.</li>
-      <li>If you give an email address, a fingerprint of it, made with a secret key, and not the address itself. Ranked matches need it, and it lets you choose a new password if you lose yours. One account for each address. Nobody can read your address from it. Somebody with both the database and the key could only try whether an address they already know is yours.</li>
+      <li>A fingerprint of your email address, made with a secret key, and not the address itself. It lets you have one account for each address and choose a new password if you lose it. Nobody can read your address from it. Somebody with both the database and the key could only try whether an address they already know is yours.</li>
       <li>Your address is used when you ask for a code, and for nothing else. The message goes through <a href="https://www.agentmail.to/legal/privacy" rel="noopener">AgentMail</a>, a company in the United States. Until the server deletes it there, about a quarter of an hour later, the owner of the server could read it too. AgentMail can have copies and logs of their own.</li>
       <li>Your password as a BCrypt hash, which cannot be read back. Still, use a password that you do not use anywhere else.</li>
       <li>The decks and cubes you save. Those who sit at your draft table can see the name and the cards of the cube you draft there.</li>

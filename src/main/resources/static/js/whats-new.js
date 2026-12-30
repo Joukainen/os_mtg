@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 d",
+  version: "2026-12-30 e",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["A picture of the shuffle numbers", "When a match begins, \"Save a picture\" keeps the nine numbers with both names and the time. After the match, \"All in one picture\" has the same button, so you can lay the two beside each other."],
@@ -10,7 +10,6 @@ const whatsNew = {
     ["Build your deck while you draft", "Press a card you have taken, and it goes to a row at the bottom, for what you do not want in your deck. Press it again, and it is back. The colors are counted without it. When the draft is over, your deck lies ready as you left it."],
     ["Grid with less to look at", "You see what your opponent took the last three times. The rest you have to remember."],
     ["Who reads your reports", "What you write under \"Report a problem\" is now read by Claude too, the AI that helps to build the game, so that faults are found sooner. Only the owner of the server can see the cards."],
-    ["Play without an email address", "A name and a password are enough for a new account. You need an email address for ranked matches, and to choose a new password if you lose yours. You can add it when you like: press your portrait, then \"Password, log out or switch player\"."],
     ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. A robot sits down if you are alone."],
     ["All in one window", "The start page fits in the window, without scrolling. The button with four corners, at the top, shows the start page and the game in full screen. Esc goes back."],
     ["Two Mishra's Factories, one click", "\"Attack with 2 × Mishra's Factory\" wakes them both and attacks with both, as long as the rest of your mana can pay for it. The button below it sends only one."],
@@ -25,7 +24,7 @@ const whatsNew = {
     ["Fallen Empires", "All 102 cards are here: Hymn to Tourach, the Thallids, Order of Leitbur and Order of the Ebon Hand, Goblin Grenade and High Tide. They are legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish, and they are not in the drafts."],
     ["Decks from Moxfield", "\"From Moxfield\" on the Decks page opens your decks there, and takes the list when you paste it here. \"Copy for Moxfield\" goes the other way."],
     ["Send a deck to a player", "\"Send to a player\" on the Decks page gives a copy of your deck to somebody, with a few words from you. The other player looks at it, and keeps it or throws it away. You can also block a player who sends you what you do not want."],
-    ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. If you give an email address, the server keeps only a fingerprint of it."],
+    ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],
     ["A receipt for every match", "The server writes down everything that happens in a match, and both players get the same fingerprint of it when it is over: \"Your receipt\". If somebody is accused of cheating, nobody can change the record without it being seen. Your receipts are on your own page."],
     ["Safer for everybody", "We have looked for ways to break or cheat this server, and closed the ones that mattered most. It is harder to use it up for the others, a slow connection no longer delays the opponent, and a creature under Illusionary Mask cannot be recognised by anything your browser gets. The check of the shuffle also notices a deck you did not choose and a game that is left out."],
     ["The whole mat", "The start page is seen from further away: the whole playmat lies on a table under a lamp, with a deck, a hand, a sideboard and dice on it. The words are smaller too."],

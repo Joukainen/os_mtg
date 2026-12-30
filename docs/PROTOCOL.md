@@ -455,14 +455,11 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
 - `POST /api/account/avatar` with `{"avatar": "dawnfist"}` does the same as `SET_PROFILE`, for the login page. It answers 204, or 400.
-- `GET /api/account/email` answers `{"used": true, "confirmed": false}`: whether ranked needs an email address on this server, and whether the logged-in player has
-  one. Without it, `FIND_MATCH` for `RANKED` is refused with `ILLEGAL_ACTION`.
-- `POST /api/account/email` with `{"email": "...", "password": "..."}` sends a code to an address that the logged-in player wants to add or change to, and answers 202.
-  Then `POST /api/account/email/confirm` with `{"code": "..."}` answers 204. The errors are the same as below, and 403 `WRONG_PASSWORD`.
-- `POST /api/account/register` with `{"name": "...", "password": "...", "email": "..."}` answers 201 when the account is made. With an address,
-  which can be left out, it answers 202 instead and sends a code there. Then `POST /api/account/confirm` with `{"name": "...", "code": "..."}` makes the account and answers 201.
+- `GET /api/account/email` answers `{"needed": true}` if an account needs an email address on this server.
+- `POST /api/account/register` with `{"name": "...", "password": "...", "email": "..."}` answers 201 when the account is made. If an address is needed,
+  it answers 202 instead and sends a code there. Then `POST /api/account/confirm` with `{"name": "...", "code": "..."}` makes the account and answers 201.
   Errors have a `code` and a `message` for the player: 400 `INVALID_NAME`, `INVALID_PASSWORD` or `INVALID_EMAIL`, 403 `INVALID_CODE`, 409 `NAME_TAKEN` or
-  `EMAIL_TAKEN`, 429 `TOO_MANY_MESSAGES` or `TOO_MANY_ACCOUNTS`, and 503 `CLOSED` or `NOT_SENT`. An address that already has an account also gives 202; only its mail says so.
+  `EMAIL_TAKEN`, 429 `TOO_MANY_MESSAGES`, and 503 `CLOSED` or `NOT_SENT`. An address that already has an account also gives 202; only its mail says so.
 - `POST /api/account/forgot` with `{"email": "..."}` sends the player name and a code for a new password. It answers 204 for every address, also without an account.
 - `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with that code, or one from the owner of the server, and
   ends all logins. It answers 204, 400 `INVALID_PASSWORD`, 403 `INVALID_CODE` or 429.

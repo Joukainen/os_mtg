@@ -26,7 +26,7 @@ os-swe:
     url: ${OS_SWE_MAIL_URL:https://api.agentmail.to}
     inbox: ${OS_SWE_MAIL_INBOX:}
     key: ${OS_SWE_MAIL_KEY:}
-    # Whether ranked needs an email address even while no messages can be sent.
+    # Whether nobody can make an account until messages can be sent.
     required: false
   # The one player who can read what the others report, on a page of the client. Make that account before you name it here; nobody without it.
   owner: ${OS_SWE_OWNER:}

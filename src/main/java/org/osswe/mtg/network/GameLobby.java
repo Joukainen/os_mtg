@@ -1,7 +1,6 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AccountService;
-import org.osswe.mtg.account.EmailAccounts;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
@@ -62,7 +61,6 @@ public class GameLobby {
     private List<String> developers = List.of();
     /** How many have an account. */
     private java.util.function.IntSupplier accounts = () -> 0;
-    private java.util.function.Predicate<String> mayPlayRanked = player -> true;
     private final GameStore store;
     private final Profiles profiles;
     /** The profiles that have been used since the server started. */
@@ -425,7 +423,6 @@ public class GameLobby {
         requireFree(player);
         // The game would start without a player who has just lost the connection.
         if (!online.contains(player)) throw new GameRuleViolation("You are not connected");
-        if (kind == Rating.Kind.RANKED && !mayPlayRanked.test(player)) throw new GameRuleViolation("Ranked needs an email address. Add one on your account page");
         matchmaker.look(player, DeckList.of(catalog, terms.ruleset(), deck, sideboard), kind, terms, rating(player, kind).rating());
     }
 
@@ -579,11 +576,6 @@ public class GameLobby {
     private void record(GameRoom room) { if (logs != null && room.players().stream().anyMatch(this::isPerson)) room.record(logs.of(room.gameId())); }
 
     void developers(List<String> names) { developers = List.copyOf(names); }
-
-    @Autowired
-    void rankedFor(EmailAccounts emails) { rankedFor(emails::mayPlayRanked); }
-
-    synchronized void rankedFor(java.util.function.Predicate<String> players) { mayPlayRanked = players; }
 
     synchronized void accounts(java.util.function.IntSupplier count) { accounts = count; }
 

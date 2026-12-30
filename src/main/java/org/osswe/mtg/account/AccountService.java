@@ -139,7 +139,6 @@ public class AccountService implements UserDetailsService {
         database.sql("DELETE FROM blocked_player WHERE owner_key = ? OR blocked_key = ?").params(key(name), key(name)).update();
         database.sql("DELETE FROM password_reset WHERE name_key = ?").param(key(name)).update();
         database.sql("DELETE FROM account_email WHERE name_key = ?").param(key(name)).update();
-        database.sql("DELETE FROM email_change WHERE name_key = ?").param(key(name)).update();
         database.sql("DELETE FROM avatar WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM rating WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM profile WHERE owner_key = ?").param(key(name)).update();
