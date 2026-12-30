@@ -54,15 +54,29 @@ window.home = (() => {
     if (news.match && !state.lobby?.match) show("play");
   }
 
+  /** The deck that was chosen when the decks were drawn last, and whether the limited ones are shown. */
+  let drawn = "", limited = false;
+
   /** Called when the saved decks, or which of them is chosen, have changed. */
   function decks() {
     const source = $("saved-decks"), short = $("play-deck"), chosen = source.value;
+    if (chosen !== drawn && chosen) limited = Boolean(limitedDeck());
+    drawn = chosen;
+    const page = document.querySelector(".decks-page");
+    page.dataset.kind = limited ? "limited" : "constructed";
+    page.classList.toggle("none", limited && !limitedDecks.size);
+    for (const button of $("deck-kinds").children) button.setAttribute("aria-pressed", String((button.dataset.kind === "limited") === limited));
+    $("no-limited").hidden = !limited || limitedDecks.size > 0;
+    $("delete-deck").disabled = !savedDecks.has(chosen) && !limitedDeck();
+    $("ruleset-choice").hidden = Boolean(state.lobby?.match || limitedDeck());
+    $("ruleset-text").hidden = $("ruleset-help").hidden = Boolean(limitedDeck());
+    if (state.lobby?.match) renderMatch(state.lobby.match);
     short.replaceChildren(...[...source.children].map(child => child.cloneNode(true)));
     if (short.options.length && !short.options[0].value) short.options[0].textContent = "the list under Decks";
     short.value = chosen;
     // The list can have been changed since the deck was chosen, and what is played is the list.
     if (chosen && $("deck-list").value !== knownList) short.selectedOptions[0].textContent += ", changed";
-    $("deck-names").replaceChildren(...[...source.querySelectorAll("optgroup")].flatMap(group => {
+    $("deck-names").replaceChildren(...[...source.querySelectorAll(`optgroup[data-kind="${page.dataset.kind}"]`)].flatMap(group => {
       const title = document.createElement("h2"), list = document.createElement("ul");
       title.textContent = group.label;
       list.append(...[...group.children].map(option => {
@@ -74,7 +88,7 @@ window.home = (() => {
         row.append(button);
         return row;
       }));
-      return [title, list];
+      return limited ? [list] : [title, list];
     }));
   }
 
@@ -84,6 +98,12 @@ window.home = (() => {
     $("saved-decks").dispatchEvent(new Event("change"));
   }
 
+  for (const button of document.querySelectorAll("#deck-kinds button")) button.addEventListener("click", async () => {
+    const wanted = button.dataset.kind === "limited";
+    if (wanted === limited || !await showFirst(wanted)) return;
+    limited = wanted;
+    decks();
+  });
   for (const button of document.querySelectorAll("[data-to]")) button.addEventListener("click", () => show(button.dataset.to));
   document.getElementById("play-deck").addEventListener("change", event => pick(event.target.value));
   document.getElementById("have-code").addEventListener("click", event => {
@@ -93,7 +113,7 @@ window.home = (() => {
     if (!box.hidden) document.getElementById("join-code").focus();
   });
 
-  return { show, lobby, decks, faceOf };
+  return { show, lobby, decks, faceOf, shownDeck: () => drawn };
 })();
 
 // Full screen, for the start page and the games. A browser only allows it after a click. The Escape key goes back.

@@ -117,6 +117,14 @@ final class Drafts {
     /** Leaves the table of a draft that is over. */
     void leaveOld(String player) { tableOf(player).filter(table -> table.phase() == Phase.OVER).ifPresent(table -> leave(table, player)); }
 
+    /** Those who play again after the draft keep their table. */
+    void goesOn(DraftTable table) { if (over.containsKey(table.id())) over.put(table.id(), time.instant()); }
+
+    /** The draft that is over, where both still sit. Robots do not leave. */
+    Optional<DraftTable> finishedBy(String one, String two) {
+        return tableOf(one).filter(table -> table.phase() == Phase.OVER && (table.players().contains(two) || table.robots().contains(two)));
+    }
+
     /** The owner of the server gives all their drafts to the robots, but can still say no to one of them. */
     private void learnFrom(String player, DraftTable table) { if (training.keeps(player)) table.allowLearning(player, true); }
 

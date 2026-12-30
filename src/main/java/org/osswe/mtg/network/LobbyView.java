@@ -33,8 +33,11 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
      *  @param rank in ranked; null before there is one */
     record Player(String name, String affiliation, String avatar, Rating.Rank rank) {}
 
-    /** @param bestOf 1 or 3 games */
-    record Challenge(String name, String affiliation, String avatar, int bestOf, Ruleset ruleset) {}
+    /**
+     * @param bestOf 1 or 3 games
+     * @param format what it is played with
+     */
+    record Challenge(String name, String affiliation, String avatar, int bestOf, Ruleset ruleset, Terms.Format format) {}
 
     /** @param robot whether the server plays, and not a person */
     record OnlinePlayer(String name, String affiliation, String avatar, Rating.Rank rank, Status status, boolean robot) {}
@@ -49,9 +52,10 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
 
     /**
      * @param bestOf 1 or 3 games
+     * @param format what it is played with; never the decks of the same draft, which need no choice
      * @param ready  whether you have chosen a deck
      */
-    record Match(Player opponent, int bestOf, Ruleset ruleset, boolean opponentConnected, boolean ready, boolean opponentReady) {}
+    record Match(Player opponent, int bestOf, Ruleset ruleset, Terms.Format format, boolean opponentConnected, boolean ready, boolean opponentReady) {}
 
     /** @param rank only in ranked, and null until {@code placement} is 0
      *  @param placement how many matches are left before the rating is no longer provisional */

@@ -211,10 +211,15 @@ public class GameLobby {
 
     /** @param kind which rating it counts for, or null. A match with a robot never counts. */
     private GameRoom start(UUID gameId, Rating.Kind kind, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
-        SecureRandom random = new SecureRandom();
-        GameClock clock = new GameClock(limits, time);
         drafts.leaveOld(one);
         drafts.leaveOld(two);
+        return begin(gameId, kind, bestOf, one, deckOne, two, deckTwo);
+    }
+
+    /** Starts a match between two who stay at the draft table if they sit at one. */
+    private GameRoom begin(UUID gameId, Rating.Kind kind, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
+        SecureRandom random = new SecureRandom();
+        GameClock clock = new GameClock(limits, time);
         FairShuffle shuffle = new FairShuffle(random, List.of(one, two));
         GameRoom room = bestOf == 1 ? new GameRoom(gameId, one, deckOne, two, deckTwo, catalog, shuffle, random, clock, store)
                 : new GameRoom(gameId, new BestOfThree(catalog, time, random, one, deckOne, two, deckTwo), null, shuffle, random, clock, store);
@@ -303,6 +308,7 @@ public class GameLobby {
                 table.started(match);
             }
         }
+        drafts.all().stream().filter(table -> table.phase() == DraftTable.Phase.OVER && table.players().stream().anyMatch(this::isPlaying)).forEach(drafts::goesOn);
         drafts.removeOld();
         drafts.save();
         // Nobody waits for robots that play each other at a table that is gone.
@@ -385,17 +391,65 @@ public class GameLobby {
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
         boolean visible = online.contains(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
         if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
+        if (terms.format() == Terms.Format.LIMITED && isRobot(opponent)) throw new GameRuleViolation("A robot has no limited decks of its own. Draft with it, and play again when the draft is over");
         DeckList.requireOpen(catalog, terms.ruleset());
         challenges.challenge(player, opponent, terms);
         withdrawInvitations(player);
     }
 
+    /**
+     * Asks somebody from a draft that is over for another match with the same decks. The match starts when both have asked, or the other accepts.
+     * A robot is always ready.
+     */
+    synchronized Optional<GameRoom> playDraftAgain(String player, String opponent) {
+        requireFree(player);
+        DraftTable table = drafts.finishedBy(player, opponent).filter(any -> !player.equals(opponent))
+                .orElseThrow(() -> new GameRuleViolation(opponent + " has left the table. Keep your deck, and you can challenge them from the start page"));
+        if (isPlaying(opponent) || challenges.matchOf(opponent).isPresent()) throw new GameRuleViolation("This player is not free to play now");
+        Terms terms = new Terms(table.options().bestOf(), Ruleset.SWEDISH, Terms.Format.SAME_DRAFT);
+        if (isRobot(opponent)) return Optional.of(again(table, terms, player, opponent));
+        if (!online.contains(opponent)) throw new GameRuleViolation("This player is not free to play now");
+        challenges.challenge(player, opponent, terms);
+        withdrawInvitations(player);
+        return withDraftedDecks(player);
+    }
+
+    /** Starts the match of a pair who have agreed to play again with the decks from their draft. */
+    private Optional<GameRoom> withDraftedDecks(String player) {
+        Challenges.Match match = challenges.matchOf(player).filter(agreed -> agreed.terms().format() == Terms.Format.SAME_DRAFT).orElse(null);
+        if (match == null) return Optional.empty();
+        challenges.leave(player);
+        return Optional.of(again(drafts.finishedBy(match.one(), match.two()).orElseThrow(), match.terms(), match.one(), match.two()));
+    }
+
+    private GameRoom again(DraftTable table, Terms terms, String one, String two) {
+        drafts.goesOn(table);
+        return begin(UUID.randomUUID(), null, terms.bestOf(), one, table.deck(one), two, table.deck(two));
+    }
+
+    /** @param draft the id of the draft */
+    record Drafted(UUID draft, DeckList deck) {}
+
+    /** The deck the player has made at the table where they sit. */
+    synchronized Drafted drafted(String player) {
+        DraftTable table = drafts.table(player);
+        if (table.phase() != DraftTable.Phase.PLAYING && table.phase() != DraftTable.Phase.OVER) throw new GameRuleViolation("Your deck is not finished yet");
+        return new Drafted(table.id(), table.deck(player));
+    }
+
     synchronized void withdrawChallenge(String player) { challenges.withdraw(player); }
 
-    synchronized void accept(String player, String challenger) {
+    /** Returns the game if it starts at once, because the decks are known. */
+    synchronized Optional<GameRoom> accept(String player, String challenger) {
         requireFree(player);
+        challenges.removeOld();
+        if (challenges.incoming(player).contains(challenger) && challenges.terms(challenger, player).format() == Terms.Format.SAME_DRAFT && drafts.finishedBy(player, challenger).isEmpty()) {
+            challenges.decline(challenger, player);
+            throw new GameRuleViolation("You no longer sit at the same draft table. Challenge each other from the start page instead");
+        }
         challenges.accept(challenger, player);
         withdrawInvitations(player);
+        return withDraftedDecks(player);
     }
 
     synchronized void decline(String player, String challenger) { challenges.decline(challenger, player); }
@@ -413,8 +467,28 @@ public class GameLobby {
     /** Chooses a deck for the game the player has agreed to. Returns the game when both have chosen. */
     synchronized Optional<GameRoom> chooseDeck(String player, Map<String, Integer> deck, Map<String, Integer> sideboard) {
         challenges.removeOld();
+        if (isLimited(player)) throw new GameRuleViolation("This match is played with decks from drafts. Choose one of your limited decks");
         Ruleset ruleset = challenges.matchOf(player).map(match -> match.terms().ruleset()).orElse(Ruleset.SWEDISH);
-        return challenges.choose(player, DeckList.of(catalog, ruleset, deck, sideboard)).map(match -> start(UUID.randomUUID(), Rating.Kind.CASUAL, match.terms().bestOf(),
+        return choose(player, DeckList.of(catalog, ruleset, deck, sideboard));
+    }
+
+    private boolean isLimited(String player) { return challenges.matchOf(player).filter(match -> match.terms().format() == Terms.Format.LIMITED).isPresent(); }
+
+    /**
+     * The same with a deck from a draft.
+     *
+     * @param kept a deck that the player has kept
+     * @param main the cards to play now, of those that are in {@code kept}, and basic lands
+     */
+    synchronized Optional<GameRoom> chooseLimitedDeck(String player, DeckList kept, Map<String, Integer> main) {
+        challenges.removeOld();
+        if (challenges.matchOf(player).isPresent() && !isLimited(player)) throw new GameRuleViolation("A deck from a draft can only meet other decks from drafts");
+        return choose(player, kept.changed(catalog, main, null));
+    }
+
+    private Optional<GameRoom> choose(String player, DeckList deck) {
+        // What a deck from a draft can do depends on the packs, so those matches do not count for the rating.
+        return challenges.choose(player, deck).map(match -> start(UUID.randomUUID(), match.terms().format() == Terms.Format.LIMITED ? null : Rating.Kind.CASUAL, match.terms().bestOf(),
                 match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two())));
     }
 
@@ -548,7 +622,7 @@ public class GameLobby {
                 .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), rank(other), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
-            return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
+            return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), agreed.terms().format(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
         }).orElse(null);
         return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
@@ -563,7 +637,7 @@ public class GameLobby {
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
         Terms terms = challenges.terms(from, to);
-        return new LobbyView.Challenge(shown, profile(shown).affiliation(), profile(shown).avatar(), terms.bestOf(), terms.ruleset());
+        return new LobbyView.Challenge(shown, profile(shown).affiliation(), profile(shown).avatar(), terms.bestOf(), terms.ruleset(), terms.format());
     }
 
     /** Call it before anybody is online. */

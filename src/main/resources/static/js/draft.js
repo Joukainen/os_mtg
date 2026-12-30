@@ -15,6 +15,8 @@ window.draft = (() => {
   /** The cards that the server has taken for the player, since the player last took one. */
   let missed = [];
   /** What you have taken, as it was drawn last, and the card that is dragged between the deck and the others. */
+  /** The draft whose deck is kept under Decks, and its name there, and what is asked about another match. */
+  let inLibrary = { id: null, name: "" }, asked = "";
   let laid = { picks: [], recent: [] }, sorting = null;
   /** The cards that you do not want in your deck, by name. They are kept in this browser until the next draft, and nobody else is told. */
   const AWAY = "draft-away";
@@ -38,6 +40,28 @@ window.draft = (() => {
       if (table.players.length < table.seats) row.append(lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })));
       return row;
     }));
+    // Somebody can ask for another match while the result is on the table.
+    const now = JSON.stringify([state.lobby?.outgoing, state.lobby?.incoming]);
+    if (now === asked) return;
+    asked = now;
+    if (view?.phase === "OVER" && !$("draft").hidden) { drawHead(); drawRounds(); }
+  }
+
+  /* ---- After the draft ---- */
+
+  const hasAsked = name => state.lobby?.outgoing?.format === "SAME_DRAFT" && state.lobby.outgoing.name === name;
+  const isAskedBy = name => Boolean(state.lobby?.incoming?.some(player => player.format === "SAME_DRAFT" && player.name === name));
+  const playAgain = name => lobbyCommand("PLAY_DRAFT_AGAIN", { player: name });
+  /** The only other one at a table for two. */
+  const onlyOther = () => { const others = view.players.slice(1).filter(seat => !seat.ghost); return others.length === 1 ? others[0] : null; };
+
+  async function keep() {
+    const { id, open } = view;
+    clearError();
+    $("draft-keep").disabled = true;
+    try { inLibrary = { id, name: (await keepDraftDeck(open ? "Grid" : "Draft")).name }; if (view?.id === id) drawHead(); }
+    catch (error) { showError(error.message); }
+    finally { $("draft-keep").disabled = false; }
   }
 
   function received(message) {
@@ -149,8 +173,15 @@ window.draft = (() => {
     } else {
       const own = playing.matches.find(match => [match.one, match.two].includes(you().name)), other = own && (own.one === you().name ? own.two : own.one);
       title = phase === "OVER" ? "The draft is over" : `Round ${playing.round} of ${playing.rounds}`;
-      if (phase === "OVER") text = playing.round ? winners(playing.standings) : "There was nobody to play against.";
-      else if (!other) text = "You have no opponent in this round, which counts as a win.";
+      if (phase === "OVER") {
+        text = playing.round ? winners(playing.standings) : "There was nobody to play against.";
+        const seat = onlyOther();
+        if (seat && playing.round) {
+          main = hasAsked(seat.name) ? `Waiting for ${nameOf(seat)}…` : isAskedBy(seat.name) ? "Yes, play again" : `Play ${nameOf(seat)} again`;
+          ready = !hasAsked(seat.name);
+          if (isAskedBy(seat.name)) note = `${nameOf(seat)} wants to play again.`;
+        }
+      } else if (!other) text = "You have no opponent in this round, which counts as a win.";
       else if (own.over) text = "Your match is over. The next round starts when the others are done.";
       else {
         const opponent = view.players.find(seat => seat.name === other);
@@ -164,13 +195,16 @@ window.draft = (() => {
     $("draft").classList.toggle("your-turn", Boolean(grid) && !moving && grid.turn === you().name);
     $("draft-title").textContent = title;
     $("draft-text").textContent = text;
-    $("draft-note").textContent = note;
     $("draft-see-cube").hidden = !view.cube?.cards;
+    const canKeep = ["PLAYING", "OVER"].includes(phase) && inLibrary.id !== view.id;
+    $("draft-keep").hidden = !canKeep;
+    if (playing && inLibrary.id === view.id && !note) note = `Your deck is kept as "${inLibrary.name}". You find it under Decks, among the limited ones.`;
+    $("draft-note").textContent = note;
     $("draft-main").hidden = !main;
     $("draft-main").textContent = main;
     $("draft-main").disabled = !ready;
     $("draft-leave").textContent = phase === "OVER" ? "Back to start" : phase === "OPEN" ? "Leave the table" : "Leave the draft";
-    $("draft-leave").classList.toggle("alone", phase === "OVER");
+    $("draft-leave").classList.toggle("alone", phase === "OVER" && !main);
     $("draft-learning").hidden = phase === "OVER";
     $("draft-learning-box").checked = view.learning;
     if (state.lobby?.ownRobot) {
@@ -543,11 +577,17 @@ window.draft = (() => {
     table.createCaption().textContent = "Standings";
     const head = table.createTHead().insertRow();
     for (const text of ["", "Player", "Points", "Won, drawn, lost"]) head.append(Object.assign(document.createElement("th"), { textContent: text, scope: "col" }));
+    // At a table for two there is one button below.
+    const again = view.phase === "OVER" && playing.round && !onlyOther();
     const body = table.createTBody();
     for (const standing of playing.standings) {
       const row = body.insertRow();
       row.classList.toggle("you", standing.player === you().name);
       for (const text of [standing.place, shown(standing.player), standing.points, `${standing.wins}–${standing.draws}–${standing.losses}`]) row.insertCell().textContent = text;
+      if (again) {
+        const cell = row.insertCell();
+        if (standing.player !== you().name) cell.append(Object.assign(lobbyButton(hasAsked(standing.player) ? "Waiting…" : "Play again", () => playAgain(standing.player), true), { disabled: hasAsked(standing.player) }));
+      }
     }
     matches.append(...playing.matches.map(match => {
       const item = document.createElement("li");
@@ -708,16 +748,18 @@ window.draft = (() => {
     $("draft-main").addEventListener("click", () => {
       if (view.phase === "OPEN") lobbyCommand("START_DRAFT");
       else if (view.phase === "PLAYING") lobbyCommand("READY_FOR_MATCH");
+      else if (view.phase === "OVER") playAgain(onlyOther().name);
       else if (view.grid) { if (line !== null) takeLine(line); }
       else if (chosen) take(chosen);
     });
+    $("draft-keep").addEventListener("click", keep);
     $("draft-learning-box").addEventListener("change", event => lobbyCommand("TRAIN_ROBOTS", { allowed: event.target.checked }));
     $("draft-leave").addEventListener("click", async () => {
       const serious = ["DRAFTING", "PLAYING"].includes(view.phase);
       if (!serious || await ask(view.phase === "DRAFTING" ? "Leave the draft? A robot takes your seat, and you cannot come back." : "Leave the draft? You do not play more rounds.", "Leave the draft")) lobbyCommand("LEAVE_DRAFT");
     });
     addEventListener("keydown", event => {
-      if (panel.hidden || event.key !== " " || event.repeat || document.querySelector("dialog[open]") || event.target.closest?.("#draft-leave, #draft-learning")) return;
+      if (panel.hidden || event.key !== " " || event.repeat || document.querySelector("dialog[open]") || view.phase === "OVER" || event.target.closest?.("#draft-leave, #draft-keep, #draft-learning")) return;
       event.preventDefault();
       if (!$("draft-main").hidden && !$("draft-main").disabled) $("draft-main").click();
     });

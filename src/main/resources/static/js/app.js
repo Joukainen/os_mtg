@@ -201,10 +201,11 @@ function updateDeckField() {
     const { main, sideboard } = readDeck(field.value, state.catalog.keys());
     const total = count(main), side = count(sideboard);
     read = main;
-    const rules = window.rulesets.aboutDeck(main, sideboard);
-    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok && side <= 15 ? " Ready to play." : ""}`;
-    if (side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard${side > 15 ? ", and at most 15 are allowed" : ""}.`;
-    if (rules.text) status += ` ${rules.text}`;
+    const rules = limitedDeck() ? null : window.rulesets.aboutDeck(main, sideboard);
+    if (!rules) status = aboutLimited(main);
+    else status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok && side <= 15 ? " Ready to play." : ""}`;
+    if (rules && side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard${side > 15 ? ", and at most 15 are allowed" : ""}.`;
+    if (rules?.text) status += ` ${rules.text}`;
   } catch (error) { status = error.message; }
   $("deck-status").textContent = $("play-deck-note").textContent = status;
   // While a card is only half written, the colors of the list as it was stay.
@@ -212,6 +213,7 @@ function updateDeckField() {
 }
 
 function deckPayload() {
+  if (limitedDeck()) throw new Error("This deck is from a draft, and only meets other decks from drafts. Challenge one of the players, or choose a constructed deck.");
   const { main: deck, sideboard } = readDeck($("deck-list").value, state.catalog.keys());
   if (!deck || Array.isArray(deck) || typeof deck !== "object") throw new Error("Deck must be a JSON object of card names and copy counts.");
   const entries = Object.entries(deck);

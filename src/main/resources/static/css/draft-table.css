@@ -33,8 +33,8 @@
   & .draft-pack { border-image: url("/img/draft/mat.webp") 78 fill / calc(var(--edge) * 2.4) stretch; }
   & .draft-picks { padding: 8px 8px 8px 10px; border-image: url("/img/draft/frame.webp") 78 / calc(var(--edge) * 2.4) stretch; background: #1a110be6 padding-box; &.over { background: #3b2914e6 padding-box; } }
 
-  & footer :is(#draft-main, #draft-leave, #draft-leave.alone) { border-radius: 0; background: none; transition: filter .12s; &:hover:not(:disabled) { background: none; filter: brightness(1.14); } }
-  & footer #draft-leave:not(.alone) { padding: 12px 26px; border-image: url("/img/draft/leather.webp") 46 fill / 13px stretch; }
+  & footer :is(#draft-main, #draft-leave, #draft-keep, #draft-leave.alone) { border-radius: 0; background: none; transition: filter .12s; &:hover:not(:disabled) { background: none; filter: brightness(1.14); } }
+  & footer :is(#draft-leave:not(.alone), #draft-keep) { padding: 12px 26px; border-image: url("/img/draft/leather.webp") 46 fill / 13px stretch; }
   & footer :is(#draft-main, #draft-leave.alone) { min-width: 280px; padding: 15px 30px; border-image: url("/img/draft/brass.webp") 36 fill / 15px stretch; color: #1a0f07; text-shadow: 0 1px 0 #ffe9b066; }
   & #draft-main:disabled { opacity: 1; filter: brightness(.78) saturate(.75); }
   & #draft-note { color: #efe1c4; text-shadow: 0 1px 2px #000c; }
@@ -89,7 +89,7 @@
   .draft { --edge: 7px; --scroll: 34px; --candle: 68px; padding: 6px 10px; gap: 4px 10px;
     & h2 { font-size: 15px; } & header p { font-size: 12px; } & #draft-time { font-size: 17px; }
     & .draft-seats { gap: 2px; padding-bottom: 3px; & li { gap: 1px; padding: 0 2px; font-size: 11px; } & .packs { height: 15px; } & i { width: 10px; height: 14px; margin-left: -6px; } }
-    & footer :is(#draft-main, #draft-leave):is(*, :not(.alone), .alone) { min-width: 0; padding: 7px 20px; font-size: 14px; border-image-width: 9px; }
+    & footer :is(#draft-main, #draft-leave, #draft-keep):is(*, :not(.alone), .alone) { min-width: 0; padding: 7px 20px; font-size: 14px; border-image-width: 9px; }
     & .draft-picks { padding: 2px 4px; }
   }
   .draft:not([data-phase="OPEN"]) .draft-seats { padding-right: 90px; }

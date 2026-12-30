@@ -131,7 +131,9 @@
         <div class="home-column">
           <h1>Decks</h1>
           <section id="sent-decks" aria-label="Decks from other players" hidden></section>
+          <div class="deck-kinds" id="deck-kinds"><button type="button" data-kind="constructed" aria-pressed="true">Constructed</button><button type="button" data-kind="limited" aria-pressed="false">Limited</button></div>
           <div id="deck-names"></div>
+          <p id="no-limited" hidden>You have no limited decks yet. When you have built your deck in a draft, press "Keep my deck".</p>
           <div id="blocked-players" hidden></div>
         </div>
         <div class="home-column deck-editor">
@@ -144,14 +146,15 @@
           <small id="deck-status" role="status"></small>
           <div class="deck-actions">
             <button class="decision-button" id="save-deck">Save deck</button>
-            <button class="decision-button secondary" id="moxfield-open">From Moxfield</button>
-            <button class="decision-button secondary" id="import-deck">Import a file</button>
+            <button class="decision-button secondary for-constructed" id="moxfield-open">From Moxfield</button>
+            <button class="decision-button secondary for-constructed" id="import-deck">Import a file</button>
             <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
-            <button class="decision-button secondary" id="send-deck">Send to a player</button>
+            <button class="decision-button secondary for-constructed" id="send-deck">Send to a player</button>
             <button class="decision-button secondary" id="moxfield-copy">Copy for Moxfield</button>
             <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
           </div>
-          <small>One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
+          <small class="for-limited">Move lines between the deck and the sideboard to change what you play. You can use the cards you drafted and any basic lands, at least 40 cards.</small>
+          <small class="for-constructed">One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
         </div>
         <div class="home-column deck-mana" id="deck-mana" hidden></div>
       </section>
@@ -301,7 +304,7 @@
       <div class="draft-picks theirs" id="draft-theirs" hidden></div>
       <div class="draft-rounds" id="draft-rounds"></div>
       <label class="draft-learning" id="draft-learning"><input type="checkbox" id="draft-learning-box"> <span>Let the robots learn from my draft <small>Off unless you choose it. When the draft is over, your picks, your deck and your result are kept without your name. You can change this until then. The others are not told.</small></span></label>
-      <footer><button type="button" class="decision-button secondary" id="draft-leave">Leave the draft</button><span id="draft-note" role="status"></span><button type="button" class="decision-button" id="draft-main"></button></footer>
+      <footer><button type="button" class="decision-button secondary" id="draft-leave">Leave the draft</button><button type="button" class="decision-button secondary" id="draft-keep" hidden>Keep my deck</button><span id="draft-note" role="status"></span><button type="button" class="decision-button" id="draft-main"></button></footer>
     </section>
   </main>
   <aside class="inspector" id="inspector" hidden aria-label="Card inspector"><div class="panel-heading"><span>CARD INSPECTOR</span><button class="icon-button" id="inspector-close" aria-label="Close inspector">×</button></div><div id="card-detail" class="card-detail"></div></aside>

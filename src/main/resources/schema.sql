@@ -98,6 +98,16 @@ CREATE TABLE IF NOT EXISTS signup (
     valid_until   BIGINT       NOT NULL
 );
 
+-- Decks from drafts. The sideboard is what was drafted and not played, so both together are the whole draft.
+CREATE TABLE IF NOT EXISTS limited_deck (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    main      TEXT         NOT NULL,
+    sideboard TEXT         NOT NULL,
+    saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
 -- Decks that a player has sent to another, until the other keeps it or throws it away. The time is in seconds since 1970.
 CREATE TABLE IF NOT EXISTS sent_deck (
     id        VARCHAR(36)  PRIMARY KEY,

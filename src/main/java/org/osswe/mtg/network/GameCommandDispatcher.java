@@ -1,8 +1,10 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AttemptLimiter;
+import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.deck.CubeLibrary;
+import org.osswe.mtg.deck.LimitedLibrary;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
@@ -38,8 +40,9 @@ public class GameCommandDispatcher {
      * @param sideboard may be left out
      * @param bestOf    1 or 3 games; only for {@code CREATE_GAME}, and 1 if it is left out
      * @param ruleset   only for {@code CREATE_GAME} and {@code JOIN_GAME}, and {@code SWEDISH} if it is left out
+     * @param limited   only for {@code CHOOSE_DECK}: the deck from a draft that {@code deck} is a part of
      */
-    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset) {
+    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset, UUID limited) {
         DeckPayload {
             requireCards(deck, sideboard);
             if (ruleset == null) ruleset = Ruleset.SWEDISH;
@@ -67,8 +70,8 @@ public class GameCommandDispatcher {
         SideboardPayload { requireCards(deck, sideboard); }
     }
 
-    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 and {@code ruleset} is {@code SWEDISH} if they are left out. */
-    record ChallengePayload(String player, Integer bestOf, Ruleset ruleset) {
+    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 and {@code ruleset} is {@code SWEDISH} if they are left out, and {@code limited} is for decks from drafts. */
+    record ChallengePayload(String player, Integer bestOf, Ruleset ruleset, Boolean limited) {
         ChallengePayload {
             if (player == null) throw new IllegalArgumentException("A player is required");
             if (ruleset == null) ruleset = Ruleset.SWEDISH;
@@ -197,24 +200,27 @@ public class GameCommandDispatcher {
     private final RobotSchool school;
     /** The cubes that a player has saved. */
     private final BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes;
+    /** The decks from drafts that a player has kept. */
+    private final BiFunction<String, UUID, Optional<DeckList>> limited;
     /** Whether everybody is told at once about what this player did. Otherwise only the player is, and the others within a second, together with all other news. */
     private final Predicate<String> toldAtOnce;
 
     @Autowired
-    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, CubeLibrary cubes) {
-        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()), (player, id) -> cubes.find(player, id).map(cube -> new DraftTable.OwnCube(cube.name(), cube.cards())));
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, CubeLibrary cubes, LimitedLibrary limited) {
+        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()), (player, id) -> cubes.find(player, id).map(cube -> new DraftTable.OwnCube(cube.name(), cube.cards())), limited::find);
     }
 
     /** Nobody who plays does so many things in the lobby. Somebody who does it on purpose would otherwise make work for the server for everybody who is online. */
     static Predicate<String> fewAtOnce(Clock clock) { return new AttemptLimiter(20, Duration.ofSeconds(10), clock)::allow; }
 
     GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce) {
-        this(lobby, jsonMapper, training, school, toldAtOnce, (player, id) -> Optional.empty());
+        this(lobby, jsonMapper, training, school, toldAtOnce, (player, id) -> Optional.empty(), (player, id) -> Optional.empty());
     }
 
     GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce,
-                          BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes) {
+                          BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes, BiFunction<String, UUID, Optional<DeckList>> limited) {
         this.cubes = cubes;
+        this.limited = limited;
         this.toldAtOnce = toldAtOnce;
         this.school = school;
         this.lobby = lobby;
@@ -290,7 +296,7 @@ public class GameCommandDispatcher {
                 }
                 case "CHALLENGE" -> {
                     ChallengePayload challenge = payload(command, ChallengePayload.class);
-                    lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset()));
+                    lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset(), Boolean.TRUE.equals(challenge.limited()) ? Terms.Format.LIMITED : Terms.Format.CONSTRUCTED));
                     yield Optional.empty();
                 }
                 case "WITHDRAW_CHALLENGE" -> {
@@ -298,7 +304,13 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "ACCEPT_CHALLENGE" -> {
-                    lobby.accept(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    lobby.accept(authenticatedPlayer, payload(command, PlayerPayload.class).player())
+                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
+                    yield Optional.empty();
+                }
+                case "PLAY_DRAFT_AGAIN" -> {
+                    lobby.playDraftAgain(authenticatedPlayer, payload(command, PlayerPayload.class).player())
+                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
                     yield Optional.empty();
                 }
                 case "DECLINE_CHALLENGE" -> {
@@ -316,8 +328,9 @@ public class GameCommandDispatcher {
                 }
                 case "CHOOSE_DECK" -> {
                     DeckPayload cards = payload(command, DeckPayload.class);
-                    lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
-                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
+                    Optional<GameRoom> agreed = cards.limited() == null ? lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
+                            : lobby.chooseLimitedDeck(authenticatedPlayer, limited.apply(authenticatedPlayer, cards.limited()).orElseThrow(() -> new GameRuleViolation("You have no such deck")), cards.deck());
+                    agreed.ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
                     yield Optional.empty();
                 }
                 case "LEAVE_MATCH" -> {

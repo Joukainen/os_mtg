@@ -2,9 +2,12 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 m",
+  version: "2026-12-30 n",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Keep your deck from a draft", "Press \"Keep my deck\" when you have built it. It lies under Decks, in a library of its own beside the constructed ones, and you can change it with everything you drafted."],
+    ["Play again after a draft", "When the draft is over, you can play anybody at the table again with the same decks. The robots are always ready."],
+    ["Limited decks meet limited decks", "Choose a deck you have kept, and challenge a player. Your opponent then chooses one of theirs. These matches do not count for the rating."],
     ["Read a card under the pointer", "The large card shows its whole text again, for every card on the table."],
     ["A mulligan you can follow", "Your whole hand goes back into the library, and then seven new cards come. Before, a card that you drew again looked as if it had never left your hand. The shuffle itself was right all the time."],
     ["Ten new battlefields", "All ten tables are painted anew, with a floor of stone for the cards to lie on, and fires and lanterns that burn beside it."],
