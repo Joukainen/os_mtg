@@ -2,12 +2,12 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 e",
+  version: "2026-12-30 f",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["A picture of the shuffle numbers", "When a match begins, \"Save a picture\" keeps the nine numbers with both names and the time. After the match, \"All in one picture\" has the same button, so you can lay the two beside each other."],
     ["Better advice about lands", "In a draft, the suggested lands are right also while you have too many cards. One card of a third color gets lands too, Maze of Ith does not count as mana, and an elf does not count as a Forest."],
-    ["Build your deck while you draft", "Press a card you have taken, and it goes to a row at the bottom, for what you do not want in your deck. Press it again, and it is back. The colors are counted without it. When the draft is over, your deck lies ready as you left it."],
+    ["Build your deck while you draft", "Press a card you have taken, and it goes to a row at the bottom, for what you do not want in your deck. Press it again, and it is back. The colors are counted without it, and so are the numbers of creatures, artifacts, enchantments, instants and sorceries. When the draft is over, your deck lies ready as you left it."],
     ["Grid with less to look at", "You see what your opponent took the last three times. The rest you have to remember."],
     ["Who reads your reports", "What you write under \"Report a problem\" is now read by Claude too, the AI that helps to build the game, so that faults are found sooner. Only the owner of the server can see the cards."],
     ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. A robot sits down if you are alone."],

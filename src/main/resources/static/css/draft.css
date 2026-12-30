@@ -92,6 +92,8 @@
   & .mana-cost i:nth-last-child(n + 5) { display: none; }
   & .mana-cost i { min-width: 14px; height: 14px; font-size: 10px; }
 }
+.creature-label small { margin-left: 12px; color: var(--muted); font: 400 13px/1.2 var(--plain-text); }
+.other-label { display: flex; flex-wrap: wrap; gap: 0 14px; & span { white-space: nowrap; } & .none { opacity: .45; } }
 .curve-side { grid-area: 1 / 7 / -1 / auto; display: flex; flex-direction: column; min-height: 0; padding-left: 8px; border-left: 2px solid #efe4cb26; }
 .curve-side > * { flex: none; }
 /* A few lands lie as a pile, and the last one can be cut off at the bottom, since its name tells what it is. */
@@ -340,3 +342,4 @@
   .draft.open-cards header { grid-template-columns: 1fr auto; min-height: 84px; & #draft-text { grid-area: 2 / 1 / auto / -1; min-height: 44px; display: grid; place-items: center; font-size: 18px; } }
 }
 @media (max-width: 760px) { .draft-away { grid-row: 7; bottom: -8px; margin-bottom: -8px; & h4 { font-size: 12px; } & > div > * { height: 30px; overflow: clip; } & .game-card { width: 58px; } } }
+@media (max-width: 760px) { .other-label { gap: 0 9px; font-size: 13px; } }

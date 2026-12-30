@@ -285,8 +285,14 @@ window.match = (() => {
       else kinds[/\bCreature\b/.test(type) ? "creature" : "other"][column].push(name);
     }
     const total = columns => columns.flat().reduce((sum, name) => sum + copies[name], 0);
-    root.querySelector(".creature-label").textContent = pile === "picks" && !names.length ? "The cards you take come here" : `Creatures ${total(kinds.creature)}`;
-    root.querySelector(".other-label").textContent = `Other spells ${total(kinds.other)}`;
+    const machines = total(kinds.creature.map(column => column.filter(name => /\bArtifact\b/.test(typeOf(name)))));
+    root.querySelector(".creature-label").replaceChildren(...pile === "picks" && !names.length ? ["The cards you take come here"]
+      : [`Creatures ${total(kinds.creature)}`, ...machines ? [element("small", "", `${machines} of them artifact${machines === 1 ? "" : "s"}`)] : []]);
+    // Each card is counted once, so the numbers are the whole deck together with the creatures and the lands.
+    root.querySelector(".other-label").replaceChildren(...["Artifact", "Enchantment", "Instant", "Sorcery"].map(kind => {
+      const number = total(kinds.other.map(column => column.filter(name => new RegExp(`\\b${kind}\\b`).test(typeOf(name)))));
+      return element("span", number ? "" : "none", `${kind === "Sorcery" ? "Sorceries" : `${kind}s`} ${number}`);
+    }));
     root.querySelector(".land-label").textContent = `Lands ${total(kinds.land)}`;
     root.classList.toggle("empty", !names.length);
     // The row with the tallest pile gets the most room.
