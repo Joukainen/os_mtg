@@ -154,6 +154,18 @@ class RobotsTest {
         assertFalse(java.util.regex.Pattern.compile("[\\p{IsLatin}0-9_-]{2,20}").matcher(ROBOT).matches());
     }
 
+    /** The list is short on a small screen, so the robot with a name and a face must not be below the edge. */
+    @Test
+    void aRobotThatBelongsToSomebodyComesBeforeTheNumberedOnes() {
+        startServer(2);
+        String own = Robots.NAME + "Spellslingerx13";
+        lobby.addOwner(own, "Zeb", null, () -> false);
+        lobby.addRobot(own);
+        dispatcher.connectionChanged(own, () -> true, this::push);
+        connect("Zeb", true);
+        assertEquals(List.of("Zeb", own, "Robot 1", "Robot 2"), online().valueStream().map(player -> player.get("name").asString()).toList());
+    }
+
     @Test
     void robotsAreNotCountedAsPlayers() {
         startServer(3);

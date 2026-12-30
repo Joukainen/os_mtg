@@ -9,7 +9,7 @@ import java.util.UUID;
  * What one player sees outside the games. Decks and games of others are never included.
  *
  * @param hidden   whether you are missing from the lists of the others
- * @param players  the others who are online and want to be seen, ordered by name
+ * @param players  the others who are online and want to be seen, ordered by name. The robots come last, and those that belong to somebody come before the numbered ones
  * @param incoming those who have challenged you, the oldest first
  * @param outgoing the player you have challenged; null if there is none
  * @param match    the game you have agreed to play, while the decks are chosen; otherwise null
