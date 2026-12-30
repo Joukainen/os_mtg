@@ -17,6 +17,7 @@ const paintedBasics = {
 const paintedCards = {
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
+  "Boomerang": ["boomerang", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
