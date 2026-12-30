@@ -47,9 +47,58 @@
   & #draft-text { color: #2b1a0e; font-size: 21px; }
   &.your-turn #draft-text { color: #8a2f0c; }
 }
-@media (max-width: 1250px) { .draft { --edge: 14px; --scroll: 56px; --candle: 118px; & h2 { font-size: 20px; } & header p { font-size: 14px; } & .draft-scroll { min-width: 0; } & .draft-seats { padding-right: 90px; } } }
+/* While the table fills up: a brass plate for everybody who sits there, and a candlestick in the middle. */
+.draft[data-phase="OPEN"] .draft-seats li {
+  box-sizing: border-box; min-height: 78px; align-content: center; border-radius: 0; background: none; border-image: url("/img/draft/brass.webp") 36 fill / 15px stretch; color: #1a0f07; font-size: 19px; text-shadow: 0 1px 0 #ffe9b066; opacity: 1; filter: drop-shadow(0 3px 4px #0008);
+  &.empty { outline: 0; border-image: url("/img/draft/leather.webp") 46 fill / 14px stretch; color: #bfae8d; text-shadow: 0 1px 2px #000c; }
+}
+@media (min-width: 900px) and (min-height: 760px) {
+  .draft[data-phase="OPEN"] { background: url("/img/draft/candles.webp") 50% 15dvh / auto 27dvh no-repeat, linear-gradient(#0000 60%, #0006), url("/img/draft/table.jpg") center / cover, #2a1c12; & .draft-seats { margin-top: 24dvh; } }
+}
+/* The deck is built on the same table: the deck on the mat, and the other cards beside it. */
+.sideboarding.limited {
+  --edge: 17px; background: linear-gradient(#0000 60%, #0006), url("/img/draft/table.jpg") center / cover, #2a1c12;
+  & .sideboard-pile { padding: 4px 8px; border: var(--edge) solid #0000; border-radius: 0; background: #1a110be6 padding-box; border-image: url("/img/draft/frame.webp") 78 / calc(var(--edge) * 2.4) stretch; }
+  & .sideboard-pile[data-pile="main"] { background: none; border-image: url("/img/draft/mat.webp") 78 fill / calc(var(--edge) * 2.4) stretch; }
+  & .sideboard-pile.over { background: #3b2914e6 padding-box; }
+  & :is(h2, header p, #sideboard-time) { text-shadow: 0 1px 3px #000c; } & header p { color: #e2d3b4; }
+  & footer .decision-button { width: auto; border: 0; border-radius: 0; font-family: var(--plain-text); text-shadow: none; &:hover:not(:disabled) { filter: brightness(1.14); } }
+  & footer .secondary { padding: 12px 24px; background: none; border-image: url("/img/draft/leather.webp") 46 fill / 13px stretch; color: var(--bone); }
+  & #sideboard-ready { padding: 15px 30px; background: none; border-image: url("/img/draft/brass.webp") 36 fill / 15px stretch; color: #1a0f07; font-size: 17px; text-shadow: 0 1px 0 #ffe9b066; }
+  & #sideboard-ready:disabled { opacity: 1; filter: brightness(.78) saturate(.75); }
+  & #sideboard-problem { padding: 4px 10px; background: #1a110bcc; color: #ffab8a; }
+  & .land-advice { background: #0c2a1acc; }
+}
+/* The candle stands to the right of the last neighbour. */
+@media (max-width: 1750px) { .draft:not([data-phase="OPEN"]) .draft-seats { padding-right: 130px; } }
+@media (max-width: 1450px), (max-height: 800px) {
+  .draft { --edge: 14px; --scroll: 52px; --candle: 112px; & h2 { font-size: 20px; } & header p { font-size: 14px; } & #draft-time { font-size: 22px; } & .draft-scroll { min-width: 0; } }
+  .draft.open-cards #draft-text { font-size: 18px; }
+  .draft footer :is(#draft-main, #draft-leave.alone) { padding-block: 12px; }
+  .sideboarding.limited { --edge: 14px; }
+}
 @media (max-width: 760px) {
   .draft { --edge: 8px; --scroll: 50px; --candle: 84px; }
-  .draft header { grid-template-columns: minmax(0, 1fr) 84px; & .draft-scroll { grid-column: 1; padding-inline: 34px; } & h2 { font-size: 16px; } & p { font-size: 12.5px; } & #draft-time { font-size: 18px; } }
-  .draft .draft-seats { padding-right: 0; }
+  .draft:is(*, .open-cards) header { grid-template-columns: minmax(0, 1fr) 84px; min-height: var(--scroll); & .draft-scroll { grid-column: 1; padding: 4px 30px 13px; } & h2 { font-size: 16px; } & #draft-text { display: block; min-height: 0; font-size: 13px; line-height: 1.2; } & #draft-time { font-size: 18px; } }
+  .draft:not([data-phase="OPEN"]) .draft-seats { padding-right: 0; }
+  .draft[data-phase="OPEN"] .draft-seats li { min-height: 60px; }
+  .sideboarding.limited { --edge: 8px; & .sideboard-pile { padding: 2px 4px; } }
+}
+/* A phone that is held across has very little height. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .draft { --edge: 7px; --scroll: 34px; --candle: 68px; padding: 6px 10px; gap: 4px 10px;
+    & h2 { font-size: 15px; } & header p { font-size: 12px; } & #draft-time { font-size: 17px; }
+    & .draft-seats { gap: 2px; padding-bottom: 3px; & li { gap: 1px; padding: 0 2px; font-size: 11px; } & .packs { height: 15px; } & i { width: 10px; height: 14px; margin-left: -6px; } }
+    & footer :is(#draft-main, #draft-leave):is(*, :not(.alone), .alone) { min-width: 0; padding: 7px 20px; font-size: 14px; border-image-width: 9px; }
+    & .draft-picks { padding: 2px 4px; }
+  }
+  .draft:not([data-phase="OPEN"]) .draft-seats { padding-right: 90px; }
+  /* The pack and your cards lie beside each other here too, and the choice about the robots stands between the buttons. */
+  .draft:is([data-phase="DRAFTING"], .open-cards) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    & > :is(header, footer, .draft-seats) { grid-column: 1 / -1; }
+    & .draft-pack { grid-area: 3 / 1; } & .draft-picks { grid-area: 3 / 2; height: auto; }
+    & .draft-learning { grid-area: 6 / 1 / auto / -1; justify-self: center; z-index: 1; font-size: 12px; }
+    & #draft-note { flex: 1 1 0; font-size: 12px; }
+  }
+  .draft.open-cards { & .draft-pack { --handle: 18px; gap: 4px; } & header { min-height: var(--scroll); } & .draft-scroll { flex-wrap: nowrap; white-space: nowrap; } & #draft-text { font-size: 13px; } & .draft-learning { display: none; } & .draft-seats li { grid-template-columns: auto auto; } }
 }
