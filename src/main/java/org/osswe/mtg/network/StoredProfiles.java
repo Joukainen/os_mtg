@@ -15,7 +15,7 @@ class StoredProfiles implements Profiles {
     public Profile of(String player) {
         // A picture that is no longer there is like none.
         String avatar = database.sql("SELECT avatar FROM avatar WHERE owner_key = ?").param(AccountService.key(player))
-                .query(String.class).optional().filter(AVATARS::contains).orElse(null);
+                .query(String.class).optional().filter(name -> AVATARS.contains(name) || OF_ROBOTS.contains(name)).orElse(null);
         return database.sql("SELECT affiliation, hidden FROM profile WHERE owner_key = ?").param(AccountService.key(player))
                 .query((row, number) -> new Profile(row.getString("affiliation"), avatar, row.getBoolean("hidden")))
                 .optional().orElse(new Profile(null, avatar, false));

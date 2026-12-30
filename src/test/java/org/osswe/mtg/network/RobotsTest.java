@@ -593,6 +593,22 @@ class RobotsTest {
     }
 
     @Test
+    void onlyTheOwnerOfARobotCanUseItsPicture(@TempDir Path folder) throws IOException {
+        startServerWith(annasRobot(folder));
+        connect("Bo", true);
+        Map<String, Object> profile = Map.of("hidden", false, "avatar", Profiles.SPELLSLINGER);
+        assertEquals("INVALID_PAYLOAD", refused("Bo", "SET_PROFILE", profile).code());
+        assertEquals("INVALID_PAYLOAD", refused("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", Profiles.GRID_KEEPER)).code(), "That robot is not hers");
+        assertEquals(Optional.empty(), send("SET_PROFILE", null, null, profile));
+        dispatcher.tellNews(this::push);
+        JsonNode seen = latest.get("Bo").get("LOBBY").get("payload").get("players");
+        for (String name : List.of("anna", "Robot Spellslingerx13")) {
+            assertTrue(seen.valueStream().anyMatch(player -> player.get("name").asString().equals(name) && player.get("avatar").asString("").equals(Profiles.SPELLSLINGER)), name);
+        }
+        assertTrue(seen.valueStream().anyMatch(player -> player.get("avatar").asString("").equals("brassjaw")), "The others look as before");
+    }
+
+    @Test
     void theRobotNeverClaimsAWinFromAnOwnerWhoIsThere(@TempDir Path folder) throws IOException {
         OwnRobot robot = annasRobot(folder);
         startServerWith(robot);

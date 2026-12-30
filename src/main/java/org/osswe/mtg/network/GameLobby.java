@@ -382,9 +382,11 @@ public class GameLobby {
         roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
     }
 
-    /** @param draftsByPlan whether it follows the plan of its owner in a draft now */
-    synchronized void addOwner(String robot, String owner, BooleanSupplier draftsByPlan) {
+    /** @param avatar       the picture of the robot, which its owner can use too; null if it has none of its own
+     *  @param draftsByPlan whether it follows the plan of its owner in a draft now */
+    synchronized void addOwner(String robot, String owner, String avatar, BooleanSupplier draftsByPlan) {
         ownRobots.put(AccountService.key(owner), robot);
+        if (avatar != null) known.put(robot, new Profile(null, avatar, false));
         drafts.addOwner(robot, owner, draftsByPlan);
     }
 
@@ -583,7 +585,8 @@ public class GameLobby {
 
     /** @param avatar null to keep the one the player has */
     synchronized void changeProfile(String player, String affiliation, String avatar, boolean hidden) {
-        if (avatar != null && !Profiles.AVATARS.contains(avatar)) throw new IllegalArgumentException("There is no such avatar");
+        String robot = ownRobots.get(AccountService.key(player));
+        if (avatar != null && !Profiles.AVATARS.contains(avatar) && (robot == null || !avatar.equals(profile(robot).avatar()))) throw new IllegalArgumentException("There is no such avatar");
         Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, hidden);
         profiles.save(player, profile);
         known.put(player, profile);
@@ -684,7 +687,7 @@ public class GameLobby {
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar(), rank(player)); }
 
-    private Profile profile(String player) { return isRobot(player) ? player.startsWith(Robots.GRID) ? GRID_ROBOT : ROBOT : known.computeIfAbsent(player, profiles::of); }
+    private Profile profile(String player) { return isRobot(player) ? player.startsWith(Robots.GRID) ? GRID_ROBOT : known.getOrDefault(player, ROBOT) : known.computeIfAbsent(player, profiles::of); }
 
     private boolean isPlaying(String player) {
         GameRoom room = rooms.get(player);

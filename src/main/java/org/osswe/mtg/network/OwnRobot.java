@@ -41,6 +41,9 @@ record OwnRobot(String key, String name, String owner, List<Known> decks, List<C
             "A card counts for more when it makes something it already has better, such as Howling Mine and Underworld Dreams. Pairs with cards it cannot play yet, such as Stasis and Channel, do not count.",
             "Animate Dead, Resurrection, All Hallow's Eve and Eureka count for more when it has something very large, and the other way around."), Set.of());
 
+    /** Its picture, which the owner can use too; null if it has none of its own. */
+    String avatar() { return key.equals("Robot-Proxy13") ? Profiles.SPELLSLINGER : null; }
+
     /** A robot without a plan for drafts. */
     OwnRobot(String key, String name, String owner, List<Known> decks) { this(key, name, owner, decks, List.of()); }
 

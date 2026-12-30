@@ -33,7 +33,7 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.
-     *  @param avatar one of {@link Profiles#AVATARS}, or null
+     *  @param avatar one of {@link Profiles#AVATARS} or {@link Profiles#OF_ROBOTS}, or null
      *  @param rank in ranked; null before there is one */
     record Player(String name, String affiliation, String avatar, Rating.Rank rank) {}
 

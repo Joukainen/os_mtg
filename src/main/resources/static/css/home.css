@@ -101,7 +101,7 @@
   /* Everybody you can play against: anybody at your level first, and then the players who are here. */
   & :is(.find-match, .players-online, .open-drafts) { margin: 0; padding: 0; border: 0; background: none; }
   & .match-kinds { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0; }
-  & .players-online ul { display: grid; gap: 14px; max-height: none; margin: 0; overflow: visible; }
+  & .players-online ul { display: grid; grid-auto-rows: max-content; gap: 14px; max-height: none; margin: 0; overflow: visible; }
   & .match-kind, & .players-online li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; min-height: 58px; border: 0; }
   & .match-kind > * { grid-column: auto; grid-row: auto; }
   & .match-kind .rank-picture { width: 58px; height: 58px; }

@@ -74,7 +74,7 @@ function renderPlayers({ players, outgoing }) {
     name.textContent = shownName(player);
     markDeveloper(name, player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Ready to play");
+    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready" : "Ready to play");
     row.dataset.status = player.robot ? "ROBOT" : player.status;
     const words = document.createElement("span");
     words.append(name, status);

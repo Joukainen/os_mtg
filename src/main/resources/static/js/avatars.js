@@ -3,8 +3,8 @@
 const avatarNames = { dawnfist: "Dawnfist", undertow: "Undertow", gravehook: "Gravehook", cinderheel: "Cinderheel", bramblehorn: "Bramblehorn",
   brassjaw: "Brassjaw", thunderpalm: "Thunderpalm", duskveil: "Duskveil" };
 
-/** Pictures that nobody can choose. */
-const robotAvatars = { thegridprotector: "Thegridprotector" };
+/** Pictures of robots. Nobody can choose them but the owner of the robot. */
+const robotAvatars = { thegridprotector: "Thegridprotector", spellslinger: "Spellslinger" };
 
 /** An empty list for a player who has not chosen one. */
 function avatarOf(player) {
@@ -49,7 +49,9 @@ function chooseAvatar() {
   dialog.className = "question avatar-choice";
   title.textContent = "Choose your fighter";
   all.className = "avatar-grid";
-  all.append(...Object.entries(avatarNames).map(([avatar, name]) => {
+  const yours = state.lobby?.players.find(player => player.name === state.lobby.ownRobot)?.avatar, fighters = Object.entries(avatarNames);
+  if (robotAvatars[yours]) fighters.unshift([yours, robotAvatars[yours]]);
+  all.append(...fighters.map(([avatar, name]) => {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("aria-pressed", String(state.lobby?.you.avatar === avatar));
