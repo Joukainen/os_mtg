@@ -28,6 +28,7 @@ const paintedCards = {
   "Chaos Orb": ["chaos-orb", "50% 45%"],
   "Counterspell": ["counterspell", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
+  "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Mox Emerald": ["mox-emerald", "50% 45%"],
   "Mox Jet": ["mox-jet", "50% 45%"],
