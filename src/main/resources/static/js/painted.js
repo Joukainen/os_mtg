@@ -16,6 +16,7 @@ const paintedBasics = {
 /** The other cards that have a painting of their own, in img/cards, and which part of it to show. */
 const paintedCards = {
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
+  "Atog": ["atog", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
