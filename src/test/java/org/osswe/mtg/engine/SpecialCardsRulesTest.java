@@ -733,7 +733,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
         state = game.choose(state, t.one, List.of(aims)).state();
         PendingChoice asked = game.pendingChoice(state).orElseThrow();
         assertEquals(ChoiceKind.ORB_GENTLEMAN, asked.kind());
-        assertEquals(List.of(star), asked.options());
+        assertEquals(List.of(star, t.one.value()), asked.options());
         state = game.choose(state, t.one, List.of()).state();
         while (game.pendingChoice(state).filter(choice -> choice.kind() == ChoiceKind.ORB_DRAW).isPresent()) {
             state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 14 + aims.length ? List.of(star) : List.of()).state();
@@ -806,6 +806,20 @@ class SpecialCardsRulesTest extends CardRulesTest {
             assertTrue(state.stack().isEmpty());
         }
         assertEquals(2, seen.size());
+    }
+
+    /** A real flip hits all the creatures that were laid together, or none. */
+    @Test
+    void fallingStarCanBeFlippedForReal() {
+        UUID star = hand(t.one, "Falling Star"), giant = theirs("Hill Giant"), elemental = theirs("Air Elemental");
+        GameState state = resolveTop(cast(main(), t.one, star, null));
+        state = sequencer.choose(state, t.one, List.of(giant, elemental)).state();
+        state = sequencer.choose(state, t.one, List.of(t.one.value())).state();
+        state = sequencer.choose(state, t.two, List.of(star)).state();
+        GameState hit = sequencer.choose(state, t.one, List.of(star)).state(), miss = sequencer.choose(state, t.one, List.of()).state();
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.BATTLEFIELD), List.of(zone(hit, giant), zone(miss, giant)));
+        assertEquals(List.of(3, 0), List.of(hit.cardInstances().get(elemental).markedDamage(), miss.cardInstances().get(elemental).markedDamage()));
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.GRAVEYARD), List.of(zone(hit, star), zone(miss, star)));
     }
 
     @Test

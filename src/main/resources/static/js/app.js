@@ -702,7 +702,7 @@ function renderBlackjack(view) {
   for (const player of view.players) {
     if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id] ?? "?"}`);
   }
-  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? `${round.card} hits` : `${round.card} misses`);
+  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? `${round.card} hits${round.real ? ", by a real flip" : ""}` : `${round.card} misses${round.real ? ", by a real flip" : ""}`);
 }
 
 const choiceTitles = {
@@ -827,7 +827,7 @@ function renderDecision(decision, view) {
       seen.add(same);
     }
     window.painted?.actions(root);
-  } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
+  } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW" || decision.kind === "ORB_REAL" || decision.kind === "ORB_HIT") {
     renderBlackjackChoice(root, decision, view);
   } else if (decision.kind === "DECLARE_BLOCKERS") {
     renderBlockChoice(root, decision);
@@ -1178,11 +1178,11 @@ function renderChoice(root, decision, view) {
 
 function renderBlackjackChoice(root, decision, view) {
   if (window.blackjack.isOpen()) {
-    root.querySelector("h3").textContent = "Blackjack";
+    root.querySelector("h3").textContent = view.blackjack.real ? "A real flip" : "Blackjack";
     addHint(root, "Play on the table in the middle.");
     return;
   }
-  const yes = () => decide({ action: "CHOOSE", cards: decision.options }), no = () => decide({ action: "CHOOSE", cards: [] });
+  const yes = () => decide({ action: "CHOOSE", cards: decision.options.slice(0, 1) }), no = () => decide({ action: "CHOOSE", cards: [] });
   const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card", aim = window.blackjack.aimText(view.blackjack.aimIds);
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
@@ -1191,6 +1191,23 @@ function renderBlackjackChoice(root, decision, view) {
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
     addActionButton(root, "Play alone", no, "secondary");
+    if (decision.options.length > 1) addActionButton(root, "Flip a real card", () => decide({ action: "CHOOSE", cards: decision.options.slice(1) }), "secondary");
+    return;
+  }
+  if (decision.kind === "ORB_REAL") {
+    root.querySelector("h3").textContent = "A real flip?";
+    hint.textContent = `${view.players[1].name} would like to flip a real card on their own table at ${aim}, and tell us whether it hits. Is that all right with you?`;
+    root.append(hint);
+    addActionButton(root, "Yes, flip it", yes);
+    addActionButton(root, "No, blackjack", no);
+    return;
+  }
+  if (decision.kind === "ORB_HIT") {
+    root.querySelector("h3").textContent = "Did it hit?";
+    hint.textContent = `Flip a real card on your own table, from at least one foot (30 cm) up. It must turn over completely. Did it hit?`;
+    root.append(hint);
+    addActionButton(root, "Hit", yes);
+    addActionButton(root, "Miss", no);
     return;
   }
   const round = view.blackjack;

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.engine.EngineEvent.EventType;
 import org.osswe.mtg.engine.RulesSequencer.ChoiceKind;
+import org.osswe.mtg.engine.RulesSequencer.PendingChoice;
 import org.osswe.mtg.engine.SpellEngine.CastRequest;
 import org.osswe.mtg.game.*;
 
@@ -643,6 +644,60 @@ class DeckCardsTest {
             seen.add(gentleman + " " + round.result());
         }
         assertEquals(4, seen.size(), seen.toString());
+    }
+
+    /** Both players must agree to a real card. Then the one who flips says whether it hit, and no playing cards are drawn. */
+    @Test
+    void aRealCardIsFlippedWhenBothAgree() {
+        for (boolean hit : List.of(true, false)) {
+            UUID[] ids = new UUID[2];
+            GameState state = realFlip(ids);
+            assertEquals(ChoiceKind.ORB_REAL, sequencer.pendingChoice(state).orElseThrow().kind());
+            GameState asked = state;
+            assertThrows(GameRuleViolation.class, () -> sequencer.choose(asked, asked.scheduled().blackjack().flipper(), List.of(ids[0])), "Nobody can say yes to themselves");
+            PlayerId flipper = state.scheduled().blackjack().flipper(), other = sequencer.pendingChoice(state).orElseThrow().playerId();
+            assertNotEquals(flipper, other);
+            state = sequencer.choose(state, other, List.of(ids[0])).state();
+            PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+            assertEquals(List.of(ChoiceKind.ORB_HIT, flipper), List.of(choice.kind(), choice.playerId()));
+            state = sequencer.choose(state, flipper, hit ? List.of(ids[0]) : List.of()).state();
+            Blackjack round = state.scheduled().blackjack();
+            assertEquals(hit ? Blackjack.Result.HIT : Blackjack.Result.MISS, round.result());
+            assertTrue(round.wasReal() && round.hands().isEmpty());
+            assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, state.cardInstances().get(ids[1]).zone());
+            assertEquals(Zone.GRAVEYARD, state.cardInstances().get(ids[0]).zone());
+            assertTrue(state.stack().isEmpty() && sequencer.pendingChoice(state).isEmpty());
+        }
+    }
+
+    /** After a no, the flipper chooses between the two kinds of blackjack, and cannot ask again. */
+    @Test
+    void theOpponentCanSayNoToARealCard() {
+        UUID[] ids = new UUID[2];
+        GameState state = realFlip(ids);
+        PlayerId flipper = state.scheduled().blackjack().flipper();
+        state = sequencer.choose(state, sequencer.pendingChoice(state).orElseThrow().playerId(), List.of()).state();
+        PendingChoice choice = sequencer.pendingChoice(state).orElseThrow();
+        assertEquals(List.of(ChoiceKind.ORB_GENTLEMAN, flipper, List.of(ids[0])), List.of(choice.kind(), choice.playerId(), choice.options()));
+        GameState refused = state;
+        assertThrows(GameRuleViolation.class, () -> sequencer.choose(refused, flipper, List.of(flipper.value())));
+        state = sequencer.choose(state, flipper, List.of()).state();
+        assertEquals(2, state.scheduled().blackjack().hands().get(flipper).size(), "The blackjack is played as always");
+    }
+
+    /** Aims Chaos Orb at a Hill Giant and asks for a real card. Puts the ids of the two in the list. */
+    private GameState realFlip(UUID[] ids) {
+        TestTable table = new TestTable();
+        ids[0] = table.card(table.one, Zone.BATTLEFIELD, CATALOG.find("Chaos Orb").orElseThrow());
+        ids[1] = table.card(table.two, Zone.BATTLEFIELD, CATALOG.find("Hill Giant").orElseThrow());
+        table.mana(table.one, ManaPool.of("C"));
+        GameState state = table.state(2, GameStep.PRECOMBAT_MAIN).recordTurnStart();
+        state = state.next(state.players(), state.cardInstances(), state.stack(), state.step(), PriorityState.forPlayer(table.one));
+        state = sequencer.activateAbility(state, table.one, ids[0], null).state();
+        state = sequencer.pass(sequencer.pass(state, table.one).state(), table.two).state();
+        state = sequencer.choose(state, table.one, List.of(ids[1])).state();
+        assertEquals(List.of(ids[0], table.one.value()), sequencer.pendingChoice(state).orElseThrow().options());
+        return sequencer.choose(state, table.one, List.of(table.one.value())).state();
     }
 
     @Test

@@ -769,7 +769,7 @@ class NetworkGameTest {
     void rareChoicesAreAcceptedOverTheNetwork() {
         Map<String, Integer> deck = Map.of("Island", 24, "Copy Artifact", 4, "Chaos Orb", 4, "Stasis", 4, "Recall", 4,
                 "Black Vise", 4, "Mox Sapphire", 4, "Fellwar Stone", 4, "Mishra's Factory", 4, "Sol Ring", 4);
-        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_AIM"));
+        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_AIM", "ORB_REAL", "ORB_HIT"));
     }
 
     /** In gentleman blackjack nobody knows the other player's cards before they have finished drawing. */

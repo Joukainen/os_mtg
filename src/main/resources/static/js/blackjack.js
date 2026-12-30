@@ -1,4 +1,5 @@
-// The blackjack that replaces the flip of Chaos Orb and Falling Star, on a small table in the middle of the screen. Both players see
+// The blackjack that replaces the flip of Chaos Orb and Falling Star, on a small table in the middle of the screen. A player can also flip
+// a real card on their own table instead if the opponent agrees, and say whether it hit. Both players see
 // it, and the server hides the cards that a player may not see yet. The plain table shows the same in the panels at the side.
 "use strict";
 
@@ -73,8 +74,11 @@ window.blackjack = (() => {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.${tooLow(round) ? ` ${round.totals[round.flipperId]} is too low: ${yours ? "you" : "they"} needed ${range(round.lowestHit)}.` : ""}`;
     if (kind === "ORB_GENTLEMAN") {
-      return `Alone, you need ${odds(round.lowestHit)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
+      return `${view.decision.options.length < 2 ? `${opponent} would rather have a blackjack. ` : ""}Alone, you need ${odds(round.lowestHit)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     }
+    if (kind === "ORB_HIT") return `Flip a real card on your own table, from at least one foot (30 cm) up. It must turn over completely. Did it hit?`;
+    if (kind === "ORB_REAL") return `${opponent} would like to flip a real card on their own table, and tell us whether it hits. Is that all right with you?`;
+    if (round.real) return yours ? `Asking ${opponent} whether you can flip a real card…` : `${opponent} flips a real card on their own table, and tells us whether it hits…`;
     if (kind === "ORB_DRAW") {
       if (!yours) return `Now it is your turn to draw. You need more than ${round.totals[round.flipperId]} to stop ${round.card}.`;
       const need = `You need ${range(round.lowestHit)}.`;
@@ -200,8 +204,9 @@ window.blackjack = (() => {
     const players = view.players.filter(player => player.id === round.flipperId || round.gentleman);
     if (!short && Object.keys(round.hands).length) for (const player of players.reverse()) table.append(hand(player, round, view, before[player.id] || 0));
     table.append(make("p", "", text));
+    if (finished && round.real) table.append(make("small", "", round.flipperId === view.you ? "A real flip. We take your word for it." : "A real flip. We take their word for it."));
     if (finished && goesOn(view)) table.append(make("small", "", goesOn(view)));
-    if (["ORB_GENTLEMAN", "ORB_DRAW"].includes(view.decision?.kind)) table.append(buttons(round, view));
+    if (["ORB_GENTLEMAN", "ORB_DRAW", "ORB_REAL", "ORB_HIT"].includes(view.decision?.kind)) table.append(buttons(round, view));
     document.querySelector(".app-shell").append(table);
     place();
   }
@@ -212,10 +217,17 @@ window.blackjack = (() => {
       row.querySelectorAll("button").forEach(button => { button.disabled = true; });
       decide({ action: "CHOOSE", cards });
     };
+    if (kind === "ORB_HIT" || kind === "ORB_REAL") {
+      addActionButton(row, kind === "ORB_HIT" ? "Hit" : "Yes, flip it", answer(options));
+      addActionButton(row, kind === "ORB_HIT" ? "Miss" : "No, blackjack", answer([]));
+      return row;
+    }
     const misses = kind === "ORB_DRAW" && yours && tooLow(round);
     const [yes, no] = kind === "ORB_DRAW" ? ["Draw a card", misses ? "Stand and miss" : "Stand"] : ["Gentleman blackjack", "Play alone"];
-    addActionButton(row, yes, answer(options), kind === "ORB_DRAW" && !misses ? "secondary" : "");
+    addActionButton(row, yes, answer(options.slice(0, 1)), kind === "ORB_DRAW" && !misses ? "secondary" : "");
     addActionButton(row, no, answer([]), kind === "ORB_DRAW" && !misses ? "" : "secondary");
+    // It is not offered again when the opponent has said no.
+    if (kind === "ORB_GENTLEMAN" && options.length > 1) addActionButton(row, "Flip a real card", answer(options.slice(1)), "secondary");
     return row;
   }
 

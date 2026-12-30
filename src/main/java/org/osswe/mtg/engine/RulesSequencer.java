@@ -33,10 +33,17 @@ public final class RulesSequencer {
         SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES,
         /** Cards in your graveyard to return with Recall. */
         RETURN_TO_HAND,
-        /** Chaos Orb and Falling Star: choose the card itself to play blackjack against the opponent, which both must agree to, or none to play alone. */
+        /**
+         * Chaos Orb and Falling Star: choose the card itself to play blackjack against the opponent, or none to play alone. The other option is
+         * the player who flips: they would like to flip a real card on their own table. It is missing when the opponent has said no.
+         */
         ORB_GENTLEMAN,
         /** Chaos Orb and Falling Star: choose the card itself to draw another card, or none to stand. */
         ORB_DRAW,
+        /** Asks the opponent of the player who would like to flip a real card: choose the card itself to agree, or none to have a blackjack instead. */
+        ORB_REAL,
+        /** After flipping a real card: choose the card itself if it hit, or none if it missed. */
+        ORB_HIT,
         /** Before the blackjack: the permanent that Chaos Orb is to hit, or the creatures that Falling Star is to hit. */
         ORB_AIM,
         /** The creature that a triggered ability will destroy. */
@@ -519,7 +526,7 @@ public final class RulesSequencer {
         EventLog events = new EventLog();
         GameState next = switch (choice.kind()) {
             case SEARCH_LIBRARY, PAY_COST, COPY_ARTIFACT, SACRIFICE_LANDS, DISCARD_CARDS, SACRIFICE_CREATURES, RETURN_TO_HAND,
-                 ORB_GENTLEMAN, ORB_DRAW, ORB_AIM, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
+                 ORB_GENTLEMAN, ORB_DRAW, ORB_AIM, ORB_REAL, ORB_HIT, MAY, CHOOSE_PERMANENTS, CHOOSE_CARDS, ORDER_CARDS, LOOK_AT_CARDS, CHOOSE_OPTION, NEW_TARGETS, CHOOSE_SOURCE ->
                     // Whoever makes mana keeps priority.
                     proceed(pausedEffects.answer(state, chosen, events), isManaAbility(state.stack().getLast()) ? actor : state.activePlayerId(), events);
             case CHOOSE_COST -> {

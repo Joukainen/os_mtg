@@ -616,7 +616,9 @@ final class RobotPlayer {
             case "LOOK_AT_CARDS", "NEW_TARGETS" -> chosen(List.of());
             case "MAY", "PAY_COST" -> chosen(asked.prompt() != null && asked.prompt().contains("If you do, untap") ? untapping(asked) : asked.options().subList(0, 1));
             case "ORB_AIM" -> chosen(theirsFirst(asked.options()).subList(0, 1));
-            case "ORB_GENTLEMAN" -> chosen(asked.options());
+            case "ORB_GENTLEMAN" -> chosen(asked.options().subList(0, 1));
+            // Robots trust people. Only the one that is to be beaten in the contest wants a blackjack.
+            case "ORB_REAL" -> chosen(view.players().getFirst().name().startsWith(Robots.GRID) ? List.of() : asked.options());
             // Against the one who flips, it is only asked while it has too little, and then standing would lose. 15 is seldom enough against an opponent.
             case "ORB_DRAW" -> chosen(!view.blackjack().flipperId().equals(view.you()) || view.blackjack().totals().getOrDefault(view.you(), 0) < (view.blackjack().gentleman() ? Math.max(16, view.blackjack().lowestHit()) : view.blackjack().lowestHit()) ? asked.options() : List.of());
             case "CHOOSE_OPTION" -> chosen(asked.prompt() != null && asked.prompt().contains("reveal a card at random from your hand") ? commonInHand(asked) : some(asked.options(), Math.max(1, asked.minimum())));

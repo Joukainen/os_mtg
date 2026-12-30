@@ -173,7 +173,7 @@ window.rulesets = (() => {
     };
     notes.className = "ruleset-notes";
     notes.textContent = "Mana burn: you lose 1 life for each mana you have not used when a step or phase ends. Fallen Empires is legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish. "
-      + "The ante cards are banned everywhere, and Chaos Orb and Falling Star are played as blackjack by all rulesets. Drafted decks have their own rules.";
+      + "The ante cards are banned everywhere, and Chaos Orb and Falling Star are played as blackjack by all rulesets, or with a real card on your own table if you both agree. Drafted decks have their own rules.";
     const buttons = document.createElement("div");
     buttons.className = "ruleset-buttons";
     addActionButton(buttons, "Close", () => dialog.close(), "secondary");

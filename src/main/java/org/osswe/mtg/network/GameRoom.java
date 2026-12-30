@@ -995,7 +995,8 @@ final class GameRoom {
             hands.put(player.value(), cards);
             totals.put(player.value(), round.total(player));
         });
-        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit());
+        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit(),
+                round.wasReal() || paused != null && (paused.reason() == Scheduled.PauseReason.ORB_REAL || paused.reason() == Scheduled.PauseReason.ORB_HIT));
     }
 
     /** A creature that has left stays in the engine's combat until the next step, but it is another object now, perhaps a card in a hand. */

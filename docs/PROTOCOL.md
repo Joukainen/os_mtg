@@ -399,7 +399,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `COPY_ARTIFACT` | choose the permanent to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
 | `SACRIFICE_LANDS`, `DISCARD_CARDS`, `SACRIFICE_CREATURES` | choose what to lose to Balance; `DISCARD_CARDS` is also used by Recall | `{"action": "CHOOSE", "cards": [...]}` |
 | `RETURN_TO_HAND` | choose cards in your graveyard | `{"action": "CHOOSE", "cards": [...]}` |
-| `ORB_AIM`, `ORB_GENTLEMAN`, `ORB_DRAW` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORB_AIM`, `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_REAL`, `ORB_HIT` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
@@ -505,13 +505,16 @@ Illusionary Mask, are never paid for or used automatically.
 ## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` (what is hit if the flip succeeds), `lowestHit` (the total that is needed alone), `gentleman`, `hands` and `totals` by player, and
-`result` (`PLAYING`, `HIT` or `MISS`).
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` (what is hit if the flip succeeds), `lowestHit` (the total that is needed alone), `gentleman`, `hands` and `totals` by player,
+`result` (`PLAYING`, `HIT` or `MISS`), and `real` (whether a real card is flipped instead, or has been asked for).
 
 1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and one to six creatures for Falling Star, `maximum` in the decision. It is chosen
    when the card resolves and is not a target, so nobody can respond to it. Without anything to hit there is no blackjack.
 2. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
-   recommend; none means "play alone". The opponent is not asked, and plays along.
+   recommend; none means "play alone". The opponent is not asked, and plays along. A second option, which is the id of the
+   flipper, means "I would like to flip a real card on my own table". `ORB_REAL` then asks the opponent, where the option means yes and none
+   means no. After a no, `ORB_GENTLEMAN` is asked again without the second option. After a yes, `ORB_HIT` asks the flipper, where the option
+   means that it hit and none that it missed. It is a matter of trust, and no playing cards are drawn.
 3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.

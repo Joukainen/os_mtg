@@ -17,6 +17,9 @@ import java.util.random.RandomGenerator;
  * <p>Falling Star can be aimed at up to {@value #MOST_AIMS} creatures that are laid together, as the Swedish rules allow. Each creature after
  * the first makes it harder: 16 to 21 for two, up to 20 or 21 for six. From two creatures, that number is needed against an opponent too.
  *
+ * <p>The flipping player can also flip a real card on their own table and say whether it hit, if the opponent agrees; the owner decided this on
+ * 2026-12-30. No playing cards are drawn then, and nobody checks it: it is a matter of trust.
+ *
  * @param card      the name of the card that is flipped
  * @param aims      the permanents that are hit if the flip succeeds, which are chosen before any cards are drawn
  * @param gentleman whether the opponent plays too
@@ -76,6 +79,12 @@ public record Blackjack(String card, PlayerId flipper, List<UUID> aims, boolean 
         }
         return ace && total <= 11 ? total + 10 : total;
     }
+
+    /** The flipper has flipped a real card, and says whether it hit. */
+    public Blackjack said(boolean hit) { return new Blackjack(card, flipper, aims, false, Map.of(), hit ? Result.HIT : Result.MISS); }
+
+    /** Whether the result is of a real card. In a blackjack somebody always has cards by then. */
+    public boolean wasReal() { return result != Result.PLAYING && hands.isEmpty(); }
 
     /** Settles the round when everybody has finished drawing. */
     public Blackjack finish() {

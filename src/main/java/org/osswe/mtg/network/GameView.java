@@ -127,9 +127,10 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param card      the name of the card that is flipped
      * @param aimIds    the permanents that are hit if the flip succeeds
      * @param lowestHit what the flipper needs to hit alone, and against an opponent too with several in {@code aimIds}
+     * @param real      whether the flipper flips a real card instead, or has asked the opponent whether they may
      */
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
-                                String result, String card, List<UUID> aimIds, int lowestHit) {}
+                                String result, String card, List<UUID> aimIds, int lowestHit, boolean real) {}
 
     /** @param band the other attackers in the same band */
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}
