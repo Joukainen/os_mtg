@@ -15,6 +15,7 @@ const paintedBasics = {
 };
 /** The other cards that have a painting of their own, in img/cards, and which part of it to show. */
 const paintedCards = {
+  "Ancestral Recall": ["ancestral-recall", "50% 45%"],
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
   "Atog": ["atog", "50% 45%"],
   "Ball Lightning": ["ball-lightning", "50% 45%"],
@@ -22,6 +23,7 @@ const paintedCards = {
   "Black Vise": ["black-vise", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
+  "Counterspell": ["counterspell", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Mox Emerald": ["mox-emerald", "50% 45%"],
   "Mox Jet": ["mox-jet", "50% 45%"],
@@ -31,6 +33,8 @@ const paintedCards = {
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
+  "Sol Ring": ["sol-ring", "50% 45%"],
+  "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"]
