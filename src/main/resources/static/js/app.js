@@ -520,6 +520,7 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
   $("game").hidden = false;
+  window.painted?.visit(view);
   window.near?.arrange();
   window.draft?.refresh();
   window.rulesets.showAtTable(view);

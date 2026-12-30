@@ -233,6 +233,8 @@
     savannah: () => fires([[337, 423, 110], [1336, 423, 110]]),
     // Fires beside the floor, the last of the sun, and dust that blows over the desert.
     badlands: () => [glow(1054, 268, 520, "#ff8a3a", 7.3), bank("dust", .1, "196 140 96"), ...fires([[170, 610, 170], [418, 440, 120], [1449, 460, 190]], 4)],
+    // The forge, and the eyes of the one who guards the hall.
+    "grid-hall": () => [glow(299, 360, 420, "#ff8a3a", 4.1), glow(1322, 146, 90, "#ffb03a", 6.7), ...fires([[299, 370, 210]], 7)],
     "volcanic-island": () => [glow(1509, 200, 330, "#ff5a1e", 3.1), glow(1509, 160, 200, "#ff7a33", 4.6), steam(1500, 150, 120, "sea", 9, "96 84 84"), steam(1230, 470, 120, "sea", 9, "206 212 214"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 6, [1470, 1550], 180, [6, 11], ember), ...fires([[152, 597, 130], [1569, 654, 110]], 0)],
     // Lightning around the trident of the sea king, and water that falls.
     "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1260, 180, 130)), waterfall(1512, 250, 50, 240), waterfall(1280, 250, 60, 190), ...fires([[199, 735, 150], [1475, 735, 150]])]

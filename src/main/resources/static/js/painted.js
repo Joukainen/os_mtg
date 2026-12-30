@@ -3,6 +3,9 @@
 
 const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands", "underground-sea": "Underground Sea", plateau: "Plateau", scrubland: "Scrubland", taiga: "Taiga", "volcanic-island": "Volcanic Island" };
 
+/** Some opponents have a table of their own: the picture of the player, the table, and its name. It lies there while you play against them. */
+const homeTables = { thegridprotector: ["grid-hall", "The Grid hall"] };
+
 /** Where to look in a painting for a card: the painting and the place, as background-position. */
 const paintedLands = {
   Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-throne", "88% 6%"], Badlands: ["badlands-dusk", "10% 4%"], Bayou: ["bayou", "14% 42%"],
@@ -1042,7 +1045,7 @@ function announceTurn(view, previous) {
   picker.setAttribute("aria-label", "Table");
   picker.append(new Option("Plain table", "plain"), ...Object.entries(paintedTables).map(([value, name]) => new Option(name, value)));
   const show = table => {
-    if (paintedTables[table]) document.documentElement.dataset.table = table; else delete document.documentElement.dataset.table;
+    if (paintedTables[table] || Object.values(homeTables).some(([name]) => name === table)) document.documentElement.dataset.table = table; else delete document.documentElement.dataset.table;
   };
   let chosen = null;
   // A browser that refuses to store anything can still change the table until the page is closed.
@@ -1052,8 +1055,32 @@ function announceTurn(view, previous) {
   picker.addEventListener("change", () => {
     show(picker.value);
     if (state.view && !$("game").hidden) renderGame(state.view);
+    if (guest.option?.selected) return;
+    guest.own = picker.value;
     try { localStorage.setItem("table", picker.value); } catch { }
   });
+
+  // The table of the opponent. Whoever has chosen the plain one keeps it, and it can be changed as any other.
+  const guest = { game: null, option: null, own: null };
+  const goHome = () => {
+    if (!guest.option) return;
+    const own = guest.option.selected ? guest.own : picker.value;
+    guest.option.remove();
+    guest.game = guest.option = null;
+    picker.value = own;
+    show(own);
+  };
+  window.painted.visit = view => {
+    if (guest.game === view.gameId) return;
+    goHome();
+    const [table, name] = homeTables[view.players[1].avatar] || [];
+    if (!table || picker.value === "plain") return;
+    Object.assign(guest, { game: view.gameId, option: new Option(name, table), own: picker.value });
+    picker.append(guest.option);
+    picker.value = table;
+    show(table);
+  };
+  new MutationObserver(() => { if ($("game").hidden) goHome(); }).observe($("game"), { attributeFilter: ["hidden"] });
   const choice = document.createElement("label"), word = document.createElement("span");
   choice.className = "table-choice";
   word.textContent = "Table";
@@ -1065,6 +1092,7 @@ function announceTurn(view, previous) {
     if (!tables.includes("playmat")) return;
     paintedTables.playmat = "My playmat";
     picker.append(new Option(paintedTables.playmat, "playmat"));
+    if (chosen === "playmat" && guest.option?.selected && guest.own === "bayou") guest.own = chosen;
     if (chosen !== "playmat" || picker.value !== "bayou") return;
     picker.value = chosen;
     show(chosen);

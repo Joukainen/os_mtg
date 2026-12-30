@@ -2,10 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 s",
+  version: "2026-12-30 t",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],
+    ["The hall of Thegridprotector", "Play against this robot, and you sit in its own hall, with a forge, a floor of iron plates, and somebody who keeps an eye on you. If you would rather have your own table, choose it at the top as always."],
     ["Robots think before they draw", "They leave Jalum Tome alone when they have no cards in hand, and they count what your Underworld Dreams will cost them."],
     ["Robot Thegridprotector has a face", "An iron helmet with burning eyes. You see it at the table, and beside your wins on the Draft page."],
     ["More painted cards", "Sol Ring, Ancestral Recall, Time Walk, Lightning Bolt and Counterspell have paintings of their own."],
