@@ -23,9 +23,13 @@ import java.util.UUID;
  * @param result   what your last match did to your rating, until you play again; null if there is nothing
  * @param ownRobot the robot you can teach; null if you have none
  * @param counts   how much the server is used, only for those in {@code developers}; null for everybody else
+ * @param gridWins how many drafts of open cards you have won against the robot that guards them
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts) {
+                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts, GridWins gridWins) {
+    /** @param needed how many it takes to have beaten {@code robot} */
+    record GridWins(int won, int needed, String robot) {}
+
     enum Status { FREE, PLAYING, DRAFTING }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.

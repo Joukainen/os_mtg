@@ -436,7 +436,7 @@ public final class DraftTable {
     }
 
     private Map<String, Integer> completed(Entrant entrant) {
-        return Map.copyOf(entrant.robot() ? DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck(), owns.isPlanned(entrant.player()))
+        return Map.copyOf(entrant.robot() ? DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck(), owns.isPlanned(entrant.player()) ? DraftRobot.Style.PLAN : options.grid() ? DraftRobot.Style.LEARNED : DraftRobot.Style.PLAIN)
                 : DraftRobot.finish(catalog, drafted(entrant.player()), entrant.deck()));
     }
 

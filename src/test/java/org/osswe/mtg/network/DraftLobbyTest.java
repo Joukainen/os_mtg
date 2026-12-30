@@ -596,6 +596,77 @@ class DraftLobbyTest {
         assertNotEquals(before, games.get("anna").get("gameId").asString());
     }
 
+    /** Drafts open cards alone until the match has begun, and returns the name of the robot. */
+    private String meetTheRobot(String player) {
+        accepted(player, "OPEN_DRAFT", Map.of("seats", 2, "withPower", true, "open", true));
+        accepted(player, "START_DRAFT", null);
+        for (int i = 0; i < 200 && phase(player).equals("DRAFTING"); i++) {
+            JsonNode grid = drafts.get(player).get("grid");
+            if (!grid.get("turn").asString().equals(player)) waitFor(Duration.ofSeconds(5));
+            else if (send(player, "TAKE_LINE", Map.of("grid", grid.get("number").asInt(), "line", 0)) != null) accepted(player, "TAKE_LINE", Map.of("grid", grid.get("number").asInt(), "line", 1));
+        }
+        buildAll(player);
+        accepted(player, "READY_FOR_MATCH", null);
+        assertTrue(isInGame(player));
+        return opponent(player);
+    }
+
+    private void concede(String robot, String player) {
+        games.put(robot, games.get(player));
+        accepted(robot, "CONCEDE", null);
+        waitFor(Duration.ofSeconds(1));
+    }
+
+    private int gridWins(String player) { return lobbies.get(player).get("gridWins").get("won").asInt(); }
+
+    @Test
+    void winsAgainstTheRobotAtTheGridAreCounted() {
+        assertEquals(Set.of("won", "needed", "robot"), Set.copyOf(lobbies.get("anna").get("gridWins").propertyNames()));
+        assertEquals("Robot Thegridprotector", meetTheRobot("anna"));
+        assertEquals("Robot Thegridprotector 2", meetTheRobot("Bo"), "Nobody waits until it is free");
+        concede("Robot Thegridprotector", "anna");
+        accepted("Bo", "CONCEDE", null);
+        waitFor(Duration.ofSeconds(1));
+        assertEquals(1, gridWins("anna"));
+        assertEquals(0, gridWins("Bo"));
+        // The same decks once more are not another draft.
+        accepted("anna", "PLAY_DRAFT_AGAIN", Map.of("player", "Robot Thegridprotector"));
+        assertTrue(isInGame("anna"));
+        concede("Robot Thegridprotector", "anna");
+        assertEquals(1, gridWins("anna"));
+        for (int wins = 2; wins <= 3; wins++) {
+            concede(meetTheRobot("anna"), "anna");
+            assertEquals(wins, gridWins("anna"));
+        }
+        assertEquals(3, lobbies.get("anna").get("gridWins").get("needed").asInt());
+    }
+
+    @Test
+    void winsAgainstPlayersAndInOtherDraftsAreNotCounted() {
+        accepted("anna", "OPEN_DRAFT", Map.of("seats", 2, "withPower", true, "open", true));
+        accepted("Bo", "JOIN_DRAFT", Map.of("draft", lobbies.get("Bo").get("drafts").get(0).get("id").asString()));
+        accepted("anna", "START_DRAFT", null);
+        while (phase("anna").equals("DRAFTING")) {
+            JsonNode grid = drafts.get("anna").get("grid");
+            String turn = grid.get("turn").asString();
+            if (send(turn, "TAKE_LINE", Map.of("grid", grid.get("number").asInt(), "line", 0)) != null) accepted(turn, "TAKE_LINE", Map.of("grid", grid.get("number").asInt(), "line", 1));
+        }
+        buildAll("anna", "Bo");
+        readyAll("anna", "Bo");
+        accepted("Bo", "CONCEDE", null);
+        assertEquals("OVER", phase("anna"));
+        assertEquals(0, gridWins("anna"));
+        open(2, 1, "anna");
+        accepted("anna", "START_DRAFT", null);
+        draftAll("anna");
+        buildAll("anna");
+        accepted("anna", "READY_FOR_MATCH", null);
+        assertEquals("Robot 1", opponent("anna"));
+        concede("Robot 1", "anna");
+        assertEquals("OVER", phase("anna"));
+        assertEquals(0, gridWins("anna"));
+    }
+
     @Test
     void decksFromDraftsOnlyMeetOtherDecksFromDrafts() {
         draftForTwo(1);

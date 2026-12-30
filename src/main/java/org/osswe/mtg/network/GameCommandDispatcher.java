@@ -120,6 +120,8 @@ public class GameCommandDispatcher {
     }
 
     /** The payload of {@code JOIN_DRAFT}. */
+    record StartDraftPayload(Boolean ownRobot) {}
+
     record JoinDraftPayload(UUID draft) {
         JoinDraftPayload {
             if (draft == null) throw new IllegalArgumentException("A draft is required");
@@ -361,7 +363,8 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "START_DRAFT" -> {
-                    lobby.startDraft(authenticatedPlayer);
+                    StartDraftPayload wanted = command.payload() == null || command.payload().isNull() ? null : payload(command, StartDraftPayload.class);
+                    lobby.startDraft(authenticatedPlayer, wanted != null && Boolean.TRUE.equals(wanted.ownRobot()));
                     yield Optional.empty();
                 }
                 case "PICK" -> {

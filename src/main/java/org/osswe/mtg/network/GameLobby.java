@@ -75,6 +75,9 @@ public class GameLobby {
     /** What the last match did to the rating of each player, until they play again. */
     private final Map<String, LobbyView.Result> results = new HashMap<>();
     private final Drafts drafts;
+    private GridWins gridWins = GridWins.inMemory();
+    /** How many each player has, for those who have been asked about since the server started. */
+    private final Map<String, Integer> knownGridWins = new HashMap<>();
     private static final Profile ROBOT = new Profile(null, "brassjaw", false);
 
     private record ToldDraft(UUID id, long revision) {}
@@ -97,11 +100,12 @@ public class GameLobby {
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
-              @Value("${os-swe.developers}") List<String> developers, MatchLogs logs) {
+              @Value("${os-swe.developers}") List<String> developers, MatchLogs logs, GridWins gridWins) {
         this(catalog, store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
         keepRecords(logs);
+        this.gridWins = gridWins;
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -251,8 +255,13 @@ public class GameLobby {
     synchronized void leaveDraft(String player) { drafts.leave(player); }
 
     /** A robot at a draft table is only there, so it needs a name that no other robot has now. */
-    synchronized void startDraft(String player) {
-        drafts.start(player, robot -> robots.contains(robot) && !isBusy(robot), IntStream.iterate(1, number -> number + 1).mapToObj(number -> Robots.NAME + number)
+    synchronized void startDraft(String player) { startDraft(player, false); }
+
+    /** @param own whether the player wants to meet their own robot in a draft of open cards. In the other drafts it always sits down */
+    synchronized void startDraft(String player, boolean own) {
+        boolean grid = drafts.table(player).options().grid();
+        drafts.start(player, robot -> (own || !grid) && robots.contains(robot) && !isBusy(robot), IntStream.iterate(1, number -> number + 1)
+                .mapToObj(number -> !grid ? Robots.NAME + number : number == 1 ? Robots.GRID : Robots.GRID + " " + number)
                 .filter(name -> !robots.contains(name) && !drafts.hasRobot(name) && !isPlaying(name)).limit(Draft.MOST_SEATS).toList());
     }
 
@@ -301,7 +310,9 @@ public class GameLobby {
             for (DraftTable.Match match : table.currentRound()) {
                 if (!match.started() || match.over()) continue;
                 GameRoom room = rooms.get(match.one());
-                if (room.isOver()) table.ended(match, room.winner().orElse(null));
+                if (!room.isOver()) continue;
+                table.ended(match, room.winner().orElse(null));
+                if (table.options().grid()) room.winner().filter(winner -> isPerson(winner) && match.opponentOf(winner).startsWith(Robots.GRID)).ifPresent(winner -> beatRobot(winner, table.id()));
             }
             for (DraftTable.Match match : table.matchesToStart()) {
                 started.add(start(UUID.randomUUID(), null, table.options().bestOf(), match.one(), table.deck(match.one()), match.two(), table.deck(match.two())));
@@ -318,6 +329,16 @@ public class GameLobby {
             rooms.values().removeIf(room::equals);
         }
         return started;
+    }
+
+    /** The game goes on even if it cannot be saved. */
+    private void beatRobot(String player, UUID draft) {
+        try {
+            gridWins.add(player, draft, time.instant());
+            knownGridWins.remove(player);
+        } catch (RuntimeException failed) {
+            LOG.error("A win against a robot was not saved", failed);
+        }
     }
 
     /** Starts the next game of every match where both players are done with their sideboards, or have no more time for it. */
@@ -610,6 +631,7 @@ public class GameLobby {
         toldDraft.remove(player);
         known.remove(player);
         knownRatings.remove(player);
+        knownGridWins.remove(player);
         results.remove(player);
         best = Set.copyOf(ratings.best());
     }
@@ -632,7 +654,8 @@ public class GameLobby {
                 drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
-                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player));
+                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),
+                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID));
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {

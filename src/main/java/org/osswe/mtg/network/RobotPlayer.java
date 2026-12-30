@@ -37,7 +37,7 @@ final class RobotPlayer {
     /** Mana Vault: what it costs to untap, and what it makes. */
     private static final int COST_OF_UNTAPPING = 4, MANA_OF_VAULT = 3;
     /** From here on, it always pays to untap what hurts it, and from {@code LAST_LIFE} on, it only taps it when it can pay the next time. */
-    private static final int LOW_LIFE = 10, LAST_LIFE = 5;
+    private static final int VAULT_LIFE = 15, LOW_LIFE = 10, LAST_LIFE = 5;
     private static final Pattern HURTS_WHILE_TAPPED = Pattern.compile("if this \\w+ is tapped, it deals \\d+ damage to you");
 
     private static final Pattern DAMAGE = Pattern.compile("deals (\\d+|x) damage(?: divided as you choose among| to) (?:any |up to |one |target|each of)");
@@ -49,6 +49,16 @@ final class RobotPlayer {
     private static final Pattern OTHER_COST = Pattern.compile("^(?:Flashback|Buyback) |rather than pay this spell's mana cost");
     private static final Pattern DRAWS = Pattern.compile("^[^:]*\\{t}[^:]*: draw (?:a|two|three) cards?");
     private static final Pattern MAKES_TOKEN = Pattern.compile(": create ");
+    private static final Pattern PAYS_LIFE = Pattern.compile("pay 2 life: draw a card");
+    /** An ability that makes its own creature larger, with nothing but mana as the cost. */
+    private static final Pattern GROWS = Pattern.compile("(?m)^((?:\\{[wubrg\\d]})+): [^.\\n]* gets \\+(\\d)/\\+(\\d) until end of turn");
+    /** Such as Nether Void: which spells, and what it costs to keep them. */
+    private static final Pattern COUNTERS_UNLESS = Pattern.compile("whenever a player casts (a|an instant|an enchantment) spell, counter it(?: unless that player pays \\{(\\d|x)})?");
+    private static final Pattern REGENERATES = Pattern.compile("(?m)^((?:\\{[wubrg\\d]})+): regenerate this creature");
+    private static final Pattern TRICK = Pattern.compile("target creature gets \\+(\\d)/\\+(\\d) until end of turn");
+    private static final int NEVER = 1_000;
+    /** It does not draw more than it has to when there are this few cards left. */
+    private static final int SMALL_LIBRARY = 5;
 
     final GameView view;
     final PlayerInfo me;
@@ -56,6 +66,8 @@ final class RobotPlayer {
     private final RandomGenerator random;
     private final DeckAdvice advice;
     private final Map<UUID, CardView> known = new HashMap<>();
+    /** What it has done this turn. */
+    private List<PlayerDecision> done = List.of();
 
     RobotPlayer(GameView view, RandomGenerator random) { this(view, random, DeckAdvice.NONE); }
 
@@ -74,12 +86,13 @@ final class RobotPlayer {
 
     /**
      * @param refused what the server has refused since the view was made
-     * @param acted   how many things the robot has done this turn
+     * @param done    what the robot has done this turn that everybody can see
      */
-    PlayerDecision decide(List<PlayerDecision> refused, int acted) {
+    PlayerDecision decide(List<PlayerDecision> refused, List<PlayerDecision> done) {
+        this.done = done;
         DecisionView asked = view.decision();
         if (asked.kind().equals("PRIORITY")) {
-            return refused.size() >= 5 || acted >= MOST_ACTIONS ? of(Action.PASS)
+            return refused.size() >= 5 || done.size() >= MOST_ACTIONS ? of(Action.PASS)
                     : actions(asked).filter(action -> refused.stream().noneMatch(earlier -> sameThing(earlier, action))).findFirst().orElseGet(() -> of(Action.PASS));
         }
         if (refused.isEmpty()) return advice.corrected(this, asked, advice.pick(this, asked).map(RobotPlayer::chosen).orElseGet(() -> choose(asked)));
@@ -104,15 +117,17 @@ final class RobotPlayer {
     /** What it wants to do now, the best first. */
     private Stream<PlayerDecision> actions(DecisionView asked) {
         boolean myMain = isMyMain();
-        List<LegalAction> actions = asked.actions().stream().flatMap(action -> advice.allowed(this, action).stream()).flatMap(action -> withoutHarm(action).stream()).toList();
+        List<LegalAction> actions = asked.actions().stream().flatMap(action -> advice.allowed(this, action).stream()).flatMap(action -> withoutHarm(action).stream()).flatMap(action -> notCountered(action).stream()).toList();
         Stream<PlayerDecision> lands = !myMain ? Stream.empty() : actions.stream().filter(action -> action.kind() == ActionKind.PLAY_LAND)
                 .sorted(Comparator.comparingInt((LegalAction action) -> landWorth(known.get(action.cardId()))).reversed())
                 .flatMap(action -> advised(action, () -> Optional.of(new Move(Action.PLAY_LAND, action.cardId()).decision())));
         Stream<PlayerDecision> spells = actions.stream().filter(action -> action.kind() == ActionKind.CAST)
                 .sorted(Comparator.comparingInt((LegalAction action) -> castOrder(known.get(action.cardId()))).reversed())
                 .flatMap(action -> advised(action, () -> cast(action, myMain)));
-        Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY).flatMap(action -> advised(action, () -> use(action, myMain)));
-        return Stream.of(advice.first(this, actions), lands, spells, abilities).flatMap(each -> each);
+        // What destroys everything comes before the creatures it could cast.
+        Stream<PlayerDecision> sweepers = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY && isSweeper(textOf(action))).flatMap(action -> advised(action, () -> use(action, myMain)));
+        Stream<PlayerDecision> abilities = actions.stream().filter(action -> action.kind() == ActionKind.USE_ABILITY && !isSweeper(textOf(action))).flatMap(action -> advised(action, () -> use(action, myMain)));
+        return Stream.of(advice.first(this, actions), lands, sweepers, spells, abilities).flatMap(each -> each);
     }
 
     /** Leaves out what would tap a Mana Vault that it cannot untap again before the damage is too much. The last points of damage are always worth it. */
@@ -123,8 +138,34 @@ final class RobotPlayer {
         if (vaults.stream().anyMatch(vault -> action.taps().contains(vault.id()))) return Optional.empty();
         if (action.maximumX() == null) return Optional.of(action);
         int x = action.maximumX() - MANA_OF_VAULT * vaults.size();
-        return x < 1 ? Optional.empty() : Optional.of(new LegalAction(action.kind(), action.cardId(), action.targets(), x, action.mana(), action.sacrifice(), action.maximumTargets(),
-                action.ability(), action.text(), action.minimumTargets(), action.taps(), action.divided(), action.changedCost()));
+        return x < 1 ? Optional.empty() : Optional.of(withX(action, x));
+    }
+
+    /** Leaves out the spells that Nether Void and cards like it would counter, because there is no mana left to pay for them. */
+    private Optional<LegalAction> notCountered(LegalAction action) {
+        CardView card = known.get(action.cardId());
+        if (action.kind() != ActionKind.CAST || card == null) return Optional.of(action);
+        int more = tax(card);
+        if (more == 0) return Optional.of(action);
+        int left = manaSources(true).mapToInt(RobotPlayer::manaOf).sum() + pooled() - manaValue(card) - more;
+        if (left < 0 || action.maximumX() != null && left < 1) return Optional.empty();
+        return Optional.of(action.maximumX() == null ? action : withX(action, Math.min(action.maximumX(), left)));
+    }
+
+    /** What it costs to keep a spell from being countered by what is on the table; more than anybody has if it cannot be kept. */
+    private int tax(CardView card) {
+        int more = 0;
+        for (CardView other : (Iterable<CardView>) view.players().stream().flatMap(player -> player.battlefield().stream())::iterator) {
+            Matcher taxes = COUNTERS_UNLESS.matcher(lower(other));
+            if (!taxes.find() || !taxes.group(1).equals("a") && !card.typeLine().toLowerCase(java.util.Locale.ROOT).contains(taxes.group(1).substring(3))) continue;
+            more += taxes.group(2) == null ? NEVER : taxes.group(2).equals("x") ? manaValue(card) : Integer.parseInt(taxes.group(2));
+        }
+        return more;
+    }
+
+    private static LegalAction withX(LegalAction action, int x) {
+        return new LegalAction(action.kind(), action.cardId(), action.targets(), x, action.mana(), action.sacrifice(), action.maximumTargets(),
+                action.ability(), action.text(), action.minimumTargets(), action.taps(), action.divided(), action.changedCost());
     }
 
     private boolean isLethal(LegalAction action) {
@@ -153,9 +194,9 @@ final class RobotPlayer {
         int mana = manaSources(true).mapToInt(RobotPlayer::manaOf).sum() + pooled();
         if (mana < COST_OF_UNTAPPING) return List.of();
         int more = view.hand().stream().anyMatch(RobotPlayer::isLand) ? 1 : 0, after = mana - COST_OF_UNTAPPING + MANA_OF_VAULT;
-        boolean needsIt = view.hand().stream().filter(card -> !isLand(card)).anyMatch(card -> manaValue(card) <= mana + more
-                && (manaValue(card) > after + more || coloredMana(card) > mana - COST_OF_UNTAPPING + more));
-        if (me.life() > LOW_LIFE && needsIt) return List.of();
+        boolean needsIt = view.hand().stream().filter(card -> !isLand(card)).anyMatch(card -> manaValue(card) + tax(card) <= mana + more
+                && (manaValue(card) + tax(card) > after + more || coloredMana(card) > mana - COST_OF_UNTAPPING + more));
+        if (me.life() > VAULT_LIFE && needsIt) return List.of();
         // Colorless mana first, and what hurts or is used up only when nothing else is left.
         return asked.options().stream().min(Comparator.comparingInt((UUID id) -> {
             CardView source = known.get(id);
@@ -206,6 +247,14 @@ final class RobotPlayer {
         return action.text() == null || action.kind() == ActionKind.CAST && OTHER_COST.matcher(action.text()).find() ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** For an ability. */
+    private String textOf(LegalAction action) {
+        CardView card = known.get(action.cardId());
+        return action.text() != null ? action.text().toLowerCase(java.util.Locale.ROOT) : card == null ? "" : lower(card);
+    }
+
+    private static boolean isSweeper(String text) { return text.contains("damage to each creature and each player") || text.contains("destroy all artifacts, creatures, and enchantments"); }
+
     static boolean isCounterspell(LegalAction action, CardView card) { return action.kind() == ActionKind.CAST && COUNTERS.matcher(textOf(action, card)).find(); }
 
     static boolean isDamageSpell(LegalAction action, CardView card) { return action.kind() == ActionKind.CAST && !action.targets().isEmpty() && DAMAGE.matcher(textOf(action, card)).find(); }
@@ -236,6 +285,10 @@ final class RobotPlayer {
         if (text.contains("destroy all lands")) return mine > theirs + FEW_CARDS;
         if (text.contains("chooses a number of lands")) return resources(opponent) > resources(me) + 2;
         if (text.contains("hand") && text.contains("seven cards")) return me.handSize() <= FEW_CARDS;
+        // Without an artifact to give up, it would do nothing.
+        if (text.contains("sacrifice an artifact") && !permanent) return me.battlefield().stream().anyMatch(own -> own.typeLine().contains("Artifact") && !isCreature(own) && manaValue(own) <= FEW_CARDS);
+        // It is good for whoever is ahead already.
+        if (text.contains("casts a spell, counter it unless")) return mine > theirs + FEW_CARDS;
         // It would not know how to live with these.
         if (text.contains("skip their untap steps") || text.contains("untap steps")) return false;
         if (text.contains("damage can't be prevented this turn")) return false;
@@ -254,6 +307,18 @@ final class RobotPlayer {
         CardView card = known.get(action.cardId());
         if (card == null || action.taps().contains(card.id())) return Optional.empty();
         String text = action.text() == null ? lower(card) : action.text().toLowerCase(java.util.Locale.ROOT);
+        // What costs nothing can be done again and again without an end.
+        if (text.startsWith("{0}") && used(action) > 0) return Optional.empty();
+        if (text.contains("if this creature is tapped") && !card.tapped()) return Optional.empty();
+        // It would not know which creature to hide, or why.
+        if (text.contains("choose a creature card in your hand whose mana cost could be paid")) return Optional.empty();
+        if (GROWS.matcher(text).find() && isCreature(card)) return grows(action, card, text) ? Optional.of(plain(Action.USE_ABILITY, action)) : Optional.empty();
+        if (REGENERATES.matcher(text).find()) return used(action) == 0 && isInDanger(card) ? Optional.of(plain(Action.USE_ABILITY, action)) : Optional.empty();
+        if (isSweeper(text)) return sweeps(text, myMain) ? Optional.of(plain(Action.USE_ABILITY, action)) : Optional.empty();
+        // Millstones and long games: whoever has no cards left loses.
+        if (text.contains("shuffle your graveyard into your library")) {
+            return me.librarySize() <= FEW_CARDS && me.graveyard().size() > FEW_CARDS ? Optional.of(plain(Action.USE_ABILITY, action)) : Optional.empty();
+        }
         // It would not know when to tap a land of the opponent.
         if (text.contains("tap target land")) return Optional.empty();
         if (!action.targets().isEmpty()) return isHarmful(text) ? aimed(Action.USE_ABILITY, action, card, text, myMain) : Optional.empty();
@@ -266,13 +331,141 @@ final class RobotPlayer {
             boolean safe = opponent.battlefield().stream().noneMatch(theirs -> isCreature(theirs) && !theirs.tapped() && power(theirs) >= 2);
             return !isCreature(card) && !card.summoningSick() && !card.tapped() && safe && view.step().name().startsWith("PRE") ? Optional.of(plain) : Optional.empty();
         }
+        if (text.contains("then discard three cards")) return Optional.empty();
+        if (PAYS_LIFE.matcher(text).find()) return me.life() > LOW_LIFE && me.handSize() <= FEW_CARDS && me.librarySize() > SMALL_LIBRARY ? Optional.of(plain) : Optional.empty();
+        if (DRAWS.matcher(text).find() && me.librarySize() <= SMALL_LIBRARY) return Optional.empty();
         return DRAWS.matcher(text).find() || MAKES_TOKEN.matcher(text).find() ? Optional.of(plain) : Optional.empty();
+    }
+
+    // Creatures that change while they fight
+
+    private int used(LegalAction action) { return (int) done.stream().filter(earlier -> earlier.action() == Action.USE_ABILITY && action.cardId().equals(earlier.cardId())).count(); }
+
+    /** How many times it can pay a cost of nothing but mana. */
+    private int times(String cost) {
+        List<String> symbols = Pattern.compile("\\{[^}]}").matcher(cost).results().map(java.util.regex.MatchResult::group).toList();
+        int all = manaSources(true).mapToInt(RobotPlayer::manaOf).sum() + pooled(), times = Integer.MAX_VALUE, price = 0;
+        for (String symbol : new HashSet<>(symbols)) {
+            int wanted = Collections.frequency(symbols, symbol);
+            if (Character.isDigit(symbol.charAt(1))) {
+                price += (symbol.charAt(1) - '0') * wanted;
+                continue;
+            }
+            price += wanted;
+            String color = symbol.toUpperCase(java.util.Locale.ROOT);
+            times = Math.min(times, ((int) manaSources(true).filter(source -> makes(source, color)).count() + pooled(color)) / wanted);
+        }
+        return price == 0 ? 0 : Math.min(times, all / price);
+    }
+
+    private static boolean makes(CardView source, String color) { return colorsOf(source).contains(color); }
+
+    private int pooled(String color) {
+        return switch (color) {
+            case "{W}" -> me.mana().white();
+            case "{U}" -> me.mana().blue();
+            case "{B}" -> me.mana().black();
+            case "{R}" -> me.mana().red();
+            default -> me.mana().green();
+        };
+    }
+
+    private static int most(String text) { return text.contains("four or more times") ? 3 : text.contains("only once each turn") ? 1 : text.contains("no more than twice") ? 2 : Integer.MAX_VALUE; }
+
+    /** What the creature can become with the mana that is left. */
+    private int extraPower(CardView card) { return extra(card, 2); }
+
+    private int extraToughness(CardView card) { return extra(card, 3); }
+
+    private int extra(CardView card, int group) {
+        Matcher grows = GROWS.matcher(lower(card));
+        return isCreature(card) && grows.find() ? Integer.parseInt(grows.group(group)) * Math.min(most(lower(card)), times(grows.group(1))) : 0;
+    }
+
+    private boolean canRegenerate(CardView card) {
+        Matcher regenerates = REGENERATES.matcher(lower(card));
+        return regenerates.find() && times(regenerates.group(1)) > 0;
+    }
+
+    private Optional<GameView.AttackView> fightOf(CardView card) {
+        return view.attacks().stream().filter(attack -> attack.attackerId().equals(card.id()) || attack.blockers().contains(card.id())).findFirst();
+    }
+
+    /** Those it fights against; empty for an attacker that nobody blocks. */
+    private List<CardView> foes(GameView.AttackView fight, CardView card) {
+        return (fight.attackerId().equals(card.id()) ? fight.blockers() : List.of(fight.attackerId())).stream().map(known::get).filter(foe -> foe != null).toList();
+    }
+
+    private boolean blocksAreKnown() { return view.step().name().equals("DECLARE_BLOCKERS") && view.stack().isEmpty(); }
+
+    /** Whether {@code times} times this much more helps in the fight that goes on now. */
+    private boolean helps(CardView card, int power, int toughness, int times) {
+        GameView.AttackView fight = blocksAreKnown() && times > 0 ? fightOf(card).orElse(null) : null;
+        if (fight == null) return false;
+        if (fight.attackerId().equals(card.id()) && !fight.blocked()) return power > 0;
+        List<CardView> foes = foes(fight, card);
+        if (foes.isEmpty()) return false;
+        int weakest = foes.stream().mapToInt(RobotPlayer::left).min().orElseThrow(), against = foes.stream().mapToInt(RobotPlayer::power).sum();
+        boolean kills = power(card) >= weakest, dies = against >= left(card);
+        return !kills && power(card) + power * times >= weakest || dies && against < left(card) + toughness * times;
+    }
+
+    private boolean grows(LegalAction action, CardView card, String text) {
+        Matcher grows = GROWS.matcher(text);
+        if (!grows.find() || text.contains("damage to you") && me.life() <= LAST_LIFE) return false;
+        int times = Math.max(1, times(grows.group(1)));
+        return used(action) < most(text) && helps(card, Integer.parseInt(grows.group(2)), Integer.parseInt(grows.group(3)), Math.min(times, most(text) - used(action)));
+    }
+
+    /** Whether it dies if nothing is done. */
+    private boolean isInDanger(CardView card) {
+        if (blocksAreKnown()) return fightOf(card).filter(fight -> foes(fight, card).stream().mapToInt(RobotPlayer::power).sum() >= left(card)).isPresent();
+        if (view.stack().isEmpty()) return false;
+        StackView top = view.stack().getLast();
+        if (top.card() == null || top.controllerId().equals(view.you()) || !top.targets().contains(card.id())) return false;
+        String text = lower(top.card());
+        Matcher damages = DAMAGE.matcher(text);
+        return !text.contains("can't be regenerated") && (text.contains("destroy target")
+                || damages.find() && (damages.group(1).equals("x") ? top.x() : Integer.parseInt(damages.group(1))) >= left(card));
+    }
+
+    /** Whether what the opponent loses is worth more than what it costs. */
+    private boolean sweeps(String text, boolean myMain) {
+        if (text.contains("destroy all")) return myMain && worthOfTable(opponent) > worthOfTable(me) + FEW_CARDS;
+        if (!myMain && !(view.step().name().equals("DECLARE_ATTACKERS") && view.stack().isEmpty() && !isMyTurn())) return false;
+        int most = times(text.split(":", 2)[0]);
+        if (opponent.life() <= most && me.life() > opponent.life()) return true;
+        for (int damage = 1; damage <= Math.min(most, me.life() - LAST_LIFE); damage++) {
+            int dealt = damage, price = me.life() < opponent.life() ? damage : damage / 2;
+            if (losses(opponent, dealt) - losses(me, dealt) - price >= FEW_CARDS - 1) return true;
+        }
+        return false;
+    }
+
+    private static int losses(PlayerInfo player, int damage) { return player.battlefield().stream().filter(card -> isCreature(card) && left(card) <= damage).mapToInt(RobotPlayer::worth).sum(); }
+
+    private static int worthOfTable(PlayerInfo player) { return player.battlefield().stream().filter(card -> !isLand(card)).mapToInt(RobotPlayer::worth).sum(); }
+
+    /** A spell that makes a creature larger waits until it decides a fight, or the game. */
+    private Optional<PlayerDecision> trick(Move move, LegalAction action, int power, int toughness) {
+        return me.battlefield().stream().filter(card -> isCreature(card) && action.targets().contains(card.id()))
+                .filter(card -> fightOf(card).filter(fight -> fight.attackerId().equals(card.id()) && !fight.blocked()).isEmpty() ? helps(card, power, toughness, 1)
+                        : blocksAreKnown() && unblocked() + power >= opponent.life())
+                .max(Comparator.comparingInt(RobotPlayer::worth)).map(card -> move.targets(List.of(card.id())).decision());
+    }
+
+    /** The damage that comes through now. */
+    private int unblocked() {
+        return view.attacks().stream().filter(attack -> !attack.blocked()).map(attack -> known.get(attack.attackerId())).filter(card -> card != null && card.controllerId().equals(view.you()))
+                .mapToInt(RobotPlayer::power).sum();
     }
 
     /** A spell or an ability with targets. */
     private Optional<PlayerDecision> aimed(Action kind, LegalAction action, CardView card, String text, boolean myMain) {
         boolean harmful = isHarmful(text), counters = COUNTERS.matcher(text).find(), inCombat = FOR_ATTACKERS.matcher(text).find();
         Move move = new Move(kind, card.id()).ability(action.ability());
+        Matcher trick = TRICK.matcher(text);
+        if (kind == Action.CAST && card.typeLine().contains("Instant") && trick.find()) return trick(move, action, Integer.parseInt(trick.group(1)), Integer.parseInt(trick.group(2)));
         // Pyroblast can be aimed at anything, but only does something to what is blue.
         if (text.contains("if it's blue")) {
             Stream<UUID> blue = counters ? view.stack().stream().filter(object -> !object.controllerId().equals(view.you()) && isBlue(object.card())).map(GameView.StackView::id)
@@ -448,7 +641,7 @@ final class RobotPlayer {
     // Combat
 
     private List<UUID> attackers(DecisionView asked) {
-        List<CardView> able = asked.options().stream().map(known::get).filter(card -> card != null && power(card) > 0)
+        List<CardView> able = asked.options().stream().map(known::get).filter(card -> card != null && power(card) + extraPower(card) > 0)
                 .sorted(Comparator.comparingInt(RobotPlayer::power).reversed()).toList();
         List<CardView> defenders = opponent.battlefield().stream().filter(card -> isCreature(card) && !card.tapped()).toList();
         // As if each defender stops the strongest attacker it can.
@@ -467,7 +660,7 @@ final class RobotPlayer {
 
     private boolean isGoodAttack(CardView attacker, CardView defender) {
         if (attacker.abilities().contains("flying") && !defender.abilities().contains("flying") && !defender.abilities().contains("reach")) return true;
-        boolean dies = power(defender) >= left(attacker), kills = power(attacker) >= left(defender);
+        boolean dies = power(defender) >= left(attacker) + extraToughness(attacker) && !canRegenerate(attacker), kills = power(attacker) + extraPower(attacker) >= left(defender);
         return !dies || kills && !less(Habit.ATTACKS) && (more(Habit.ATTACKS) || worth(attacker) <= worth(defender));
     }
 
@@ -505,7 +698,7 @@ final class RobotPlayer {
     }
 
     private int blockWorth(CardView blocker, CardView attacker) {
-        boolean dies = power(attacker) >= left(blocker), kills = power(blocker) >= left(attacker);
+        boolean dies = power(attacker) >= left(blocker) + extraToughness(blocker) && !canRegenerate(blocker), kills = power(blocker) + extraPower(blocker) >= left(attacker);
         if (!dies) return 100 + (kills ? 100 : 0) - worth(blocker);
         int trade = 1 + worth(attacker) - worth(blocker);
         return !kills ? -worth(blocker) : more(Habit.BLOCKS) ? Math.max(1, trade) : trade;

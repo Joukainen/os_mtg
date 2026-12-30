@@ -134,6 +134,7 @@ public class AccountService implements UserDetailsService {
     public void delete(String name) {
         database.sql("DELETE FROM deck WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM limited_deck WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM grid_win WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM cube WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM sent_deck WHERE owner_key = ? OR from_key = ?").params(key(name), key(name)).update();
         // Also where others have blocked this player, since somebody else can take the name.

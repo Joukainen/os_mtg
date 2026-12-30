@@ -32,6 +32,7 @@ window.draft = (() => {
 
   function lobby({ drafts = [], draft }) {
     if (!draft && view) { view = null; dealt = null; window.boosters.stop(); refresh(); }
+    medals($("grid-wins"));
     $("draft-list").replaceChildren(...drafts.map(table => {
       const row = document.createElement("li"), names = document.createElement("strong"), about = document.createElement("small");
       names.textContent = table.players.map(nameOf).join(", ");
@@ -51,6 +52,8 @@ window.draft = (() => {
 
   const hasAsked = name => state.lobby?.outgoing?.format === "SAME_DRAFT" && state.lobby.outgoing.name === name;
   const isAskedBy = name => Boolean(state.lobby?.incoming?.some(player => player.format === "SAME_DRAFT" && player.name === name));
+  /** The robot at every Grid with an empty seat. */
+  const guard = () => state.lobby?.gridWins?.robot ?? "";
   const playAgain = name => lobbyCommand("PLAY_DRAFT_AGAIN", { player: name });
   /** The only other one at a table for two. */
   const onlyOther = () => { const others = view.players.slice(1).filter(seat => !seat.ghost); return others.length === 1 ? others[0] : null; };
@@ -143,7 +146,8 @@ window.draft = (() => {
       text = `${kindOf(view)}, ${view.bestOf === 3 ? "best of three" : "one game"} in each round. The seats are drawn when the draft starts.`;
       note = host ? (empty ? `${plural(empty, "robot")} ${empty === 1 ? "takes" : "take"} the empty ${empty === 1 ? "seat" : "seats"} if you start now.` : "The table is full.")
         : `${view.host} starts the draft.`;
-      if (state.lobby?.ownRobot && empty) note += ` ${state.lobby.ownRobot} sits down if it is free, and plays you in the first round.`;
+      if (view.open && host && empty) note = `${guard()} takes the empty seat if you start now. You have beaten the robot when you have won ${state.lobby.gridWins.needed} Grids against it.`;
+      else if (state.lobby?.ownRobot && empty) note += ` ${state.lobby.ownRobot} sits down if it is free, and plays you in the first round.`;
       if (view.open) text += " Nine cards lie open. Take a row or a column, and your opponent takes one of what is left.";
       const ghosts = view.open ? 0 : 8 - view.seats;
       if (ghosts) note += ` Eight packs go around, so ${plural(ghosts, "ghost")} ${ghosts === 1 ? "drafts" : "draft"} too, but ${ghosts === 1 ? "plays" : "play"} no matches.`;
@@ -198,6 +202,8 @@ window.draft = (() => {
     $("draft-see-cube").hidden = !view.cube?.cards;
     const canKeep = ["PLAYING", "OVER"].includes(phase) && inLibrary.id !== view.id;
     $("draft-keep").hidden = !canKeep;
+    $("draft-own").hidden = !(phase === "OPEN" && view.open && empty && main && state.lobby.ownRobot);
+    $("draft-own").textContent = `Play ${state.lobby?.ownRobot}`;
     if (playing && inLibrary.id === view.id && !note) note = `Your deck is kept as "${inLibrary.name}". You find it under Decks, among the limited ones.`;
     $("draft-note").textContent = note;
     $("draft-main").hidden = !main;
@@ -568,6 +574,18 @@ window.draft = (() => {
     });
   }
 
+  /** One medal for each Grid that has to be won against a robot, and the ones you have. */
+  function medals(root) {
+    const { won, needed } = state.lobby?.gridWins ?? { won: 0, needed: 0 }, row = document.createElement("span"), words = document.createElement("span");
+    row.className = "medals";
+    row.ariaHidden = "true";
+    for (let i = 0; i < needed; i++) row.append(Object.assign(document.createElement("i"), { className: i < won ? "won" : "" }));
+    words.textContent = won >= needed ? `You have beaten ${guard()}: ${plural(won, "Grid")} won.` : won ? `You have won ${won} of the ${needed} Grids it takes to beat ${guard()}.` : `Win ${needed} Grids to beat ${guard()}.`;
+    root.classList.toggle("all", won >= needed);
+    root.replaceChildren(row, words);
+    root.hidden = !needed;
+  }
+
   function drawRounds() {
     const { playing } = view, root = $("draft-rounds");
     root.hidden = !playing;
@@ -599,6 +617,11 @@ window.draft = (() => {
     title.textContent = `Matches in round ${playing.round}`;
     now.append(title, matches);
     root.replaceChildren(table, ...playing.round ? [now] : []);
+    if (view.open && view.phase === "OVER" && playing.round && onlyOther()?.name.startsWith(guard())) {
+      const line = Object.assign(document.createElement("p"), { className: "grid-wins" });
+      medals(line);
+      now.append(line);
+    }
   }
 
   function drawTime() {
@@ -753,6 +776,7 @@ window.draft = (() => {
       else if (chosen) take(chosen);
     });
     $("draft-keep").addEventListener("click", keep);
+    $("draft-own").addEventListener("click", () => lobbyCommand("START_DRAFT", { ownRobot: true }));
     $("draft-learning-box").addEventListener("change", event => lobbyCommand("TRAIN_ROBOTS", { allowed: event.target.checked }));
     $("draft-leave").addEventListener("click", async () => {
       const serious = ["DRAFTING", "PLAYING"].includes(view.phase);

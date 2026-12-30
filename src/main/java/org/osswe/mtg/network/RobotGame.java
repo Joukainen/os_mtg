@@ -39,7 +39,8 @@ final class RobotGame {
     private final RandomGenerator random;
     private final BiConsumer<String, GameRoom.Update> publish;
     private final List<PlayerDecision> refused = new ArrayList<>();
-    private final Map<String, Integer> acted = new HashMap<>();
+    /** What each of them has done this turn. */
+    private final Map<String, List<PlayerDecision>> done = new HashMap<>();
     private long revision = -1;
     private int turn;
     private boolean stopped;
@@ -78,7 +79,7 @@ final class RobotGame {
         String robot = pilots.keySet().stream().filter(room::waitsFor).findFirst().orElseThrow();
         GameView view = room.view(robot);
         if (view.revision() != revision) refused.clear();
-        if (view.turn() != turn) acted.clear();
+        if (view.turn() != turn) done.clear();
         revision = view.revision();
         turn = view.turn();
         if (view.turn() > LAST_TURN) {
@@ -90,14 +91,14 @@ final class RobotGame {
             stopped = failed = true;
             return;
         }
-        PlayerDecision decision = new RobotPlayer(view, random, pilots.get(robot).advice()).decide(refused, acted.getOrDefault(robot, 0));
+        PlayerDecision decision = new RobotPlayer(view, random, pilots.get(robot).advice()).decide(refused, List.copyOf(done.getOrDefault(robot, List.of())));
         try {
             try {
                 room.decide(robot, view.revision(), decision, publish);
             } catch (GameRoom.ConfirmPayment ask) {
                 room.decide(robot, view.revision(), decision.paidWith(ask.payment().taps()), publish);
             }
-            if (RobotPlayer.isVisible(decision)) acted.merge(robot, 1, Integer::sum);
+            if (RobotPlayer.isVisible(decision)) done.computeIfAbsent(robot, any -> new ArrayList<>()).add(decision);
         } catch (GameRuleViolation | IllegalArgumentException refusal) {
             refused.add(decision);
         }

@@ -179,7 +179,7 @@ public final class GridDraft implements CardDraft {
         boolean robot = seat.player.robot();
         if (robot ? Duration.between(since, time.instant()).compareTo(isFirst() ? READING : THINKING) < 0 : !left().isZero()) return false;
         if (!robot) seat.missed++;
-        take(DraftRobot.chooseLine(IntStream.range(0, LINES).mapToObj(this::cardsIn).toList(), seat.picks, isFirst() ? seats.get(1 - turn).picks : null, robot && planned.test(seat.player.name())));
+        take(DraftRobot.chooseLine(IntStream.range(0, LINES).mapToObj(this::cardsIn).toList(), seat.picks, isFirst() ? seats.get(1 - turn).picks : null, !robot ? DraftRobot.Style.PLAIN : planned.test(seat.player.name()) ? DraftRobot.Style.PLAN : DraftRobot.Style.LEARNED));
         return true;
     }
 

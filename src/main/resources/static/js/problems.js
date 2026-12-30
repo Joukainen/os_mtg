@@ -41,7 +41,25 @@ window.problems = (() => {
       list.append(row);
     }
     column.append(latest.length ? list : make("p", "", "Nobody has reported a problem."));
-    $("problems-page").replaceChildren(column);
+    $("problems-page").replaceChildren(column, robotBeaters());
+  }
+
+  /** Checks somebody who says that they have beaten the robot. */
+  function robotBeaters() {
+    const column = make("div", "home-column"), form = make("form", "problem-check"), name = make("input"), answer = make("p");
+    Object.assign(name, { type: "text", maxLength: 20, required: true, placeholder: "Player name", ariaLabel: "Player name", autocomplete: "off" });
+    answer.setAttribute("role", "status");
+    form.append(name, Object.assign(make("button", "decision-button", "Check"), { type: "submit" }));
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const got = await fetch(`/api/grid-wins?${new URLSearchParams({ player: name.value })}`).catch(() => null);
+      if (!got?.ok) { answer.textContent = "It could not be read. Try again."; return; }
+      const { player, needed, wins } = await got.json(), last = wins[needed - 1];
+      answer.textContent = !wins.length ? `${player} has not won a Grid against the robot.` : `${player} has won ${wins.length} of ${needed} Grids against the robot.`
+        + (last ? ` Number ${needed} was won ${new Date(last).toLocaleString([], { dateStyle: "long", timeStyle: "short" })}.` : "");
+    });
+    column.append(make("h1", "", "Who has beaten the robot"), make("p", "", "Write the name of a player who says so."), form, answer);
+    return column;
   }
 
   async function open() {

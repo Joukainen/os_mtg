@@ -3,6 +3,8 @@ package org.osswe.mtg.draft;
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.CardDefinition;
+import org.osswe.mtg.card.CardPool;
+import org.osswe.mtg.card.Deck;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -88,6 +90,26 @@ class DraftRobotTest {
         assertTrue(deck.keySet().containsAll(List.of("Taiga", "City of Brass", "Lightning Bolt", "Mountain", "Forest")), deck::toString);
         assertTrue(Collections.disjoint(deck.keySet(), List.of("Tundra", "Badlands", "Maze of Ith", "Mishra's Workshop", "Serra Angel", "Island", "Swamp", "Plains")), deck::toString);
         assertEquals(2, Stream.of("Mishra's Factory", "Strip Mine", "Library of Alexandria").filter(deck::containsKey).count());
+    }
+
+    @Test
+    void atTheGridItGoesByWhatRobotsHaveWonWith() {
+        assertTrue(Strengths.cards().keySet().stream().allMatch(name -> CATALOG.find(name).isPresent()));
+        assertEquals(List.of(), CATALOG.all().stream().filter(card -> CardPool.OLD_SCHOOL.contains(card.name()) && !Cube.isBasicLand(card) && !Strengths.cards().containsKey(card.name()))
+                .filter(card -> !card.abilities().contains(Deck.ONLY_FOR_ANTE)).map(CardDefinition::name).toList());
+        assertEquals(0, DraftRobot.chooseLine(List.of(cards(List.of("Serra Angel", "Clay Statue", "Juggernaut")), cards(List.of("Flight", "Psychic Venom", "Circle of Protection: Artifacts"))),
+                List.of(), null, DraftRobot.Style.LEARNED));
+        assertEquals(1, DraftRobot.chooseLine(List.of(cards(List.of("Flight", "Psychic Venom", "Serra Angel")), cards(List.of("Black Lotus", "Flight", "Psychic Venom"))),
+                List.of(), null, DraftRobot.Style.LEARNED));
+    }
+
+    @Test
+    void atTheGridTheBestColorsAreChosenAndNotTheMostCards() {
+        List<String> weak = List.of("Flight", "Psychic Venom", "Boomerang", "Power Sink", "Jump", "Lifetap", "Feedback", "Volcanic Eruption", "Mana Short", "Drain Power", "Twiddle", "Phantasmal Terrain",
+                "Sleight of Mind", "Magical Hack");
+        Map<String, Integer> deck = DraftRobot.complete(CATALOG, cards(Stream.concat(RED_AND_GREEN.stream(), weak.stream()).toList()), Map.of(), DraftRobot.Style.LEARNED);
+        assertEquals(40, deck.values().stream().mapToInt(Integer::intValue).sum());
+        assertTrue(deck.containsKey("Mountain") && deck.containsKey("Forest") && !deck.containsKey("Island"), deck::toString);
     }
 
     @Test

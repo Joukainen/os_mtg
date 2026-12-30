@@ -108,6 +108,14 @@ CREATE TABLE IF NOT EXISTS limited_deck (
     saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
+-- The drafts of open cards that a player has won against a robot. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS grid_win (
+    owner_key VARCHAR(40) NOT NULL,
+    draft_id  VARCHAR(36) NOT NULL,
+    won_at    BIGINT      NOT NULL,
+    PRIMARY KEY (owner_key, draft_id)
+);
+
 -- Decks that a player has sent to another, until the other keeps it or throws it away. The time is in seconds since 1970.
 CREATE TABLE IF NOT EXISTS sent_deck (
     id        VARCHAR(36)  PRIMARY KEY,

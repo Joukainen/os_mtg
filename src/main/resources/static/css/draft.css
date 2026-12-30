@@ -13,9 +13,9 @@
   & footer { grid-row: 6; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
   & #draft-note { flex: 1; color: #c9bda3; font-size: 15px; text-align: right; }
   /* The same buttons as on the start page, whatever table is chosen. */
-  & footer :is(#draft-main, #draft-leave, #draft-keep) { width: auto; margin: 0; border: 0; border-radius: 99px; font-family: var(--plain-text); text-shadow: none; text-transform: none; letter-spacing: normal; }
-  & footer :is(#draft-leave, #draft-keep) { padding: 10px 21px; background: #2a1f18; color: var(--bone); font-size: 15px; font-weight: 400; }
-  & footer :is(#draft-leave, #draft-keep):hover:not(:disabled) { background: #47362a; }
+  & footer :is(#draft-main, #draft-leave, #draft-keep, #draft-own) { width: auto; margin: 0; border: 0; border-radius: 99px; font-family: var(--plain-text); text-shadow: none; text-transform: none; letter-spacing: normal; }
+  & footer :is(#draft-leave, #draft-keep, #draft-own) { padding: 10px 21px; background: #2a1f18; color: var(--bone); font-size: 15px; font-weight: 400; }
+  & footer :is(#draft-leave, #draft-keep, #draft-own):hover:not(:disabled) { background: #47362a; }
   & footer :is(#draft-main, #draft-leave.alone) { min-width: 260px; padding: 13px 24px; background: radial-gradient(120% 160% at 30% 0, #f6cf74, #d99a35 60%, #b9702a); color: #1c120b; font-size: 17px; font-weight: 700; }
   & footer :is(#draft-main, #draft-leave.alone):hover:not(:disabled) { filter: brightness(1.1); }
   & #draft-main:disabled { opacity: .45; }
@@ -343,3 +343,13 @@
 }
 @media (max-width: 760px) { .draft-away { grid-row: 7; bottom: -8px; margin-bottom: -8px; & h4 { font-size: 12px; } & > div > * { height: 30px; overflow: clip; } & .game-card { width: 58px; } } }
 @media (max-width: 760px) { .other-label { gap: 0 9px; font-size: 13px; } }
+
+/* One medal for each Grid that has to be won against the robot. */
+.grid-wins {
+  display: flex; align-items: center; gap: 12px; margin: 16px 0 0; font-size: 16px; line-height: 1.4;
+  &[hidden] { display: none; }
+  & .medals { display: flex; flex: none; gap: 5px; }
+  & i { width: 24px; height: 24px; border: 2px solid #8d6a33; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #2a1c10 0 55%, #1a110a 56%); box-shadow: inset 0 1px 3px #000a; }
+  & i.won { border-color: #f3cf7a; background: radial-gradient(circle at 34% 28%, #fff0b8 0 8%, #edb949 30%, #a86a17 78%); box-shadow: 0 1px 4px #0008, inset 0 -2px 3px #5e350880; }
+  &.all { color: #f6d88b; font-weight: 700; }
+}
