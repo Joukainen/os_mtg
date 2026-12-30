@@ -310,8 +310,8 @@ window.feel = (() => {
     const source = event.target.closest(".card-row .game-card, .hand-row .game-card, .piled, .stack-item .game-card");
     const id = source?.dataset.cardId || state.view?.stack.find(item => item.id === source?.dataset.stackId)?.card?.id;
     const card = id && findVisibleCard(id);
-    // The other cards in the hand can be read where they are.
-    read(source, source?.closest(".hand-row") && card && !isPainting(card) ? null : card);
+    // Half of all cards have more text than there is room for in the hand, so they are read like all others.
+    read(source, card);
   });
   function read(source, card) {
     if (reading?.source === source && source) return;

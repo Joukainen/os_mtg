@@ -2,11 +2,14 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-31 a",
+  version: "2026-12-31 b",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Choose your sleeves", "Click your picture at the top right, and choose the backs of your cards. Your opponent sees them too."],
     ["The hall has grown", "Robot Thegridprotector has got a bigger fire, and a whole factory behind him."],
+    ["Read the cards in your hand", "Point at a card in your hand, and it comes up large with its whole text, like the cards on the table. More than half of them had more text than there was room for."],
+    ["Why a card was lost", "The log says what caused it, such as \"City of Brass went to the graveyard because of City in a Bottle\"."],
+    ["A new way in", "The login page is a cellar with candles now, and the door is in the middle."],
     ["Robot Spellslingerx13 is easier to find", "He now stands before the other robots in the list of players. When others were online, he could end up out of sight at the bottom."],
     ["Draft alarm", "Waiting for a draft while you do something else? Turn on the alarm on the Draft page. A loud bell rings, and a message comes up on your screen, when you are invited, when your draft starts, or when somebody opens a table. You choose which. Keep the page open in a tab."],
     ["Invite your friends to a draft", "Open a table on the Draft page, and press \"Invite\" beside anybody who is free. They are asked at once, and sit down with one click. \"Copy a link to this table\" is for the friends who are not here yet: whoever opens it comes straight to your table, also after logging in or making an account."],
