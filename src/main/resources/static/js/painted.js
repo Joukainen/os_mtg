@@ -24,6 +24,7 @@ const paintedCards = {
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
+  "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
