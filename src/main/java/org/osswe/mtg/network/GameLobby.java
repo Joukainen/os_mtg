@@ -78,7 +78,7 @@ public class GameLobby {
     private GridWins gridWins = GridWins.inMemory();
     /** How many each player has, for those who have been asked about since the server started. */
     private final Map<String, Integer> knownGridWins = new HashMap<>();
-    private static final Profile ROBOT = new Profile(null, "brassjaw", false);
+    private static final Profile ROBOT = new Profile(null, "brassjaw", false), GRID_ROBOT = new Profile(null, Profiles.GRID_KEEPER, false);
 
     private record ToldDraft(UUID id, long revision) {}
     /** The change in their draft that each player was told last. */
@@ -583,6 +583,7 @@ public class GameLobby {
 
     /** @param avatar null to keep the one the player has */
     synchronized void changeProfile(String player, String affiliation, String avatar, boolean hidden) {
+        if (avatar != null && !Profiles.AVATARS.contains(avatar)) throw new IllegalArgumentException("There is no such avatar");
         Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, hidden);
         profiles.save(player, profile);
         known.put(player, profile);
@@ -683,7 +684,7 @@ public class GameLobby {
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar(), rank(player)); }
 
-    private Profile profile(String player) { return isRobot(player) ? ROBOT : known.computeIfAbsent(player, profiles::of); }
+    private Profile profile(String player) { return isRobot(player) ? player.startsWith(Robots.GRID) ? GRID_ROBOT : ROBOT : known.computeIfAbsent(player, profiles::of); }
 
     private boolean isPlaying(String player) {
         GameRoom room = rooms.get(player);

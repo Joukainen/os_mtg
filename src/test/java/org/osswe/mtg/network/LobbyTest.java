@@ -332,6 +332,7 @@ class LobbyTest {
         accepted("anna", "SET_PROFILE", profile);
         assertEquals("undertow", lobby("Bo").get("players").get(0).get("avatar").asString(), "It stays when it is left out");
         assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", "nobody")).get("code").asString());
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", Profiles.GRID_KEEPER)).get("code").asString(), "It belongs to a robot");
         profile.put("affiliation", "[admin]");
         JsonNode refused = send("anna", "SET_PROFILE", profile);
         assertEquals("INVALID_PAYLOAD", refused.get("code").asString());

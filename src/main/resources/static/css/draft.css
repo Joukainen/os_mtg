@@ -285,7 +285,8 @@
   &:disabled { opacity: .25; cursor: default; }
 }
 .draft.open-cards .draft-seats {
-  & li { opacity: 1; }
+  & li { flex-basis: 230px; opacity: 1; }
+  @media (max-width: 760px) { & .avatar { width: 18px; height: 18px; margin-right: 3px; border-width: 1px; } }
   & li.turn { box-shadow: inset 0 -3px var(--ember); }
   & .packs { order: 1; height: auto; font-size: 12px; font-weight: 400; }
 }
@@ -346,7 +347,9 @@
 
 /* One medal for each Grid that has to be won against the robot. */
 .grid-wins {
-  display: flex; align-items: center; gap: 12px; margin: 16px 0 0; font-size: 16px; line-height: 1.4;
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; margin: 16px 0 0; font-size: 16px; line-height: 1.35;
+  & .avatar { grid-row: span 2; width: 76px; height: 76px; border: 2px solid #b98a3e; border-radius: 50%; box-shadow: 0 2px 8px #000a; }
+  & .medals { align-self: end; } & .avatar ~ :last-child { align-self: start; }
   &[hidden] { display: none; }
   & .medals { display: flex; flex: none; gap: 5px; }
   & i { width: 24px; height: 24px; border: 2px solid #8d6a33; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #2a1c10 0 55%, #1a110a 56%); box-shadow: inset 0 1px 3px #000a; }

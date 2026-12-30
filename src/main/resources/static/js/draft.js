@@ -582,7 +582,7 @@ window.draft = (() => {
     for (let i = 0; i < needed; i++) row.append(Object.assign(document.createElement("i"), { className: i < won ? "won" : "" }));
     words.textContent = won >= needed ? `You have beaten ${guard()}: ${plural(won, "Grid")} won.` : won ? `You have won ${won} of the ${needed} Grids it takes to beat ${guard()}.` : `Win ${needed} Grids to beat ${guard()}.`;
     root.classList.toggle("all", won >= needed);
-    root.replaceChildren(row, words);
+    root.replaceChildren(...avatarOf({ avatar: "thegridprotector" }), row, words);
     root.hidden = !needed;
   }
 

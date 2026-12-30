@@ -113,7 +113,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
             if (view == null) {
                 Entrant opponent = table.entrants().stream().filter(entrant -> entrant != you).findFirst().orElseThrow();
                 int picked = table.picks(opponent.player()).size();
-                seats.add(opponent.robot() ? new Seat(opponent.player(), null, null, true, false, true, 0, picked, phase != DraftTable.Phase.DRAFTING) : seat(opponent, 0, picked, shown, online));
+                seats.add(opponent.robot() ? new Seat(opponent.player(), null, Profiles.GRID_KEEPER, true, false, true, 0, picked, phase != DraftTable.Phase.DRAFTING) : seat(opponent, 0, picked, shown, online));
                 if (phase == DraftTable.Phase.DRAFTING) grid = grid(table, player, opponent.player());
             } else for (Draft.Other other : view.others()) {
                 boolean ghost = table.isGhost(other.name());

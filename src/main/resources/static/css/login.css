@@ -54,3 +54,5 @@ button:disabled { opacity: .6; cursor: default; }
 /* The browser would mark chosen text and a tap in blue. */
 :root { accent-color: #d9952f; -webkit-tap-highlight-color: #e9a53a55; }
 ::selection { background: #b87318; color: #fff6e0; }
+.portrait { float: right; width: 160px; height: auto; margin: 0 0 12px 18px; border: 3px solid #b98a3e; border-radius: 50%; }
+@media (max-width: 480px) { .portrait { width: 104px; } }

@@ -2,10 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 q",
+  version: "2026-12-30 r",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],
+    ["Robot Thegridprotector has a face", "An iron helmet with burning eyes. You see it at the table, and beside your wins on the Draft page."],
     ["More painted cards", "Sol Ring, Ancestral Recall, Time Walk, Lightning Bolt and Counterspell have paintings of their own."],
     ["All five Moxen are painted", "Mox Jet, Mox Ruby and Mox Emerald have paintings of their own too. A dragon keeps an eye on the ruby, and two trees guard the emerald."],
     ["The robots draft better at the Grid", "We let robots play thousands of Grid games against each other, to see which cards they win with. Now they choose by that, and pick their two colors by how good the cards are. With this, a robot won 201 of 262 games against one that drafted as before."],

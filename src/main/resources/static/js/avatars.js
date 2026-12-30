@@ -3,14 +3,18 @@
 const avatarNames = { dawnfist: "Dawnfist", undertow: "Undertow", gravehook: "Gravehook", cinderheel: "Cinderheel", bramblehorn: "Bramblehorn",
   brassjaw: "Brassjaw", thunderpalm: "Thunderpalm", duskveil: "Duskveil" };
 
+/** Pictures that nobody can choose. */
+const robotAvatars = { thegridprotector: "Thegridprotector" };
+
 /** An empty list for a player who has not chosen one. */
 function avatarOf(player) {
-  if (!avatarNames[player?.avatar]) return [];
+  const name = avatarNames[player?.avatar] ?? robotAvatars[player?.avatar];
+  if (!name) return [];
   const picture = document.createElement("img");
   picture.className = "avatar";
   picture.src = `/avatars/${player.avatar}.webp`;
   picture.alt = "";
-  picture.title = avatarNames[player.avatar];
+  picture.title = name;
   picture.draggable = false;
   return [picture];
 }

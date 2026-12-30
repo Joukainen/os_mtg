@@ -8,10 +8,12 @@ import java.util.regex.Pattern;
 interface Profiles {
     /** Our own fighters. Each has a picture with this name in static/avatars. */
     Set<String> AVATARS = Set.of("dawnfist", "undertow", "gravehook", "cinderheel", "bramblehorn", "brassjaw", "thunderpalm", "duskveil");
+    /** The picture of the robot that keeps the Grid. No player can choose it. */
+    String GRID_KEEPER = "thegridprotector";
 
     /**
      * @param affiliation a clan or team, shown as [clan] before the name; null if there is none
-     * @param avatar      the picture the player has chosen, one of {@link #AVATARS}; null if there is none
+     * @param avatar      the picture the player has chosen, one of {@link #AVATARS}, or {@link #GRID_KEEPER} for that robot; null if there is none
      * @param hidden      whether the player is left out of the list of those who are online
      */
     record Profile(String affiliation, String avatar, boolean hidden) {
@@ -26,7 +28,7 @@ interface Profiles {
             if (affiliation != null && (affiliation.length() > LONGEST || !AFFILIATION.matcher(affiliation).matches())) {
                 throw new IllegalArgumentException("Use up to " + LONGEST + " letters, digits, spaces and - _ . ' in the clan name");
             }
-            if (avatar != null && !AVATARS.contains(avatar)) throw new IllegalArgumentException("There is no such avatar");
+            if (avatar != null && !AVATARS.contains(avatar) && !avatar.equals(GRID_KEEPER)) throw new IllegalArgumentException("There is no such avatar");
         }
     }
 

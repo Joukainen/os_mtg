@@ -24,7 +24,8 @@ class StoredProfilesTest {
     @Test
     void everyAvatarHasAPictureAndNoOthersAreAllowed() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> new Profile(null, "../secret", false));
-        for (String avatar : Profiles.AVATARS) {
+        assertFalse(Profiles.AVATARS.contains(Profiles.GRID_KEEPER), "It belongs to a robot");
+        for (String avatar : java.util.stream.Stream.concat(Profiles.AVATARS.stream(), java.util.stream.Stream.of(Profiles.GRID_KEEPER)).toList()) {
             try (var picture = getClass().getResourceAsStream("/static/avatars/" + avatar + ".webp")) {
                 assertEquals("WEBP", new String(picture.readAllBytes(), 8, 4, java.nio.charset.StandardCharsets.US_ASCII), avatar);
             }

@@ -623,6 +623,8 @@ class DraftLobbyTest {
     void winsAgainstTheRobotAtTheGridAreCounted() {
         assertEquals(Set.of("won", "needed", "robot"), Set.copyOf(lobbies.get("anna").get("gridWins").propertyNames()));
         assertEquals("Robot Thegridprotector", meetTheRobot("anna"));
+        assertTrue(games.get("anna").toString().contains("\"avatar\":\"thegridprotector\""), "It has a face of its own");
+        assertTrue(drafts.get("anna").get("players").valueStream().anyMatch(seat -> seat.get("avatar").asString("").equals("thegridprotector")), "At the draft too");
         assertEquals("Robot Thegridprotector 2", meetTheRobot("Bo"), "Nobody waits until it is free");
         concede("Robot Thegridprotector", "anna");
         accepted("Bo", "CONCEDE", null);
