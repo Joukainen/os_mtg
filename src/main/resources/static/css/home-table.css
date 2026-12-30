@@ -1,0 +1,53 @@
+/* The start page lies on the same table as the draft: a painted mat, and boards of leather for the words. The painting was made for this game. */
+:root:has(#lobby:not([hidden])) {
+  --edge: 15px;
+  &:is(*, [data-start]) body { background: linear-gradient(#17110e99, #17110e00 90px, #17110e00 70%, #17110e8c), url("/img/start/table.jpg") 50% 40% / cover fixed no-repeat, #1a110b; }
+  & .topbar { background: linear-gradient(#17110ef0 40%, #17110e99 75%, #17110e00); }
+}
+:root #lobby {
+  /* A board of dark leather with brass corners. */
+  & .home-page > .home-column { box-sizing: border-box; padding: 12px 16px; border: var(--edge) solid #0000; border-image: url("/img/draft/frame.webp") 78 / calc(var(--edge) * 2.4) stretch; background: #1a110bf0 padding-box; filter: drop-shadow(0 6px 10px #000a); }
+  & .home-column::before { display: none; }
+
+  & .decision-button, & .decision-button.secondary { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  & .decision-button { padding: 10px 20px; border-image: url("/img/draft/brass.webp") 36 fill / 12px stretch; color: #1a0f07; text-shadow: 0 1px 0 #ffe9b066; &:hover:not(:disabled) { filter: brightness(1.14); } }
+  & .decision-button.secondary { border-image: url("/img/draft/leather.webp") 46 fill / 11px stretch; color: var(--bone); text-shadow: none; &:hover:not(:disabled) { background: none; filter: brightness(1.25); } }
+  & .whats-new[data-open] { border: 17px solid #0000; border-radius: 0; border-image: url("/img/draft/frame.webp") 78 / 41px stretch; background: #1a110bfa padding-box; box-shadow: none; filter: drop-shadow(0 10px 24px #000c); }
+  & .whats-new:not([data-open])::before { display: none; }
+  & .home-foot { text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+}
+/* The figures on the mat stand above, and the menu is one low board below them: who to play, who is here, and your own game. */
+@media (min-width: 901px) and (min-height: 560px) {
+  :root .app-shell > #lobby:not([hidden]):has(.play-page:not([hidden])) {
+    & .play-page { box-sizing: border-box; width: 100%; max-width: 1240px; margin-inline: auto; grid-template: minmax(0, 1fr) auto / minmax(0, 2fr) minmax(0, 1.12fr); gap: 0; align-items: end; }
+    & .play-page > .home-column { grid-row: 2; align-self: stretch; }
+    & .play-page > .home-column:not(.your-game) { grid-column: 1; margin-right: calc(var(--edge) * -1); padding-right: 30px; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1.12fr) minmax(0, 1fr); gap: 6px 34px; max-height: 330px;
+      & > :is(h1, .server-counts, #play-match) { grid-column: 1 / -1; }
+      & .find-match { grid-column: 1; } & .players-online { grid-column: 2; max-height: 230px; }
+      & h1 { font-size: 23px; }
+    }
+    & .play-page > .your-game { grid-column: 2; align-content: start; & h2 { font-size: 23px; line-height: 1.15; } }
+    & .whats-new:not([data-open]) { grid-area: 2 / 1 / auto / -1; justify-self: end; align-self: end; margin: 0 0 -46px; }
+    & .home-foot { width: 100%; max-width: 1240px; margin: 12px auto 0; }
+  }
+}
+@media (min-width: 901px) and (max-width: 1199px) and (min-height: 560px) {
+  :root .app-shell > #lobby:not([hidden]):has(.play-page:not([hidden])) .play-page > .home-column:not(.your-game) { grid-template-columns: minmax(0, 1fr); max-height: 100%; & .players-online { grid-column: 1; } }
+}
+/* On a phone the painting lies at the top, and the boards below it on the wood. */
+@media (max-width: 900px) {
+  :root:has(#lobby:not([hidden])) { --edge: 9px; &:is(*, [data-start]) body { background: linear-gradient(#17110ee6, #17110e00) 0 0 / 100% 64px no-repeat, linear-gradient(#17110e00 82%, #1a110b) 0 44px / 100% 70vw no-repeat, url("/img/start/table.jpg") 50% 44px / auto 70vw no-repeat, #1a110b; } }
+  :root:is(*, [data-start]) #lobby { padding-inline: 8px; & .home-page:is(*, .decks-page, .draft-page, .shuffle-page, .me-page) { gap: 12px; padding-top: 63vw; } & .home-page > .home-column { padding: 8px 10px; } }
+}
+@media (max-width: 900px) and (max-height: 520px) {
+  :root:has(#lobby:not([hidden])):is(*, [data-start]) body { background: linear-gradient(#17110e80, #17110eb3) fixed, url("/img/start/table.jpg") 50% 30% / cover no-repeat fixed, #1a110b; }
+  :root:is(*, [data-start]) #lobby .home-page:is(*, .decks-page, .draft-page, .shuffle-page, .me-page) { padding-top: 66px; }
+}
+/* With room enough the board lies to the left, so that the cards on the mat can be seen. */
+@media (min-width: 1600px) and (min-height: 760px) {
+  :root .app-shell > #lobby:not([hidden]):has(.play-page:not([hidden])) {
+    & .play-page, & .home-foot { max-width: calc(66vw / var(--zoom) - 28px); margin-left: 0; }
+    & .play-page > .home-column:not(.your-game) { column-gap: 22px; padding-right: 24px; max-height: 370px; & .players-online { max-height: 270px; } }
+    & .whats-new:not([data-open]) { margin-bottom: -40px; }
+  }
+}
