@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 w",
+  version: "2026-12-30 x",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["More paintings", "Copy Artifact, The Abyss and Moat: a machine that is about to become two, an iron man and something with no appetite for iron, and goblins who should have learned to fly."],
     ["Flip a real card", "Chaos Orb and Falling Star can be flipped for real now. Ask your opponent, flip the card on your own table, and say whether it hit or missed. It is a matter of trust, so you must both agree. Otherwise you play blackjack as before. Robot Thegridprotector always says no."],
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],
     ["New paintings", "Swords to Plowshares, Serra Angel, Hypnotic Specter, Shivan Dragon, Mishra's Factory, Disenchant, Demonic Tutor, Mana Drain, Strip Mine, Millstone and Paralyze: a sword the wheat has grown around, an angel with a snake at her feet, a keeper of keys who no longer decides for himself, a dragon that somebody was brave enough to saddle, a workshop that gets up when the workers have gone home, an hourglass that loses both its glass and its chains, a boy who has found the right book, a sea that drinks the lightning of a giant, a pillar that is left standing for now, a mill that is not picky about what it grinds, and a knight who came to Oslo and got no further."],
