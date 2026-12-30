@@ -140,6 +140,11 @@ class NetworkGameTest {
         assertNull(decide(decider(), Map.of("action", "PLAY_FIRST")));
     }
 
+    /** A random game can be so long that a test stops watching it. It must end before the players can begin another, and a subgame ends before the game around it. */
+    private void endGame() {
+        while (!view("anna").get("phase").asString().equals("FINISHED")) assertNull(send("anna", "CONCEDE", null, null));
+    }
+
     /**
      * Many decks here were written with four of a restricted card, so that it is drawn often. The server allows one,
      * so the other copies become basic lands of the deck.
@@ -953,6 +958,7 @@ class NetworkGameTest {
                     if (!before.equals(after)) found.merge(difference(json.readTree(before), json.readTree(after), ""), 1, Integer::sum);
                 }
             }
+            endGame();
         }
         assertEquals(Map.of(), found);
         assertTrue(compared > 100 || Boolean.getBoolean("secrecy.quick"), "Compared " + compared);
@@ -1004,6 +1010,7 @@ class NetworkGameTest {
                 JsonNode decision = view(player).get("decision");
                 accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
             }
+            endGame();
         }
         // Abilities that have been read are remembered for good, so nobody may add their own.
         java.lang.reflect.Field parsed = Class.forName("org.osswe.mtg.engine.ActivatedAbility").getDeclaredField("PARSED");
