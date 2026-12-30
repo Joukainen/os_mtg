@@ -18,13 +18,17 @@ const paintedCards = {
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
   "Atog": ["atog", "50% 45%"],
   "Ball Lightning": ["ball-lightning", "50% 45%"],
+  "Black Lotus": ["black-lotus", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
+  "Mox Pearl": ["mox-pearl", "50% 45%"],
+  "Mox Sapphire": ["mox-sapphire", "50% 45%"],
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
+  "Timetwister": ["timetwister", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"]
 };
