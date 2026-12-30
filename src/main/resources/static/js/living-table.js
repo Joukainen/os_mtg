@@ -157,6 +157,15 @@
     brush.fillRect(-.6, -16, 1.2, 37);
   }
 
+  function snowflake(brush) {
+    const soft = brush.createRadialGradient(24, 24, 0, 24, 24, 11);
+    soft.addColorStop(0, "rgb(244 248 255 / .95)");
+    soft.addColorStop(.4, "rgb(232 240 252 / .6)");
+    soft.addColorStop(1, "rgb(232 240 252 / 0)");
+    brush.fillStyle = soft;
+    brush.fillRect(0, 0, 48, 48);
+  }
+
   function ember(brush) {
     const soft = brush.createRadialGradient(24, 24, 0, 24, 24, 22);
     soft.addColorStop(0, "#ffd98a");
@@ -218,7 +227,8 @@
     // Feathers from the winged horse, and dust in the evening sun.
     plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather), ...fires([[454, 527, 110], [1218, 527, 110], [216, 621, 140], [1455, 621, 140]])],
     // Mist between the elves, and red leaves from the trees.
-    taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf)],
+    taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf), ...fires([[143, 550, 150], [1527, 550, 150]])],
+    tundra: () => [...inTheAir("falling", 14, [-60, 1560], -20, [15, 26], snowflake), ...fires([[485, 408, 130], [1188, 404, 130], [280, 512, 170], [1392, 512, 170]])],
     scrubland: () => [bank("dust", .12, "206 186 160"), ...fires([[298, 535, 160], [1374, 535, 160], [642, 450, 170]])],
     savannah: () => fires([[337, 423, 110], [1336, 423, 110]]),
     // Fires beside the floor, the last of the sun, and dust that blows over the desert.

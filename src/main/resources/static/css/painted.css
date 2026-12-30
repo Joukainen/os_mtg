@@ -39,7 +39,7 @@
   :root[data-table="tropical-island"] { --look: 92%; }
   :root[data-table="volcanic-island"] { --look: 7%; }
   :root[data-table="plateau"] { --look: 10%; }
-  :root[data-table="taiga"] { --look: 18%; }
+  :root[data-table="taiga"] { --look: 11%; }
   :root[data-table="scrubland"] { --look: 11%; }
   :root[data-table="badlands"] { --look: 7%; }
 }

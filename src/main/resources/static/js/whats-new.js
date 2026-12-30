@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 k",
+  version: "2026-12-30 l",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Ten new battlefields", "All ten tables are painted anew, with a floor of stone for the cards to lie on, and fires and lanterns that burn beside it."],
     ["A new start page", "The playmat lies on the same table as the draft, with our own cards on it, and the menu lies on a board of leather below it."],
     ["A new draft table", "The pack lies on a mat of green felt, and the candle burns down while you choose. You build your deck on the same table."],
     ["The first cards with paintings of their own", "Twelve cards now have their own painting: Chaos Orb, Winter Orb, Relic Barrier, Howling Mine, Black Vise, Ankh of Mishra, Atog, Ball Lightning, Boomerang, Prodigal Sorcerer, Sinkhole and Underworld Dreams. More are on the way."],
