@@ -20,6 +20,7 @@ const paintedCards = {
   "Chaos Orb": ["chaos-orb", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
+  "Sinkhole": ["sinkhole", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
