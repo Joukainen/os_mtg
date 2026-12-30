@@ -116,6 +116,42 @@ class RobotTacticsTest {
         assertTrue(uses(GameStep.PRECOMBAT_MAIN, true, jayemdae), "Only the opponent's hurts");
     }
 
+    private boolean casts(CardView card) {
+        hand.add(card);
+        PlayerDecision decision = decide(GameStep.PRECOMBAT_MAIN, true, action(ActionKind.CAST, card, null));
+        hand.remove(card);
+        return decision.action() == Action.CAST;
+    }
+
+    @Test
+    void lordOfThePitNeedsSomethingToEat() {
+        CardView lord = card("Lord of the Pit", "Creature — Demon", "Flying, trample\nAt the beginning of your upkeep, sacrifice a creature other than this creature. If you can't, this creature deals 7 damage to you.", ME, "7", "7", false);
+        lands("Swamp", 7);
+        assertFalse(casts(lord), "It would only eat its owner");
+        mine("Grizzly Bears", "Creature", "", "2", "2");
+        assertFalse(casts(lord), "One bear is not enough for three turns");
+        mine("Grizzly Bears", "Creature", "", "2", "2");
+        assertTrue(casts(lord));
+        life = 12;
+        assertFalse(casts(lord), "The third turn costs seven life");
+        mine("Grizzly Bears", "Creature", "", "2", "2");
+        assertTrue(casts(lord));
+        theirs.add(card("Icy Manipulator", "Artifact", "{1}, {T}: Tap target artifact, creature, or land.", THEM, null, null, false));
+        assertFalse(casts(lord), "It would be tapped, and hungry");
+    }
+
+    @Test
+    void forceOfNatureNeedsTheManaEveryTurn() {
+        CardView force = card("Force of Nature", "Creature — Elemental", "Trample\nAt the beginning of your upkeep, this creature deals 8 damage to you unless you pay {G}{G}{G}{G}.", ME, "8", "8", false);
+        lands("Forest", 3);
+        lands("Swamp", 3);
+        assertFalse(casts(force));
+        lands("Forest", 1);
+        assertTrue(casts(force));
+        mine("Force of Nature", "Creature — Elemental", force.rulesText(), "8", "8");
+        assertFalse(casts(force), "Not for two of them");
+    }
+
     @Test
     void transmuteArtifactNeedsAnArtifact() {
         CardView transmute = card("Transmute Artifact", "Sorcery", "Sacrifice an artifact. If you do, search your library for an artifact card.", ME, null, null, false);

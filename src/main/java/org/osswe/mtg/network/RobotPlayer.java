@@ -51,6 +51,12 @@ final class RobotPlayer {
     private static final Pattern DRAWN = Pattern.compile("draws? (a|two|three|seven|x) (?:additional )?cards?");
     /** Such as Underworld Dreams on the other side of the table. */
     private static final Pattern HURTS_WHO_DRAWS = Pattern.compile("whenever an opponent draws a card, this \\w+ deals (\\d+) damage to that player");
+    /** Such as Lord of the Pit, which takes a creature in each upkeep, and hurts its owner when there is none. */
+    private static final Pattern FEEDS_ON = Pattern.compile("(?m)^at the beginning of your upkeep, (?:you may )?sacrifice an? (creature|artifact)[^.\\n]*\\. if you (?:can't|don't), [^\\n]*?deals (\\d+) damage to you");
+    /** Such as Force of Nature, which wants mana in each upkeep. */
+    private static final Pattern WANTS_MANA = Pattern.compile("(?m)^at the beginning of your upkeep, [^\\n]*unless you pay ((?:\\{[^}]+})+)");
+    /** Such as Icy Manipulator. */
+    private static final Pattern TAPS_CREATURES = Pattern.compile("(?<!un)tap target [^.\\n]*creature");
     private static final Pattern MAKES_TOKEN = Pattern.compile(": create ");
     private static final Pattern PAYS_LIFE = Pattern.compile("pay 2 life: draw a card");
     /** An ability that makes its own creature larger, with nothing but mana as the cost. */
@@ -296,12 +302,40 @@ final class RobotPlayer {
         if (text.contains("sacrifice an artifact") && !permanent) return me.battlefield().stream().anyMatch(own -> own.typeLine().contains("Artifact") && !isCreature(own) && manaValue(own) <= FEW_CARDS);
         // It is good for whoever is ahead already.
         if (text.contains("casts a spell, counter it unless")) return mine > theirs + FEW_CARDS;
+        if (permanent && !canKeep(card)) return false;
         // It would not know how to live with these.
         if (text.contains("skip their untap steps") || text.contains("untap steps")) return false;
         if (text.contains("damage can't be prevented this turn")) return false;
         if (text.contains("twice the number of nonbasic lands")) return nonbasicLands(opponent) > nonbasicLands(me);
         // Mana that is not used is lost.
         return permanent || !text.contains("add {") && !text.contains("you may pay 1 life");
+    }
+
+    /** Whether it can live with what a permanent asks for in each of its upkeeps, for as long as it takes to win with it. */
+    private boolean canKeep(CardView card) {
+        Matcher mana = WANTS_MANA.matcher(lower(card));
+        if (mana.find()) {
+            StringBuilder all = new StringBuilder(mana.group(1));
+            me.battlefield().stream().map(own -> WANTS_MANA.matcher(lower(own))).filter(Matcher::find).forEach(other -> all.append(other.group(1)));
+            if (!canPay(all.toString().toUpperCase(java.util.Locale.ROOT))) return false;
+        }
+        Matcher feeds = FEEDS_ON.matcher(lower(card));
+        if (!feeds.find()) return true;
+        // What the opponent keeps tapped never attacks, but it has to be fed all the same.
+        if (opponent.battlefield().stream().anyMatch(theirs -> TAPS_CREATURES.matcher(lower(theirs)).find())) return false;
+        String kind = feeds.group(1).equals("creature") ? "Creature" : "Artifact";
+        int food = (int) me.battlefield().stream().filter(own -> !own.id().equals(card.id()) && own.typeLine().contains(kind) && worth(own) < worth(card) && !FEEDS_ON.matcher(lower(own)).find()).count();
+        int turns = Math.ceilDiv(opponent.life(), Math.max(1, power(card))), hungry = turns - food;
+        return hungry <= 0 || hungry == 1 && me.life() - Integer.parseInt(feeds.group(2)) >= (turns == 1 ? LAST_LIFE : LOW_LIFE);
+    }
+
+    /** Whether everything that makes mana is enough for this once all of it has untapped. */
+    private boolean canPay(String cost) {
+        List<CardView> sources = manaSources(false).toList();
+        int all = 0;
+        for (String symbol : cost.substring(1, cost.length() - 1).split("}\\{")) all += symbol.chars().allMatch(Character::isDigit) ? Integer.parseInt(symbol) : 1;
+        return sources.stream().mapToInt(RobotPlayer::manaOf).sum() >= all && Stream.of("{W}", "{U}", "{B}", "{R}", "{G}")
+                .allMatch(color -> sources.stream().filter(source -> colorsOf(source).contains(color)).count() >= (cost.length() - cost.replace(color, "").length()) / color.length());
     }
 
     private static int nonbasicLands(PlayerInfo player) { return (int) player.battlefield().stream().filter(card -> isLand(card) && !card.typeLine().startsWith("Basic")).count(); }
@@ -530,8 +564,9 @@ final class RobotPlayer {
             Integer x = action.maximumX() == null ? null : Integer.valueOf(Math.min(most, Math.max(1, me.librarySize() - 10)));
             return x != null && x < 2 ? Optional.empty() : Optional.of(move.x(x).targets(List.of(me.id())).decision());
         } else {
-            boolean fromGraveyard = text.contains("graveyard");
+            boolean fromGraveyard = text.contains("graveyard"), toBattlefield = fromGraveyard && text.contains("battlefield");
             targets = action.targets().stream().map(known::get).filter(target -> target != null && (fromGraveyard || target.controllerId().equals(view.you())))
+                    .filter(target -> !toBattlefield || canKeep(target))
                     .sorted(Comparator.comparingInt(RobotPlayer::worth).reversed()).map(CardView::id).toList();
         }
         int wanted = Math.max(1, action.minimumTargets());
