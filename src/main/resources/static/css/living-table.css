@@ -33,10 +33,11 @@
 .living-pearl.lantern + .lantern { animation-duration: 4.4s; animation-delay: -1.7s; }
 .living-mist.cavern { top: 37%; height: 15%; filter: blur(6px); mask: linear-gradient(90deg, transparent 5%, #000 16%, #000 36%, transparent 50%); }
 
-/* Plateau, Taiga and Scrubland: mist or dust where the painting has room for it. */
-.living-mist:is(.valley, .forest, .dust) { filter: blur(6px); }
+/* Plateau, Taiga, Scrubland and the park beside the factory: mist or dust where the painting has room for it. */
+.living-mist:is(.valley, .forest, .dust, .park) { filter: blur(6px); }
 .living-mist.valley { top: 36%; height: 21%; mask: linear-gradient(90deg, transparent 38%, #000 52%); }
 .living-mist.forest { top: 27%; height: 26%; mask: linear-gradient(90deg, #000 62%, transparent 92%); }
+.living-mist.park { top: 36%; height: 17%; mask: linear-gradient(90deg, transparent 44%, #000 58%); }
 .living-mist.dust { top: 40%; height: 27%; mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .living-mist.dust canvas { animation-duration: 60s; }
 .living-mist.dust .near { animation-duration: 85s; animation-direction: normal; }

@@ -28,6 +28,7 @@
 :root[data-table="taiga"] { --painting: url("/img/battlefields/taiga.jpg"); }
 :root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-serpent.jpg"); }
 :root[data-table="grid-hall"] { --painting: url("/img/battlefields/grid-hall.jpg"); --shade: #17110e14; }
+:root[data-table="factory-forest"] { --painting: url("/img/battlefields/factory-forest.jpg"); }
 /* A photo of a real playmat with much going on in it, so it lies darker under the cards. The server only sends it to those who own one. */
 :root[data-table="playmat"] { --painting: url("/api/playmats/playmat"); --shade: #17110e80; }
 /* These paintings are lighter than the others, and the writing on them is light too. */
@@ -44,6 +45,7 @@
   :root[data-table="scrubland"] { --look: 11%; }
   :root[data-table="badlands"] { --look: 7%; }
   :root[data-table="grid-hall"] { --look: 92%; }
+  :root[data-table="factory-forest"] { --look: 62%; }
 }
 
 :root[data-table] {

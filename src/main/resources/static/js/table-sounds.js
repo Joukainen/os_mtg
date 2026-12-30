@@ -4,9 +4,9 @@
  */
 window.tableSounds = (() => {
   const KEY = "table-sounds", FROM = .5, ROUND = 144;
-  const known = ["badlands", "bayou", "plateau", "savannah", "scrubland", "taiga", "tropical-island", "tundra", "underground-sea", "volcanic-island", "grid-hall"];
-  /** Fire and wind fit in the hall of the robot too. */
-  const files = { "grid-hall": "badlands" };
+  const known = ["badlands", "bayou", "plateau", "savannah", "scrubland", "taiga", "tropical-island", "tundra", "underground-sea", "volcanic-island", "grid-hall", "factory-forest"];
+  /** Fire and wind fit in the hall of the robot, and in the street of the factory too. */
+  const files = { "grid-hall": "badlands", "factory-forest": "badlands" };
   /** Somebody asks for Joukainen, softly, where nobody sings: this many seconds into a round, but not in every round. */
   const CALL = { table: "underground-sea", file: "joukainen", at: 41, loud: 1.3, sea: .6 };
   let context = null, volume = 60, asked = "", playing = null;

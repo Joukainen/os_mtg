@@ -1,7 +1,7 @@
 // The painted table: the project's own battlefield paintings behind the game, cards in the colours of their mana,
 // and everything on one screen. It is only a look. It reads the view the server sent and never changes the game.
 
-const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands", "underground-sea": "Underground Sea", plateau: "Plateau", scrubland: "Scrubland", taiga: "Taiga", "volcanic-island": "Volcanic Island" };
+const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands", "underground-sea": "Underground Sea", plateau: "Plateau", scrubland: "Scrubland", taiga: "Taiga", "volcanic-island": "Volcanic Island", "factory-forest": "Factory and Forest" };
 
 /** Some opponents have a table of their own: the picture of the player, the table, and its name. It lies there while you play against them. */
 const homeTables = { thegridprotector: ["grid-hall", "The Grid hall"] };
