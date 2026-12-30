@@ -38,6 +38,7 @@ const paintedCards = {
   "Relic Barrier": ["relic-barrier", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
   "Sol Ring": ["sol-ring", "50% 45%"],
+  "Swords to Plowshares": ["swords-to-plowshares", "50% 45%"],
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
