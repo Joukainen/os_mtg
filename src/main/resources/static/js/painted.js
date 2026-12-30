@@ -182,6 +182,7 @@ window.painted = {
     for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
     const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
     $("turn-whose").textContent = view.phase === "FINISHED" ? "The game is over" : !playing ? "Opening hands" : yours ? "Your turn" : `${opponent}'s turn`;
+    fitWhose();
     if (playing) $("game").dataset.turn = yours ? "own" : "opponent"; else delete $("game").dataset.turn;
     $("turn-number").textContent = [playing && `Turn ${view.turn}, ${window.seats.stepName(view).toLowerCase()}`, window.match.label(view)].filter(Boolean).join(". ");
     $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
@@ -220,6 +221,19 @@ function fitWriting() {
   for (let fit = .95; fit >= .6 && full(); fit -= .05) rail.style.setProperty("--fit", fit.toFixed(2));
 }
 addEventListener("resize", fitWriting);
+
+/** Whose turn it is: a long name gets smaller letters, so that it is not broken in the middle. Only a very long one still is. */
+let whoseFitted = "";
+function fitWhose() {
+  const line = $("turn-whose"), key = `${line.textContent}|${line.clientWidth}|${innerHeight}|${document.documentElement.dataset.table || ""}`;
+  if (key === whoseFitted || !line.clientWidth) return;
+  line.style.fontSize = ""; line.style.overflowWrap = "normal";
+  const size = parseFloat(getComputedStyle(line).fontSize), over = line.scrollWidth / line.clientWidth;
+  if (over > 1) line.style.fontSize = `${Math.max(12, Math.floor(size / over * 9.7) / 10)}px`;
+  line.style.overflowWrap = "";
+  whoseFitted = `${line.textContent}|${line.clientWidth}|${innerHeight}|${document.documentElement.dataset.table || ""}`;
+}
+addEventListener("resize", () => { if ($("turn-whose")) fitWhose(); });
 
 /** A hand is held like a fan: each card is turned a little more than the one before it, and the outer ones lie lower. */
 function layFan(view) {
