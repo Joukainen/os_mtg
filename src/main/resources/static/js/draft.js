@@ -53,6 +53,11 @@ window.draft = (() => {
 
   const seatsOf = table => `${table.players.length} of ${table.seats} seats. ${kindOf(table)}, ${table.bestOf === 3 ? "best of three" : "one game"} in each round.`;
 
+  function nameOfTable(table) {
+    const cards = table.cube ?? kindOf(table).replace("Grid: ", "").toLowerCase();
+    return { kind: table.open ? "Grid draft" : table.cube ? "Cube draft" : "Draft", cards };
+  }
+
   /** On the start page, signs tell which tables have empty seats. Those that are almost full come first. An invitation is a sign of its own. */
   function drawSigns({ drafts, draft, match, draftInvitations }) {
     // There is room for one on a phone.
@@ -61,8 +66,8 @@ window.draft = (() => {
       .sort((one, other) => (one.seats - one.players.length) - (other.seats - other.players.length));
     const signs = tables.slice(0, most).map(table => {
       const sign = document.createElement("li"), title = document.createElement("strong"), who = document.createElement("small"), words = document.createElement("span");
-      const cards = table.cube ?? kindOf(table).replace("Grid: ", "").toLowerCase();
-      title.textContent = `${table.open ? "Grid draft" : table.cube ? "Cube draft" : "Draft"} open: ${cards}`;
+      const { kind, cards } = nameOfTable(table);
+      title.textContent = `${kind} open: ${cards}`;
       who.textContent = `${table.players.length} of ${table.seats} players: ${table.players.map(nameOf).join(", ")}`;
       words.append(title, who);
       sign.append(words, lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })));
@@ -180,6 +185,7 @@ window.draft = (() => {
     dealt = begins ? view.id : dealt === view.id && window.boosters.isRunning() ? dealt : null;
     if (!dealt) window.boosters.stop();
     refresh();
+    if (begins) window.alarm.starts();
     if (begins) window.boosters.deal(view.picking.packSize, () => { dealt = null; if (view) refresh(); });
     if (before?.id === view.id && isCalled(before)) window.sounds?.call();
     showTitle();
@@ -200,7 +206,7 @@ window.draft = (() => {
 
   /** The name of the tab tells players who look at another page what the draft waits for. */
   function showTitle() {
-    let title = state.lobbyTitle || "Old School Table";
+    let title = state.lobbyTitle || window.alarm?.title() || "Old School Table";
     const passed = performance.now() - at, seconds = left => Math.max(0, Math.ceil((left - passed) / 1000));
     if (view && !inGame()) {
       if (view.picking?.millisLeft != null) title = `${seconds(view.picking.millisLeft)} s to pick a card`;
@@ -892,5 +898,5 @@ window.draft = (() => {
     setInterval(() => { drawTime(); showTitle(); }, 100);
   }
 
-  return { lobby, seatsOf, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn };
+  return { lobby, seatsOf, nameOfTable, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn };
 })();

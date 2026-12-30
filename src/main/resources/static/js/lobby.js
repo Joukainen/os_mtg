@@ -41,6 +41,7 @@ function handleLobby(message) {
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
   window.home.lobby(lobby);
+  window.alarm.lobby(lobby);
   state.lobby = lobby;
   window.ratings.showSearch();
   window.ratings.result();
@@ -121,6 +122,7 @@ function saveProfile() {
 }
 
 function initializeLobby() {
+  window.alarm.initialize();
   window.ratings.initialize();
   try { if (localStorage.getItem("best-of") === "3") $("best-of").value = "3"; } catch { }
   $("best-of").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });

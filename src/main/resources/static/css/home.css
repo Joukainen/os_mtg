@@ -196,6 +196,7 @@
   & .open-drafts li .decision-button { grid-area: 1 / 2 / 3 / 3; }
   & .open-drafts > .decision-button { margin-top: 14px; }
   & .about-draft p { margin: 0; }
+  & .draft-alarm { display: grid; justify-items: start; gap: 6px; margin: 18px 0 0; padding: 0; border: 0; font-size: 15px; & legend { padding: 0 0 4px; font: 600 18px/1.25 var(--storybook); } & label { display: flex; align-items: baseline; gap: 9px; cursor: pointer; } & input { flex: none; accent-color: var(--brass, #c99b45); } & small:empty { display: none; } }
 
   & .shuffle-page { grid-template-columns: minmax(0, 480px) minmax(0, 370px); }
   & .shuffle-page p { margin: 0; }

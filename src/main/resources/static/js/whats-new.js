@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 y",
+  version: "2026-12-30 z",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Draft alarm", "Waiting for a draft while you do something else? Turn on the alarm on the Draft page. A loud bell rings, and a message comes up on your screen, when you are invited, when your draft starts, or when somebody opens a table. You choose which. Keep the page open in a tab."],
     ["Invite your friends to a draft", "Open a table on the Draft page, and press \"Invite\" beside anybody who is free. They are asked at once, and sit down with one click. \"Copy a link to this table\" is for the friends who are not here yet: whoever opens it comes straight to your table, also after logging in or making an account."],
     ["See which drafts are open", "The start page tells you when a draft table waits for players: what kind of draft it is, and how many sit there."],
     ["Living cards", "Some of the paintings move a little now: smoke curls, candles flicker, and Juzám Djinn has something in his eyes. Keep an eye on Atog when he is fed, and on the doll of Black Vise. It does not happen every time. On a phone the cards rest until something happens."],
