@@ -66,6 +66,7 @@ public class GameLobby {
     /** The profiles that have been used since the server started. */
     private final Map<String, Profile> known = new HashMap<>();
     private final Challenges challenges;
+    private final DraftInvitations draftInvitations;
     private final Matchmaker matchmaker;
     private final Ratings ratings;
     /** The ratings that have been used since the server started. */
@@ -129,6 +130,7 @@ public class GameLobby {
         this.ratings = ratings;
         best = Set.copyOf(ratings.best());
         challenges = new Challenges(time);
+        draftInvitations = new DraftInvitations(time);
         matchmaker = new Matchmaker(time);
         drafts = new Drafts(catalog, draft, store, time, training);
         List<GameRoom> loaded = new java.util.ArrayList<>();
@@ -253,6 +255,26 @@ public class GameLobby {
     }
 
     synchronized void leaveDraft(String player) { drafts.leave(player); }
+
+    /** Asks somebody to sit down at the table where the player sits. */
+    synchronized void inviteToDraft(String player, String other) {
+        DraftTable table = drafts.table(player);
+        if (table.phase() != DraftTable.Phase.OPEN) throw new GameRuleViolation("This draft has already started");
+        if (table.players().size() == table.options().seats()) throw new GameRuleViolation("This table is full");
+        if (table.players().contains(other)) throw new GameRuleViolation(other + " sits at this table already");
+        if (isRobot(other)) throw new GameRuleViolation("The robots take the empty seats when the draft starts");
+        // The same answer in every case, so that nobody can find out whether a hidden player is online.
+        if (!online.contains(other) || profile(other).hidden() || isBusy(other)) throw new GameRuleViolation("This player is not free to draft now");
+        draftInvitations.invite(player, other, table.id());
+    }
+
+    synchronized void declineDraft(String player, UUID draft) { draftInvitations.decline(player, draft); }
+
+    /** An invitation is open while there is a seat, and the one who sent it is at the table. */
+    private boolean isOpen(DraftInvitations.Invitation invitation) {
+        return drafts.openTables().stream().filter(table -> table.id().equals(invitation.draft())).anyMatch(table ->
+                table.players().size() < table.options().seats() && table.players().contains(invitation.from()) && !table.players().contains(invitation.to()));
+    }
 
     /** A robot at a draft table is only there, so it needs a name that no other robot has now. */
     synchronized void startDraft(String player) { startDraft(player, false); }
@@ -598,6 +620,7 @@ public class GameLobby {
     /** Everything that is different for somebody since the last time. */
     synchronized News news() {
         challenges.removeOld();
+        draftInvitations.keepOnly(this::isOpen);
         Map<String, LobbyView> changed = new HashMap<>();
         Map<String, DraftView> changedDrafts = new HashMap<>();
         for (String player : online) {
@@ -628,6 +651,7 @@ public class GameLobby {
         drafts.leaveOld(player);
         delete.run();
         stopLooking(player);
+        draftInvitations.forget(player);
         rooms.remove(player);
         online.remove(player);
         addsNumbers.remove(player);
@@ -655,7 +679,9 @@ public class GameLobby {
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
                         table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf(),
                         table.options().cube() == null ? null : table.options().cube().name(), table.options().grid())).toList(),
-                drafts.tableOf(player).map(DraftTable::id).orElse(null), developers,
+                drafts.tableOf(player).map(DraftTable::id).orElse(null),
+                draftInvitations.of(player).stream().filter(this::isOpen).map(invitation -> new LobbyView.DraftInvitation(invitation.draft(), shown(invitation.from()))).toList(),
+                drafts.tableOf(player).map(table -> draftInvitations.invited(table.id())).orElse(List.of()), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
                 new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),

@@ -187,6 +187,90 @@ class DraftLobbyTest {
         assertEquals(4, robots.stream().filter(seat -> seat.get("ghost").asBoolean()).count(), "Four play, and there are eight at the table");
     }
 
+    private List<String> invitations(String player) {
+        return StreamSupport.stream(lobbies.get(player).get("draftInvitations").spliterator(), false).map(invitation -> invitation.get("from").get("name").asString()).toList();
+    }
+
+    private void sitDown(String player) { accepted(player, "JOIN_DRAFT", Map.of("draft", lobbies.get(player).get("draftInvitations").get(0).get("draft").asString())); }
+
+    @Test
+    void aPlayerAtTheTableInvitesSomebodyWhoSitsDown() {
+        open(3, 1, "anna", "Bo");
+        accepted("Bo", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        assertEquals(List.of("Bo"), invitations("cilla"));
+        assertEquals(lobbies.get("anna").get("draft"), lobbies.get("cilla").get("draftInvitations").get(0).get("draft"));
+        assertEquals(List.of("cilla"), texts(lobbies.get("anna").get("invitedToDraft")), "The others at the table see who is asked");
+        assertEquals(List.of(), invitations("dag"));
+        assertEquals(List.of(), texts(lobbies.get("dag").get("invitedToDraft")), "Nobody else is told");
+
+        accepted("anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        assertEquals(List.of("Bo"), invitations("cilla"), "One question for each table is enough");
+        accepted("anna", "INVITE_TO_DRAFT", Map.of("player", "dag"));
+        sitDown("cilla");
+        assertEquals("OPEN", phase("cilla"));
+        assertEquals(List.of(), invitations("cilla"));
+        assertEquals(List.of(), invitations("dag"), "The table is full");
+        refused("ILLEGAL_ACTION", "anna", "INVITE_TO_DRAFT", Map.of("player", "dag"));
+    }
+
+    @Test
+    void whoSaysNoToADraftIsLeftAloneForAWhile() {
+        open(8, 1, "anna", "Bo");
+        accepted("anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        String table = lobbies.get("anna").get("draft").asString();
+        accepted("cilla", "DECLINE_DRAFT", Map.of("draft", table));
+        assertEquals(List.of(), invitations("cilla"));
+        assertEquals(List.of(), texts(lobbies.get("anna").get("invitedToDraft")));
+        refused("ILLEGAL_ACTION", "anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        accepted("anna", "LEAVE_DRAFT", null);
+        open(8, 1, "anna");
+        refused("ILLEGAL_ACTION", "anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        accepted("Bo", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        assertEquals(List.of("Bo"), invitations("cilla"), "Somebody else can still ask");
+        accepted("cilla", "JOIN_DRAFT", Map.of("draft", table));
+        accepted("cilla", "LEAVE_DRAFT", null);
+        waitFor(DraftInvitations.QUIET);
+        accepted("anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        assertEquals(List.of("anna"), invitations("cilla"));
+    }
+
+    @Test
+    void anInvitationToADraftEndsWithTheTable() {
+        open(4, 1, "anna", "Bo");
+        accepted("anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        accepted("Bo", "INVITE_TO_DRAFT", Map.of("player", "dag"));
+        accepted("anna", "LEAVE_DRAFT", null);
+        assertEquals(List.of(), invitations("cilla"), "The one who asked is gone");
+        assertEquals(List.of("Bo"), invitations("dag"));
+        accepted("Bo", "START_DRAFT", null);
+        assertEquals(List.of(), invitations("dag"));
+        refused("ILLEGAL_ACTION", "Bo", "INVITE_TO_DRAFT", Map.of("player", "dag"));
+        refused("ILLEGAL_ACTION", "anna", "INVITE_TO_DRAFT", Map.of("player", "dag"));
+    }
+
+    @Test
+    void anInvitationToADraftWaitsForSomebodyWhoReloadsThePage() {
+        open(4, 1, "anna");
+        accepted("anna", "INVITE_TO_DRAFT", Map.of("player", "cilla"));
+        connect("cilla", false);
+        lobbies.remove("cilla");
+        connect("cilla", true);
+        assertEquals(List.of("anna"), invitations("cilla"));
+    }
+
+    @Test
+    void nobodyFindsOutWhetherAHiddenPlayerIsOnline() {
+        open(4, 1, "anna", "Bo");
+        accepted("cilla", "SET_PROFILE", Map.of("hidden", true));
+        connect("dag", false);
+        String hidden = send("anna", "INVITE_TO_DRAFT", Map.of("player", "cilla")).get("message").asString();
+        assertEquals(hidden, send("anna", "INVITE_TO_DRAFT", Map.of("player", "dag")).get("message").asString());
+        assertEquals(hidden, send("anna", "INVITE_TO_DRAFT", Map.of("player", "Nobody")).get("message").asString());
+        assertEquals(List.of(), invitations("cilla"));
+        refused("ILLEGAL_ACTION", "anna", "INVITE_TO_DRAFT", Map.of("player", "Bo"));
+        refused("ILLEGAL_ACTION", "anna", "INVITE_TO_DRAFT", Map.of("player", "anna"));
+    }
+
     @Test
     void aWholeDraftWithThreeRounds() {
         open(4, 1, "anna", "Bo", "cilla", "dag");
@@ -818,7 +902,7 @@ class DraftLobbyTest {
     void nonsenseToTheLobbyIsAnsweredAndNothingStumbles() {
         List<String> types = List.of("PING", "CREATE_GAME", "JOIN_GAME", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "CHALLENGE", "WITHDRAW_CHALLENGE", "ACCEPT_CHALLENGE",
                 "DECLINE_CHALLENGE", "FIND_MATCH", "STOP_SEARCH", "CHOOSE_DECK", "LEAVE_MATCH", "SIDEBOARD", "OPEN_DRAFT", "JOIN_DRAFT", "LEAVE_DRAFT", "START_DRAFT", "PICK", "BUILD_DECK", "TRAIN_ROBOTS",
-                "READY_FOR_MATCH", "SET_PROFILE", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN", "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "DROP TABLE", "");
+                "READY_FOR_MATCH", "INVITE_TO_DRAFT", "DECLINE_DRAFT", "SET_PROFILE", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN", "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "DROP TABLE", "");
         List<String> fields = List.of("deck", "sideboard", "bestOf", "ruleset", "player", "seats", "withPower", "strong", "draft", "card", "ready", "lock", "number", "allowed", "affiliation", "avatar", "hidden",
                 "kind", "begin", "action", "cardId", "looking", "moment", "verdict", "deed", "when", "lesson", "on", "text", "fullControl", "stops");
         Map<String, Integer> wrong = new java.util.TreeMap<>();

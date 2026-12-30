@@ -50,11 +50,26 @@ function handleLobby(message) {
   window.draft.lobby(lobby);
 }
 
-function renderChallenges({ incoming }) {
-  $("challenges").hidden = !incoming.length;
-  $("challenges").replaceChildren(...incoming.map(player => {
+/** Somebody asks the player to sit down at a draft table. */
+function invitationRow({ from, table }) {
+  const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span"), about = document.createElement("small");
+  row.className = "challenge";
+  name.textContent = shownName(from);
+  about.textContent = window.draft.seatsOf(table);
+  text.append(markDeveloper(name, from), " invites you to a draft. ", about);
+  row.append(...avatarOf(from), text, lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })),
+    lobbyButton("Decline", () => lobbyCommand("DECLINE_DRAFT", { draft: table.id }), true));
+  return row;
+}
+
+function renderChallenges({ incoming, drafts, draftInvitations }) {
+  const invitations = draftInvitations.map(({ from, draft }) => ({ from, table: drafts.find(table => table.id === draft) })).filter(({ table }) => table);
+  // Only those who look at another page hear it.
+  if (document.hidden && state.lobby && draftInvitations.some(({ draft }) => !state.lobby.draftInvitations.some(known => known.draft === draft))) window.sounds?.call();
+  $("challenges").hidden = !incoming.length && !invitations.length;
+  $("challenges").replaceChildren(...invitations.map(invitationRow), ...incoming.map(player => {
     const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span");
-    row.className = "challenge";
+    row.className = `challenge${player.format === "SAME_DRAFT" ? " same-draft" : ""}`;
     name.textContent = shownName(player);
     const limited = player.format === "LIMITED", ready = !limited || limitedDecks.size;
     text.append(markDeveloper(name, player), player.format === "SAME_DRAFT" ? " wants to play again, with the decks from your draft"
@@ -64,7 +79,7 @@ function renderChallenges({ incoming }) {
       ...player.ruleset === "SWEDISH" ? [] : [lobbyButton("See the rules", () => window.rulesets.explain(player.ruleset), true)]);
     return row;
   }));
-  state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : "";
+  state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : invitations.length ? `${shownName(invitations[0].from)} invites you to a draft` : "";
   window.draft.showTitle();
 }
 

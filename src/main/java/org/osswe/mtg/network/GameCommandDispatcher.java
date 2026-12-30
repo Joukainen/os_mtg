@@ -119,9 +119,10 @@ public class GameCommandDispatcher {
         }
     }
 
-    /** The payload of {@code JOIN_DRAFT}. */
+    /** The payload of {@code START_DRAFT}, which can be left out. */
     record StartDraftPayload(Boolean ownRobot) {}
 
+    /** The payload of {@code JOIN_DRAFT} and {@code DECLINE_DRAFT}. */
     record JoinDraftPayload(UUID draft) {
         JoinDraftPayload {
             if (draft == null) throw new IllegalArgumentException("A draft is required");
@@ -356,6 +357,14 @@ public class GameCommandDispatcher {
                 }
                 case "JOIN_DRAFT" -> {
                     lobby.joinDraft(authenticatedPlayer, payload(command, JoinDraftPayload.class).draft());
+                    yield Optional.empty();
+                }
+                case "INVITE_TO_DRAFT" -> {
+                    lobby.inviteToDraft(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "DECLINE_DRAFT" -> {
+                    lobby.declineDraft(authenticatedPlayer, payload(command, JoinDraftPayload.class).draft());
                     yield Optional.empty();
                 }
                 case "LEAVE_DRAFT" -> {

@@ -35,7 +35,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
 | `SIDEBOARD` | `gameId` and new cards, see "Best of three" | `MATCH` to both players, and `GAME_UPDATE` with the next game when both are ready |
-| `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
+| `OPEN_DRAFT`, `INVITE_TO_DRAFT`, `DECLINE_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 | `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
 | `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT`, `CHANGE_NOTE`, `TURN_CONCEPT`, `SET_HABIT` | see "Your own robot" | `MY_ROBOT` to you |
@@ -72,7 +72,7 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
 {"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false,
  "players": [{"name": "Bo", "affiliation": null, "avatar": null, "rank": "GOLD_VETERAN", "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3, "cube": null}], "draft": null, "developers": ["anna"],
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3, "cube": null}], "draft": null, "draftInvitations": [{"draft": "...", "from": {"name": "Bo", "affiliation": null, "avatar": null}}], "invitedToDraft": [], "developers": ["anna"],
  "ratings": {"casual": {"rating": 1520, "wins": 1, "losses": 0, "draws": 0, "placement": 9, "rank": null}, "ranked": {"rating": 1500, "wins": 0, "losses": 0, "draws": 0, "placement": 10, "rank": null}},
  "search": null, "looking": {"casual": 0, "ranked": 1}, "stake": null, "result": {"gameId": "...", "kind": "CASUAL", "rating": 1520, "change": 20, "rank": null, "newRank": false}}
 ```
@@ -82,6 +82,8 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
 - `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`. With `"robot": true` the server plays. Robots are last, take
   every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
 - `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
+- `draftInvitations` are the tables in `drafts` where somebody has asked you to sit down, the oldest first. `invitedToDraft` are the names
+  of those who are asked to your own table, and have not answered.
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
   withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
@@ -280,6 +282,8 @@ eight, spread between the others. They take cards like robots, play no matches, 
 |---|---|---|
 | `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out. With `"cube": id` one of your own cubes is drafted, and `withPower` and `strong` are not used | not in a game, a match or another draft |
 | `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
+| `INVITE_TO_DRAFT` | `{"player": "Bo"}`. The player must be online, visible and free. Whoever says no cannot be asked again by you for ten minutes | you sit at a table that has not started, and there is a seat |
+| `DECLINE_DRAFT` | `{"draft": id}` | always. An invitation also ends when the table is full, starts or closes, or when the one who sent it leaves |
 | `START_DRAFT` | | only `host`, while the table is `OPEN` |
 | `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
 | `TAKE_LINE` | `{"grid": 3, "line": 4}`; lines 0 to 2 are the rows from the top, and 3 to 5 the columns from the left | in a draft with `"open": true`, when `grid.turn` is you. `grid.theirRecent` is what the other took the last three times; older choices are not sent again |

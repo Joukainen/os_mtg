@@ -191,6 +191,8 @@
   & .open-drafts ul:not(:empty) { margin: 0 0 20px; }
   & .open-drafts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 8px 0; border: 0; }
   & .open-drafts li small { grid-column: 1; }
+  & .open-drafts li.linked { margin: 0 -14px; padding: 12px 14px; border-radius: 6px; background: #e0a13a33; box-shadow: 0 0 0 2px #d99a35; }
+  & .draft-linked { margin: 0 0 16px; font-size: 16px; }
   & .open-drafts li .decision-button { grid-area: 1 / 2 / 3 / 3; }
   & .open-drafts > .decision-button { margin-top: 14px; }
   & .about-draft p { margin: 0; }
@@ -220,7 +222,7 @@
 .app-shell:has(#lobby:not([hidden])) {
   & .connection-banner[data-state="online"] { display: none; }
   & .challenges { position: relative; z-index: 6; max-width: 640px; padding: 14px 22px; border: 0; border-radius: 30px; background: #17110eeb; box-shadow: 0 0 40px 14px #17110eb3, 0 0 34px #f0702f80; font: 16px/1.4 var(--plain-text); }
-  & .challenge strong { font: 600 17px/1.35 var(--storybook); }
+  & .challenge strong { font: 600 17px/1.35 var(--storybook); & small { display: block; font: 14px/1.4 var(--plain-text); opacity: .8; } }
   & .challenge .decision-button { padding: 8px 18px; border: 0; border-radius: 99px; background: radial-gradient(120% 160% at 30% 0, #f6cf74, #d99a35 60%, #b9702a); color: #1c120b; font: 700 15px var(--plain-text); }
   & .challenge .decision-button.secondary { background: #3a2c23; color: var(--bone); font-weight: 400; }
 }

@@ -103,7 +103,8 @@ async function goToLoginIfNeeded() {
 
 function goToLogin() {
   state.loggedOut = true;
-  location.href = "/login";
+  // A link to a draft table is still there after the login.
+  location.href = `/login${location.hash}`;
 }
 
 /** The browser asks before a window is closed by mistake in the middle of a game or a draft. The browser chooses the words. */

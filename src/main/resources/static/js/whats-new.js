@@ -2,9 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 x",
+  version: "2026-12-30 y",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Invite your friends to a draft", "Open a table on the Draft page, and press \"Invite\" beside anybody who is free. They are asked at once, and sit down with one click. \"Copy a link to this table\" is for the friends who are not here yet: whoever opens it comes straight to your table, also after logging in or making an account."],
+    ["See which drafts are open", "The start page tells you when a draft table waits for players: what kind of draft it is, and how many sit there."],
     ["Living cards", "Some of the paintings move a little now: smoke curls, candles flicker, and Juzám Djinn has something in his eyes. Keep an eye on Atog when he is fed, and on the doll of Black Vise. It does not happen every time. On a phone the cards rest until something happens."],
     ["Twelve more paintings", "Copy Artifact, The Abyss, Moat, Library of Alexandria, Juzám Djinn, Savannah Lions, Mind Twist, Dark Ritual, Breeding Pit, Preacher, White Knight and Black Knight: a machine that is about to become two, an iron man and something with no appetite for iron, goblins who should have learned to fly, a library that is still open tonight, if you have seven cards in your hand, a preacher who has a demon on a chain, and two knights who tell the same story, each from their own side."],
     ["Flip a real card", "Chaos Orb and Falling Star can be flipped for real now. Ask your opponent, flip the card on your own table, and say whether it hit or missed. It is a matter of trust, so you must both agree. Otherwise you play blackjack as before. Robot Thegridprotector always says no."],

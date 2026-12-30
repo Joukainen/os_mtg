@@ -15,6 +15,8 @@ import java.util.UUID;
  * @param match    the game you have agreed to play, while the decks are chosen; otherwise null
  * @param drafts   the tables where a draft has not started
  * @param draft    the draft you sit at, which may be over; null if there is none
+ * @param draftInvitations the tables in {@code drafts} where somebody has asked you to sit down, the oldest first
+ * @param invitedToDraft the names of those who are asked to your own table, and have not answered
  * @param developers the players who build the game, whether they are online or not. The owner of the server has named them, so the mark behind their names can be trusted
  * @param ratings  your own; the others only see your rank
  * @param search   the match you are looking for; null if you are not
@@ -26,7 +28,7 @@ import java.util.UUID;
  * @param gridWins how many drafts of open cards you have won against the robot that guards them
  */
 record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts, GridWins gridWins) {
+                 List<OpenDraft> drafts, UUID draft, List<DraftInvitation> draftInvitations, List<String> invitedToDraft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts, GridWins gridWins) {
     /** @param needed how many it takes to have beaten {@code robot} */
     record GridWins(int won, int needed, String robot) {}
 
@@ -53,6 +55,9 @@ record LobbyView(Player you, boolean hidden, List<OnlinePlayer> players, List<Ch
      * @param cube    the name of the cube if somebody has made it; otherwise null
      */
     record OpenDraft(UUID id, List<Player> players, int seats, boolean withPower, boolean strong, int bestOf, String cube, boolean open) {}
+
+    /** @param from sits at the table, but has perhaps not opened it */
+    record DraftInvitation(UUID draft, Player from) {}
 
     /**
      * @param bestOf 1 or 3 games

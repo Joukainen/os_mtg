@@ -30,15 +30,68 @@ window.draft = (() => {
 
   /* ---- The open tables ---- */
 
-  function lobby({ drafts = [], draft }) {
+  /** The table that the address of the page leads to. It stands behind a #, so that it is still there after the login. */
+  const linkedTable = () => location.hash.match(/^#draft=([0-9a-f-]{36})$/)?.[1] ?? "";
+  const linkTo = id => `${location.origin}/#draft=${id}`;
+  /** The link that has been opened last. Nobody sits down before they press the button. */
+  let followed = "";
+
+  function follow({ drafts, draft, match }) {
+    const id = linkedTable();
+    if (draft) $("draft-linked").hidden = true;
+    if (!id) return;
+    if (followed !== id) {
+      followed = id;
+      if (!match) window.home.show("draft");
+    }
+    const isThere = drafts.some(table => table.id === id);
+    if (isThere && draft !== id) return;
+    $("draft-linked").hidden = isThere || draft === id;
+    followed = "";
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  const seatsOf = table => `${table.players.length} of ${table.seats} seats. ${kindOf(table)}, ${table.bestOf === 3 ? "best of three" : "one game"} in each round.`;
+
+  /** On the start page, signs tell which tables have empty seats. Those that are almost full come first. An invitation is a sign of its own. */
+  function drawSigns({ drafts, draft, match, draftInvitations }) {
+    // There is room for one on a phone.
+    const most = innerWidth > 900 ? 2 : 1, invited = draftInvitations.map(invitation => invitation.draft);
+    const tables = draft || match ? [] : drafts.filter(table => table.players.length < table.seats && !invited.includes(table.id))
+      .sort((one, other) => (one.seats - one.players.length) - (other.seats - other.players.length));
+    const signs = tables.slice(0, most).map(table => {
+      const sign = document.createElement("li"), title = document.createElement("strong"), who = document.createElement("small"), words = document.createElement("span");
+      const cards = table.cube ?? kindOf(table).replace("Grid: ", "").toLowerCase();
+      title.textContent = `${table.open ? "Grid draft" : table.cube ? "Cube draft" : "Draft"} open: ${cards}`;
+      who.textContent = `${table.players.length} of ${table.seats} players: ${table.players.map(nameOf).join(", ")}`;
+      words.append(title, who);
+      sign.append(words, lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })));
+      return sign;
+    });
+    if (tables.length > most) {
+      const more = document.createElement("li");
+      more.className = "more";
+      more.append(lobbyButton(`${tables.length - most} more open`, () => window.home.show("draft"), true));
+      signs.push(more);
+    }
+    $("tables-open").replaceChildren(...signs);
+  }
+
+  function lobby(news) {
+    const { drafts = [], draft } = news;
     if (!draft && view) { view = null; dealt = null; window.boosters.stop(); refresh(); }
+    const linked = linkedTable();
+    follow(news);
+    drawInvitations();
+    drawSigns(news);
     medals($("grid-wins"));
     // Until the end of January 24, 2027, Swedish time.
     $("contest-link").hidden = Date.now() >= Date.UTC(2027, 0, 24, 23);
-    $("draft-list").replaceChildren(...drafts.map(table => {
+    $("draft-list").replaceChildren(...drafts.toSorted((one, other) => (other.id === linked) - (one.id === linked)).map(table => {
       const row = document.createElement("li"), names = document.createElement("strong"), about = document.createElement("small");
       names.textContent = table.players.map(nameOf).join(", ");
-      about.textContent = `${table.players.length} of ${table.seats} seats. ${kindOf(table)}, ${table.bestOf === 3 ? "best of three" : "one game"} in each round.`;
+      about.textContent = seatsOf(table);
+      if (table.id === linked) { row.className = "linked"; about.prepend("You are invited here. "); }
       row.append(names, about);
       if (table.players.length < table.seats) row.append(lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })));
       return row;
@@ -48,6 +101,48 @@ window.draft = (() => {
     if (now === asked) return;
     asked = now;
     if (view?.phase === "OVER" && !$("draft").hidden) { drawHead(); drawRounds(); }
+  }
+
+  /* ---- Inviting others ---- */
+
+  let drawnInvitations = "";
+
+  /** Those who can be asked to the table, while it waits for players. The list is only drawn again when it is another one, so that a button can be pressed in peace. */
+  function drawInvitations() {
+    const waits = view?.phase === "OPEN" && view.players.length < view.seats;
+    $("draft-invite").hidden = !waits;
+    if (!waits) { drawnInvitations = ""; return; }
+    const { players, invitedToDraft } = state.lobby, seated = view.players.map(player => player.name);
+    const others = players.filter(player => !player.robot && !seated.includes(player.name) && (player.status === "FREE" || invitedToDraft.includes(player.name)));
+    const now = JSON.stringify([view.id, others, invitedToDraft]);
+    if (now === drawnInvitations) return;
+    drawnInvitations = now;
+    $("draft-nobody").textContent = others.length ? "" : "Nobody else is free right now, but you can send them a link.";
+    $("draft-free").replaceChildren(...others.map(player => {
+      const row = document.createElement("li"), name = document.createElement("span"), asked = invitedToDraft.includes(player.name);
+      name.textContent = nameOf(player);
+      markDeveloper(name, player);
+      const button = lobbyButton(asked ? "Invited" : "Invite", () => lobbyCommand("INVITE_TO_DRAFT", { player: player.name }));
+      button.disabled = asked;
+      button.setAttribute("aria-label", `${button.textContent}: ${player.name}`);
+      row.append(...avatarOf(player), name, button);
+      return row;
+    }));
+  }
+
+  async function copyLink() {
+    const address = $("draft-address"), said = $("draft-copied"), before = said.dataset.before ??= said.textContent;
+    address.value = linkTo(view.id);
+    try {
+      await navigator.clipboard.writeText(address.value);
+      said.textContent = "Copied. Send it to whoever you want.";
+      setTimeout(() => { said.textContent = before; }, 6000);
+    } catch {
+      // The browser does not let the page copy, so the player does it.
+      address.hidden = false;
+      address.select();
+      said.textContent = "Copy it from here.";
+    }
   }
 
   /* ---- After the draft ---- */
@@ -129,6 +224,7 @@ window.draft = (() => {
     if (view.grid) drawPicking();
     drawHead();
     if (!moving) drawSeats();
+    drawInvitations();
     if (!view.grid) drawPicking();
     drawRounds();
     drawTime();
@@ -785,14 +881,16 @@ window.draft = (() => {
       if (!serious || await ask(view.phase === "DRAFTING" ? "Leave the draft? A robot takes your seat, and you cannot come back." : "Leave the draft? You do not play more rounds.", "Leave the draft")) lobbyCommand("LEAVE_DRAFT");
     });
     addEventListener("keydown", event => {
-      if (panel.hidden || event.key !== " " || event.repeat || document.querySelector("dialog[open]") || view.phase === "OVER" || event.target.closest?.("#draft-leave, #draft-keep, #draft-learning")) return;
+      if (panel.hidden || event.key !== " " || event.repeat || document.querySelector("dialog[open]") || view.phase === "OVER" || event.target.closest?.("#draft-leave, #draft-keep, #draft-learning, #draft-invite")) return;
       event.preventDefault();
       if (!$("draft-main").hidden && !$("draft-main").disabled) $("draft-main").click();
     });
-    addEventListener("keyup", event => { if (event.key === " " && !panel.hidden && document.activeElement?.closest("#draft")) event.preventDefault(); });
+    addEventListener("keyup", event => { if (event.key === " " && !panel.hidden && document.activeElement?.closest("#draft") && !document.activeElement.closest("#draft-invite")) event.preventDefault(); });
+    $("draft-copy").addEventListener("click", copyLink);
+    addEventListener("hashchange", () => { if (state.lobby) lobby(state.lobby); });
     new ResizeObserver(() => { if (view?.picking || view?.grid) fit(); }).observe(pack);
     setInterval(() => { drawTime(); showTitle(); }, 100);
   }
 
-  return { lobby, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn };
+  return { lobby, seatsOf, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn };
 })();

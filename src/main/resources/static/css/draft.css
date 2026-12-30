@@ -222,6 +222,24 @@
   & .packs { display: none; }
 }
 @media (max-width: 760px) { .draft[data-phase="OPEN"] .draft-seats li { flex-basis: 150px; padding: 16px 8px; font-size: 16px; } }
+/* Those who can be asked to sit down. */
+.draft-invite {
+  grid-area: 4 / 1 / auto / -1; justify-self: center; box-sizing: border-box; width: min(860px, 100%); padding: 10px 20px; border-radius: 4px; background: #17110ec4; font-size: 15px;
+  &[hidden] { display: none; }
+  & p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; }
+  & strong { font: 600 18px var(--storybook); }
+  & :is(small, #draft-nobody) { color: #c9bda3; font-size: 14px; }
+  & ul { display: flex; flex-wrap: wrap; gap: 8px 12px; max-height: 21dvh; margin: 8px 0; padding: 0; overflow-y: auto; list-style: none; }
+  & li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 99px; background: #efe4cb1f; overflow-wrap: anywhere; }
+  & .avatar { width: 28px; height: 28px; margin-left: -6px; }
+  & #draft-copy, & #draft-free .decision-button { width: auto; margin: 0; padding: 9px 17px; border: 0; border-radius: 0; background: none; border-image: url("/img/draft/brass.webp") 36 fill / 11px stretch; color: #1a0f07; font: 700 14px var(--plain-text); letter-spacing: normal; text-shadow: 0 1px 0 #ffe9b066; text-transform: none; }
+  & #draft-copy { border-image: url("/img/draft/leather.webp") 46 fill / 11px stretch; color: var(--bone); text-shadow: none; }
+  & #draft-free .decision-button:disabled { border-image: none; color: #c9bda3; text-shadow: none; opacity: 1; }
+  & :is(#draft-copy, #draft-free .decision-button):hover:not(:disabled) { filter: brightness(1.1); }
+  & input { flex: 1 1 260px; min-width: 0; padding: 7px 10px; border: 1px solid #efe4cb44; border-radius: 4px; background: #0006; color: var(--bone); font: 14px var(--plain-text); user-select: text; }
+}
+/* Somebody asks for a new draft while the result of the last one is on the table. */
+.app-shell:has(#draft[data-phase="OVER"]:not([hidden])) .challenges { position: fixed; inset: 12px 12px auto; z-index: 9; width: fit-content; margin: 0 auto; & .same-draft { display: none; } &:not(:has(.challenge:not(.same-draft))) { display: none; } }
 /* What a card costs. It lies on the picture, under the name. */
 .mana-cost { display: flex; flex-wrap: wrap; justify-content: end; gap: 2px; max-width: 88%;
   & i { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 2px; border-radius: 9px; background: #cfc6b4; color: #17110e; font: 700 12px/1 var(--plain-text); box-shadow: 0 1px 2px #000b; }

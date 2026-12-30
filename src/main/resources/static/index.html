@@ -82,6 +82,7 @@
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>
     <div class="challenges" id="challenges" role="status" hidden></div>
+    <ul class="tables-open" id="tables-open" aria-label="Open draft tables"></ul>
 
     <section class="lobby-panel" id="lobby">
       <section class="home-page play-page" data-page="play">
@@ -168,6 +169,7 @@
           <p id="draft-wait" hidden>You have agreed to play a match. Play it or cancel it first.</p>
           <div id="draft-choices">
             <section class="open-drafts" id="open-drafts" aria-label="Drafts">
+              <p class="draft-linked" id="draft-linked" role="status" hidden>The draft you were invited to has started, or the table is gone. You can open one yourself.</p>
               <ul id="draft-list"></ul>
               <p class="say">A table for <select id="draft-size" aria-label="Seats"><option value="grid">2, as a Grid</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select> with <select id="draft-cube" aria-label="Cards"><option value="">all Old School cards</option></select><span id="draft-kind"> in <select id="draft-packs" aria-label="Packs"><option value="standard">standard</option><option value="strong">strong</option></select> packs, <select id="draft-power" aria-label="Power"><option value="yes">with power</option><option value="no">without power</option></select></span>, and <select id="draft-best-of" aria-label="Length of the matches"><option value="1">one game</option><option value="3">best of three</option></select> in each round.</p>
               <div class="deck-actions"><button class="decision-button" id="open-draft">Open a draft table</button><button type="button" class="decision-button secondary" data-to="cube">Make a cube</button></div>
@@ -304,6 +306,11 @@
     <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
       <header><div class="draft-scroll"><h2 id="draft-title"></h2><p id="draft-text"></p></div><button type="button" class="decision-button secondary" id="draft-see-cube" hidden>See the cards</button><span id="draft-time" role="timer"></span></header>
       <ol class="draft-seats" id="draft-seats" aria-label="The table"></ol>
+      <section class="draft-invite" id="draft-invite" aria-label="Invite players" hidden>
+        <p><strong>Invite your friends</strong> <span id="draft-nobody"></span></p>
+        <ul id="draft-free"></ul>
+        <p><button type="button" class="decision-button secondary" id="draft-copy">Copy a link to this table</button> <input id="draft-address" readonly aria-label="The link to this table" hidden> <small id="draft-copied" role="status">Whoever opens it comes straight here. They need an account.</small></p>
+      </section>
       <div class="draft-pack" id="draft-pack"></div>
       <div class="draft-picks" id="draft-picks"></div>
       <div class="draft-picks theirs" id="draft-theirs" hidden></div>
