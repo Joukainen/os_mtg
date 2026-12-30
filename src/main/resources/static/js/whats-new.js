@@ -6,7 +6,7 @@ const whatsNew = {
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],
-    ["The robots draft better at the Grid", "We let robots play thousands of Grid games against each other, to see which cards they win with. Now they choose by that, and pick their two colors by how good the cards are. With this, a robot won 77 percent of 134 games against one that drafted as before."],
+    ["The robots draft better at the Grid", "We let robots play thousands of Grid games against each other, to see which cards they win with. Now they choose by that, and pick their two colors by how good the cards are. With this, a robot won 201 of 262 games against one that drafted as before."],
     ["The robots make fewer mistakes", "They do not cast what Nether Void would counter, they untap Mana Vault sooner, and they use Pestilence, Feldon's Cane and Shivan Dragon's breath when it helps. They have stopped using Transmute Artifact with nothing to give up."],
     ["Keep your deck from a draft", "Press \"Keep my deck\" when you have built it. It lies under Decks, in a library of its own beside the constructed ones, and you can change it with everything you drafted."],
     ["Play again after a draft", "When the draft is over, you can play anybody at the table again with the same decks. The robots are always ready."],

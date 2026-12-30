@@ -100,7 +100,7 @@ class DraftRobotTest {
         assertEquals(0, DraftRobot.chooseLine(List.of(cards(List.of("Serra Angel", "Clay Statue", "Juggernaut")), cards(List.of("Flight", "Psychic Venom", "Circle of Protection: Artifacts"))),
                 List.of(), null, DraftRobot.Style.LEARNED));
         assertEquals(1, DraftRobot.chooseLine(List.of(cards(List.of("Flight", "Psychic Venom", "Serra Angel")), cards(List.of("Black Lotus", "Flight", "Psychic Venom"))),
-                List.of(), null, DraftRobot.Style.LEARNED));
+                List.of(), null, DraftRobot.Style.LEARNED), "A person would do more with the Lotus");
     }
 
     @Test

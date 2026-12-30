@@ -213,9 +213,11 @@ final class DraftRobot {
         int cost = card.manaCost().manaValue();
         double worth = card.typeLine().contains("Creature") ? creature(card) - cost * .6
                 : card.isLand() ? .5 : 1 + (STOPS_A_CREATURE.matcher(card.oracleText()).find() ? 1.7 : 0) + (DRAWS.matcher(card.oracleText()).find() ? 1 : 0) - Math.abs(cost - 2) * .2;
-        if (Cube.POWER.contains(card.name())) worth += POWER;
-        else if (isStrong(card) && (!card.isLand() || isGoodLand(card, own))) worth += STRONG;
+        boolean power = Cube.POWER.contains(card.name());
+        if (!power && isStrong(card) && (!card.isLand() || isGoodLand(card, own))) worth += STRONG;
         if (style == Style.LEARNED && !card.isLand()) worth = Strengths.worth(card, worth);
+        // Robots win little with the power cards themselves, but the person across the table would do more with them.
+        if (power) worth += POWER;
         // The first picks can be of any color. Later, a card of another color is worth less and less.
         if (own.size() == 2 && !own.containsAll(card.colors())) worth -= Math.min(picked, 20) * .25;
         return worth;
