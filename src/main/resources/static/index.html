@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/css/near.css">
   <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/my-robot.css">
+  <link rel="stylesheet" href="/css/problems.css">
   <link rel="stylesheet" href="/css/cube.css">
   <link rel="stylesheet" href="/css/dice.css">
   <link rel="stylesheet" href="/css/life-dice.css">
@@ -56,6 +57,7 @@
   <script src="/js/whats-new.js" defer></script>
   <script src="/js/report.js" defer></script>
   <script src="/js/my-robot.js" defer></script>
+  <script src="/js/problems.js" defer></script>
   <script src="/js/cube.js" defer></script>
 </head>
 <body>
@@ -81,6 +83,7 @@
         <div class="home-column">
           <h1 id="play-title">Who do you want to play?</h1>
           <p class="server-counts" id="server-counts" title="Only you see this" hidden></p>
+          <p class="server-counts" id="problems-line" hidden><button type="button" class="login-link text-button" id="problems-link" data-to="problems" title="Only you see this">Reports from players</button></p>
           <div id="play-match">
             <div class="match-panel" id="match-panel" hidden>
               <strong id="match-title"></strong>
@@ -239,6 +242,8 @@
       </section>
 
       <section class="home-page me-page" data-page="robot" id="robot-page" hidden></section>
+
+      <section class="home-page me-page" data-page="problems" id="problems-page" hidden></section>
 
       <p class="home-foot"><a class="login-link" href="/faq">Questions and answers</a><a class="login-link" href="/security">Safety and your data</a><button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
     </section>

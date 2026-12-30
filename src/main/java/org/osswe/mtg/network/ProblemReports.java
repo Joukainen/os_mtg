@@ -9,9 +9,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,22 +28,34 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
  * Problems that players have reported, one file each, for the owner of the server to read with {@code deploy/osswe.sh}. A report has the
- * game with both hands and libraries, so it must never be sent to a player.
+ * game with both hands and libraries, so it must never be sent to a player. {@link #latest} only gives the words.
  */
 @Component
 class ProblemReports {
     static final Duration KEPT = Duration.ofDays(90);
-    static final int MOST = 500, MOST_EACH = 40, LONGEST = 2_000, EACH_HOUR = 5, MOST_LETTERS = 4_000_000;
+    static final int MOST = 500, MOST_EACH = 40, LONGEST = 2_000, EACH_HOUR = 5, MOST_LETTERS = 4_000_000, MOST_READ = 100;
     private static final Logger LOG = LoggerFactory.getLogger(ProblemReports.class);
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
+
+    /**
+     * What a player wrote.
+     *
+     * @param game         whether a game came with it
+     * @param toldOfClaude whether the player was told that Claude reads it too, and not only the owner of the server
+     */
+    record Words(String at, String player, String text, String client, boolean game, boolean toldOfClaude) {}
 
     private final Path folder;
     private final Clock clock;
@@ -55,7 +71,7 @@ class ProblemReports {
     }
 
     /** @param game what {@link GameRoom#record} tells, or null outside a game */
-    synchronized void add(String player, String text, String client, java.util.function.Supplier<ObjectNode> game) {
+    synchronized void add(String player, String text, String client, boolean toldOfClaude, java.util.function.Supplier<ObjectNode> game) {
         if (text == null || text.isBlank()) throw new GameRuleViolation("Write what happened");
         if (text.length() > LONGEST) throw new GameRuleViolation("Use at most " + LONGEST + " characters");
         removeOld();
@@ -64,7 +80,8 @@ class ProblemReports {
         if (!limiter.allow(player)) throw new GameRuleViolation("You have sent many reports. Wait an hour before the next one");
         Instant now = clock.instant();
         ObjectNode report = SavedGame.JSON.createObjectNode();
-        report.put("at", now.toString()).put("player", player).put("text", text.strip()).put("client", client == null ? "" : client.substring(0, Math.min(200, client.length())));
+        report.put("at", now.toString()).put("player", player).put("text", text.strip()).put("client", client == null ? "" : client.substring(0, Math.min(200, client.length())))
+                .put("toldOfClaude", toldOfClaude);
         ObjectNode told = game.get();
         // The record of the game has everything too.
         if (told != null && told.toString().length() > MOST_LETTERS) told.remove("history");
@@ -79,6 +96,36 @@ class ProblemReports {
             throw new UncheckedIOException(failure);
         }
         LOG.info("A player has reported a problem: {}", name);
+    }
+
+    /** What players have written, the newest first, without the games. */
+    List<Words> latest() {
+        return files().stream().filter(file -> file.getFileName().toString().endsWith(".json")).sorted(Comparator.comparing(Path::getFileName).reversed())
+                .limit(MOST_READ).map(ProblemReports::words).flatMap(Optional::stream).toList();
+    }
+
+    /** Reads only the beginning of the file, up to the game, which can be very long. */
+    private static Optional<Words> words(Path file) {
+        Map<String, String> told = new HashMap<>();
+        boolean game = false;
+        try (InputStream in = Files.newInputStream(file); JsonParser parser = SavedGame.JSON.createParser(in)) {
+            parser.nextToken();
+            while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+                String name = parser.currentName();
+                JsonToken value = parser.nextToken();
+                if (name.equals("game")) {
+                    game = value != JsonToken.VALUE_NULL;
+                    break;
+                }
+                told.put(name, parser.getString());
+            }
+        } catch (IOException | JacksonException unreadable) {
+            // It may have been deleted since the files were listed.
+            LOG.warn("The report {} cannot be read", file.getFileName());
+            return Optional.empty();
+        }
+        return Optional.of(new Words(told.getOrDefault("at", ""), told.getOrDefault("player", ""), told.getOrDefault("text", ""), told.getOrDefault("client", ""),
+                game, "true".equals(told.get("toldOfClaude"))));
     }
 
     /** Deletes what the player has reported. */

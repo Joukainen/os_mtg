@@ -21,6 +21,7 @@ window.home = (() => {
     if (name === "decks") updateDeckField(); else decks();
     if (name === "shuffle") window.shuffle.listChecks();
     if (name === "robot") window.myRobot.ask();
+    if (name === "problems") window.problems.open();
     if (["draft", "cube"].includes(name)) window.cube.entered(name);
     scrollTo(0, 0);
   }
@@ -46,6 +47,7 @@ window.home = (() => {
     // Only for those who build the game.
     $("server-counts").hidden = !news.counts;
     if (news.counts) $("server-counts").textContent = `Online ${news.counts.online}, games ${news.counts.games}, accounts ${news.counts.accounts}`;
+    window.problems?.lobby(news);
     $("play-title").textContent = news.match ? "Your match" : "Who do you want to play?";
     $("draft-wait").hidden = !news.match;
     $("draft-choices").hidden = Boolean(news.match);

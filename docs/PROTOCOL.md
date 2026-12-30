@@ -466,7 +466,10 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with that code, or one from the owner of the server, and
   ends all logins. It answers 204, 400 `INVALID_PASSWORD`, 403 `INVALID_CODE` or 429.
 - `POST /api/problem` with `{"text": "...", "client": "..."}` reports a problem. The server adds the latest game of the player, and never sends it
-  back. `text` has at most 2000 characters, and `client` says which browser and version. It answers 204, or 400 `REFUSED` with a `message` to show.
+  back. `text` has at most 2000 characters, and `client` says which browser and version. `toldOfClaude` is true when the client has told the player that
+  Claude reads the reports too, together with the owner of the server. It answers 204, or 400 `REFUSED` with a `message` to show.
+- `GET /api/problems` gives the owner of the server, the player in `OS_SWE_OWNER`, the latest 100 reports as `{"problems": [...]}`, the newest first. Each has
+  `at`, `player`, `text`, `client`, `game` (whether a game came with it) and `toldOfClaude`, but never the game itself. Everybody else gets 404.
 - A connection that sends too many messages gets the error `TOO_MANY_MESSAGES`, and is closed with code 1013 if it goes on. More than 10 connections of
   one player are closed at once with the same code. Wait before connecting again.
 - `POST /api/account/delete` with `{"password": "..."}` deletes the account of the player who is logged in, with profile and decks, and ends all

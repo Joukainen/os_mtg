@@ -28,6 +28,8 @@ os-swe:
     key: ${OS_SWE_MAIL_KEY:}
     # Whether ranked needs an email address even while no messages can be sent.
     required: false
+  # The one player who can read what the others report, on a page of the client. Make that account before you name it here; nobody without it.
+  owner: ${OS_SWE_OWNER:}
   # What players have reported, each with the game it is about.
   reports-folder: ${OS_SWE_DATA_DIR:./data/local}/reports
   # Everything that happens in each game between people or with a robot, encrypted with the key for the games.
