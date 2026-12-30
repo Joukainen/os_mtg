@@ -5,6 +5,7 @@ const whatsNew = {
   version: "2026-12-30 x",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Living cards", "Some of the paintings move a little now: smoke curls, candles flicker, and Juzám Djinn has something in his eyes. Keep an eye on Atog when he is fed, and on the doll of Black Vise. It does not happen every time. On a phone the cards rest until something happens."],
     ["Twelve more paintings", "Copy Artifact, The Abyss, Moat, Library of Alexandria, Juzám Djinn, Savannah Lions, Mind Twist, Dark Ritual, Breeding Pit, Preacher, White Knight and Black Knight: a machine that is about to become two, an iron man and something with no appetite for iron, goblins who should have learned to fly, a library that is still open tonight, if you have seven cards in your hand, a preacher who has a demon on a chain, and two knights who tell the same story, each from their own side."],
     ["Flip a real card", "Chaos Orb and Falling Star can be flipped for real now. Ask your opponent, flip the card on your own table, and say whether it hit or missed. It is a matter of trust, so you must both agree. Otherwise you play blackjack as before. Robot Thegridprotector always says no."],
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],

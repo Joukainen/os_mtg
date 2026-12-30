@@ -186,6 +186,7 @@ window.painted = {
     element.style.setProperty("--name-size", Math.max(.72, Math.min(1, 14.5 / card.name.length)).toFixed(2));
     // The painting shows what the card is, so it needs no sign for its type.
     element.toggleAttribute("data-painted", Boolean(own));
+    window.livingCards.card(element, card.name);
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
     // So does a card that has changed its form, such as a land that is a creature now.
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
@@ -712,6 +713,7 @@ window.painted.play = (events, view, previous) => {
   layPile(view, !still, events.some(event => event.type === "SPELL_COUNTERED") ? pace(800) : 0, pace(dealt.time));
   drawLines(view);
   if (still) return true;
+  window.livingCards.happened(events, view, previous);
 
   // A card that is drawn again after a mulligan has been in the library too, so it leaves with the others.
   const redealt = redealtIn(events, view), handed = new Map(redealt.has(view.you) ? view.hand.map((card, index) => [card.id, index]) : []), returned = handed.size ? (previous.hand || []).filter(card => motion.before.has(card.id)) : [];
@@ -744,7 +746,7 @@ window.painted.play = (events, view, previous) => {
     const old = event.type === "CARD_MOVED" && motion.before.get(event.cardId);
     if (!old || state.cards.get(event.cardId)?.isConnected || ghosts.has(event.cardId)) continue;
     const ghost = ghostOf(old), owner = event.playerId === view.you ? "own" : "opponent";
-    const pile = placeOfZone(owner, event.to), end = pile ? middleOf(pile) : old;
+    const pile = placeOfZone(owner, event.to), end = window.livingCards.mouthFor(event.cardId) || (pile ? middleOf(pile) : old);
     ghosts.set(event.cardId, ghost);
     // It leaves faster than something new arrives, and only what died in combat waits.
     const from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`, resolves = old.onStack && events.some(other => other.type === "SPELL_RESOLVED" && other.cardId === event.cardId);
