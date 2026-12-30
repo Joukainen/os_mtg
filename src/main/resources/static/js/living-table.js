@@ -104,6 +104,16 @@
     return light;
   }
 
+  /** Fires and lanterns: a light that breathes at each place, and a few sparks over it. */
+  function fires(places, sparks = 3) {
+    return places.flatMap(([x, y, width]) => {
+      const light = at(part("living-pearl lantern"), x, y, width);
+      light.style.animationDuration = `${between(2.2, 4.2)}s`;
+      light.style.animationDelay = `${-between(0, 4)}s`;
+      return [light, ...inTheAir("rising", sparks, [x - width / 8, x + width / 8], y - width / 8, [5, 9], ember)];
+    });
+  }
+
   /** Small things in the air. Each has its own beginning between these places, its own way and its own time. */
   function inTheAir(kind, count, [left, right], y, [quick, slow], paint) {
     return Array.from({ length: count }, (_, number) => {
@@ -202,19 +212,20 @@
       const bank = document.createElement("div");
       bank.className = "living-mist";
       bank.append(mist("far", .2), mist("near", .17));
-      return [bank, glitter("living-glitter one"), glitter("living-glitter two"), glitter("living-glitter three")];
+      return [bank, glitter("living-glitter one"), glitter("living-glitter two"), glitter("living-glitter three"), ...fires([[425, 319, 90], [219, 629, 100], [1393, 312, 70], [1570, 285, 80], [1453, 737, 110]], 0)];
     },
-    "underground-sea": () => [...cave([1397, 333, 178, 700], []), at(part("living-pearl lantern"), 504, 380, 92), at(part("living-pearl lantern"), 255, 356, 78), bank("cavern", .1, "140 168 182")],
+    "underground-sea": () => [...cave([1397, 340, 178, 610], []), at(part("living-pearl lantern"), 504, 380, 92), at(part("living-pearl lantern"), 255, 356, 78), ...fires([[90, 544, 120]], 0), bank("cavern", .1, "140 168 182")],
     // Feathers from the winged horse, and dust in the evening sun.
-    plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather)],
+    plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather), ...fires([[454, 527, 110], [1218, 527, 110], [216, 621, 140], [1455, 621, 140]])],
     // Mist between the elves, and red leaves from the trees.
     taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf)],
-    scrubland: () => [bank("dust", .12, "206 186 160")],
-    // Fire inside the wreck, the last of the sun, and dust that blows over the desert.
-    badlands: () => [glow(1054, 272, 520, "#ff8a3a", 7.3), glow(620, 300, 330, "#ff5a1e", 3.7), bank("dust", .1, "196 140 96"), ...inTheAir("rising", 13, [540, 690], 320, [7, 13], ember)],
-    "volcanic-island": () => [glow(1130, 414, 400, "#ff5a1e", 3.1), glow(1060, 300, 280, "#ff7a33", 4.6), steam(1000, 394, 120, "sea", 9, "196 184 184"), steam(1120, 396, 110, "sea", 9, "196 184 184"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 5, [1050, 1200], 405, [6, 11], ember)],
+    scrubland: () => [bank("dust", .12, "206 186 160"), ...fires([[298, 535, 160], [1374, 535, 160], [642, 450, 170]])],
+    savannah: () => fires([[337, 423, 110], [1336, 423, 110]]),
+    // Fires beside the floor, the last of the sun, and dust that blows over the desert.
+    badlands: () => [glow(1054, 268, 520, "#ff8a3a", 7.3), bank("dust", .1, "196 140 96"), ...fires([[170, 610, 170], [418, 440, 120], [1449, 460, 190]], 4)],
+    "volcanic-island": () => [glow(1509, 200, 330, "#ff5a1e", 3.1), glow(1509, 160, 200, "#ff7a33", 4.6), steam(1500, 150, 120, "sea", 9, "96 84 84"), steam(1230, 470, 120, "sea", 9, "206 212 214"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 6, [1470, 1550], 180, [6, 11], ember), ...fires([[152, 597, 130], [1569, 654, 110]], 0)],
     // Lightning around the trident of the sea king, and water that falls.
-    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1258, 136, 130)), waterfall(1536, 236, 124, 200)]
+    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1260, 180, 130)), waterfall(1512, 250, 50, 240), waterfall(1280, 250, 60, 190), ...fires([[199, 735, 150], [1475, 735, 150]])]
   };
 
   /* ---- What is told about a table ---- */
