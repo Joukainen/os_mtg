@@ -286,6 +286,16 @@ class RobotsTest {
         return lobby.roomOf("anna").orElseThrow();
     }
 
+    /** Only games that somebody won are among the results of a robot, and once in a while both lose at the same time. */
+    private static boolean isDrawn(GameRoom room, OwnRobot robot) { return room.view(robot.name()).winner() == null; }
+
+    /** What the robot played in the newest of its results, which has to be from this game. */
+    private String lastDeckOf(OwnRobot robot, GameRoom room) {
+        JsonNode last = school("MY_ROBOT", Map.of("looking", false)).get("results").get(0);
+        assertEquals(room.gameId().toString(), last.get("game").asString(), () -> "The result is missing after turn " + room.view(robot.name()).turn());
+        return last.get("deck").asString();
+    }
+
     /** Which deck it is, by one of its cards that no other deck it has contains. */
     private static boolean plays(GameRoom room, String robot, OwnRobot.Known known) {
         GameView view = room.view(robot);
@@ -533,23 +543,28 @@ class RobotsTest {
         assertEquals("[\"My own\"]", school("MY_ROBOT", Map.of("looking", false)).get("savedDecks").toString());
         assertEquals("ILLEGAL_ACTION", refused("anna", "ROBOT_DECK", Map.of("deck", "Not ready")).code());
         assertEquals("My own", school("ROBOT_DECK", Map.of("deck", "My own")).get("deck").asString());
-        GameRoom room = startOwn(robot);
-        assertTrue(plays(room, robot.name(), new OwnRobot.Known(red, DeckAdvice.NONE)));
-        startServerWith(robot);
-        room = lobby.roomOf("anna").orElseThrow();
-        playOn(room);
-        robotActs();
-        assertEquals("My own", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        GameRoom room;
+        do {
+            room = startOwn(robot);
+            assertTrue(plays(room, robot.name(), new OwnRobot.Known(red, DeckAdvice.NONE)));
+            startServerWith(robot);
+            room = lobby.roomOf("anna").orElseThrow();
+            playOn(room);
+            robotActs();
+        } while (isDrawn(room, robot));
+        assertEquals("My own", lastDeckOf(robot, room));
         Map<String, Integer> winter = new HashMap<>(robot.decks().getFirst().deck().main());
         winter.put("Badlands", 1);
         savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Winter", winter, Map.of(), List.of(Ruleset.SWEDISH), null));
         assertEquals("Winter", school("ROBOT_DECK", Map.of("deck", "Winter")).get("deck").asString());
         dispatcher.tellNews(this::push);
-        room = startOwn(robot);
-        playOn(room);
-        robotActs();
+        do {
+            room = startOwn(robot);
+            playOn(room);
+            robotActs();
+        } while (isDrawn(room, robot));
         assertNotEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops(), "Every deck has concepts of its own");
-        assertEquals("Winter", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        assertEquals("Winter", lastDeckOf(robot, room));
         savedDecks.clear();
         dispatcher.tellNews(this::push);
         assertTrue(school("MY_ROBOT", Map.of("looking", false)).get("deck").isNull(), "It is gone, so it goes on with its own");

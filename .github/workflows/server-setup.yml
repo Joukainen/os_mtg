@@ -3,7 +3,8 @@ name: Server setup # Runs deploy/install.sh on a clean Ubuntu, as on the real se
 on:
   push:
     branches: ["feat/**", "fix/**"]
-    paths: ["deploy/**", ".github/workflows/server-setup.yml", ".github/scripts/pretend_services.py", ".github/scripts/tell-line.sh"]
+    # The accounts are tried here too, with a real server and a real certificate.
+    paths: ["deploy/**", "src/main/java/org/osswe/mtg/account/**", ".github/workflows/server-setup.yml", ".github/scripts/pretend_services.py", ".github/scripts/tell-line.sh"]
 
 permissions:
   contents: read
