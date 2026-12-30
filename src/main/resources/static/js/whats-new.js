@@ -6,7 +6,7 @@ const whatsNew = {
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Robot Thegridprotector", "Sit down alone at a Grid, and this robot takes the other seat. Win three Grids against it, and you have beaten it. The Draft page counts your wins. Playing again with the same decks does not count."],
-    ["New paintings", "Swords to Plowshares, Serra Angel, Hypnotic Specter and Shivan Dragon: a sword the wheat has grown around, an angel with a snake at her feet, a keeper of keys who no longer decides for himself, and a dragon that somebody was brave enough to saddle."],
+    ["New paintings", "Swords to Plowshares, Serra Angel, Hypnotic Specter, Shivan Dragon and Mishra's Factory: a sword the wheat has grown around, an angel with a snake at her feet, a keeper of keys who no longer decides for himself, a dragon that somebody was brave enough to saddle, and a workshop that gets up when the workers have gone home."],
     ["When the match is over", "The winner sees the table on the morning after, and the other sees it at night. The battlefield stays for a moment first, and \"See the table\" brings it back."],
     ["The hall of Thegridprotector", "Play against this robot, and you sit in its own hall, with a forge, a floor of iron plates, and somebody who keeps an eye on you. If you would rather have your own table, choose it at the top as always."],
     ["A back for the cards", "All cards have a painted back now: a ring of fire on black leather."],
