@@ -902,7 +902,7 @@ class DraftLobbyTest {
     void nonsenseToTheLobbyIsAnsweredAndNothingStumbles() {
         List<String> types = List.of("PING", "CREATE_GAME", "JOIN_GAME", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "CHALLENGE", "WITHDRAW_CHALLENGE", "ACCEPT_CHALLENGE",
                 "DECLINE_CHALLENGE", "FIND_MATCH", "STOP_SEARCH", "CHOOSE_DECK", "LEAVE_MATCH", "SIDEBOARD", "OPEN_DRAFT", "JOIN_DRAFT", "LEAVE_DRAFT", "START_DRAFT", "PICK", "BUILD_DECK", "TRAIN_ROBOTS",
-                "READY_FOR_MATCH", "INVITE_TO_DRAFT", "DECLINE_DRAFT", "SET_PROFILE", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN", "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "DROP TABLE", "");
+                "READY_FOR_MATCH", "INVITE_TO_DRAFT", "DECLINE_DRAFT", "SET_PROFILE", "UNLOCK_SLEEVE", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN", "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "DROP TABLE", "");
         List<String> fields = List.of("deck", "sideboard", "bestOf", "ruleset", "player", "seats", "withPower", "strong", "draft", "card", "ready", "lock", "number", "allowed", "affiliation", "avatar", "hidden",
                 "kind", "begin", "action", "cardId", "looking", "moment", "verdict", "deed", "when", "lesson", "on", "text", "fullControl", "stops");
         Map<String, Integer> wrong = new java.util.TreeMap<>();

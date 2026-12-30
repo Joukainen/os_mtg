@@ -17,20 +17,26 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** Brings players together, for a game or a draft. Games go on after a restart of the server, but open invitations and challenges are lost. */
 @Component
@@ -59,6 +65,13 @@ public class GameLobby {
     /** By the key of the owner. */
     private final Map<String, String> ownRobots = new HashMap<>();
     private List<String> developers = List.of();
+    /** The code of each sleeve that is locked. A sleeve without a code cannot be unlocked. */
+    private Map<String, String> sleeveCodes = Map.of();
+    /** When each player wrote a code that did not work, so that nobody can try them all. */
+    private final Map<String, List<Instant>> wrongCodes = new HashMap<>();
+    private static final int MOST_WRONG_CODES = 5;
+    private static final Duration WRONG_CODES_LAST = Duration.ofMinutes(10);
+    private final Map<String, List<String>> knownSleeves = new HashMap<>();
     /** How many have an account. */
     private java.util.function.IntSupplier accounts = () -> 0;
     private final GameStore store;
@@ -101,10 +114,11 @@ public class GameLobby {
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
-              @Value("${os-swe.developers}") List<String> developers, MatchLogs logs, GridWins gridWins) {
+              @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins) {
         this(catalog, store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
+        sleeveCodes(sleeveCodes);
         keepRecords(logs);
         this.gridWins = gridWins;
     }
@@ -610,10 +624,43 @@ public class GameLobby {
     synchronized void changeProfile(String player, String affiliation, String avatar, String sleeve, boolean hidden) {
         String robot = ownRobots.get(AccountService.key(player));
         if (avatar != null && !Profiles.AVATARS.contains(avatar) && (robot == null || !avatar.equals(profile(robot).avatar()))) throw new IllegalArgumentException("There is no such avatar");
+        if (sleeve != null && !sleeves(player).contains(sleeve)) throw new IllegalArgumentException("There are no such sleeves");
         Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, sleeve == null ? profile(player).sleeve() : sleeve, hidden);
         profiles.save(player, profile);
         known.put(player, profile);
         roomOf(player).ifPresent(room -> room.profile(player, profile));
+    }
+
+    /** Those that the player can choose among. */
+    private List<String> sleeves(String player) {
+        return knownSleeves.computeIfAbsent(player, any -> Stream.concat(Profiles.SLEEVES.stream(), profiles.unlocked(player).stream()).toList());
+    }
+
+    /** The first who writes the code of a locked sleeve gets it, and nobody else after that. The cards of the player get it at once. */
+    synchronized void unlockSleeve(String player, String code) {
+        List<Instant> wrong = wrongCodes.computeIfAbsent(player, any -> new ArrayList<>());
+        wrong.removeIf(when -> !when.plus(WRONG_CODES_LAST).isAfter(time.instant()));
+        if (wrong.size() >= MOST_WRONG_CODES) throw new GameRuleViolation("You have tried too many codes. Wait ten minutes, and try again");
+        String sleeve = sleeveCodes.entrySet().stream().filter(entry -> isSameCode(entry.getValue(), code)).map(Map.Entry::getKey).findFirst().orElse(null);
+        if (sleeve == null) {
+            wrong.add(time.instant());
+            throw new GameRuleViolation("That code does not work");
+        }
+        if (!profiles.unlock(player, sleeve)) throw new GameRuleViolation("Somebody has used that code already");
+        wrongCodes.remove(player);
+        knownSleeves.remove(player);
+        changeProfile(player, profile(player).affiliation(), null, sleeve, profile(player).hidden());
+    }
+
+    /** Capital and small letters are the same. It takes as long whether much or little of the code is right. */
+    private static boolean isSameCode(String right, String written) {
+        return MessageDigest.isEqual(right.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8), written.strip().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** @param codes each as sleeve=code */
+    void sleeveCodes(List<String> codes) {
+        sleeveCodes = codes.stream().map(code -> code.strip().split("=", 2)).filter(pair -> pair.length == 2 && !pair[1].isBlank() && Profiles.LOCKED_SLEEVES.contains(pair[0]))
+                .collect(Collectors.toUnmodifiableMap(pair -> pair[0], pair -> pair[1]));
     }
 
     synchronized void changeAvatar(String player, String avatar) { changeProfile(player, profile(player).affiliation(), avatar, null, profile(player).hidden()); }
@@ -659,6 +706,8 @@ public class GameLobby {
         told.remove(player);
         toldDraft.remove(player);
         known.remove(player);
+        knownSleeves.remove(player);
+        wrongCodes.remove(player);
         knownRatings.remove(player);
         knownGridWins.remove(player);
         results.remove(player);
@@ -675,7 +724,7 @@ public class GameLobby {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), agreed.terms().format(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
         }).orElse(null);
-        return new LobbyView(shown(player), profile(player).hidden(), profile(player).sleeve(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
+        return new LobbyView(shown(player), profile(player).hidden(), profile(player).sleeve(), sleeves(player), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
                         table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf(),

@@ -135,7 +135,7 @@ function handleMessage(message) {
     return;
   }
   if (message.type === "ERROR") {
-    showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
+    showError(message.message || `Request rejected: ${message.code || "ERROR"}`);
     if (message.code === "STALE_REVISION") send("SYNC", { gameId: state.gameId });
     window.match.refused();
     window.myRobot.refused(message);

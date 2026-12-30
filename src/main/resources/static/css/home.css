@@ -215,6 +215,8 @@
   & #sleeve-choice button:hover { border-color: #d5b66d66; }
   & #sleeve-choice button[aria-pressed="true"] { border-color: #d5b66d; background: #d5b66d1c; }
   & #sleeve-choice button:focus-visible { outline: 2px solid var(--brass, #c99b45); outline-offset: 2px; }
+  & p.sleeve-code { margin: 0 0 4px; }
+  & form.sleeve-code { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; &[hidden] { display: none; } & input { width: 180px; } }
   & .sleeve { display: block; aspect-ratio: 5 / 7; margin-bottom: 6px; border: 1px solid #7a5f35; border-radius: 5px; background: #1a1210 center / cover; box-shadow: 0 3px 9px #000a; }
   & .me-line input:not([type="checkbox"]) { width: 180px; margin-left: 8px; }
 

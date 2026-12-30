@@ -234,7 +234,7 @@
     // Fires beside the floor, the last of the sun, and dust that blows over the desert.
     badlands: () => [glow(1054, 268, 520, "#ff8a3a", 7.3), bank("dust", .1, "196 140 96"), ...fires([[170, 610, 170], [418, 440, 120], [1449, 460, 190]], 4)],
     // The forge, and the eyes of the one who guards the hall.
-    "grid-hall": () => [glow(299, 360, 420, "#ff8a3a", 4.1), glow(1322, 146, 90, "#ffb03a", 6.7), ...fires([[299, 370, 210]], 7)],
+    "grid-hall": () => [glow(267, 350, 420, "#ff8a3a", 4.1), glow(1391, 116, 80, "#ffb03a", 6.7), glow(952, 354, 150, "#ff8a3a", 5.3), ...fires([[267, 370, 230]], 7)],
     // Smoke from the chimneys, mist between the trees, the lamps in the street, and eyes that open and close.
     "factory-forest": () => [bank("park", .11, "170 186 198"), steam(430, 50, 95, "sea", 8, "58 58 66"), steam(343, 122, 55, "sea", 7, "66 66 74"), steam(826, 104, 50, "sea", 7, "70 70 78"), steam(637, 196, 42, "", 6, "206 210 216"),
       glow(466, 390, 230, "#ff9a4a", 4.7), glow(647, 317, 70, "#ff8a3a", 3.3), glow(1460, 317, 80, "#ffb03a", 9.5), glow(1250, 308, 34, "#ff8a2e", 6.1), ...fires([[970, 258, 170], [1059, 339, 90]], 0)],

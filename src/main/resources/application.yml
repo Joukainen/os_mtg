@@ -41,6 +41,8 @@ os-swe:
     folder: ${OS_SWE_DATA_DIR:./data/local}/training
   # The players who build the game. They have its mark behind their names. Names with commas between.
   developers: ${OS_SWE_DEVELOPERS:Joukainen}
+  # The codes of the sleeves that belong to one player, the first who writes the code: sleeve=code, with commas between. Without a code, nobody can get it.
+  sleeve-codes: ${OS_SWE_SLEEVE_CODES:}
   # How many robots anyone can play against, "Robot 1" and so on. Each plays one game at a time.
   robots: ${OS_SWE_ROBOTS:3}
   # The list of Dimir Parfait, for "Robot Spellslingerx13", who plays Joukainen's decks with their advice. Without the file, that robot is not there.

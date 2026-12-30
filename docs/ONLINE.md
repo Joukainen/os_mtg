@@ -120,6 +120,10 @@ Anyone can play against a robot when nobody else is online. There are three, eac
 
 `OS_SWE_PREMODERN=true` opens Premodern, which is being built step by step ([PREMODERN.md](PREMODERN.md)). Without it, nobody sees it, and its cards are not in the game.
 
+Some sleeves belong to one player, the first who writes the code for them. The codes are in `OS_SWE_SLEEVE_CODES`, as `sleeve=code` with commas between. Set it
+like `OS_SWE_OWNER` below. It is kept at later updates, and without a code nobody can get the sleeve. The picture is
+`src/main/resources/private/playmat/sleeve-<name>.webp`, which Git ignores.
+
 The players in `OS_SWE_DEVELOPERS`, names with commas between, have the mark of the game behind their names. Without it, that is Joukainen.
 
 The player in `OS_SWE_OWNER` can read what others write under "Report a problem", on a page of the client, but not the games that came with it. Make that

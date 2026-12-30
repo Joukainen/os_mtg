@@ -123,6 +123,7 @@ function saveProfile() {
 }
 
 function initializeLobby() {
+  window.sleeves.initialize();
   window.alarm.initialize();
   window.ratings.initialize();
   try { if (localStorage.getItem("best-of") === "3") $("best-of").value = "3"; } catch { }

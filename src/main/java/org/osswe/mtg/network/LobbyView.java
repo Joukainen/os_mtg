@@ -15,7 +15,8 @@ import java.util.UUID;
  * @param match    the game you have agreed to play, while the decks are chosen; otherwise null
  * @param drafts   the tables where a draft has not started
  * @param draft    the draft you sit at, which may be over; null if there is none
- * @param sleeve   the back you have chosen for your cards, one of {@link Profiles#SLEEVES}; null if you have not chosen
+ * @param sleeve   the back you have chosen for your cards, one of {@code sleeves}; null if you have not chosen
+ * @param sleeves  those you can choose among, also what you have unlocked with a code
  * @param draftInvitations the tables in {@code drafts} where somebody has asked you to sit down, the oldest first
  * @param invitedToDraft the names of those who are asked to your own table, and have not answered
  * @param developers the players who build the game, whether they are online or not. The owner of the server has named them, so the mark behind their names can be trusted
@@ -28,7 +29,7 @@ import java.util.UUID;
  * @param counts   how much the server is used, only for those in {@code developers}; null for everybody else
  * @param gridWins how many drafts of open cards you have won against the robot that guards them
  */
-record LobbyView(Player you, boolean hidden, String sleeve, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
+record LobbyView(Player you, boolean hidden, String sleeve, List<String> sleeves, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
                  List<OpenDraft> drafts, UUID draft, List<DraftInvitation> draftInvitations, List<String> invitedToDraft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts, GridWins gridWins) {
     /** @param needed how many it takes to have beaten {@code robot} */
     record GridWins(int won, int needed, String robot) {}

@@ -47,6 +47,16 @@ class StoredProfilesTest {
     }
 
     @Test
+    void aLockedSleeveBelongsToTheFirstWhoUnlocksIt() {
+        assertTrue(profiles.unlocked("Åsa").isEmpty());
+        assertTrue(profiles.unlock("Åsa", "tryllepapp"));
+        assertTrue(profiles.unlock("åsa", "tryllepapp"), "It is the same player");
+        assertFalse(profiles.unlock("Bo", "tryllepapp"));
+        assertEquals(java.util.List.of("tryllepapp"), profiles.unlocked("Åsa"));
+        assertTrue(profiles.unlocked("Bo").isEmpty());
+    }
+
+    @Test
     void anAffiliationCannotImitateAnotherNameOrBreakTheList() {
         for (String wrong : new String[] {"a]Bo [b", "<b>x</b>", "two  spaces", "Раша", "12345678901234567", "a\nb", "a\u202Eb"}) {
             assertThrows(IllegalArgumentException.class, () -> new Profile(wrong, null, false), wrong);

@@ -6,6 +6,7 @@ const whatsNew = {
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Choose your sleeves", "Click your picture at the top right, and choose the backs of your cards. Your opponent sees them too."],
+    ["The hall has grown", "Robot Thegridprotector has got a bigger fire, and a whole factory behind him."],
     ["Robot Spellslingerx13 is easier to find", "He now stands before the other robots in the list of players. When others were online, he could end up out of sight at the bottom."],
     ["Draft alarm", "Waiting for a draft while you do something else? Turn on the alarm on the Draft page. A loud bell rings, and a message comes up on your screen, when you are invited, when your draft starts, or when somebody opens a table. You choose which. Keep the page open in a tab."],
     ["Invite your friends to a draft", "Open a table on the Draft page, and press \"Invite\" beside anybody who is free. They are asked at once, and sit down with one click. \"Copy a link to this table\" is for the friends who are not here yet: whoever opens it comes straight to your table, also after logging in or making an account."],

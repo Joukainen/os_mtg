@@ -171,6 +171,13 @@ public class GameCommandDispatcher {
         }
     }
 
+    /** The payload of {@code UNLOCK_SLEEVE}. */
+    record CodePayload(String code) {
+        CodePayload {
+            if (code == null || code.isBlank() || code.length() > 40) throw new IllegalArgumentException("code is required, with at most 40 characters");
+        }
+    }
+
     /** The payload of {@code MY_ROBOT}. */
     record LookPayload(Boolean looking) {}
 
@@ -401,6 +408,10 @@ public class GameCommandDispatcher {
                 case "SET_PROFILE" -> {
                     ProfilePayload profile = payload(command, ProfilePayload.class);
                     lobby.changeProfile(authenticatedPlayer, profile.affiliation(), profile.avatar(), profile.sleeve(), profile.hidden());
+                    yield Optional.empty();
+                }
+                case "UNLOCK_SLEEVE" -> {
+                    lobby.unlockSleeve(authenticatedPlayer, payload(command, CodePayload.class).code());
                     yield Optional.empty();
                 }
                 case "DECIDE" -> {

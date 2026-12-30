@@ -61,6 +61,12 @@ CREATE TABLE IF NOT EXISTS sleeve (
     sleeve    VARCHAR(20) NOT NULL
 );
 
+-- The sleeves that belong to one player, who has written the code for them.
+CREATE TABLE IF NOT EXISTS unlocked_sleeve (
+    sleeve    VARCHAR(20) PRIMARY KEY,
+    owner_key VARCHAR(40) NOT NULL
+);
+
 -- How well a player does, by kind: CASUAL or RANKED. A player without matches is missing.
 CREATE TABLE IF NOT EXISTS rating (
     owner_key VARCHAR(40) NOT NULL,
