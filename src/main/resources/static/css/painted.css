@@ -79,7 +79,7 @@
     container-type: inline-size; padding: 0; border: 1px solid #0d0908; border-radius: 4.5% / 3.2%;
     background: linear-gradient(100deg, var(--frame-a) 35%, var(--frame-b) 65%); color: var(--ink);
     box-shadow: 0 2px 3px #0009, 0 7px 14px #0007;
-    & .card-name { padding: 3cqi 6cqi 2cqi; border: 0; background: none; color: #fffaf0; font: 600 max(9px, 9.4cqi)/1.15 var(--storybook); text-shadow: 0 1px 2px #000c, 0 0 1px #000; }
+    & .card-name { padding: 3cqi 6cqi 2cqi; border: 0; background: none; color: #fffaf0; font: 600 calc(max(9px, 9.4cqi) * var(--name-size, 1))/1.15 var(--storybook); text-shadow: 0 1px 2px #000c, 0 0 1px #000; }
     & .card-art { position: relative; margin: 0 5cqi; border: 1px solid #0d0908aa; background: var(--art) var(--art-place) / var(--art-size, 330% auto); font-size: 0; min-height: 0; }
     & .card-type { padding: 2cqi 6cqi; border: 0; background: none; color: #fffaf0; font: max(8px, 6.8cqi)/1.2 var(--storybook); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000c; }
     & .card-rules { flex: 0 0 34%; min-height: 0; margin: 0 5cqi 5cqi; padding: 3cqi 4cqi; border: 0; background: #efe4cb; white-space: pre-line; font: max(8px, 6.9cqi)/1.2 var(--storybook); }

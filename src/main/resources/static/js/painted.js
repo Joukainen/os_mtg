@@ -17,6 +17,7 @@ const paintedBasics = {
 const paintedCards = {
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
   "Atog": ["atog", "50% 45%"],
+  "Ball Lightning": ["ball-lightning", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
@@ -143,6 +144,8 @@ window.painted = {
       element.style.setProperty("--art-place", own[1]);
       element.style.setProperty("--art-size", "cover");
     }
+    // A long name is written a little smaller, so that all of it can be read.
+    element.style.setProperty("--name-size", Math.max(.72, Math.min(1, 14.5 / card.name.length)).toFixed(2));
     // The painting shows what the card is, so it needs no sign for its type.
     element.toggleAttribute("data-painted", Boolean(own));
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
