@@ -91,6 +91,32 @@ class RobotTacticsTest {
     }
 
     @Test
+    void jalumTomeNeedsAnotherCardInHand() {
+        CardView tome = mine("Jalum Tome", "Artifact", "{2}, {T}: Draw a card, then discard a card.", null, null);
+        assertFalse(uses(GameStep.PRECOMBAT_MAIN, true, tome), "It would throw away the card it drew");
+        hand.add(card("Swamp", "Basic Land — Swamp", "", ME, null, null, false));
+        assertTrue(uses(GameStep.PRECOMBAT_MAIN, true, tome));
+    }
+
+    @Test
+    void itCountsWhatUnderworldDreamsCosts() {
+        CardView jalum = mine("Jalum Tome", "Artifact", "{2}, {T}: Draw a card, then discard a card.", null, null), jayemdae = mine("Jayemdae Tome", "Artifact", "{4}, {T}: Draw a card.", null, null);
+        CardView wheel = card("Wheel of Fortune", "Sorcery", "Each player discards their hand, then draws seven cards.", ME, null, null, false);
+        hand.add(wheel);
+        theirs.add(card("Underworld Dreams", "Enchantment", "Whenever an opponent draws a card, this enchantment deals 1 damage to that player.", THEM, null, null, false));
+        assertTrue(uses(GameStep.PRECOMBAT_MAIN, true, jalum), "It has life enough");
+        assertEquals(Action.CAST, decide(GameStep.PRECOMBAT_MAIN, true, action(ActionKind.CAST, wheel, null)).action());
+        life = 10;
+        assertFalse(uses(GameStep.PRECOMBAT_MAIN, true, jalum));
+        assertTrue(uses(GameStep.PRECOMBAT_MAIN, true, jayemdae), "A whole card is worth one life");
+        assertEquals(Action.PASS, decide(GameStep.PRECOMBAT_MAIN, true, action(ActionKind.CAST, wheel, null)).action());
+        life = 6;
+        assertFalse(uses(GameStep.PRECOMBAT_MAIN, true, jayemdae));
+        theirs.clear();
+        assertTrue(uses(GameStep.PRECOMBAT_MAIN, true, jayemdae), "Only the opponent's hurts");
+    }
+
+    @Test
     void transmuteArtifactNeedsAnArtifact() {
         CardView transmute = card("Transmute Artifact", "Sorcery", "Sacrifice an artifact. If you do, search your library for an artifact card.", ME, null, null, false);
         hand.add(transmute);

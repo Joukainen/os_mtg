@@ -48,6 +48,9 @@ final class RobotPlayer {
     private static final Pattern COUNTERS = Pattern.compile("counter target");
     private static final Pattern OTHER_COST = Pattern.compile("^(?:Flashback|Buyback) |rather than pay this spell's mana cost");
     private static final Pattern DRAWS = Pattern.compile("^[^:]*\\{t}[^:]*: draw (?:a|two|three) cards?");
+    private static final Pattern DRAWN = Pattern.compile("draws? (a|two|three|seven|x) (?:additional )?cards?");
+    /** Such as Underworld Dreams on the other side of the table. */
+    private static final Pattern HURTS_WHO_DRAWS = Pattern.compile("whenever an opponent draws a card, this \\w+ deals (\\d+) damage to that player");
     private static final Pattern MAKES_TOKEN = Pattern.compile(": create ");
     private static final Pattern PAYS_LIFE = Pattern.compile("pay 2 life: draw a card");
     /** An ability that makes its own creature larger, with nothing but mana as the cost. */
@@ -270,6 +273,10 @@ final class RobotPlayer {
         if (card == null) return Optional.empty();
         String text = textOf(action, card);
         boolean permanent = !card.typeLine().contains("Instant") && !card.typeLine().contains("Sorcery");
+        if (!permanent) {
+            int pain = painOfDrawing(text, action.maximumX() == null ? 0 : action.maximumX());
+            if (pain > 0 && me.life() - pain <= LAST_LIFE) return Optional.empty();
+        }
         if (!action.targets().isEmpty()) return aimed(Action.CAST, action, card, text, myMain);
         if (!myMain || !worthCasting(card, text, permanent)) return Optional.empty();
         if (action.maximumX() != null && action.maximumX() < 2) return Optional.empty();
@@ -332,9 +339,20 @@ final class RobotPlayer {
             return !isCreature(card) && !card.summoningSick() && !card.tapped() && safe && view.step().name().startsWith("PRE") ? Optional.of(plain) : Optional.empty();
         }
         if (text.contains("then discard three cards")) return Optional.empty();
+        // With no other card in hand it would only throw away the one it drew.
+        if (text.contains("then discard a card") && (me.handSize() == 0 || painOfDrawing(text, 0) > 0 && me.life() <= LOW_LIFE)) return Optional.empty();
+        if (painOfDrawing(text, 0) > 0 && me.life() - painOfDrawing(text, 0) <= LAST_LIFE) return Optional.empty();
         if (PAYS_LIFE.matcher(text).find()) return me.life() > LOW_LIFE && me.handSize() <= FEW_CARDS && me.librarySize() > SMALL_LIBRARY ? Optional.of(plain) : Optional.empty();
         if (DRAWS.matcher(text).find() && me.librarySize() <= SMALL_LIBRARY) return Optional.empty();
         return DRAWS.matcher(text).find() || MAKES_TOKEN.matcher(text).find() ? Optional.of(plain) : Optional.empty();
+    }
+
+    /** The damage it takes from the opponent's Underworld Dreams for the cards that this text draws. */
+    private int painOfDrawing(String text, int x) {
+        Matcher drawn = DRAWN.matcher(text);
+        if (!drawn.find()) return 0;
+        int cards = switch (drawn.group(1)) { case "a" -> 1; case "two" -> 2; case "three" -> 3; case "seven" -> 7; default -> x; };
+        return cards * opponent.battlefield().stream().map(theirs -> HURTS_WHO_DRAWS.matcher(lower(theirs))).filter(Matcher::find).mapToInt(hurts -> Integer.parseInt(hurts.group(1))).sum();
     }
 
     // Creatures that change while they fight

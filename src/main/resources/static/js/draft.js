@@ -33,6 +33,8 @@ window.draft = (() => {
   function lobby({ drafts = [], draft }) {
     if (!draft && view) { view = null; dealt = null; window.boosters.stop(); refresh(); }
     medals($("grid-wins"));
+    // Until the end of January 24, 2027, Swedish time.
+    $("contest-link").hidden = Date.now() >= Date.UTC(2027, 0, 24, 23);
     $("draft-list").replaceChildren(...drafts.map(table => {
       const row = document.createElement("li"), names = document.createElement("strong"), about = document.createElement("small");
       names.textContent = table.players.map(nameOf).join(", ");

@@ -356,3 +356,4 @@
   & i.won { border-color: #f3cf7a; background: radial-gradient(circle at 34% 28%, #fff0b8 0 8%, #edb949 30%, #a86a17 78%); box-shadow: 0 1px 4px #0008, inset 0 -2px 3px #5e350880; }
   &.all { color: #f6d88b; font-weight: 700; }
 }
+.contest-link { margin: 10px 0 0; font-size: 15px; line-height: 1.4; & a { color: #f6d88b; font-weight: 700; } }
