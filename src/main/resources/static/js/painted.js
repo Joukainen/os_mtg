@@ -57,6 +57,7 @@ const paintedCards = {
   "Paralyze": ["paralyze", "50% 45%"],
   "Preacher": ["preacher", "35% 45%"],
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
+  "Recall": ["recall", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
   "Savannah Lions": ["savannah-lions", "50% 45%"],
   "Serra Angel": ["serra-angel", "50% 45%"],
