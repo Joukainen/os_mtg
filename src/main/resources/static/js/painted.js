@@ -27,6 +27,7 @@ const paintedCards = {
   "Boomerang": ["boomerang", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
   "Counterspell": ["counterspell", "50% 45%"],
+  "Demonic Tutor": ["demonic-tutor", "50% 45%"],
   "Disenchant": ["disenchant", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
