@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 f",
+  version: "2026-12-30 g",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["A picture of the shuffle numbers", "When a match begins, \"Save a picture\" keeps the nine numbers with both names and the time. After the match, \"All in one picture\" has the same button, so you can lay the two beside each other."],
