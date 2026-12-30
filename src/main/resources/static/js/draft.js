@@ -14,6 +14,11 @@ window.draft = (() => {
   let late = "";
   /** The cards that the server has taken for the player, since the player last took one. */
   let missed = [];
+  /** What you have taken, as it was drawn last, and the card that is dragged between the deck and the others. */
+  let laid = { picks: [], recent: [] }, sorting = null;
+  /** The cards that you do not want in your deck, by name. They are kept in this browser until the next draft, and nobody else is told. */
+  const AWAY = "draft-away";
+  let away = { id: "", cards: {} };
 
   const nameOf = seat => shownName(seat);
   const you = () => view.players[0];
@@ -220,7 +225,7 @@ window.draft = (() => {
     pack.classList.remove("open-grid");
     $("draft-pack").hidden = !picking;
     $("draft-picks").hidden = !picking && !view.playing;
-    if (!picking) $("draft-picks").querySelector(".recent-picks")?.remove();
+    if (!picking) for (const part of $("draft-picks").querySelectorAll(".recent-picks, .draft-away")) part.remove();
     // Between the matches there is time to look at the deck.
     if (view.playing) window.match.layCurve($("draft-picks"), view.playing.deck, "picks");
     if (!picking) { chosen = null; drawnPack = ""; return; }
@@ -299,9 +304,9 @@ window.draft = (() => {
     window.feel?.read(null);
     pack.hidden = $("draft-picks").hidden = $("draft-theirs").hidden = false;
     pack.classList.add("open-grid");
-    lay($("draft-picks"), grid.picks, grid.recent);
-    lay($("draft-theirs"), grid.theirs, grid.theirRecent);
-    if (!grid.theirs.length) $("draft-theirs").querySelector(".creature-label").textContent = `The cards ${nameOf(view.players[1])} takes come here`;
+    drawPicks(grid.picks, grid.recent);
+    const opponent = nameOf(view.players[1]);
+    $("draft-theirs").replaceChildren(recentList(grid.theirRecent.length ? `${opponent} took last` : `What ${opponent} takes comes here. You see the last three times.`, grid.theirRecent));
     const yours = grid.turn === you().name;
     pack.replaceChildren(document.createElement("span"), ...[3, 4, 5].map(number => handle(number, yours)), ...[0, 1, 2].flatMap(row => [handle(row, yours), ...placesIn(row).map(place => {
       const name = grid.cards[place];
@@ -393,17 +398,64 @@ window.draft = (() => {
     }, wait);
   }
 
-  /** What you have taken, as it would lie on the table in front of you. */
-  function drawPicks(picks) { lay($("draft-picks"), picks); }
+  /** How many of each card you have put away, which is never more than you have. */
+  function putAway(picks) {
+    if (away.id !== view.id) {
+      let kept = null;
+      try { kept = JSON.parse(localStorage.getItem(AWAY)); } catch { /* The browser has kept nothing that can be read. */ }
+      away = kept?.id === view.id && kept.cards ? kept : { id: view.id, cards: {} };
+    }
+    const have = window.match.countOf(picks);
+    return Object.fromEntries(Object.entries(away.cards).map(([name, copies]) => [name, Math.min(copies, have.get(name) || 0)]).filter(([, copies]) => copies > 0));
+  }
 
-  /** @param recent the cards from the last choices in a grid, the newest first */
-  function lay(root, picks, recent = []) {
-    root.querySelector(".recent-picks")?.remove();
-    window.match.layCurve(root, Object.fromEntries(window.match.countOf(picks)), "picks");
-    if (!recent.length) return;
+  /** What is left for the deck, by name. */
+  function kept(picks, gone) {
+    const deck = Object.fromEntries(window.match.countOf(picks));
+    for (const [name, copies] of Object.entries(gone)) if (!(deck[name] -= copies)) delete deck[name];
+    return deck;
+  }
+
+  /**
+   * What you have taken, as it would lie on the table in front of you, and below it what you do not want in your deck.
+   *
+   * @param recent the cards from the last choices in a grid, the newest first
+   */
+  function drawPicks(picks, recent = []) {
+    const root = $("draft-picks"), gone = putAway(picks), deck = kept(picks, gone), sum = copies => Object.values(copies).reduce((all, number) => all + number, 0);
+    laid = { picks, recent };
+    for (const part of root.querySelectorAll(".recent-picks, .draft-away")) part.remove();
+    window.match.layCurve(root, deck, "picks");
+    if (recent.length) root.querySelector(".curve-side").append(recentList("Last taken", recent));
+    if (!picks.length) return;
+    if (!sum(deck)) root.querySelector(".creature-label").textContent = "Creatures 0";
+    const list = document.createElement("div"), title = document.createElement("h4"), row = document.createElement("div");
+    list.className = "draft-away";
+    title.textContent = sum(gone) ? `Not in the deck ${sum(gone)}. In the deck ${sum(deck)}` : "Press a card you do not want in your deck, and it goes down here";
+    row.append(...window.match.inOrder(Object.keys(gone), true).map(name => window.match.tileOf(name, gone[name])));
+    list.append(title, row);
+    root.append(list);
+  }
+
+  /** Moves one copy out of the deck or back into it. The card glides from where it was. */
+  function sortCard(name, out, start) {
+    const now = putAway(laid.picks)[name] || 0, copies = Math.max(0, now + (out ? 1 : -1));
+    if (copies) away.cards[name] = copies; else delete away.cards[name];
+    try { localStorage.setItem(AWAY, JSON.stringify(away)); } catch { /* It is remembered until the page is closed. */ }
+    drawPicks(laid.picks, laid.recent);
+    window.feel?.read(null);
+    const landed = [...$("draft-picks").querySelectorAll(".sideboard-tile")].find(tile => tile.dataset.name === name && Boolean(tile.closest(".draft-away")) === out);
+    if (!landed) return;
+    window.match.bringIntoView(landed);
+    if (motionOff()) return;
+    const end = landed.getBoundingClientRect(), zoom = landed.currentCSSZoom || 1;
+    landed.animate([{ translate: `${(start.left - end.left) / zoom}px ${(start.top - end.top) / zoom}px`, zIndex: 3 }, { translate: "0 0", zIndex: 3 }], { duration: 180, easing: "cubic-bezier(.2,.8,.3,1)" });
+  }
+
+  function recentList(words, recent) {
     const list = document.createElement("div"), title = document.createElement("h4");
     list.className = "recent-picks";
-    title.textContent = "Last taken";
+    title.textContent = words;
     list.append(title, ...recent.map(cards => {
       const group = document.createElement("div");
       group.append(...cards.map(name => {
@@ -415,7 +467,7 @@ window.draft = (() => {
       }));
       return group;
     }));
-    root.querySelector(".curve-side").append(list);
+    return list;
   }
 
   function choose(name) {
@@ -467,8 +519,10 @@ window.draft = (() => {
   function buildDeck() {
     const { building, players } = view, ready = players.slice(1).filter(seat => !seat.robot), done = ready.filter(seat => seat.ready).length;
     const gone = ready.filter(seat => !seat.ready && !seat.connected).map(nameOf).join(" and ");
+    // What was put away during the draft is not in the deck, and the rest is, until the player has built something else.
+    const unwanted = putAway(building.drafted), planned = Object.keys(unwanted).length ? kept(building.drafted, unwanted) : null;
     window.match.build({
-      id: view.id, ...building, at, others: ready.length ? `${done} of ${plural(ready.length, "other")} ready. ${gone ? `${gone}: offline right now. ` : ""}` : "",
+      id: view.id, ...building, planned, at, others: ready.length ? `${done} of ${plural(ready.length, "other")} ready. ${gone ? `${gone}: offline right now. ` : ""}` : "",
       send: (deck, finished) => send("BUILD_DECK", { payload: { deck, ready: finished } })
     });
   }
@@ -591,16 +645,56 @@ window.draft = (() => {
       const seat = event.target.closest("li");
       if (seat) panel.classList.toggle("see-theirs", !seat.classList.contains("you"));
     });
+    // A finger reads the card first, and moves it when it presses the same card again.
+    let readAlready = "";
     for (const pile of ["draft-picks", "draft-theirs"]) $(pile).addEventListener("click", event => {
-      const card = event.target.closest("[data-name]");
-      if (event.pointerType === "touch") window.feel?.read(card, card && window.match.cardOf(card.dataset.name));
+      const card = event.target.closest("[data-name]"), mine = view && (view.picking || view.grid) ? event.target.closest("#draft-picks .sideboard-tile") : null;
+      const out = mine && !mine.closest(".draft-away"), again = mine && readAlready === `${out} ${mine.dataset.name}`;
+      if (mine && (event.pointerType !== "touch" || again)) { readAlready = ""; sortCard(mine.dataset.name, out, mine.getBoundingClientRect()); return; }
+      if (event.pointerType !== "touch") return;
+      readAlready = mine ? `${out} ${mine.dataset.name}` : "";
+      window.feel?.read(card, card && window.match.cardOf(card.dataset.name));
     });
+    $("draft-picks").addEventListener("pointerdown", event => {
+      const tile = event.target.closest(".sideboard-tile");
+      if (tile && view && (view.picking || view.grid) && !event.button && event.isPrimary && event.pointerType !== "touch") sorting = { name: tile.dataset.name, out: !tile.closest(".draft-away"), tile, x: event.clientX, y: event.clientY, ghost: null };
+    });
+    addEventListener("pointermove", event => {
+      if (!sorting || !event.isPrimary) return;
+      if (!sorting.ghost) {
+        if (Math.hypot(event.clientX - sorting.x, event.clientY - sorting.y) < 6) return;
+        window.feel?.read(null);
+        sorting.ghost = drawnCard(window.match.cardOf(sorting.name));
+        sorting.ghost.classList.add("draft-ghost", "held");
+        sorting.ghost.style.width = `${Math.max(90, sorting.tile.offsetWidth)}px`;
+        panel.append(sorting.ghost);
+      }
+      sorting.ghost.style.left = `${event.clientX - sorting.ghost.offsetWidth / 2}px`;
+      sorting.ghost.style.top = `${event.clientY - sorting.ghost.offsetHeight / 2}px`;
+      $("draft-picks").querySelector(".draft-away")?.classList.toggle("over", sorting.out && Boolean(document.elementFromPoint(event.clientX, event.clientY)?.closest(".draft-away")));
+    });
+    const drop = event => {
+      if (!sorting || !event.isPrimary) return;
+      const { name, out, ghost } = sorting, start = ghost?.getBoundingClientRect();
+      sorting = null;
+      if (!ghost) return;
+      ghost.remove();
+      $("draft-picks").querySelector(".draft-away")?.classList.remove("over");
+      const under = event.type === "pointerup" ? document.elementFromPoint(event.clientX, event.clientY) : null, low = Boolean(under?.closest(".draft-away"));
+      if (under?.closest("#draft-picks") && low === out && (view?.picking || view?.grid)) sortCard(name, out, start);
+      // The click that follows belongs to the drag.
+      const stop = click => { click.stopPropagation(); click.preventDefault(); };
+      addEventListener("click", stop, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", stop, true), 0);
+    };
+    addEventListener("pointerup", drop);
+    addEventListener("pointercancel", drop);
     pack.addEventListener("dblclick", event => {
       const tile = event.target.closest(".draft-card");
       if (tile && !view.grid) take(tile.dataset.name);
     });
     panel.addEventListener("pointerover", event => {
-      if (event.pointerType !== "mouse" || drag) return;
+      if (event.pointerType !== "mouse" || drag || sorting) return;
       const source = event.target.closest(".draft-card, .draft-picks [data-name]");
       window.feel?.read(source, source && window.match.cardOf(source.dataset.name));
     });

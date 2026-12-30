@@ -17,7 +17,7 @@ import java.util.function.Predicate;
 
 /**
  * What one player sees of a draft: the pack in front of them, and what they have taken themselves. Nothing is said about
- * the other packs, or about what the others have taken or play with. In a grid everything that is taken can be seen by both.
+ * the other packs, or about what the others have taken or play with. In a grid you see what your opponent took the last times, but not all of it.
  * Cards are given by name.
  *
  * @param host     who starts the draft
@@ -66,16 +66,15 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      * @param cards      row by row; null where a card is taken
      * @param turn       who chooses now
      * @param picks      what you have taken, in order
-     * @param theirs     what the opponent has taken, in order
      * @param recent     what you took the last three times, the newest first
-     * @param theirRecent the same for the opponent
+     * @param theirRecent the same for the opponent. The older ones are not shown again, so you have to remember them
      * @param last       the last choice; null before the first one
      * @param millisLeft for this choice, when the message was sent
      * @param hurried    whether the one who chooses has less time, because it ran out several times
      */
-    record Grid(int number, int of, List<String> cards, String turn, List<String> picks, List<String> theirs, List<List<String>> recent, List<List<String>> theirRecent, Taken last, long millisLeft, long millisFull, boolean hurried) {}
+    record Grid(int number, int of, List<String> cards, String turn, List<String> picks, List<List<String>> recent, List<List<String>> theirRecent, Taken last, long millisLeft, long millisFull, boolean hurried) {}
 
-    /** How many of the last choices are shown, so that nobody has to remember them. */
+    /** How many of the last choices are shown. */
     private static final int RECENT = 3;
 
     /** @param line 0 to 2 is a row from the top, and 3 to 5 a column from the left */
@@ -146,7 +145,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
         GridDraft.Taken last = view.last();
         List<String> cards = new ArrayList<>();
         view.cards().forEach(card -> cards.add(card == null ? null : card.name()));
-        return new Grid(view.grid(), view.grids(), cards, view.turn(), names(table.picks(player)), names(table.picks(opponent)), recent(table, player), recent(table, opponent), last == null ? null : new Taken(last.grid(), last.player(), last.line(), names(last.cards())),
+        return new Grid(view.grid(), view.grids(), cards, view.turn(), names(table.picks(player)), recent(table, player), recent(table, opponent), last == null ? null : new Taken(last.grid(), last.player(), last.line(), names(last.cards())),
                 view.left().toMillis(), view.full().toMillis(), view.hurried());
     }
 

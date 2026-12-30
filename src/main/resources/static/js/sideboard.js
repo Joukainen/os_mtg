@@ -62,7 +62,7 @@ window.match = (() => {
 
   /** Called with what the server says about the deck after a draft, and with null when that is over. */
   function build(next) {
-    const same = building && next && building.id === next.id;
+    const same = building && next && building.id === next.id, planned = next?.planned && !Object.keys(next.deck).length ? next.planned : null;
     const ended = building && !next;
     building = next;
     if (!next) {
@@ -70,16 +70,17 @@ window.match = (() => {
       return;
     }
     if (!same) {
-      const left = countOf(next.drafted);
-      for (const [name, copies] of Object.entries(next.deck)) {
+      const left = countOf(next.drafted), deck = planned || next.deck;
+      for (const [name, copies] of Object.entries(deck)) {
         if (left.get(name) > copies) left.set(name, left.get(name) - copies);
         else left.delete(name);
       }
-      cards = withLands(next.deck, Object.fromEntries(left), true);
+      cards = withLands(deck, Object.fromEntries(left), true);
       changed = false;
     }
     $("sideboarding").hidden = false;
-    draw();
+    // What was put together during the draft is sent at once, so that it counts if the time runs out.
+    if (!same && planned) edited(); else draw();
   }
 
   /** Called when the table has been drawn. */
@@ -571,7 +572,9 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, countOf, layCurve, bringIntoView, showMana,
+    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, showMana,
+    /** A card of a draft with the number of copies, as in the columns. */
+    tileOf: (name, copies) => tileFor(new Map(), name, copies, "picks"),
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */

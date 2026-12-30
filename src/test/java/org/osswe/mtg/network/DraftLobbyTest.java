@@ -471,7 +471,11 @@ class DraftLobbyTest {
             JsonNode grid = drafts.get("anna").get("grid");
             assertEquals(choice / 2 + 1, grid.get("number").asInt());
             assertEquals(grid.get("cards"), drafts.get("Bo").get("grid").get("cards"));
-            assertEquals(grid.get("picks"), drafts.get("Bo").get("grid").get("theirs"));
+            // Each sees what the other took the last three times, and nothing about the rest.
+            JsonNode seen = drafts.get("Bo").get("grid");
+            assertEquals(grid.get("recent"), seen.get("theirRecent"));
+            assertTrue(seen.get("theirRecent").size() <= 3);
+            assertEquals(Set.of("number", "of", "cards", "turn", "picks", "recent", "theirRecent", "last", "millisLeft", "millisFull", "hurried"), Set.copyOf(seen.propertyNames()));
             String turn = grid.get("turn").asString(), other = turn.equals("anna") ? "Bo" : "anna";
             // The first one takes the middle column, and the other one the lowest row.
             Map<String, Integer> chosen = Map.of("grid", choice / 2 + 1, "line", choice % 2 == 0 ? 4 : 2);

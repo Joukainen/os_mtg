@@ -282,6 +282,7 @@ eight, spread between the others. They take cards like robots, play no matches, 
 | `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
 | `START_DRAFT` | | only `host`, while the table is `OPEN` |
 | `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
+| `TAKE_LINE` | `{"grid": 3, "line": 4}`; lines 0 to 2 are the rows from the top, and 3 to 5 the columns from the left | in a draft with `"open": true`, when `grid.turn` is you. `grid.theirRecent` is what the other took the last three times; older choices are not sent again |
 | `BUILD_DECK` | `{"deck": {"Mountain": 9, ...}, "ready": true}` | only drafted cards and basic lands. With `ready: false` it is kept, however small it is |
 | `READY_FOR_MATCH` | | before a round |
 | `TRAIN_ROBOTS` | `{"allowed": true}` | at a table, until the draft is over. See `learning` |

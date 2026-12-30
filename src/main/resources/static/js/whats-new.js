@@ -2,12 +2,14 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-30 b",
+  version: "2026-12-30 c",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Build your deck while you draft", "Press a card you have taken, and it goes to a row at the bottom, for what you do not want in your deck. Press it again, and it is back. The colors are counted without it. When the draft is over, your deck lies ready as you left it."],
+    ["Grid with less to look at", "You see what your opponent took the last three times. The rest you have to remember."],
     ["Who reads your reports", "What you write under \"Report a problem\" is now read by Claude too, the AI that helps to build the game, so that faults are found sooner. Only the owner of the server can see the cards."],
     ["Play without an email address", "A name and a password are enough for a new account. You need an email address for ranked matches, and to choose a new password if you lose yours. You can add it when you like: press your portrait, then \"Password, log out or switch player\"."],
-    ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. Both see everything. A robot sits down if you are alone."],
+    ["Grid, a draft for two", "Choose \"2, as a Grid\" on the Draft page. Nine cards lie open, and you take a whole row or a whole column. Double-click an arrow to take the cards at once. Your opponent takes a row or a column of what is left, and then chooses first from nine new cards. A robot sits down if you are alone."],
     ["All in one window", "The start page fits in the window, without scrolling. The button with four corners, at the top, shows the start page and the game in full screen. Esc goes back."],
     ["Two Mishra's Factories, one click", "\"Attack with 2 × Mishra's Factory\" wakes them both and attacks with both, as long as the rest of your mana can pay for it. The button below it sends only one."],
     ["Chaos Orb and Falling Star from 15", "When you flip alone, 15 to 21 is a hit. Falling Star still gets harder for each creature: 16 for two, up to 20 for six."],

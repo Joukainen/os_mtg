@@ -303,9 +303,28 @@
   & span[data-name] > .game-card { width: 100%; min-width: 0; aspect-ratio: 1; height: auto; transform: none; pointer-events: none; }
 }
 @media (max-width: 760px) { .recent-picks { flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); & h4 { grid-column: 1 / -1; } } }
+/* What the opponent took last, as whole cards. Older cards are not shown again. */
+.draft-picks.theirs { overflow: hidden auto; scrollbar-width: thin;
+  & .recent-picks { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0; }
+  & h4 { margin: 0; color: var(--bone); font: 600 14px/1.35 var(--storybook); }
+  & .recent-picks > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  & .recent-picks span[data-name] { height: auto; overflow: visible; }
+}
+/* What you do not want in your deck lies as a row below the rest, always in sight. */
+.draft-away {
+  position: sticky; bottom: -10px; z-index: 2; grid-area: 6 / 1 / auto / -1; margin: 0 -4px -10px; padding: 0 4px 8px; border-top: 2px dashed #efe4cb40; background: #1d1612;
+  & > div { display: flex; padding-right: 58px; }
+  & > div > * { flex: 0 1 62px; min-width: 0; height: 60px; opacity: .78; }
+  & > div > :hover { z-index: 1; opacity: 1; }
+  & .game-card { width: 58px; }
+  & .mana-cost { display: none; }
+  & .copies { left: 0; right: auto; }
+  &.over { background: #4a3718; border-color: var(--brass); }
+}
+.draft[data-phase="DRAFTING"] #draft-picks .sideboard-tile { cursor: pointer; }
 .draft-theirs[hidden], .draft-picks[hidden] { display: none; }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
-  .draft.open-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  .draft.open-cards { grid-template-columns: minmax(0, .62fr) minmax(0, 1.12fr) minmax(0, 1.26fr);
     & .draft-pack { grid-area: 3 / 2; } & .draft-picks { grid-area: 3 / 3; } & .draft-picks.theirs { grid-area: 3 / 1; }
   }
 }
@@ -320,3 +339,4 @@
 @media (max-width: 760px) {
   .draft.open-cards header { grid-template-columns: 1fr auto; min-height: 84px; & #draft-text { grid-area: 2 / 1 / auto / -1; min-height: 44px; display: grid; place-items: center; font-size: 18px; } }
 }
+@media (max-width: 760px) { .draft-away { grid-row: 7; bottom: -8px; margin-bottom: -8px; & h4 { font-size: 12px; } & > div > * { height: 30px; overflow: clip; } & .game-card { width: 58px; } } }
