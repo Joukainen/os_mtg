@@ -284,6 +284,11 @@
   &:has(.card-row :is(.target-available, .selected), #named-players) #effects .piled:not(.target-available) { opacity: .25; }
   & .app-shell:has(#game[hidden]) #effects { display: none; }
   & #effects #target-lines path { fill: none; stroke-width: 5; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 1px 2px #000); }
+  /* From a spell on the stack to the one it aims at. It lies over the pile, and the cards can be read through it. */
+  & #effects #pile-lines { z-index: 43; opacity: .72; }
+  & #effects #pile-lines path { fill: none; stroke: #6fc3ff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 2px #04121f) drop-shadow(0 0 7px #2f8fe0); }
+  & #effects .pile { fill: #6fc3ff; }
+  &:has(.card-row :is(.target-available, .selected), #named-players) #effects #pile-lines { opacity: .25; }
   & #effects .block { stroke: var(--brass); fill: var(--brass); } & #effects .mine { stroke: var(--ember); fill: var(--ember); } & #effects .theirs { stroke: var(--verdigris); fill: var(--verdigris); }
   & #effects marker { stroke: none !important; }
   & #effects :is(.number, .bolt, .turn-mark, .turn-banner, .turn-why, .trample, .splinter) { z-index: 50; }

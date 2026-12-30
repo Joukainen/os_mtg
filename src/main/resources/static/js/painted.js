@@ -296,8 +296,9 @@ function drawLines(view) {
   for (const [blocker, attacker] of motion.planned) lines.push([blocker, attacker, "block"]);
   for (const item of view.stack || []) for (const target of item.targets) lines.push([item.id, target, item.controllerId === view.you ? "mine" : "theirs"]);
   svg.replaceChildren();
+  drawPileLines(lines.filter(([from, to]) => motion.pile.has(from) && motion.pile.has(to)));
   for (const [from, to, kind] of lines) {
-    // Between two cards on the stack the line is hidden by the cards, which lie on top of each other.
+    if (motion.pile.has(from) && motion.pile.has(to)) continue;
     const piled = motion.pile.get(from), start = piled?.place || placeOf(from, view), end = motion.pile.get(to)?.place || placeOf(to, view);
     if (!start || !end) continue;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), bend = Math.min(70, Math.hypot(end.x - start.x, end.y - start.y) / 5);
@@ -305,6 +306,33 @@ function drawLines(view) {
     path.setAttribute("class", kind);
     path.setAttribute("marker-end", `url(#tip-${kind})`);
     svg.append(path);
+  }
+}
+
+/** From one spell on the stack to another, such as a Counterspell: over the top of the pile, down to the edge of the target that can be seen. */
+function drawPileLines(lines) {
+  const svg = $("pile-lines"), former = new Set([...svg.children].map(path => path.dataset.line));
+  svg.replaceChildren();
+  for (const [from, to] of lines) {
+    const source = motion.pile.get(from), target = motion.pile.get(to), wide = target.element.offsetWidth, left = target.place.x - wide / 2;
+    const [next] = [...motion.pile.values()].filter(other => other.place.x > target.place.x).sort((a, b) => a.place.x - b.place.x);
+    const middle = left + Math.min(wide, next ? next.place.x - target.place.x : wide) / 2, end = target.place.y - target.element.offsetHeight / 2 - 5;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), glide = source.glide;
+    path.setAttribute("marker-end", "url(#tip-pile)");
+    path.dataset.line = `${from} ${to}`;
+    svg.append(path);
+    // A new spell is held up before it is laid down, and an opponent can answer in that time. So the line follows the card.
+    const follow = () => {
+      if (!path.isConnected) return;
+      const box = source.element.getBoundingClientRect(), zoom = zoomOfPage(), start = { x: (box.left + box.width * .75) / zoom, y: box.top / zoom - 2 };
+      const x = Math.max(left + 8, Math.min(middle, box.left / zoom - 8)), top = Math.min(start.y, end) - 58;
+      path.setAttribute("d", `M${start.x} ${start.y}C${start.x} ${top} ${x} ${top} ${x} ${end}`);
+      if (glide?.playState === "running") requestAnimationFrame(follow);
+    };
+    follow();
+    if (former.has(path.dataset.line) || motionOff()) continue;
+    const risen = glide ? Math.max(0, glide.effect.getTiming().delay + pace(200) - (glide.currentTime || 0)) : 0;
+    path.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(150), delay: risen, fill: "backwards" });
   }
 }
 
@@ -588,7 +616,7 @@ window.painted.before = () => {
 
 /** Called after the table is drawn. Returns false when the plain table should use its own movement. */
 window.painted.play = (events, view, previous) => {
-  if (!document.documentElement.dataset.table) { $("target-lines").replaceChildren(); return false; }
+  if (!document.documentElement.dataset.table) { $("target-lines").replaceChildren(); $("pile-lines").replaceChildren(); return false; }
   for (const element of state.cards.values()) for (const animation of element.getAnimations()) if (animation.id !== "striking") animation.cancel();
   const still = motionOff() || !previous || previous.gameId !== view.gameId || previous.subgame !== view.subgame;
   // The rest of the pile stays where it is until a countered spell and the one that countered it are gone.
@@ -788,7 +816,8 @@ function layPile(view, move, delay = 0, cards = 0) {
       $("effects").append(element);
       if (!motionOff()) element.animate([{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, calc(-50% - 6px))" }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
       const old = motion.before.get(item.card?.id), start = old || middleOf(placeOfZone(mine ? "own" : "opponent", "HAND")), size = old ? Math.min(1.2, old.width / (element.offsetWidth || 1)) : .45;
-      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${-beside * step}px ${-beside * 14}px`;
+      // It is held up in the middle, or beside the pile when it aims at something there.
+      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${item.targets.some(id => known.has(id)) ? element.offsetWidth * .65 : -beside * step}px ${-beside * 14}px`;
       frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: String(size), easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
         { translate: center, scale: up, offset: fall, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
       options = { duration: pace(time), delay: cards, fill: "backwards" };
@@ -919,7 +948,7 @@ function announceTurn(view, previous) {
   const effects = document.createElement("div");
   effects.id = "effects";
   effects.setAttribute("aria-hidden", "true");
-  effects.innerHTML = `<svg><defs>${["block", "mine", "theirs"].map(kind => `<marker id="tip-${kind}" class="${kind}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z"/></marker>`).join("")}</defs><g id="target-lines"></g></svg>`;
+  effects.innerHTML = `<svg><defs>${["block", "mine", "theirs", "pile"].map(kind => `<marker id="tip-${kind}" class="${kind}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z"/></marker>`).join("")}</defs><g id="target-lines"></g></svg><svg id="pile-lines"></svg>`;
   document.querySelector(".app-shell").append(effects);
   document.addEventListener("visibilitychange", showNextUpdate);
   addEventListener("resize", () => { if (state.view && document.documentElement.dataset.table && !$("game").hidden) { layPile(state.view, false); drawLines(state.view); } });

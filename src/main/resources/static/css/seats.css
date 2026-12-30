@@ -37,7 +37,7 @@
   & .player-bar:has(h2.target-available.selected) .face { box-shadow: 0 0 0 5px var(--bone), 0 0 24px var(--ember); }
 
   /* When the game is over, nothing hides who won. */
-  &:has(#winner-banner:not([hidden])) #effects :is(.piled, #pile-caption) { opacity: 0; }
+  &:has(#winner-banner:not([hidden])) #effects :is(.piled, #pile-lines, #pile-caption) { opacity: 0; }
   & #table-middle { grid-area: steps; position: relative; height: 0; }
   & #fuse { position: absolute; z-index: 3; left: 6%; right: 6%; top: -2px; height: 4px; border-radius: 4px; pointer-events: none;
     background: linear-gradient(90deg, transparent, #17110e99 6% var(--burnt), #ffb050 var(--burnt), #f0702f calc(var(--burnt) + 12%), #f0702f33);
