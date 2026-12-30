@@ -27,6 +27,7 @@ const paintedCards = {
   "Black Lotus": ["black-lotus", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
+  "Braingeyser": ["braingeyser", "50% 45%"],
   "Breeding Pit": ["breeding-pit", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
   "City in a Bottle": ["city-in-a-bottle", "50% 45%"],
