@@ -81,7 +81,7 @@ class UsageTest {
         online("Anna", true);
         online("Bo", true);
         assertEquals(new LobbyView.Counts(2, 0, accounts), lobby.news().views().get("Anna").counts());
-        lobby.changeProfile("Bo", null, null, true);
+        lobby.changeProfile("Bo", null, null, null, true);
         game("Anna", "Bo");
         LobbyView annas = lobby.news().views().get("Anna");
         assertEquals(new LobbyView.Counts(2, 1, accounts), annas.counts(), "Those who are hidden are counted too");

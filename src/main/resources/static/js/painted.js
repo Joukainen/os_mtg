@@ -271,7 +271,7 @@ function layFan(view) {
   fan.style.setProperty("--room", Math.max(1, count));
   fan.setAttribute("aria-label", `${shownName(view.players[1])} has ${count} ${count === 1 ? "card" : "cards"} in hand`);
   fan.title = fan.getAttribute("aria-label");
-  [...fan.children].forEach((back, index) => lay(back, index, (count - 1) / 2));
+  [...fan.children].forEach((back, index) => lay(window.sleeves.put(back, view.players[1]), index, (count - 1) / 2));
 }
 
 /** Where a card goes to or comes from when it is not on the table. */
@@ -719,7 +719,7 @@ window.painted.play = (events, view, previous) => {
   const redealt = redealtIn(events, view), handed = new Map(redealt.has(view.you) ? view.hand.map((card, index) => [card.id, index]) : []), returned = handed.size ? (previous.hand || []).filter(card => motion.before.has(card.id)) : [];
   const pile = handed.size ? libraryAt("own") : null, over = redeal.start(returned.length) + (handed.size - 1) * 110 + 340;
   // The table is not laid before the game begins, so the library is shown for as long as it is needed.
-  if (pile?.shown) for (let i = 0; i < 4; i++) playOnce(addEffect("card-back", { x: pile.x - i, y: pile.y - i * 2 }), [{ transform: "translate(-50%, -50%)", opacity: 0 }, { transform: "translate(-50%, -50%)", opacity: 1, offset: .08 },
+  if (pile?.shown) for (let i = 0; i < 4; i++) playOnce(window.sleeves.put(addEffect("card-back", { x: pile.x - i, y: pile.y - i * 2 }), view.players[0]), [{ transform: "translate(-50%, -50%)", opacity: 0 }, { transform: "translate(-50%, -50%)", opacity: 1, offset: .08 },
     { transform: "translate(-50%, -50%)", opacity: 1, offset: .9 }, { transform: "translate(-50%, -50%)", opacity: 0 }], { duration: pace(over) });
   returned.forEach((card, index) => {
     const old = motion.before.get(card.id), end = pile, ghost = ghostOf(old), from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`;
@@ -844,7 +844,7 @@ window.painted.play = (events, view, previous) => {
 function showShuffle(owner) {
   const board = $(`${owner}-board`).getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (board.left + board.width / 2) / zoom, y: (board.top + board.height / 2) / zoom }, end = middleOf(placeOfZone(owner, "LIBRARY"));
   for (let i = 0; i < 12; i++) {
-    const back = addEffect("card-back", place), left = i % 2 ? 1 : -1, lift = -i * 1.5;
+    const back = window.sleeves.put(addEffect("card-back", place), state.view?.players[owner === "own" ? 0 : 1]), left = i % 2 ? 1 : -1, lift = -i * 1.5;
     const apart = `translate(calc(-50% + ${left * 46}px), calc(-50% + ${lift}px)) rotate(${left * 7}deg)`, together = `translate(-50%, calc(-50% + ${lift}px))`, late = i * .008;
     playOnce(back, [{ transform: together, opacity: 0 }, { transform: together, opacity: 1, offset: .06 }, { transform: apart, offset: .22 }, { transform: together, offset: .34 + late }, { transform: apart, offset: .52 },
       { transform: together, offset: .64 + late }, { transform: together, opacity: 1, offset: .8, easing: "ease-in" }, { transform: `translate(calc(-50% + ${end.x - place.x}px), calc(-50% + ${end.y - place.y}px)) scale(.2)`, opacity: .3 }], { duration: pace(900), easing: "ease-in-out" });

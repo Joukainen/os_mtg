@@ -92,12 +92,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     /**
      * @param affiliation the clan or team the player has written; null if there is none
      * @param avatar    the picture the player has chosen; null if there is none
+     * @param sleeve    the back the player has chosen for their cards; null if they have not chosen
      * @param limitedMana the part of the mana that can only be spent on some spells
      * @param mulligans the number of mulligans taken so far; only counted during the opening hands
      * @param revealed  cards in hand that a card says must be revealed
      * @param topCard   the top card of the library while it must be revealed; otherwise null
      */
-    public record PlayerInfo(UUID id, String name, String affiliation, String avatar, int life, int poison, ManaPool mana, List<RulesSequencer.LimitedMana> limitedMana,
+    public record PlayerInfo(UUID id, String name, String affiliation, String avatar, String sleeve, int life, int poison, ManaPool mana, List<RulesSequencer.LimitedMana> limitedMana,
                              int handSize, int librarySize,
                              int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile,
                              List<CardView> revealed, CardView topCard) {}

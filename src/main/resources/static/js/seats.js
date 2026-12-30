@@ -165,6 +165,7 @@ window.seats = (() => {
     const { library, count, stair, list, number, exiled } = piles[side], player = view.players[side === "own" ? 0 : 1], cards = player.graveyard || [], out = player.exile || [];
     const whose = side === "own" ? "Your" : `${nameOf(side)}'s`, many = (amount, zone) => `${whose} ${zone}, ${amount} card${amount === 1 ? "" : "s"}`;
     count.textContent = player.librarySize;
+    window.sleeves.put(library.querySelector(".card-back"), player);
     library.title = many(player.librarySize, "library");
     library.classList.toggle("empty", !player.librarySize);
     // Field of Dreams and other cards turn the top card up for both players.

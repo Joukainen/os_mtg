@@ -128,7 +128,7 @@ window.blackjack = (() => {
     const boxes = goals.map(element => ({ ...middleOf(element), width: element.offsetWidth, height: element.offsetHeight })), size = { width: boxes[0].width, height: boxes[0].height };
     const middle = { x: boxes.reduce((sum, box) => sum + box.x, 0) / boxes.length, y: boxes.reduce((sum, box) => sum + box.y, 0) / boxes.length }, hits = round.result === "HIT";
     const aim = hits ? { x: middle.x + size.width * .06, y: middle.y + size.height * .05 } : besides({ ...boxes.at(-1) }, size), start = from ? middleOf(from) : middleOf($("table-middle"));
-    const card = addEffect("flip-card", aim), turning = make("div", "flip-turning"), front = drawnCard(source), back = make("div", "card-back"), shadow = addEffect("flip-shadow", aim);
+    const card = addEffect("flip-card", aim), turning = make("div", "flip-turning"), front = drawnCard(source), back = window.sleeves.put(make("div", "card-back"), state.view.players.find(player => player.id === source.ownerId)), shadow = addEffect("flip-shadow", aim);
     for (const element of [card, shadow]) { element.style.width = `${size.width}px`; element.style.height = `${size.height}px`; }
     front.style.width = "100%";
     turning.append(front, back);

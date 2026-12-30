@@ -40,6 +40,7 @@ function handleLobby(message) {
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
+  window.sleeves.lobby(lobby);
   window.home.lobby(lobby);
   window.alarm.lobby(lobby);
   state.lobby = lobby;

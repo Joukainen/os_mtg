@@ -333,6 +333,12 @@ class LobbyTest {
         assertEquals("undertow", lobby("Bo").get("players").get(0).get("avatar").asString(), "It stays when it is left out");
         assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", "nobody")).get("code").asString());
         assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", Profiles.GRID_KEEPER)).get("code").asString(), "It belongs to a robot");
+        assertTrue(lobby("anna").get("sleeve").isNull());
+        accepted("anna", "SET_PROFILE", Map.of("hidden", false, "affiliation", "WAK", "sleeve", "lmc"));
+        accepted("anna", "SET_PROFILE", profile);
+        assertEquals("lmc", lobby("anna").get("sleeve").asString(), "They stay when they are left out");
+        assertEquals("undertow", lobby("anna").get("you").get("avatar").asString());
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "sleeve", "nothing")).get("code").asString());
         profile.put("affiliation", "[admin]");
         JsonNode refused = send("anna", "SET_PROFILE", profile);
         assertEquals("INVALID_PAYLOAD", refused.get("code").asString());
@@ -348,6 +354,8 @@ class LobbyTest {
         assertEquals("WAK", players.get(1).get("affiliation").asString());
         assertEquals("undertow", players.get(1).get("avatar").asString());
         assertTrue(players.get(0).get("avatar").isNull());
+        assertEquals("lmc", players.get(1).get("sleeve").asString(), "The opponent sees them too");
+        assertTrue(players.get(0).get("sleeve").isNull());
         assertEquals("anna", players.get(1).get("name").asString());
     }
 

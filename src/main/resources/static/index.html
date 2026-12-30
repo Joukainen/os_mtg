@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/css/ending.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/avatars.js" defer></script>
+  <script src="/js/sleeves.js" defer></script>
   <script src="/js/home.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/rulesets.js" defer></script>
@@ -255,6 +256,8 @@
       <section class="home-page me-page" data-page="me" hidden>
         <div class="home-column">
           <div class="me-top"><span id="me-face"></span><div><h1 id="me-name"></h1><button type="button" class="decision-button secondary" id="choose-avatar">Choose your fighter</button></div></div>
+          <h2 id="sleeve-title">Your sleeves</h2>
+          <div id="sleeve-choice" role="group" aria-labelledby="sleeve-title"></div>
           <label class="me-line">Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
           <label class="me-line"><input type="checkbox" id="hide-me"> Hide me from the list of players</label>
           <p><button type="button" class="login-link text-button" id="receipts-link">Your receipts</button></p>

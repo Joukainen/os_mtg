@@ -967,7 +967,7 @@ final class GameRoom {
     private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
         PlayerState player = state.players().get(id);
         Profiles.Profile profile = profiles.getOrDefault(id, Profiles.Profile.NONE);
-        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), profile.sleeve(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
                 RulesSequencer.limitedMana(state, id),
                 player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),

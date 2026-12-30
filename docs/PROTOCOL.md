@@ -30,7 +30,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
 | `FIND_MATCH`, `STOP_SEARCH` | `FIND_MATCH` has a deck payload and `kind`, `CASUAL` or `RANKED`. Ranked is always `"bestOf": 3` and `SWEDISH`. See "Ratings" | the same, and `GAME_UPDATE` to both players when an opponent is found |
 | `CHOOSE_DECK` | a deck payload without `bestOf` and `ruleset`. The deck must follow the rules that were agreed | the same, and `GAME_UPDATE` to both players when both have chosen |
-| `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "hidden": false}` | the same |
+| `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "sleeve": "lmc", "hidden": false}` | the same |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
@@ -69,7 +69,7 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 come at once. After somebody has done more than 20 things in 10 seconds, the others are told within a second instead.
 
 ```json
-{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false,
+{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false, "sleeve": "lmc",
  "players": [{"name": "Bo", "affiliation": null, "avatar": null, "rank": "GOLD_VETERAN", "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
  "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3, "cube": null}], "draft": null, "draftInvitations": [{"draft": "...", "from": {"name": "Bo", "affiliation": null, "avatar": null}}], "invitedToDraft": [], "developers": ["anna"],
@@ -99,6 +99,8 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
   `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
   players of a game and the seats of a draft.
   Always send `name` alone. In a game it is in `players` of the view.
+- `sleeve` is the back you have chosen for your cards, `fire` or `lmc`, or null if you have not chosen. `SET_PROFILE` keeps it as it is when it is
+  left out. In a game, `players` has the sleeves of both.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
 

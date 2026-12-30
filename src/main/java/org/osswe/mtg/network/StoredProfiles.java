@@ -16,9 +16,11 @@ class StoredProfiles implements Profiles {
         // A picture that is no longer there is like none.
         String avatar = database.sql("SELECT avatar FROM avatar WHERE owner_key = ?").param(AccountService.key(player))
                 .query(String.class).optional().filter(name -> AVATARS.contains(name) || OF_ROBOTS.contains(name)).orElse(null);
+        String sleeve = database.sql("SELECT sleeve FROM sleeve WHERE owner_key = ?").param(AccountService.key(player))
+                .query(String.class).optional().filter(SLEEVES::contains).orElse(null);
         return database.sql("SELECT affiliation, hidden FROM profile WHERE owner_key = ?").param(AccountService.key(player))
-                .query((row, number) -> new Profile(row.getString("affiliation"), avatar, row.getBoolean("hidden")))
-                .optional().orElse(new Profile(null, avatar, false));
+                .query((row, number) -> new Profile(row.getString("affiliation"), avatar, sleeve, row.getBoolean("hidden")))
+                .optional().orElse(new Profile(null, avatar, sleeve, false));
     }
 
     @Override
@@ -32,6 +34,12 @@ class StoredProfiles implements Profiles {
         } else {
             database.sql("INSERT INTO avatar (owner_key, avatar) VALUES (?, ?) ON CONFLICT (owner_key) DO UPDATE SET avatar = excluded.avatar")
                     .params(AccountService.key(player), profile.avatar()).update();
+        }
+        if (profile.sleeve() == null) {
+            database.sql("DELETE FROM sleeve WHERE owner_key = ?").param(AccountService.key(player)).update();
+        } else {
+            database.sql("INSERT INTO sleeve (owner_key, sleeve) VALUES (?, ?) ON CONFLICT (owner_key) DO UPDATE SET sleeve = excluded.sleeve")
+                    .params(AccountService.key(player), profile.sleeve()).update();
         }
     }
 }

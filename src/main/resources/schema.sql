@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS avatar (
     avatar    VARCHAR(20) NOT NULL
 );
 
+-- The back a player has chosen for their cards.
+CREATE TABLE IF NOT EXISTS sleeve (
+    owner_key VARCHAR(40) PRIMARY KEY,
+    sleeve    VARCHAR(20) NOT NULL
+);
+
 -- How well a player does, by kind: CASUAL or RANKED. A player without matches is missing.
 CREATE TABLE IF NOT EXISTS rating (
     owner_key VARCHAR(40) NOT NULL,

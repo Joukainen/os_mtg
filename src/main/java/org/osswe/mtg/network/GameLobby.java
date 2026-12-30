@@ -605,17 +605,18 @@ public class GameLobby {
 
     synchronized boolean isChoosingDeck(String player) { return challenges.matchOf(player).isPresent(); }
 
-    /** @param avatar null to keep the one the player has */
-    synchronized void changeProfile(String player, String affiliation, String avatar, boolean hidden) {
+    /** @param avatar null to keep the one the player has
+     *  @param sleeve the same */
+    synchronized void changeProfile(String player, String affiliation, String avatar, String sleeve, boolean hidden) {
         String robot = ownRobots.get(AccountService.key(player));
         if (avatar != null && !Profiles.AVATARS.contains(avatar) && (robot == null || !avatar.equals(profile(robot).avatar()))) throw new IllegalArgumentException("There is no such avatar");
-        Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, hidden);
+        Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, sleeve == null ? profile(player).sleeve() : sleeve, hidden);
         profiles.save(player, profile);
         known.put(player, profile);
         roomOf(player).ifPresent(room -> room.profile(player, profile));
     }
 
-    synchronized void changeAvatar(String player, String avatar) { changeProfile(player, profile(player).affiliation(), avatar, profile(player).hidden()); }
+    synchronized void changeAvatar(String player, String avatar) { changeProfile(player, profile(player).affiliation(), avatar, null, profile(player).hidden()); }
 
     /** Everything that is different for somebody since the last time. */
     synchronized News news() {
@@ -674,7 +675,7 @@ public class GameLobby {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), agreed.terms().format(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
         }).orElse(null);
-        return new LobbyView(shown(player), profile(player).hidden(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
+        return new LobbyView(shown(player), profile(player).hidden(), profile(player).sleeve(), others, challenges.incoming(player).stream().map(from -> challenge(from, from, player)).toList(),
                 challenges.outgoing(player).map(to -> challenge(to, player, to)).orElse(null), match,
                 drafts.openTables().stream().map(table -> new LobbyView.OpenDraft(table.id(), table.players().stream().map(this::shown).toList(),
                         table.options().seats(), table.options().withPower(), table.options().strong(), table.options().bestOf(),
