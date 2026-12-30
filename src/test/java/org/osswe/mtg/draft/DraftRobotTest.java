@@ -6,8 +6,10 @@ import org.osswe.mtg.card.CardDefinition;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -95,5 +97,32 @@ class DraftRobotTest {
         assertEquals(1, deck.get("Craw Wurm"));
         assertTrue(deck.get("Forest") >= 9);
         assertEquals(40, deck.values().stream().mapToInt(Integer::intValue).sum());
+    }
+
+    @Test
+    void aCardOfAThirdColorGetsLandsToo() {
+        List<String> drafted = Stream.concat(RED_AND_GREEN.stream(), Stream.of("Swords to Plowshares")).toList();
+        Map<String, Integer> begun = drafted.stream().collect(Collectors.toMap(name -> name, name -> 1));
+        assertEquals(3, DraftRobot.complete(CATALOG, cards(drafted), begun).get("Plains"));
+    }
+
+    @Test
+    void aDeckWithTooManyCardsGetsLandsWhenTheTimeRunsOut() {
+        List<String> drafted = Stream.concat(RED_AND_GREEN.stream(), Stream.of("Serra Angel", "Mesa Pegasus", "White Knight", "Savannah Lions", "Disenchant", "Benalish Hero",
+                "Pearled Unicorn", "Prodigal Sorcerer", "Air Elemental", "Bog Wraith", "Terror", "Craw Wurm", "Hill Giant", "Lightning Bolt", "Kird Ape", "Fireball", "Erhnam Djinn",
+                "Shivan Dragon", "Giant Growth", "Thicket Basilisk", "Stone Giant", "Earthbind", "Shatter")).toList();
+        // They did not want the Bolt.
+        Map<String, Integer> kept = new HashMap<>();
+        drafted.stream().filter(name -> !name.equals("Lightning Bolt")).forEach(name -> kept.merge(name, 1, Integer::sum));
+        assertTrue(kept.values().stream().mapToInt(Integer::intValue).sum() > 27, kept::toString);
+        Map<String, Integer> deck = DraftRobot.finish(CATALOG, cards(drafted), kept);
+        assertEquals(40, deck.values().stream().mapToInt(Integer::intValue).sum());
+        int lands = deck.entrySet().stream().filter(card -> card(card.getKey()).isLand()).mapToInt(Map.Entry::getValue).sum();
+        assertTrue(lands >= 15 && lands <= 18, deck::toString);
+        assertTrue(!deck.containsKey("Lightning Bolt"), deck::toString);
+        // With lands in it, the deck is what the player has built.
+        Map<String, Integer> built = new HashMap<>(kept);
+        built.put("Forest", 12);
+        assertEquals(built, DraftRobot.finish(CATALOG, cards(drafted), built));
     }
 }

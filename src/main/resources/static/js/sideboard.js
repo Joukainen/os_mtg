@@ -128,29 +128,47 @@ window.match = (() => {
 
   const isLand = name => /\bLand\b/.test(state.catalog.get(name)?.typeLine || "");
 
+  /** How many sources a color gets at least, so that one card of a third color can be cast too. */
+  const LEAST_SOURCES = 3;
+
+  /** How much of a land a cheap spell stands for: most for an artifact that makes mana, less for a creature that can die, and a little for drawing cards. */
+  function worthAsLand(name) {
+    const { typeLine = "", oracleText = "", manaCost } = state.catalog.get(name) || {};
+    if (manaValue(manaCost) > 2) return 0;
+    if (manaFrom(name).length || /\badds? /i.test(oracleText)) return /Artifact/.test(typeLine) && !/Creature/.test(typeLine) ? .5 : .25;
+    return !/Creature/.test(typeLine) && /\bdraws? (a|two|three) cards?\b/i.test(oracleText) ? .28 : 0;
+  }
+
   /**
-   * The lands that suit the spells of the deck. How many follows Frank Karsten's rule for 60 cards, 19.59 + 1.90 x the average cost, for the 40 cards of a
-   * draft. Two cheap artifacts that make mana stand for one land. How they are divided follows the mana symbols in the pie, and counts what other cards make.
+   * The lands that suit the spells of the deck. How many follows Frank Karsten's formula for 60 cards, 19.59 + 1.90 x the average cost, for the 40 cards of a
+   * draft (tcgplayer.com, How Many Lands Do You Need in Your Deck). He takes away a land for three or four cheap spells that draw cards or make mana, and for two
+   * or three of the best ones. X counts as 2. How the lands are divided follows the mana symbols in the pie, and counts what other cards make.
    */
   function suggestedLands() {
     const main = Object.entries(cards.main), spells = main.filter(([name]) => !isLand(name)), sum = list => list.reduce((all, [, copies]) => all + copies, 0);
-    const own = main.filter(([name]) => isLand(name) && !basicLands[name]), costOfOne = name => manaValue(state.catalog.get(name)?.manaCost), chosen = sum(spells);
+    const nonbasic = main.filter(([name]) => isLand(name) && !basicLands[name]), own = nonbasic.filter(([name]) => manaFrom(name).length), chosen = sum(spells);
+    const costOfOne = name => { const cost = state.catalog.get(name)?.manaCost || ""; return manaValue(cost) + 2 * (cost.match(/\{X\}/g) || []).length; };
     const average = chosen ? spells.reduce((all, [name, copies]) => all + costOfOne(name) * copies, 0) / chosen : 0;
-    const cheap = sum(spells.filter(([name]) => costOfOne(name) <= 2 && manaFrom(name).length));
+    const cheap = spells.reduce((all, [name, copies]) => all + worthAsLand(name) * copies, 0);
     // The average of a few cards says little.
-    const wanted = chosen < 8 ? 17 : Math.min(18, Math.max(13, Math.round((19.59 + 1.9 * average) * 2 / 3 - cheap / 2)));
-    const room = Math.max(0, 40 - chosen), total = room <= wanted + 1 ? room : wanted;
+    const wanted = chosen < 8 ? 17 : Math.min(18, Math.max(13, Math.round((19.59 + 1.9 * average) * 2 / 3 - cheap)));
+    // A land without mana, such as Maze of Ith, takes the place of a spell. One land more or less is better than a deck of another size.
+    const room = 40 - chosen - sum(nonbasic) + sum(own), total = Math.abs(room - wanted) <= 1 ? room : wanted;
     const symbols = symbolsToPay(), made = {}, basics = {};
-    for (const [name, copies] of [...own, ...spells]) for (const color of usefulMana(name, symbols)) made[color] = (made[color] || 0) + copies;
+    for (const [name, copies] of [...own, ...spells]) {
+      // An elf that costs green mana does not help you to cast it.
+      const cost = isLand(name) ? "" : state.catalog.get(name)?.manaCost || "";
+      for (const color of usefulMana(name, symbols)) if (!cost.includes(color)) made[color] = (made[color] || 0) + copies;
+    }
     const lands = Object.keys(basicLands).filter(name => symbols[basicLands[name]]);
     if (!lands.length) lands.push(...Object.keys(basicLands));
     for (let missing = total - sum(own); missing > 0; missing--) {
-      const share = name => ((made[basicLands[name]] || 0) + .5) / (symbols[basicLands[name]] || 1);
+      const share = name => { const sources = made[basicLands[name]] || 0; return sources < LEAST_SOURCES ? sources - LEAST_SOURCES : (sources + .5) / (symbols[basicLands[name]] || 1); };
       const next = lands.reduce((best, name) => share(name) < share(best) ? name : best);
       made[basicLands[next]] = (made[basicLands[next]] || 0) + 1;
       basics[next] = (basics[next] || 0) + 1;
     }
-    return { basics, own: sum(own), total: Math.max(total, sum(own)), wanted, chosen, average };
+    return { basics, own: sum(own), total: Math.max(total, sum(own)), wanted, chosen, average, tooMany: Math.max(0, wanted - room) };
   }
 
   const usesSuggestion = ({ basics }) => Object.keys(basicLands).every(name => (cards.main[name] || 0) === (basics[name] || 0));
@@ -172,13 +190,13 @@ window.match = (() => {
 
   /** The suggestion in words, below what the costs need and what the lands make. */
   function drawAdvice(root) {
-    const { basics, own, total, wanted, chosen, average } = suggestedLands(), parts = Object.entries(basics).sort(([, a], [, b]) => b - a).map(([name, copies]) => `${copies} ${name}`);
+    const { basics, own, total, wanted, chosen, average, tooMany } = suggestedLands(), parts = Object.entries(basics).sort(([, a], [, b]) => b - a).map(([name, copies]) => `${copies} ${name}`);
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] || "";
     const lines = [`Suggested: ${total} lands`, `${list}${own ? `${list ? ", with " : ""}your ${own} other${own === 1 ? "" : "s"}` : ""}`];
     if (chosen >= 8) lines.push(`Average cost ${average.toFixed(1)}`);
-    if (chosen >= 8 && total < wanted) lines.push(`${wanted} would suit these costs. Take out ${wanted - total} spell${wanted - total === 1 ? "" : "s"}`);
+    if (chosen >= 8 && tooMany) lines.push(`${total < wanted ? `${wanted} would suit these costs. ` : ""}Take out ${tooMany} card${tooMany === 1 ? "" : "s"} for a deck of 40`);
     root.replaceChildren(...lines.filter(Boolean).map((line, index) => element(index ? "span" : "b", "", line)));
-    root.title = "How many follows the average cost of your spells. How they are divided follows the pie, and counts the lands and artifacts you already have.";
+    root.title = "How many follows the average cost of your spells. How they are divided follows the pie, and counts the lands and artifacts you already have. A color gets at least three sources, and X counts as 2.";
   }
 
   /** What is built is sent now and then, so that nothing is lost if the time runs out or the page is closed. */

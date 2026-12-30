@@ -6,6 +6,7 @@ import org.osswe.mtg.card.Deck;
 import org.osswe.mtg.card.ManaCost;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,10 @@ final class DraftRobot {
             "Dark Ritual", "Fastbond", "Golgothian Sylex", "Red Elemental Blast", "Stasis", "Time Vault", "Tormod's Crypt", "Transmute Artifact", "Winter Orb");
     private static final Pattern STOPS_A_CREATURE = Pattern.compile("(Destroy|Exile) target (non\\w+(, non\\w+)* )?(creature|permanent)|deals (\\d+|X) damage to (any target|target creature)|control of target creature|(Destroy|destroy) all creatures"),
             DRAWS = Pattern.compile("(D|d)raws? (a|two|three|X|seven) cards?");
+    /** With room for fewer lands than this, a deck without basic lands is not finished. */
+    private static final int FEWEST_LANDS = 14;
+    /** How many sources a color gets before the lands are divided by the symbols, so that a card of a third color can be cast too. */
+    private static final int LEAST_SOURCES = 3;
     /** How many lands without color a deck can have. */
     private static final int COLORLESS_LANDS = 2;
 
@@ -94,6 +99,19 @@ final class DraftRobot {
      */
     static Map<String, Integer> complete(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> deck) { return complete(catalog, drafted, deck, false); }
 
+    /**
+     * Finishes the deck of a player whose time ran out. If they had not come to the lands yet, and had more cards than there is room for, the best of the
+     * cards they wanted are kept.
+     */
+    static Map<String, Integer> finish(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> deck) {
+        List<CardDefinition> wanted = deck.entrySet().stream().flatMap(card -> Collections.nCopies(card.getValue(), catalog.find(card.getKey()).orElseThrow()).stream()).toList();
+        long lands = wanted.stream().filter(CardDefinition::isLand).count();
+        if (wanted.stream().anyMatch(Cube::isBasicLand) || lands + Math.max(0, Deck.LIMITED_MINIMUM_SIZE - wanted.size()) >= FEWEST_LANDS) return complete(catalog, drafted, deck);
+        Map<String, Integer> best = new HashMap<>(complete(catalog, wanted, Map.of()));
+        best.keySet().removeAll(Cube.BASIC_LANDS);
+        return complete(catalog, drafted, best);
+    }
+
     static Map<String, Integer> complete(CardCatalog catalog, List<CardDefinition> drafted, Map<String, Integer> deck, boolean planned) {
         List<CardDefinition> cards = new ArrayList<>(), left = new ArrayList<>(drafted);
         Map<String, Integer> full = new HashMap<>(deck);
@@ -133,7 +151,10 @@ final class DraftRobot {
             colorsOf(land).forEach(color -> given.merge(color, 1, Integer::sum));
         }
         for (int lands = Deck.LIMITED_MINIMUM_SIZE - cards.size(); lands > 0; lands--) {
-            String next = needed.stream().min(Comparator.comparingDouble(color -> (given.getOrDefault(color, 0) + .5) / Math.max(1, symbols.getOrDefault(color, 0)))).orElseThrow();
+            String next = needed.stream().min(Comparator.comparingDouble(color -> {
+                int sources = given.getOrDefault(color, 0);
+                return sources < LEAST_SOURCES ? sources - LEAST_SOURCES : (sources + .5) / Math.max(1, symbols.getOrDefault(color, 0));
+            })).orElseThrow();
             given.merge(next, 1, Integer::sum);
             basic.merge(next, 1, Integer::sum);
         }

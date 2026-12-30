@@ -435,7 +435,10 @@ public final class DraftTable {
         nextRound();
     }
 
-    private Map<String, Integer> completed(Entrant entrant) { return Map.copyOf(DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck(), entrant.robot() && owns.isPlanned(entrant.player()))); }
+    private Map<String, Integer> completed(Entrant entrant) {
+        return Map.copyOf(entrant.robot() ? DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck(), owns.isPlanned(entrant.player()))
+                : DraftRobot.finish(catalog, drafted(entrant.player()), entrant.deck()));
+    }
 
     private void nextRound() {
         List<String> players = entrants.stream().filter(entrant -> !entrant.left()).map(Entrant::player).toList();
