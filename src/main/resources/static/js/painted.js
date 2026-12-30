@@ -29,6 +29,7 @@ const paintedCards = {
   "Boomerang": ["boomerang", "50% 45%"],
   "Breeding Pit": ["breeding-pit", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
+  "City in a Bottle": ["city-in-a-bottle", "50% 45%"],
   "Copy Artifact": ["copy-artifact", "50% 45%"],
   "Counterspell": ["counterspell", "50% 45%"],
   "Dark Ritual": ["dark-ritual", "50% 45%"],
