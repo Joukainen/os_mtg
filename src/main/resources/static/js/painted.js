@@ -22,6 +22,7 @@ const paintedCards = {
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
   "Atog": ["atog", "50% 45%"],
   "Ball Lightning": ["ball-lightning", "50% 45%"],
+  "Black Knight": ["black-knight", "50% 45%"],
   "Black Lotus": ["black-lotus", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
@@ -61,6 +62,7 @@ const paintedCards = {
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
+  "White Knight": ["white-knight", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
