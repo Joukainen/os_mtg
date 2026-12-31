@@ -2,9 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-31 e",
+  version: "2026-12-31 f",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Two more paintings", "Circle of Protection: Red and Sage of Lat-Nam. One of them has never slept better."],
+    ["Tiebreakers in the draft", "Players with the same points are told apart by the match wins of their opponents, then their own game wins, then the game wins of their opponents, as in official tournaments. The standings show the numbers when they matter. In a best of three you also see how each match ended, such as 2–1."],
     ["Thirteen more paintings", "Sylvan Library, Birds of Paradise, Erhnam Djinn, Regrowth and Berserk, the first green ones, and Animate Dead, Blue Elemental Blast, Red Elemental Blast, Clay Statue, Hurkyl's Recall, Jayemdae Tome, Mana Vault and Wrath of God. Lay the two blasts side by side, and see what sort of day the pegasus has had. There is homework too."],
     ["Preacher has a new painting", "He has an angel on a string now."],
     ["No email needed", "You can make an account with only a name and a password. If you give an email address too, you can choose a new password yourself if you lose yours."],
