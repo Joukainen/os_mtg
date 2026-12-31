@@ -78,6 +78,7 @@ public class SentDecks {
         if (owner.equals(from)) throw new IllegalArgumentException("You already have this deck");
         String shown = database.sql("SELECT name FROM account WHERE name_key = ?").param(owner).query(String.class).optional()
                 .orElseThrow(() -> new IllegalArgumentException("There is no player with this name"));
+        decks.requireUsable(deck, shown);
         deleteOld();
         if (count("owner_key = ? AND from_key = ?", owner, from) >= MAXIMUM_FROM_ONE) {
             throw new IllegalArgumentException(shown + " has not looked at the last decks you sent. Wait a little");

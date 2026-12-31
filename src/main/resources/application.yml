@@ -76,6 +76,8 @@ os-swe:
     per-card: 3s
   # Whether anybody can play Premodern here, with the cards that are only for it. It is being built, step by step: docs/PREMODERN.md.
   premodern: ${OS_SWE_PREMODERN:false}
+  # The only accounts that can play Premodern here, names with commas between. Nobody else sees anything of it. With names here, the setting above does not count.
+  premodern-players: ${OS_SWE_PREMODERN_PLAYERS:}
   websocket:
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
 

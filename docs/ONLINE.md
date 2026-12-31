@@ -118,7 +118,7 @@ With this profile, the server refuses to start without `OS_SWE_ALLOWED_ORIGINS`,
 
 Anyone can play against a robot when nobody else is online. There are three, each with one game at a time; `OS_SWE_ROBOTS` sets another number, and 0 turns them off.
 
-`OS_SWE_PREMODERN=true` opens Premodern, which is being built step by step ([PREMODERN.md](PREMODERN.md)). Without it, nobody sees it, and its cards are not in the game.
+Premodern is being built step by step ([PREMODERN.md](PREMODERN.md)), and nobody sees it until it is opened. `OS_SWE_PREMODERN_PLAYERS`, names with commas between, opens it for these accounts only. Let them make their accounts first, since whoever has the name gets in. Give the names to `install.sh` like `OS_SWE_OWNER` below; they are kept at later updates, and an empty list (`OS_SWE_PREMODERN_PLAYERS=`) closes it again. `install.sh` only takes names with the letters A to Z, digits, `-` and `_`. Never write the names in Git. `OS_SWE_PREMODERN=true` opens it for everybody, but only when there are no names.
 
 Some sleeves belong to one player, the first who writes the code for them. The codes are in `OS_SWE_SLEEVE_CODES`, as `sleeve=code` with commas between. Set it
 like `OS_SWE_OWNER` below. It is kept at later updates, and without a code nobody can get the sleeve. The picture is

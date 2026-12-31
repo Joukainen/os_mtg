@@ -1,6 +1,6 @@
 # Premodern: sources, counts and a plan
 
-Status on 2026-12-27: steps 0, 1 and 2 of [the order](#the-order) are built, so Sligh, Goblins and Stiflenought can be played. Premodern is closed unless the server is started with `OS_SWE_PREMODERN=true`. The counts below are from before step 1.
+Status on 2026-12-27: steps 0, 1 and 2 of [the order](#the-order) are built, so Sligh, Goblins and Stiflenought can be played. Premodern is closed unless the server is started with `OS_SWE_PREMODERN_PLAYERS`, for some accounts only, or `OS_SWE_PREMODERN=true`, for everybody. The counts below are from before step 1.
 
 "Uverifisert" marks what could not be confirmed at its source.
 
@@ -130,7 +130,9 @@ How Old School stays safe:
 
 **The separation.** `CardPool` says which cards belong to Old School and which to Premodern, and every `Ruleset` has a pool. `CardCatalog.load()` gives the Old School cards as before (985 since Fallen Empires, which has a pool of its own, `WITH_FALLEN_EMPIRES`); `load(true)`, which the setting turns on, adds the Premodern ones. A game remembers its pool, so that naming a card offers the cards of that format, and so that the places in the Old School list never move. The draft takes only the Old School pool. `CardPoolTest` holds all of this in place.
 
-**The cards.** `cards/premodern-ability-keys.json` is written by hand. `scripts/premodern_cards.py` fills in the rules text and the card data from Scryfall's bulk file, and stops if a rules text has changed since the keys were written. The browser fetches `data/premodern-cards.json` only when the server is open for Premodern. `cards/premodern-names.json` is the list of the 499 cards that both formats have.
+**Who can play it.** `CardAccess` gives each player a catalog. With names in `OS_SWE_PREMODERN_PLAYERS`, those accounts get all the cards, and everybody else gets the Old School catalog, so that the server is the same for them as when Premodern is closed: no ruleset, no decks, no cards, and "Unknown card" if they try. The server checks it when a deck is saved or sent, and when a game is opened, joined, searched for or agreed on. Somebody who is let in is told when the player they challenge is not. A game that has started goes on even if the list is changed. `PremodernPlayersTest` and `PremodernLobbyTest` hold this in place.
+
+**The cards.** `cards/premodern-ability-keys.json` is written by hand. `scripts/premodern_cards.py` fills in the rules text and the card data from Scryfall's bulk file, and stops if a rules text has changed since the keys were written. `cards/premodern-cards.json` is the copy for the browser. It is not among the files that everybody can fetch: `/api/decks/premodern-cards` gives it to those who can play Premodern. `cards/premodern-names.json` is the list of the 499 cards that both formats have.
 
 **The mechanics.** Alternative costs, buyback, flashback (`Casting`), cycling, echo, threshold, and damage divided as the player chooses. Step 2 added storm, scry for one card, triggered abilities as targets, phasing out an artifact until its controller untaps, costs that return lands or discard two different cards, and X as a number of cards in a cost. Each way to cast a card is sent to the client as a choice of its own, with its text.
 

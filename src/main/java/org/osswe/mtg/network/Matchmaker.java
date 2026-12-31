@@ -1,6 +1,7 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.card.Ruleset;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -38,8 +39,10 @@ final class Matchmaker {
 
     Optional<Search> of(String player) { return Optional.ofNullable(searches.get(player)); }
 
-    /** How many others are looking for this kind of match. */
-    int others(String player, Rating.Kind kind) { return (int) searches.values().stream().filter(search -> search.kind() == kind && !search.player().equals(player)).count(); }
+    /** How many others are looking for this kind of match, by rules that the player can play by. */
+    int others(String player, Rating.Kind kind, List<Ruleset> rulesets) {
+        return (int) searches.values().stream().filter(search -> search.kind() == kind && !search.player().equals(player) && rulesets.contains(search.terms().ruleset())).count();
+    }
 
     /** The pairs that can start to play now. They are no longer looking. */
     List<Pair> pairs() {

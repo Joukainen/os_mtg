@@ -4,6 +4,7 @@ import org.osswe.mtg.account.AccountService;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
+import org.osswe.mtg.deck.CardAccess;
 import org.osswe.mtg.draft.Draft;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -65,6 +66,8 @@ public class GameLobby {
     /** By the key of the owner. */
     private final Map<String, String> ownRobots = new HashMap<>();
     private List<String> developers = List.of();
+    /** Which rules each player can play by. */
+    private CardAccess access;
     /** The code of each sleeve that is locked. A sleeve without a code cannot be unlocked. */
     private Map<String, String> sleeveCodes = Map.of();
     /** When each player wrote a code that did not work, so that nobody can try them all. */
@@ -109,18 +112,19 @@ public class GameLobby {
     private MatchLogs logs;
 
     @Autowired
-    GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
+    GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
               @Value("${os-swe.clock.turn}") Duration turn,
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
-              @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins) {
-        this(catalog, store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
+              @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access) {
+        this(access.all(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
         sleeveCodes(sleeveCodes);
         keepRecords(logs);
         this.gridWins = gridWins;
+        access(access);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -137,6 +141,7 @@ public class GameLobby {
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits, Draft.Settings draft, TrainingGames training, Ratings ratings) {
         this.catalog = catalog;
+        access = CardAccess.forAll(catalog);
         this.store = store;
         this.profiles = profiles;
         this.time = time;
@@ -212,7 +217,7 @@ public class GameLobby {
     /** Opens a game that another player can join with the returned id. It replaces the player's earlier invitation. */
     synchronized UUID create(String player, Map<String, Integer> deck, Map<String, Integer> sideboard, Terms terms) {
         requireFree(player);
-        Invitation invitation = new Invitation(UUID.randomUUID(), DeckList.of(catalog, terms.ruleset(), deck, sideboard), terms);
+        Invitation invitation = new Invitation(UUID.randomUUID(), DeckList.of(cardsOf(player), terms.ruleset(), deck, sideboard), terms);
         invitations.put(player, invitation);
         return invitation.gameId();
     }
@@ -225,8 +230,9 @@ public class GameLobby {
         if (host.equals(player)) throw new GameRuleViolation("You cannot join your own game");
         Invitation invitation = invitations.get(host);
         Ruleset agreed = invitation.terms().ruleset();
+        DeckList.requireOpen(cardsOf(player), agreed);
         if (agreed != ruleset) throw new GameRuleViolation("This game is played by the " + agreed.title() + " rules. Choose them to join it");
-        return start(gameId, Rating.Kind.CASUAL, invitation.terms().bestOf(), host, invitation.deck(), player, DeckList.of(catalog, agreed, deck, sideboard));
+        return start(gameId, Rating.Kind.CASUAL, invitation.terms().bestOf(), host, invitation.deck(), player, DeckList.of(cardsOf(player), agreed, deck, sideboard));
     }
 
     /** @param kind which rating it counts for, or null. A match with a robot never counts. */
@@ -451,7 +457,8 @@ public class GameLobby {
         boolean visible = online.contains(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
         if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
         if (terms.format() == Terms.Format.LIMITED && isRobot(opponent)) throw new GameRuleViolation("A robot has no limited decks of its own. Draft with it, and play again when the draft is over");
-        DeckList.requireOpen(catalog, terms.ruleset());
+        DeckList.requireOpen(cardsOf(player), terms.ruleset());
+        if (!cardsOf(opponent).rulesets().contains(terms.ruleset())) throw new GameRuleViolation(opponent + " cannot play by the " + terms.ruleset().title() + " rules here yet");
         challenges.challenge(player, opponent, terms);
         withdrawInvitations(player);
     }
@@ -528,7 +535,7 @@ public class GameLobby {
         challenges.removeOld();
         if (isLimited(player)) throw new GameRuleViolation("This match is played with decks from drafts. Choose one of your limited decks");
         Ruleset ruleset = challenges.matchOf(player).map(match -> match.terms().ruleset()).orElse(Ruleset.SWEDISH);
-        return choose(player, DeckList.of(catalog, ruleset, deck, sideboard));
+        return choose(player, DeckList.of(cardsOf(player), ruleset, deck, sideboard));
     }
 
     private boolean isLimited(String player) { return challenges.matchOf(player).filter(match -> match.terms().format() == Terms.Format.LIMITED).isPresent(); }
@@ -556,7 +563,7 @@ public class GameLobby {
         requireFree(player);
         // The game would start without a player who has just lost the connection.
         if (!online.contains(player)) throw new GameRuleViolation("You are not connected");
-        matchmaker.look(player, DeckList.of(catalog, terms.ruleset(), deck, sideboard), kind, terms, rating(player, kind).rating());
+        matchmaker.look(player, DeckList.of(cardsOf(player), terms.ruleset(), deck, sideboard), kind, terms, rating(player, kind).rating());
     }
 
     synchronized void stopSearch(String player) { matchmaker.stop(player); }
@@ -734,7 +741,7 @@ public class GameLobby {
                 drafts.tableOf(player).map(table -> draftInvitations.invited(table.id())).orElse(List.of()), developers,
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
-                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL), matchmaker.others(player, Rating.Kind.RANKED)), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),
+                new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL, cardsOf(player).rulesets()), matchmaker.others(player, Rating.Kind.RANKED, cardsOf(player).rulesets())), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),
                 new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID));
     }
 
@@ -751,6 +758,12 @@ public class GameLobby {
     }
 
     private void record(GameRoom room) { if (logs != null && room.players().stream().anyMatch(this::isPerson)) room.record(logs.of(room.gameId())); }
+
+    /** Call it before anybody is online. */
+    void access(CardAccess access) { this.access = access; }
+
+    /** The cards a player can choose among. A game is played with all of them. The robots only play what somebody has challenged them to. */
+    private CardCatalog cardsOf(String player) { return isRobot(player) ? catalog : access.of(player); }
 
     void developers(List<String> names) { developers = List.copyOf(names); }
 

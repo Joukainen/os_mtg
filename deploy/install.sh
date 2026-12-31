@@ -4,6 +4,7 @@
 # The games of these players are kept for a training robot. Several names have commas between them.
 # With OS_SWE_OWNER=<name> before it, that player can read what the others report. It is kept at later updates. Make the account first.
 # With OS_SWE_SLEEVE_CODES=<sleeve=code,...> before it, the first player who writes a code gets that sleeve. It is kept at later updates too.
+# With OS_SWE_PREMODERN_PLAYERS=<name,...> before it, only these accounts can play Premodern. It is kept at later updates; empty closes it again.
 # A folder proxy13 beside this file can have the deck of Robot Spellslingerx13 (deck.txt), and what its owner has taught it on another computer.
 # With the word only-cloudflare, the firewall never takes web visitors from anywhere else. Use it on a new server when the domain is at Cloudflare already.
 # With the word start-over, all accounts and games are removed before the new version starts. See "osswe start-over".
@@ -17,12 +18,15 @@ jar=$2
 training=${3:-}
 owner=${OS_SWE_OWNER:-$(sed -n 's/^OS_SWE_OWNER=//p' /etc/osswe.env 2>/dev/null || true)}
 codes=${OS_SWE_SLEEVE_CODES:-$(sed -n 's/^OS_SWE_SLEEVE_CODES=//p' /etc/osswe.env 2>/dev/null || true)}
+# An empty list is a list too, so that the owner can close it.
+premodern=${OS_SWE_PREMODERN_PLAYERS-$(sed -n 's/^OS_SWE_PREMODERN_PLAYERS=//p' /etc/osswe.env 2>/dev/null || true)}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 [[ $EUID -eq 0 ]] || fail "run this as root"
 [[ $domain =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || fail "'$domain' is not a domain name, such as arena.example.org"
 [[ -z $training || $training =~ ^[A-Za-z0-9_,-]+$ ]] || fail "'$training' is not a list of player names"
 [[ -z $owner || $owner =~ ^[A-Za-z0-9_-]+$ ]] || fail "'$owner' is not a player name"
+[[ -z $premodern || $premodern =~ ^[A-Za-z0-9_,-]+$ ]] || fail "'$premodern' is not a list of player names"
 [[ -z $codes || $codes =~ ^[a-z]+=[A-Za-z0-9]+(,[a-z]+=[A-Za-z0-9]+)*$ ]] || fail "the codes of the sleeves must be written as sleeve=code, with commas between"
 [[ -s $jar ]] || fail "cannot find the jar file '$jar'"
 for file in Caddyfile cloudflare-ips.txt backup.sh firewall.sh osswe.sh trace.sh osswe.service osswe-backup.service osswe-backup.timer osswe-trace.service osswe-trace.timer; do
@@ -74,7 +78,7 @@ install -m 0755 "$here/osswe.sh" /opt/osswe/osswe.sh
 install -m 0755 "$here/trace.sh" /opt/osswe/trace.sh
 ln -sfn /opt/osswe/osswe.sh /usr/local/bin/osswe
 install -m 0644 "$here/osswe.service" "$here/osswe-backup.service" "$here/osswe-backup.timer" "$here/osswe-trace.service" "$here/osswe-trace.timer" /etc/systemd/system/
-printf '%s\n' "OS_SWE_ALLOWED_ORIGINS=https://$domain" "OS_SWE_TRAINING_PLAYERS=$training" "OS_SWE_OWNER=$owner" "OS_SWE_SLEEVE_CODES=$codes" > /etc/osswe.env
+printf '%s\n' "OS_SWE_ALLOWED_ORIGINS=https://$domain" "OS_SWE_TRAINING_PLAYERS=$training" "OS_SWE_OWNER=$owner" "OS_SWE_SLEEVE_CODES=$codes" "OS_SWE_PREMODERN_PLAYERS=$premodern" > /etc/osswe.env
 
 # The robot stays when a later update comes without its folder. What it has learned on this server is never written over.
 if [[ -s $here/proxy13/deck.txt ]]; then

@@ -11,7 +11,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources"
-KEYS, DATA, BROWSER = ROOT / "cards/premodern-ability-keys.json", ROOT / "cards/premodern-card-data.json", ROOT / "static/data/premodern-cards.json"
+KEYS, DATA, BROWSER = ROOT / "cards/premodern-ability-keys.json", ROOT / "cards/premodern-card-data.json", ROOT / "cards/premodern-cards.json"
 
 
 def read_bulk(path):

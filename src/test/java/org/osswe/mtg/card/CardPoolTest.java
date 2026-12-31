@@ -98,7 +98,7 @@ class CardPoolTest {
     /** The page shows the cards from a file of its own, which must say the same as the engine's. */
     @Test
     void theBrowserHasTheSameCards() throws IOException {
-        assertBrowserHas("/static/data/premodern-cards.json", NEW);
+        assertBrowserHas("/cards/premodern-cards.json", NEW);
         assertBrowserHas("/static/data/fallen-empires-cards.json", FALLEN);
     }
 

@@ -40,7 +40,7 @@ public record DeckList(Map<String, Integer> main, Map<String, Integer> sideboard
 
     /** Refuses rules that the catalog does not have the cards for. */
     public static void requireOpen(CardCatalog catalog, Ruleset ruleset) {
-        if (!catalog.rulesets().contains(ruleset)) throw new IllegalArgumentException("Nobody can play by the " + ruleset.title() + " rules here yet");
+        if (!catalog.rulesets().contains(ruleset)) throw new IllegalArgumentException("You cannot play by the " + ruleset.title() + " rules here yet");
     }
 
     /** A deck of drafted cards and basic lands. */

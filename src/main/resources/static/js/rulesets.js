@@ -195,14 +195,14 @@ window.rulesets = (() => {
   const burning = view => burns(view) && !view.stack.length ? unspent(view) : 0;
 
   function showAtTable(view) {
-    const button = $("table-ruleset"), shown = view.ruleset && view.ruleset !== "SWEDISH" && all.length > 0;
+    const button = $("table-ruleset"), shown = view.ruleset !== "SWEDISH" && Boolean(find(view.ruleset));
     button.hidden = !shown;
     if (shown) button.textContent = `${titleOf(view.ruleset)} rules`;
   }
 
   /** Cards that not all rules have, with a mark that says so. */
-  async function loadCards(file, title, mark) {
-    const response = await fetch(`/data/${file}`, { cache: "no-cache" });
+  async function loadCards(path, title, mark) {
+    const response = await fetch(path, { cache: "no-cache" });
     if (!response.ok) throw new Error(`The ${title} cards could not be read: HTTP ${response.status}`);
     const { cards } = await response.json();
     for (const card of cards) state.catalog.set(card.name, { ...card, [mark]: true });
@@ -222,9 +222,9 @@ window.rulesets = (() => {
       showChoice();
     });
     showChoice();
-    await loadCards("fallen-empires-cards.json", "Fallen Empires", "fallenEmpires");
-    // These are not even fetched while nobody can play by them.
-    if (find("PREMODERN")) await loadCards("premodern-cards.json", "Premodern", "onlyPremodern");
+    await loadCards("/data/fallen-empires-cards.json", "Fallen Empires", "fallenEmpires");
+    // The server only gives them to a player who can play by these rules.
+    if (find("PREMODERN")) await loadCards("/api/decks/premodern-cards", "Premodern", "onlyPremodern");
     if (state.view) showAtTable(state.view);
     if (state.lobby) { renderChallenges(state.lobby); renderPlayers(state.lobby); renderMatch(state.lobby.match); }
   }

@@ -241,8 +241,9 @@ jobs:
           set -x
           before=$(sudo sha256sum /var/lib/osswe/games.key)
           if sudo bash upload/install.sh osswe.localhost upload/server.jar 'Tester; reboot'; then exit 1; fi
-          sudo bash upload/install.sh osswe.localhost upload/server.jar Tester
+          sudo env OS_SWE_PREMODERN_PLAYERS=Tester,Other bash upload/install.sh osswe.localhost upload/server.jar Tester
           sudo grep -x 'OS_SWE_TRAINING_PLAYERS=Tester' /etc/osswe.env
+          sudo grep -x 'OS_SWE_PREMODERN_PLAYERS=Tester,Other' /etc/osswe.env
           if sudo osswe training-games > games.tar; then exit 1; fi
           sudo -u osswe mkdir /var/lib/osswe/training
           sudo -u osswe touch /var/lib/osswe/training/one.jsonl.gz

@@ -3,7 +3,10 @@ package org.osswe.mtg.deck;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.deck.DeckLibrary.SavedDeck;
 import org.osswe.mtg.deck.DeckLibrary.SharedDeck;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -38,11 +41,18 @@ public class DeckController {
     List<SavedDeck> all(Principal player) { return decks.decksOf(player.getName()); }
 
     @GetMapping("/shared")
-    List<SharedDeck> shared() { return decks.sharedDecks(); }
+    List<SharedDeck> shared(Principal player) { return decks.sharedDecks(player.getName()); }
 
     @GetMapping("/rulesets")
-    List<RulesetView> rulesets() {
-        return decks.rulesets().stream().map(rules -> new RulesetView(rules, rules.title(), rules.banned(), rules.restricted(), rules.points(), rules.maximumPoints(), rules.manaBurn(), rules.source())).toList();
+    List<RulesetView> rulesets(Principal player) {
+        return decks.rulesets(player.getName()).stream().map(rules -> new RulesetView(rules, rules.title(), rules.banned(), rules.restricted(), rules.points(), rules.maximumPoints(), rules.manaBurn(), rules.source())).toList();
+    }
+
+    /** What the page shows of the cards that are only for Premodern. It is not among the files that everybody can fetch, because it may be open for some players only. */
+    @GetMapping("/premodern-cards")
+    ResponseEntity<Resource> premodernCards(Principal player) {
+        if (!decks.rulesets(player.getName()).contains(Ruleset.PREMODERN)) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(new ClassPathResource("/cards/premodern-cards.json"));
     }
 
     @PostMapping

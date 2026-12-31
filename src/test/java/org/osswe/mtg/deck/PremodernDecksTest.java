@@ -23,6 +23,7 @@ class PremodernDecksTest {
         List<DeckLibrary.SharedDeck> premodern = library.sharedDecks().stream().filter(deck -> deck.rulesets().contains(Ruleset.PREMODERN)).toList();
         assertEquals(List.of("Goblins", "Sligh", "Stiflenought"), premodern.stream().map(DeckLibrary.SharedDeck::name).sorted().toList());
         premodern.forEach(deck -> assertEquals(List.of(Ruleset.PREMODERN), deck.rulesets(), deck.name()));
+        assertEquals(library.sharedDecks(), library.sharedDecks("Anybody"));
     }
 
     @Test
