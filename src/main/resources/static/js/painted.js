@@ -90,6 +90,7 @@ const paintedCards = {
   "The Abyss": ["the-abyss", "50% 45%"],
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
+  "Triskelion": ["triskelion", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
   "White Knight": ["white-knight", "50% 45%"],
