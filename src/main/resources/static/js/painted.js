@@ -54,6 +54,7 @@ const paintedCards = {
   "Erhnam Djinn": ["erhnam-djinn", "50% 45%"],
   "Fellwar Stone": ["fellwar-stone", "50% 45%"],
   "Fireball": ["fireball", "50% 45%"],
+  "Flying Men": ["flying-men", "50% 45%"],
   "Gloom": ["gloom", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
