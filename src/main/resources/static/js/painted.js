@@ -45,6 +45,7 @@ const paintedCards = {
   "Gloom": ["gloom", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
+  "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
