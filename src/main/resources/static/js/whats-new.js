@@ -2,9 +2,12 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-01 b",
+  version: "2027-01-01 c",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["A better table on your phone", "Hold the phone upright, and the cards on the table are much larger, with one row of buttons below. Tap a card to see what it says and what it can do, or rest your finger on it to see it large. The other buttons are under More."],
+    ["Leaf through the graveyard", "A graveyard is now held up as a fan, like the library when you cast Demonic Tutor, with the newest card first. The fan glides after your finger or your mouse, and it runs much more smoothly than before."],
+    ["Conceding is quick", "If you concede while the dice are still rolling, the game ends at once."],
     ["Try it without an account", "Do you have a friend who wonders what this is? On the login page they can now play a game against a robot at once, without making an account."],
     ["Robots and Mana Vault", "A robot with two of them tapped one to untap the other. Now it leaves the second one alone."],
     ["Six more paintings", "Icy Manipulator, Control Magic, Blood Moon, Triskelion, Shatter and Fellwar Stone. Gloom has a new one too."],
