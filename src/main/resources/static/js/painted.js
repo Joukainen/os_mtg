@@ -29,6 +29,7 @@ const paintedCards = {
   "Black Knight": ["black-knight", "50% 45%"],
   "Black Lotus": ["black-lotus", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
+  "Blood Moon": ["blood-moon", "50% 45%"],
   "Blue Elemental Blast": ["blue-elemental-blast", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
   "Braingeyser": ["braingeyser", "50% 45%"],
