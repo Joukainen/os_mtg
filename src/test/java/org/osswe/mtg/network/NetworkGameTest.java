@@ -820,6 +820,12 @@ class NetworkGameTest {
                 if (seed >= games && kinds.containsAll(wanted)) return;
                 long revision = view(player).get("revision").asLong();
                 Map<String, ?> answer = kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random);
+                // Both players must agree before a card is flipped for real. By chance alone, one run in 35 never saw it.
+                String you = view(player).get("you").asString();
+                if (wanted.contains("ORB_HIT") && random.nextBoolean()) {
+                    if (kind.equals("ORB_REAL")) answer = Map.of("action", "CHOOSE", "cards", texts(decision.get("options")));
+                    if (kind.equals("ORB_GENTLEMAN") && texts(decision.get("options")).contains(you)) answer = Map.of("action", "CHOOSE", "cards", List.of(you));
+                }
                 accept(player, answer);
                 if (assertBlackjackIsFair()) kinds.add("HIDDEN_HAND");
                 if (commands % 20 == 0 && view("anna").get("phase").asString().equals("PLAYING")) {
