@@ -1,9 +1,11 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AttemptLimiter;
+import org.osswe.mtg.account.Guest;
 import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.deck.CubeLibrary;
+import org.osswe.mtg.deck.DeckLibrary;
 import org.osswe.mtg.deck.LimitedLibrary;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -33,6 +35,9 @@ public class GameCommandDispatcher {
     private static final Logger LOG = LoggerFactory.getLogger(GameCommandDispatcher.class);
     private static final Set<String> GAME_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN",
             "MY_ROBOT", "TEACH_ROBOT", "CHANGE_LESSON", "ROBOT_DECK", "NOTE_ROBOT", "CHANGE_NOTE", "TURN_CONCEPT", "SET_HABIT");
+
+    /** All that somebody without an account can do. */
+    private static final Set<String> GUEST_COMMANDS = Set.of("PING", "SYNC", "ADDS_NUMBERS", "LOCK_NUMBER", "SHOW_NUMBER", "SHUFFLE_PROOF", "DECIDE", "SET_AUTOMATION", "CONCEDE", "CLAIM_WIN", "TRY_ROBOT");
 
     /**
      * The payload of {@code CREATE_GAME}, {@code JOIN_GAME} and {@code CHOOSE_DECK}: the number of copies by card name.
@@ -96,6 +101,9 @@ public class GameCommandDispatcher {
             }
         }
     }
+
+    /** The payload of {@code TRY_ROBOT}. @param deck the id of one of the shared decks; null for the one that new players get */
+    record TryPayload(UUID deck) {}
 
     /** The payload of commands about another player. */
     record PlayerPayload(String player) {
@@ -214,11 +222,16 @@ public class GameCommandDispatcher {
     private final BiFunction<String, UUID, Optional<DeckList>> limited;
     /** Whether everybody is told at once about what this player did. Otherwise only the player is, and the others within a second, together with all other news. */
     private final Predicate<String> toldAtOnce;
+    /** The decks for everybody. */
+    private List<DeckLibrary.SharedDeck> decks = List.of();
 
     @Autowired
-    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, CubeLibrary cubes, LimitedLibrary limited) {
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, CubeLibrary cubes, LimitedLibrary limited, DeckLibrary decks) {
         this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()), (player, id) -> cubes.find(player, id).map(cube -> new DraftTable.OwnCube(cube.name(), cube.cards())), limited::find);
+        decks(decks.sharedDecks());
     }
+
+    void decks(List<DeckLibrary.SharedDeck> decks) { this.decks = List.copyOf(decks); }
 
     /** Nobody who plays does so many things in the lobby. Somebody who does it on purpose would otherwise make work for the server for everybody who is online. */
     static Predicate<String> fewAtOnce(Clock clock) { return new AttemptLimiter(20, Duration.ofSeconds(10), clock)::allow; }
@@ -266,6 +279,9 @@ public class GameCommandDispatcher {
         if (authenticatedPlayer == null || authenticatedPlayer.isBlank()) {
             return error(command, "UNAUTHENTICATED", "An authenticated player session is required");
         }
+        if (Guest.isGuest(authenticatedPlayer) && !GUEST_COMMANDS.contains(command.type())) {
+            return error(command, "NEEDS_ACCOUNT", "You need an account for this. It is free");
+        }
         try {
             return switch (command.type()) {
                 case "PING" -> Optional.of(ServerMessage.pong(command.commandId()));
@@ -307,6 +323,11 @@ public class GameCommandDispatcher {
                 case "CHALLENGE" -> {
                     ChallengePayload challenge = payload(command, ChallengePayload.class);
                     lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset(), Boolean.TRUE.equals(challenge.limited()) ? Terms.Format.LIMITED : Terms.Format.CONSTRUCTED));
+                    yield Optional.empty();
+                }
+                case "TRY_ROBOT" -> {
+                    UUID deck = payload(command, TryPayload.class).deck();
+                    prepare(lobby.tryRobot(authenticatedPlayer, deck, decks), publisher(authenticatedPlayer, command, push), push);
                     yield Optional.empty();
                 }
                 case "WITHDRAW_CHALLENGE" -> {

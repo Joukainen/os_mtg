@@ -40,6 +40,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 | `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
 | `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT`, `CHANGE_NOTE`, `TURN_CONCEPT`, `SET_HABIT` | see "Your own robot" | `MY_ROBOT` to you |
+| `TRY_ROBOT` | `payload: {"deck": "<id>"}` with one from `GET /api/decks/shared`, or `{}`. Only for guests, see "Without an account" | `GAME_UPDATE` to you, and `LOBBY` |
 | `SHUFFLE_PROOF` | `gameId` of the last game in a match that is over, see "Shuffles that can be checked" | `SHUFFLE_PROOF` to you |
 
 Leave out fields that are not used, or send null. Unknown fields are rejected.
@@ -63,6 +64,17 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 - A `GAME_UPDATE` with your own `commandId` means that your command was accepted. One command can give several updates with the same `commandId`. For the opponent's commands `commandId` is null.
 - An `ERROR` with your `commandId` means that nothing changed. Codes: `ILLEGAL_ACTION`, `STALE_REVISION`, `INVALID_PAYLOAD`, `INVALID_COMMAND`, `INVALID_JSON`, `UNKNOWN_COMMAND`, `UNAUTHENTICATED`, `INTERNAL_ERROR`.
 - Send `SYNC` after connecting, after reconnecting, and after `STALE_REVISION`. Ignore a view with a lower `revision` than the one you have in the same `gameId`.
+
+## Without an account
+
+`POST /api/guest` with the CSRF token logs somebody in as a guest, and answers 204. Whoever is logged in already stays the same. It answers 503 `FULL` with a `message`
+when too many guests play (`OS_SWE_GUESTS`, 10 if it is not set, 0 for none), and 429 after 20 guests from the same place in an hour.
+
+- `GET /api/account` then answers `{"name": "Guest 1234", "guest": true}`. The name has a space, which no account can have.
+- `TRY_ROBOT` starts one game by the Swedish rules against a robot that is only there for this game. It never counts for anything.
+- In that game a guest can do what everybody can. All other commands get the error `NEEDS_ACCOUNT`, and most of the addresses under `/api/` answer 403.
+- `LOBBY` tells a guest nothing about the players, and nobody else is told that the guest is there.
+- The game is deleted when it is over, and there is no record of it.
 
 ## Players online
 
@@ -95,6 +107,7 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
 - `developers` are the players who build the game, also when they are offline. Show a mark behind their names. The owner of the server names them.
 - `counts` is `{"online": 3, "games": 1, "accounts": 42}` for those in `developers`, and null for everybody else. Players who are hidden are counted, and robots are not.
 - `rank`, `ratings`, `search`, `looking`, `stake` and `result`: see "Ratings".
+- `guest` is true for somebody who plays without an account. See "Without an account".
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
   `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the

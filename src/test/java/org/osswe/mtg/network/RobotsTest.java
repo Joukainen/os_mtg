@@ -806,4 +806,86 @@ class RobotsTest {
         for (int i = 0; i < 10; i++) robots.act();
         assertEquals(revision, room.view("anna").revision());
     }
+
+    private static final String GUEST = "Guest 1234";
+
+    private Optional<ServerMessage> guestSends(String type, UUID game, Object payload) {
+        return dispatcher.dispatch(GUEST, new ClientCommand(type, UUID.randomUUID(), game, null, payload == null ? null : json.valueToTree(payload)), this::push);
+    }
+
+    private GameRoom guestPlays() {
+        dispatcher.decks(decks);
+        connect(GUEST, true);
+        assertEquals(Optional.empty(), guestSends("TRY_ROBOT", null, Map.of()));
+        return lobby.roomOf(GUEST).orElseThrow();
+    }
+
+    @Test
+    void aGuestPlaysARobotOfTheirOwn() {
+        startServer(1);
+        GameRoom room = guestPlays();
+        String robot = room.players().stream().filter(name -> !name.equals(GUEST)).findFirst().orElseThrow();
+        assertEquals("Robot 2", robot);
+        // Robot 1 is still free for Anna, and the robot of the guest is not in her list.
+        assertEquals(1, online().size());
+        assertEquals("FREE", online().get(0).get("status").asString());
+        for (int time = 0; time < 40 && !(room.waitsFor(GUEST) && room.view(GUEST).phase().toString().equals("OPENING_HANDS")); time++) robotActs();
+        assertTrue(room.isDealt());
+        assertEquals("ILLEGAL_ACTION", guestSends("TRY_ROBOT", null, Map.of()).orElseThrow().code());
+        assertEquals(Optional.empty(), guestSends("CONCEDE", room.gameId(), null));
+        assertEquals(robot, room.winner().orElseThrow());
+        // And once more, with a deck they choose.
+        SharedDeck wanted = decks.getLast();
+        assertEquals(Optional.empty(), guestSends("TRY_ROBOT", null, Map.of("deck", wanted.id())));
+        assertNotEquals(room.gameId(), lobby.roomOf(GUEST).orElseThrow().gameId());
+    }
+
+    @Test
+    void aGuestCanOnlyPlayTheRobotAndSeesNobody() {
+        startServer(1);
+        dispatcher.decks(decks);
+        connect(GUEST, true);
+        JsonNode seen = latest.get(GUEST).get("LOBBY").get("payload");
+        assertTrue(seen.get("guest").asBoolean());
+        assertEquals(0, seen.get("players").size());
+        assertFalse(json.writeValueAsString(latest.get(GUEST)).contains("anna"));
+        for (String command : List.of("CHALLENGE", "ACCEPT_CHALLENGE", "CREATE_GAME", "JOIN_GAME", "FIND_MATCH", "OPEN_DRAFT", "JOIN_DRAFT", "SET_PROFILE", "UNLOCK_SLEEVE", "MY_ROBOT", "NOTE_ROBOT", "CHOOSE_DECK", "INVITE_TO_DRAFT")) {
+            assertEquals("NEEDS_ACCOUNT", guestSends(command, null, Map.of("player", "anna")).orElseThrow().code(), command);
+        }
+        assertFalse(json.writeValueAsString(latest.get("anna")).contains(GUEST));
+        assertEquals("ILLEGAL_ACTION", send("CHALLENGE", null, null, Map.of("player", GUEST)).orElseThrow().code());
+        assertEquals("ILLEGAL_ACTION", send("TRY_ROBOT", null, null, Map.of()).orElseThrow().code());
+    }
+
+    @Test
+    void onlySoManyGuestsPlayAtTheSameTime() {
+        startServer(0);
+        lobby.guests(1);
+        GameRoom room = guestPlays();
+        connect("Guest 2", true);
+        ClientCommand asks = new ClientCommand("TRY_ROBOT", UUID.randomUUID(), null, null, json.valueToTree(Map.of()));
+        assertFalse(lobby.hasRoomForGuest());
+        assertEquals(GameLobby.NO_ROOM_FOR_GUEST, dispatcher.dispatch("Guest 2", asks, this::push).orElseThrow().message());
+        assertEquals(Optional.empty(), guestSends("CONCEDE", room.gameId(), null));
+        assertEquals(Optional.empty(), dispatcher.dispatch("Guest 2", asks, this::push));
+    }
+
+    /** The robot claims the win when the guest has been gone too long, and then the game is not kept. */
+    @Test
+    void nothingIsLeftOfAGuestWhoGoesAway() {
+        startServer(0);
+        GameRoom room = guestPlays();
+        for (int time = 0; time < 10; time++) robotActs();
+        assertTrue(saved.containsKey(room.gameId()));
+        connect(GUEST, false);
+        assertEquals(new Usage.Activity(Set.of("anna"), 1, 0, 0, 1), lobby.activity());
+        for (int minute = 0; minute < 20 && lobby.roomOf(GUEST).isPresent(); minute++) {
+            now = now.plus(Duration.ofMinutes(1));
+            robotActs();
+            dispatcher.tellNews(this::push);
+        }
+        assertTrue(room.isOver());
+        assertTrue(lobby.roomOf(GUEST).isEmpty());
+        assertTrue(saved.isEmpty());
+    }
 }

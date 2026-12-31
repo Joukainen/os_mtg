@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-01 a",
+  version: "2027-01-01 b",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Try it without an account", "Do you have a friend who wonders what this is? On the login page they can now play a game against a robot at once, without making an account."],
     ["Six more paintings", "Icy Manipulator, Control Magic, Blood Moon, Triskelion, Shatter and Fellwar Stone. Gloom has a new one too."],
     ["The paintings have their full colors", "Many of the pictures on the cards were a little pale. Now they look as they were painted."],
     ["Where the cards come from", "The questions page tells where the texts and the pictures of the cards come from, and what to do if something here is yours."],

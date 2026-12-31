@@ -135,6 +135,7 @@ function handleMessage(message) {
     return;
   }
   if (message.type === "ERROR") {
+    window.guest.answered();
     showError(message.message || `Request rejected: ${message.code || "ERROR"}`);
     if (message.code === "STALE_REVISION") send("SYNC", { gameId: state.gameId });
     window.match.refused();
@@ -172,6 +173,7 @@ function handleMessage(message) {
   if (message.type === "GAME_SNAPSHOT" || message.type === "GAME_UPDATE") {
     const view = message.payload?.view;
     if (!view) { showError(`${message.type} did not contain payload.view`); return; }
+    window.guest.answered();
     if (state.gameId && view.gameId !== state.gameId) {
       // When a game is over, the next one can come from the match or from a draft.
       if (message.type !== "GAME_SNAPSHOT" && !window.match.isNext(view) && !(state.view && window.match.isOver(state.view))) return;
@@ -764,7 +766,7 @@ function renderDecision(decision, view) {
     else if (!window.match.showResult(root, view)) root.textContent = "The game is over.";
     if (window.match.isOver(view)) window.shuffle.addButton(root, view);
     if (window.match.isOver(view)) window.receipts.addButton(root, view);
-    if (window.match.isOver(view)) addActionButton(root, window.draft.isActive() ? "Back to the draft" : "Back to start", resetForNewGame, "lead");
+    if (window.match.isOver(view) && !window.guest.ended(root)) addActionButton(root, window.draft.isActive() ? "Back to the draft" : "Back to start", resetForNewGame, "lead");
     $("end-button").disabled = true;
     $("pass-button").disabled = true;
     $("pass-turn-button").disabled = true;

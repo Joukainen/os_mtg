@@ -1,10 +1,12 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AccountService;
+import org.osswe.mtg.account.Guest;
 import org.osswe.mtg.card.CardCatalog;
 import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.deck.CardAccess;
+import org.osswe.mtg.deck.DeckLibrary;
 import org.osswe.mtg.draft.Draft;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -108,6 +110,14 @@ public class GameLobby {
     /** For {@link #activity}. */
     private final Set<String> seen = new HashSet<>();
     private int gamesStarted;
+    /** When each guest was seen without a connection for the first time. */
+    private final Map<String, Instant> guestsLeft = new HashMap<>();
+    private int mostGuests = 10;
+    static final String NO_ROOM_FOR_GUEST = "All the tables for guests are taken right now. Try again in a few minutes, or create an account";
+    /** A guest who has been gone this long after the game does not come back. */
+    static final Duration GUEST_STAYS = Duration.ofMinutes(10);
+    /** What a guest plays when they have not chosen anything else, and what they meet. */
+    static final String GUEST_DECK = "UWb Midrange";
     private final InstantSource time;
     private final GameClock.Limits limits;
     /** Null to keep no records of the games. */
@@ -120,7 +130,7 @@ public class GameLobby {
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
               @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access,
-              OwnCards ownCards) {
+              OwnCards ownCards, @Value("${os-swe.guests}") int guests) {
         this(access.all(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
@@ -129,6 +139,7 @@ public class GameLobby {
         this.gridWins = gridWins;
         access(access);
         ownCards(ownCards);
+        guests(guests);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -204,7 +215,8 @@ public class GameLobby {
     synchronized Optional<GameRoom> connectionChanged(String player, BooleanSupplier connected) {
         if (connected.getAsBoolean()) {
             online.add(player);
-            if (isPerson(player)) seen.add(player);
+            guestsLeft.remove(player);
+            if (hasAccount(player)) seen.add(player);
         } else {
             online.remove(player);
             addsNumbers.remove(player);
@@ -288,7 +300,7 @@ public class GameLobby {
         if (table.players().contains(other)) throw new GameRuleViolation(other + " sits at this table already");
         if (isRobot(other)) throw new GameRuleViolation("The robots take the empty seats when the draft starts");
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
-        if (!online.contains(other) || profile(other).hidden() || isBusy(other)) throw new GameRuleViolation("This player is not free to draft now");
+        if (!online.contains(other) || Guest.isGuest(other) || profile(other).hidden() || isBusy(other)) throw new GameRuleViolation("This player is not free to draft now");
         draftInvitations.invite(player, other, table.id());
     }
 
@@ -368,6 +380,7 @@ public class GameLobby {
         drafts.all().stream().filter(table -> table.phase() == DraftTable.Phase.OVER && table.players().stream().anyMatch(this::isPlaying)).forEach(drafts::goesOn);
         drafts.removeOld();
         drafts.save();
+        forgetGuests();
         // Nobody waits for robots that play each other at a table that is gone.
         List<GameRoom> left = rooms.values().stream().distinct().filter(room -> room.players().stream().allMatch(name -> isRobot(name) && !drafts.hasRobot(name))).toList();
         for (GameRoom room : left) {
@@ -409,18 +422,58 @@ public class GameLobby {
                 (int) drafts.all().stream().filter(table -> table.phase() != DraftTable.Phase.OPEN && table.phase() != DraftTable.Phase.OVER
                         && table.players().stream().anyMatch(online::contains)).count(), gamesStarted);
         seen.clear();
-        online.stream().filter(this::isPerson).forEach(seen::add);
+        online.stream().filter(GameLobby::hasAccount).forEach(seen::add);
         gamesStarted = 0;
         return now;
     }
 
-    private int peopleOnline() { return (int) online.stream().filter(this::isPerson).count(); }
+    private int peopleOnline() { return (int) online.stream().filter(GameLobby::hasAccount).count(); }
 
     private int gamesPlayed() {
         return (int) rooms.values().stream().distinct().filter(room -> !room.isFinished() && room.players().stream().anyMatch(player -> online.contains(player) && isPerson(player))).count();
     }
 
     private boolean isPerson(String player) { return !isRobot(player); }
+
+    private static boolean hasAccount(String player) { return !isRobot(player) && !Guest.isGuest(player); }
+
+    /** @param most how many guests can play at the same time; 0 for none */
+    void guests(int most) { mostGuests = most; }
+
+    synchronized boolean hasRoomForGuest() { return rooms.keySet().stream().filter(Guest::isGuest).filter(this::isPlaying).count() < mostGuests; }
+
+    /**
+     * Starts one game by the Swedish rules between a guest and a robot that is only there for this game.
+     *
+     * @param wanted the id of the deck the guest wants to play, or null
+     * @param decks  those anybody can play
+     */
+    synchronized GameRoom tryRobot(String guest, UUID wanted, List<DeckLibrary.SharedDeck> decks) {
+        if (!Guest.isGuest(guest)) throw new GameRuleViolation("Challenge a robot from the start page");
+        requireFree(guest);
+        if (!hasRoomForGuest()) throw new GameRuleViolation(NO_ROOM_FOR_GUEST);
+        List<DeckLibrary.SharedDeck> fitting = new ArrayList<>(decks.stream().filter(deck -> deck.rulesets().contains(Ruleset.SWEDISH)).toList());
+        if (fitting.isEmpty()) throw new GameRuleViolation("There are no decks here");
+        DeckLibrary.SharedDeck own = wanted == null ? fitting.stream().filter(deck -> deck.name().equals(GUEST_DECK)).findFirst().orElse(fitting.getFirst())
+                : fitting.stream().filter(deck -> deck.id().equals(wanted)).findFirst().orElseThrow(() -> new GameRuleViolation("There is no such deck"));
+        // The same deck on both sides is less fun.
+        if (fitting.size() > 1) fitting.remove(own);
+        DeckLibrary.SharedDeck other = fitting.get(new SecureRandom().nextInt(fitting.size()));
+        String robot = IntStream.iterate(1, number -> number + 1).mapToObj(number -> Robots.NAME + number)
+                .filter(name -> !robots.contains(name) && !drafts.hasRobot(name) && !isPlaying(name)).findFirst().orElseThrow();
+        return begin(UUID.randomUUID(), null, 1, guest, DeckList.of(catalog, Ruleset.SWEDISH, own.main(), own.sideboard()), robot, DeckList.of(catalog, Ruleset.SWEDISH, other.main(), other.sideboard()));
+    }
+
+    /** Nothing about a guest is kept after the game. */
+    private void forgetGuests() {
+        for (String guest : rooms.keySet().stream().filter(Guest::isGuest).toList()) {
+            if (online.contains(guest) || guestsLeft.computeIfAbsent(guest, any -> time.instant()).plus(GUEST_STAYS).isAfter(time.instant()) || isPlaying(guest)) continue;
+            GameRoom room = rooms.get(guest);
+            store.delete(room.gameId());
+            rooms.values().removeIf(room::equals);
+        }
+        guestsLeft.keySet().retainAll(rooms.keySet());
+    }
 
     /** Call it before the robot is online. */
     synchronized void addRobot(String name) {
@@ -458,7 +511,7 @@ public class GameLobby {
         requireFree(player);
         if (player.equals(opponent)) throw new GameRuleViolation("You cannot challenge yourself");
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
-        boolean visible = online.contains(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
+        boolean visible = online.contains(opponent) && !Guest.isGuest(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
         if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
         if (terms.format() == Terms.Format.LIMITED && isRobot(opponent)) throw new GameRuleViolation("A robot has no limited decks of its own. Draft with it, and play again when the draft is over");
         DeckList.requireOpen(cardsOf(player), terms.ruleset());
@@ -608,7 +661,7 @@ public class GameLobby {
 
     /** In ranked. Null for a robot, and for a player who has not played enough. */
     private Rating.Rank rank(String player) {
-        return isRobot(player) ? null : rating(player, Rating.Kind.RANKED).rank(best.contains(AccountService.key(player)));
+        return !hasAccount(player) ? null : rating(player, Rating.Kind.RANKED).rank(best.contains(AccountService.key(player)));
     }
 
     private LobbyView.YourRating yourRating(String player, Rating.Kind kind) {
@@ -729,8 +782,16 @@ public class GameLobby {
 
     private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, this::isOnline); }
 
+    /** A guest is told nothing about the players, and nothing about a guest is looked up. */
+    private LobbyView guestView(String guest) {
+        LobbyView.YourRating none = new LobbyView.YourRating(Rating.NEW.rating(), 0, 0, 0, Rating.PLACEMENT, null);
+        return new LobbyView(shown(guest), false, null, Profiles.SLEEVES, List.of(), List.of(), null, null, List.of(), null, List.of(), List.of(), developers,
+                new LobbyView.Ratings(none, none), null, new LobbyView.Looking(0, 0), null, null, null, null, new LobbyView.GridWins(0, GridWins.NEEDED, Robots.GRID), true);
+    }
+
     private LobbyView viewOf(String player) {
-        List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !profile(other).hidden())
+        if (Guest.isGuest(player)) return guestView(player);
+        List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !Guest.isGuest(other) && !profile(other).hidden())
                 .sorted(Comparator.comparing((String name) -> robots.contains(name)).thenComparing(name -> !ownRobots.containsValue(name)).thenComparing(name -> name, String.CASE_INSENSITIVE_ORDER))
                 .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), rank(other), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
@@ -748,7 +809,7 @@ public class GameLobby {
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
                 new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL, cardsOf(player).rulesets()), matchmaker.others(player, Rating.Kind.RANKED, cardsOf(player).rulesets())), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),
-                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID));
+                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID), false);
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
@@ -763,7 +824,7 @@ public class GameLobby {
         rooms.values().stream().distinct().forEach(this::record);
     }
 
-    private void record(GameRoom room) { if (logs != null && room.players().stream().anyMatch(this::isPerson)) room.record(logs.of(room.gameId())); }
+    private void record(GameRoom room) { if (logs != null && room.players().stream().anyMatch(GameLobby::hasAccount)) room.record(logs.of(room.gameId())); }
 
     /** Call it before anybody is online. */
     void access(CardAccess access) { this.access = access; }
@@ -782,7 +843,7 @@ public class GameLobby {
 
     private Player shown(String player) { return new Player(player, profile(player).affiliation(), profile(player).avatar(), rank(player)); }
 
-    private Profile profile(String player) { return isRobot(player) ? player.startsWith(Robots.GRID) ? GRID_ROBOT : known.getOrDefault(player, ROBOT) : known.computeIfAbsent(player, profiles::of); }
+    private Profile profile(String player) { return Guest.isGuest(player) ? Profile.NONE : isRobot(player) ? player.startsWith(Robots.GRID) ? GRID_ROBOT : known.getOrDefault(player, ROBOT) : known.computeIfAbsent(player, profiles::of); }
 
     private boolean isPlaying(String player) {
         GameRoom room = rooms.get(player);

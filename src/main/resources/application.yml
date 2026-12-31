@@ -45,6 +45,8 @@ os-swe:
   sleeve-codes: ${OS_SWE_SLEEVE_CODES:}
   # How many robots anyone can play against, "Robot 1" and so on. Each plays one game at a time.
   robots: ${OS_SWE_ROBOTS:3}
+  # How many can play against a robot at the same time without an account. Each gets a robot of their own; 0 for nobody.
+  guests: ${OS_SWE_GUESTS:10}
   # The list of Dimir Parfait, for "Robot Spellslingerx13", who plays Joukainen's decks with their advice. Without the file, that robot is not there.
   proxy13-deck: ${OS_SWE_PROXY13_DECK:}
   # What the owner of that robot has taught it.

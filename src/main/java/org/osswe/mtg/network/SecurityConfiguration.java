@@ -2,11 +2,15 @@ package org.osswe.mtg.network;
 
 import jakarta.servlet.DispatcherType;
 import org.osswe.mtg.account.AttemptFilter;
+import org.osswe.mtg.account.Guest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
@@ -28,7 +32,7 @@ import java.util.Set;
 
 /**
  * Lets anyone log in and create an account. Everything else, including the game page and the game connection,
- * requires a login. The channel at /tv only shows robots.
+ * requires a login. The channel at /tv only shows robots. A guest is let in without an account, but only to play against a robot.
  */
 @Configuration
 public class SecurityConfiguration {
@@ -66,7 +70,10 @@ public class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/avatars/**", "/actuator/health",
                                 "/login", "/login.html", "/security", "/security.html", "/faq", "/faq.html", "/contest.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/**", "/img/cellar.webp", "/img/os-logo.png", "/img/os-badge.png", "/api/account", "/api/account/email", "/api/protocol", "/api/program").permitAll()
-                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.CONFIRM, AttemptFilter.FORGOT, AttemptFilter.RESET).permitAll()
+                        .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.CONFIRM, AttemptFilter.FORGOT, AttemptFilter.RESET, AttemptFilter.GUEST).permitAll()
+                        // What the page asks for when it opens. A guest has nothing of their own there, and all the rest needs an account.
+                        .requestMatchers(HttpMethod.GET, "/api/decks", "/api/decks/shared", "/api/decks/limited", "/api/decks/sent", "/api/decks/rulesets", "/api/own-cards", "/api/playmats", "/api/rating-rules").authenticated()
+                        .requestMatchers("/api/**").access(AuthorizationManagers.allOf(AuthenticatedAuthorizationManager.authenticated(), AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole(Guest.ROLE))))
                         .anyRequest().authenticated())
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))

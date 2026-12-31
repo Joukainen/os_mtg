@@ -30,6 +30,7 @@ function handleLobby(message) {
   const lobby = message.payload;
   state.developers = lobby.developers;
   window.ratings.lobby(lobby);
+  window.guest.lobby(lobby);
   if (state.view) ["own-name", "opponent-name"].forEach((name, index) => markDeveloper($(name), state.view.players[index]));
   // The game that is agreed takes the place of a finished game or an open game code.
   if (lobby.match && state.gameId) resetForNewGame();

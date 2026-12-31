@@ -10,14 +10,14 @@ What works:
 
 - **The cards:** the catalog has the 883 different cards from Alpha to The Dark. 876 can be played. The other seven are the ante cards, and a deck with one of them is refused.
 - **The rules:** the server handles casting, mana, the stack, combat, triggers and lasting effects. It refuses actions that are against the rules. With this many cards there will still be faults.
-- **Players:** accounts, a list of who is online, challenges, and best of three with sideboards.
+- **Players:** accounts, a list of who is online, challenges, and best of three with sideboards. Anybody can play a robot without an account.
 - **Decks:** a deck builder with saved decks. The restricted list is followed.
 - **Draft:** up to eight seats, with robots that pick cards in the empty ones. The players then build decks and meet each other. They can also make cubes of their own and draft them.
 - **Time and lost connections:** each player has saved time, and a game goes on after a lost connection or a restart of the server.
 
 The painted table, with pictures, motion and sounds, is on the branch `feat/claude-painted-table`, and so are the pages for the draft. That is the version to try.
 
-Not done yet: watching the games of others, and chat. A game against a robot is not possible.
+Not done yet: watching the games of others, and chat.
 
 ## Can I trust it?
 

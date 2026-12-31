@@ -43,10 +43,11 @@ public class AccountController {
     @GetMapping("/faq")
     String questionsPage() { return "forward:/faq.html"; }
 
-    /** The logged-in player; the name is null for a visitor. */
+    /** The logged-in player; the name is null for a visitor. Somebody who plays without an account is a guest. */
     @GetMapping("/api/account")
     @ResponseBody
-    Map<String, String> account(Principal player) {
+    Map<String, Object> account(Principal player) {
+        if (player != null && Guest.isGuest(player.getName())) return Map.of("name", player.getName(), "guest", true);
         return Collections.singletonMap("name", player == null ? null : player.getName());
     }
 

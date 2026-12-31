@@ -318,3 +318,8 @@
   :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page), :root[data-start] #lobby .home-page { padding-top: 76px; }
   :root #lobby { padding-bottom: 76px; }
 }
+
+/* Somebody who plays without an account only has the robot. */
+:root[data-guest] :is(.home-nav, #home-me, #report-button, #report-link, #tables-open) { display: none !important; }
+#guest-play { justify-self: start; min-width: 150px; font-size: 18px; }
+#guest-join { justify-self: start; }

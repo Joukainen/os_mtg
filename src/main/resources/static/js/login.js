@@ -10,6 +10,16 @@ let offersEmail = false;
 const invited = /^#draft=[0-9a-f-]{36}$/.test(location.hash);
 const home = () => `/${invited ? location.hash : ""}`;
 
+/** Whether the server has said who is logged in. */
+let known = false;
+
+/** What this is, for those who only want to look. Nobody needs it who has a table waiting, or is making an account. */
+function welcome() {
+  byId("welcome").hidden = !known || invited || mode !== "LOG_IN" || !byId("logged-in").hidden;
+  // The same choice is a button above.
+  byId("switch").hidden = !byId("welcome").hidden;
+}
+
 /** Every change must carry the token that the server gave in a cookie. */
 function post(url, body, type) {
   const token = document.cookie.split("; ").find(cookie => cookie.startsWith("XSRF-TOKEN="));
@@ -19,11 +29,15 @@ function post(url, body, type) {
 }
 
 async function showAccount() {
-  const { name } = await (await fetch("/api/account", { cache: "no-store" })).json();
+  const { name, guest } = await (await fetch("/api/account", { cache: "no-store" })).json();
   offersEmail = (await (await fetch("/api/account/email", { cache: "no-store" })).json()).offered;
   byId("forgot").hidden = mode !== "LOG_IN" || !offersEmail;
-  byId("account-form").hidden = name !== null;
-  byId("logged-in").hidden = name === null;
+  // A guest comes here to log in or to make an account.
+  const player = name !== null && !guest;
+  byId("account-form").hidden = player;
+  byId("logged-in").hidden = !player;
+  known = true;
+  welcome();
   byId("player").textContent = name ?? "";
 }
 
@@ -52,6 +66,7 @@ function showForm(next, about = "") {
   byId("forgot").hidden = !logIn || !offersEmail;
   byId("use-code").hidden = !logIn;
   byId("message").textContent = "";
+  welcome();
 }
 
 /** The answer has a problem to show, or the status. */
@@ -109,6 +124,20 @@ byId("account-form").addEventListener("submit", async event => {
 });
 
 byId("switch").addEventListener("click", () => showForm(["LOG_IN", "CONFIRM"].includes(mode) ? "CREATE" : "LOG_IN"));
+byId("join").addEventListener("click", () => { showForm("CREATE"); byId("name").focus(); });
+/** The game starts by itself on the next page. */
+byId("try").addEventListener("click", async () => {
+  byId("try").disabled = true;
+  byId("try-message").textContent = "";
+  try {
+    const { problem } = await ask("/api/guest", {});
+    if (!problem) { window.location.assign("/#robot"); return; }
+    byId("try-message").textContent = problem;
+  } catch {
+    byId("try-message").textContent = "The server does not answer.";
+  }
+  byId("try").disabled = false;
+});
 byId("forgot").addEventListener("click", () => showForm("FORGOT"));
 byId("use-code").addEventListener("click", () => showForm("RESET"));
 byId("logout").addEventListener("click", async () => {
@@ -148,6 +177,7 @@ byId("delete-form").addEventListener("submit", async event => {
   }
 });
 
+if (location.hash === "#create") showForm("CREATE");
 if (invited) {
   showForm("LOG_IN");
   document.querySelector("#logged-in .button").href = home();

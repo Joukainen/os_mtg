@@ -70,6 +70,15 @@ button:disabled { opacity: .6; cursor: default; }
 #avatars input:checked + img { border-color: #ffc93c; }
 #avatars input:focus-visible + img { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* What this is, for those who come for the first time. The form for those who have an account is below it. */
+.welcome { margin-bottom: 22px; padding-bottom: 22px; background: linear-gradient(90deg, transparent, #e0b04f80 20%, #e0b04f80 80%, transparent) bottom / 100% 1px no-repeat; text-align: center; }
+.welcome :is(h1, p) { text-wrap: balance; }
+.welcome > p { margin: 0 0 16px; }
+.welcome > .hint { margin: 7px 0 0; }
+.welcome .quiet { margin-top: 16px; }
+.quiet { border: 1px solid #a9813f; background: none; box-shadow: none; color: #f0d79c; }
+.quiet:hover { background: #a9813f33; }
+
 /* The browser would mark chosen text and a tap in blue. */
 :root { accent-color: #d9952f; -webkit-tap-highlight-color: #e9a53a55; }
 ::selection { background: #b87318; color: #fff6e0; }

@@ -31,9 +31,10 @@ public final class AttemptFilter extends OncePerRequestFilter {
     public static final String FORGOT = "/api/account/forgot";
     public static final String DELETE = "/api/account/delete";
     public static final String RESET = "/api/account/reset";
+    public static final String GUEST = "/api/guest";
 
     /** The same matching as in the rest of Spring, so that no other way to write an address, such as "/%6Cogin", gets past the limits. */
-    private static final List<Map.Entry<String, PathPatternRequestMatcher>> LIMITED = Stream.of(LOGIN, REGISTER, CONFIRM, FORGOT, DELETE, RESET)
+    private static final List<Map.Entry<String, PathPatternRequestMatcher>> LIMITED = Stream.of(LOGIN, REGISTER, CONFIRM, FORGOT, DELETE, RESET, GUEST)
             .map(path -> Map.entry(path, PathPatternRequestMatcher.pathPattern(HttpMethod.POST, path))).toList();
     /** Longer than any name can be. */
     private static final int LONGEST_NAME = 60;
@@ -52,6 +53,7 @@ public final class AttemptFilter extends OncePerRequestFilter {
     private final AttemptLimiter resets;
     private final AttemptLimiter confirmations;
     private final AttemptLimiter messages;
+    private final AttemptLimiter guests;
 
     public AttemptFilter(Clock clock) {
         addresses = new AttemptLimiter(100, Duration.ofMinutes(15), clock);
@@ -63,6 +65,7 @@ public final class AttemptFilter extends OncePerRequestFilter {
         resets = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         confirmations = new AttemptLimiter(10, Duration.ofMinutes(15), clock);
         messages = new AttemptLimiter(5, Duration.ofHours(1), clock);
+        guests = new AttemptLimiter(20, Duration.ofHours(1), clock);
     }
 
     @Override
@@ -78,6 +81,7 @@ public final class AttemptFilter extends OncePerRequestFilter {
             case CONFIRM -> confirmations.allow(from);
             case FORGOT -> messages.allow(from);
             case RESET -> resets.allow(from);
+            case GUEST -> guests.allow(from);
             default -> true;
         };
         if (allowed) {

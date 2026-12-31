@@ -66,6 +66,7 @@
   <script src="/js/my-robot.js" defer></script>
   <script src="/js/problems.js" defer></script>
   <script src="/js/cube.js" defer></script>
+  <script src="/js/guest.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
@@ -131,6 +132,19 @@
           <button class="decision-button secondary" id="whats-new-close">Got it</button>
           <button class="decision-button secondary" id="whats-new-never">Don't show again</button>
         </section>
+      </section>
+
+      <section class="home-page guest-page" data-page="guest" hidden>
+        <div class="home-column">
+          <h1>Play against a robot</h1>
+          <p class="say">I play <select id="guest-deck" aria-label="Deck"></select></p>
+          <button type="button" class="decision-button" id="guest-play">Play</button>
+        </div>
+        <div class="home-column">
+          <h2>Play with people</h2>
+          <p>With an account you can challenge other players, draft, and bring your own decks. It is free, and all you need is a name and a password.</p>
+          <button type="button" class="decision-button secondary" id="guest-join">Create an account</button>
+        </div>
       </section>
 
       <section class="home-page decks-page" data-page="decks" hidden>

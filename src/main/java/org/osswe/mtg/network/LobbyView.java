@@ -28,9 +28,10 @@ import java.util.UUID;
  * @param ownRobot the robot you can teach; null if you have none
  * @param counts   how much the server is used, only for those in {@code developers}; null for everybody else
  * @param gridWins how many drafts of open cards you have won against the robot that guards them
+ * @param guest    whether you play without an account. Then the lobby shows nothing about the others, and you can only play against a robot
  */
 record LobbyView(Player you, boolean hidden, String sleeve, List<String> sleeves, List<OnlinePlayer> players, List<Challenge> incoming, Challenge outgoing, Match match,
-                 List<OpenDraft> drafts, UUID draft, List<DraftInvitation> draftInvitations, List<String> invitedToDraft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts, GridWins gridWins) {
+                 List<OpenDraft> drafts, UUID draft, List<DraftInvitation> draftInvitations, List<String> invitedToDraft, List<String> developers, Ratings ratings, Search search, Looking looking, Stake stake, Result result, String ownRobot, Counts counts, GridWins gridWins, boolean guest) {
     /** @param needed how many it takes to have beaten {@code robot} */
     record GridWins(int won, int needed, String robot) {}
 
