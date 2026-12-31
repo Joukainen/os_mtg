@@ -2,9 +2,13 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-01 c",
+  version: "2027-01-01 d",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Fourteen more paintings", "Armageddon, Chain Lightning, Disrupting Scepter, Drain Life, Earthquake, Flying Men, Guardian Beast, Serendib Efreet, Sol'kanar the Swamp King, Stasis, Stone Rain, Terror, Tormod's Crypt and Will-o'-the-Wisp. Some of the people in them turn up more than once, and one of them has had a very bad night."],
+    ["Plateau is quiet", "The wind on Plateau was too loud. Now it only comes and goes, and there is a hawk far away."],
+  ],
+  earlier: [
     ["A better table on your phone", "Hold the phone upright, and the cards on the table are much larger, with one row of buttons below. Tap a card to see what it says and what it can do, or rest your finger on it to see it large. The other buttons are under More."],
     ["Leaf through the graveyard", "A graveyard is now held up as a fan, like the library when you cast Demonic Tutor, with the newest card first. The fan glides after your finger or your mouse, and it runs much more smoothly than before."],
     ["Conceding is quick", "If you concede while the dice are still rolling, the game ends at once."],
@@ -107,8 +111,6 @@ const whatsNew = {
     ["Two ratings", "One for casual matches and one for ranked, with a rank after ten ranked matches. \"How rating works\" shows the maths, and when a match starts you see what it is worth."],
     ["Whose turn it is", "The player in turn sits in a ring of fire, which grows in the last minute before the time runs out. The table has the same light everywhere. When the game stops for you in the opponent's turn, a green note says which moment it is, such as the last one before you untap."],
     ["Mishra's Factory", "\"Attack with Mishra's Factory\" above the large button wakes it and attacks, with one click. In your main phase, a double click taps it for mana. When it blocks, a double click makes it 3/3."],
-  ],
-  earlier: [
     ["The table", [
       "The ring around each avatar burns through the steps of the turn. Click it to choose where the game always stops.",
       "Click a graveyard to see the cards larger. When a spell asks for a card there, the list opens by itself.",
