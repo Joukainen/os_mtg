@@ -2,9 +2,12 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-31 f",
+  version: "2027-01-01 a",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Six more paintings", "Icy Manipulator, Control Magic, Blood Moon, Triskelion, Shatter and Fellwar Stone. Gloom has a new one too."],
+    ["The paintings have their full colors", "Many of the pictures on the cards were a little pale. Now they look as they were painted."],
+    ["Where the cards come from", "The questions page tells where the texts and the pictures of the cards come from, and what to do if something here is yours."],
     ["Two more paintings", "Circle of Protection: Red and Sage of Lat-Nam. One of them has never slept better."],
     ["Tiebreakers in the draft", "Players with the same points are told apart by the match wins of their opponents, then their own game wins, then the game wins of their opponents, as in official tournaments. The standings show the numbers when they matter. In a best of three you also see how each match ended, such as 2–1."],
     ["Thirteen more paintings", "Sylvan Library, Birds of Paradise, Erhnam Djinn, Regrowth and Berserk, the first green ones, and Animate Dead, Blue Elemental Blast, Red Elemental Blast, Clay Statue, Hurkyl's Recall, Jayemdae Tome, Mana Vault and Wrath of God. Lay the two blasts side by side, and see what sort of day the pegasus has had. There is homework too."],
