@@ -24,10 +24,12 @@ final class Protection {
 
     /**
      * Whether something may target the object. Ability keys: {@code shroud}, {@code no_spell_targets}, {@code no_aura_targets}
-     * for Aura spells, and {@code no_ability_targets_from=<filter>} for abilities of matching sources.
+     * for Aura spells, {@code no_ability_targets_from=<filter>} for abilities of matching sources, and {@code no_targets_from=<filter>} for spells too.
      */
     static boolean canBeTargeted(GameState state, DerivedCharacteristics object, UUID id, UUID source, DerivedCharacteristics from) {
         if (isProtected(object, from.colors()) || object.abilities().contains("shroud")) return false;
+        if (object.abilities().stream().filter(key -> key.startsWith("no_targets_from="))
+                .anyMatch(key -> Targets.matches(key.substring("no_targets_from=".length()), object.controllerId(), id, state, source, from))) return false;
         Zone zone = state.cardInstances().get(source).zone();
         // A spell with flashback is still in the graveyard when its targets are looked for. Only an ability has a trace of the card on the stack.
         boolean flashback = zone == Zone.GRAVEYARD && state.stack().stream().noneMatch(one -> source.equals(one.sourceCardInstanceId()))

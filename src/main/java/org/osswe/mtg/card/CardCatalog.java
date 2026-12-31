@@ -20,12 +20,16 @@ import java.util.UUID;
  * <p>{@code card-data.json} holds cost, types, colors, power and toughness. The key files hold rules text and
  * ability keys. Every card must be in both, and in only one key file. Nothing is fetched from the network.
  *
+ * <p>The cards of Fallen Empires have files of their own too, because the Swedish rules do not allow them. They are always loaded, and
+ * {@link CardPool} says who can use them.
+ *
  * <p>The cards that are only for Premodern have files of their own, so that nothing about them can reach an Old School game.
  */
 public final class CardCatalog {
     private static final String DATA_FILE = "card-data.json";
     private static final List<String> KEY_FILES = List.of("ability-keys.json", "creature-ability-keys.json",
-            "until-end-of-turn-ability-keys.json", "basic-land-ability-keys.json");
+            "until-end-of-turn-ability-keys.json", "basic-land-ability-keys.json", "fallen-empires-ability-keys.json");
+    private static final String FALLEN_EMPIRES_DATA_FILE = "fallen-empires-card-data.json";
     private static final String PREMODERN_DATA_FILE = "premodern-card-data.json";
     private static final String PREMODERN_KEY_FILE = "premodern-ability-keys.json";
     /** The names of the older cards that are also in Premodern. */
@@ -55,8 +59,8 @@ public final class CardCatalog {
 
     /** @param premodern whether to have the cards that are only for Premodern too */
     public static CardCatalog load(boolean premodern) {
-        return premodern ? read(Set.of(CardPool.OLD_SCHOOL, CardPool.PREMODERN), join(KEY_FILES, PREMODERN_KEY_FILE), List.of(DATA_FILE, PREMODERN_DATA_FILE))
-                : read(Set.of(CardPool.OLD_SCHOOL), KEY_FILES, List.of(DATA_FILE));
+        return premodern ? read(Set.of(CardPool.values()), join(KEY_FILES, PREMODERN_KEY_FILE), List.of(DATA_FILE, FALLEN_EMPIRES_DATA_FILE, PREMODERN_DATA_FILE))
+                : read(Set.of(CardPool.OLD_SCHOOL, CardPool.WITH_FALLEN_EMPIRES), KEY_FILES, List.of(DATA_FILE, FALLEN_EMPIRES_DATA_FILE));
     }
 
     private static List<String> join(List<String> files, String another) { return java.util.stream.Stream.concat(files.stream(), java.util.stream.Stream.of(another)).toList(); }
@@ -88,9 +92,13 @@ public final class CardCatalog {
         return new CardCatalog(cards, pools);
     }
 
-    static Set<String> namesOnlyInPremodern() {
+    static Set<String> namesOnlyInPremodern() { return namesIn(PREMODERN_DATA_FILE); }
+
+    static Set<String> namesInFallenEmpires() { return namesIn(FALLEN_EMPIRES_DATA_FILE); }
+
+    private static Set<String> namesIn(String file) {
         JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
-        return read(mapper, PREMODERN_DATA_FILE, CardData[].class).stream().map(CardData::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return read(mapper, file, CardData[].class).stream().map(CardData::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     static Set<String> namesInBoth() { return Set.copyOf(read(JsonMapper.builder().build(), IN_BOTH_FILE, String[].class)); }

@@ -315,7 +315,7 @@ window.myRobot = (() => {
 
   // The field at the table. It is there from the beginning of every game against the robot.
 
-  const IN_GAME = "robot-writing-game", AWAY = "robot-line-away";
+  const IN_GAME = "robot-writing-game", OPEN = "robot-line-open";
   const line = make("section", "teach-line"), field = make("textarea"), said = make("small"), keepIt = make("button", "decision-button", "Keep it"), away = make("button", "teach-away", "Hide");
   /** The moment the owner began to write about; undefined until the server has told what it is. */
   let about, waits = false, keeping = false;
@@ -341,7 +341,7 @@ window.myRobot = (() => {
   }
 
   function drawLine() {
-    const gone = Boolean(kept(AWAY));
+    const gone = !kept(OPEN);
     line.classList.toggle("away", gone);
     field.hidden = gone;
     field.placeholder = `Tell ${robot()} something. It waits while you write.`;
@@ -368,10 +368,10 @@ window.myRobot = (() => {
   }
   keepIt.addEventListener("click", keepLine);
   away.addEventListener("click", () => {
-    const shown = Boolean(kept(AWAY));
-    keep(AWAY, shown ? "" : "yes");
+    const opens = !kept(OPEN);
+    keep(OPEN, opens ? "yes" : "");
     drawLine();
-    if (shown) field.focus();
+    if (opens) field.focus();
   });
 
   /** After the server has answered. @param noted whether there is a new note */

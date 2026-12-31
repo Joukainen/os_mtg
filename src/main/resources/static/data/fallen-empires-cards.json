@@ -1,0 +1,1483 @@
+{
+  "schemaVersion": 1,
+  "source": "src/main/resources/cards/fallen-empires-{card-data,ability-keys}.json",
+  "cardCount": 102,
+  "cards": [
+    {
+      "name": "Aeolipile",
+      "oracleId": "0897adea-2759-40e8-a05a-c722473e1cf3",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}, Sacrifice this artifact: It deals 2 damage to any target.",
+      "abilities": [
+        "activated:1_tap_sacrifice::damage:2:any"
+      ]
+    },
+    {
+      "name": "Armor Thrull",
+      "oracleId": "35453c9e-e1ae-4fe9-926d-75724deb0555",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Thrull",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "{T}, Sacrifice this creature: Put a +1/+2 counter on target creature.",
+      "abilities": [
+        "activated:tap_sacrifice::add_counters:1 +1/+2:creature"
+      ]
+    },
+    {
+      "name": "Balm of Restoration",
+      "oracleId": "45a40b4c-1d37-4d87-adf1-abf0ea4c86b4",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}, Sacrifice this artifact: Choose one —\n• You gain 2 life.\n• Prevent the next 2 damage that would be dealt to any target this turn.",
+      "abilities": [
+        "activated:1_tap_sacrifice::gain_life:2:",
+        "activated:1_tap_sacrifice::prevent_damage:2:any"
+      ]
+    },
+    {
+      "name": "Basal Thrull",
+      "oracleId": "9da50130-3f83-4968-983c-7dcba257cf1b",
+      "manaCost": "{B}{B}",
+      "typeLine": "Creature — Thrull",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}, Sacrifice this creature: Add {B}{B}.",
+      "abilities": [
+        "mana_tap_sacrifice:BB"
+      ]
+    },
+    {
+      "name": "Bottomless Vault",
+      "oracleId": "e43413e4-be17-49af-978a-26210d05f52a",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\nYou may choose not to untap this land during your untap step.\nAt the beginning of your upkeep, if this land is tapped, put a storage counter on it.\n{T}, Remove any number of storage counters from this land: Add {B} for each storage counter removed this way.",
+      "abilities": [
+        "enters_tapped",
+        "may_stay_tapped",
+        "when:upkeep you:this=tapped:add_counters:1 storage:@this",
+        "activated:tap_remove(X storage)::add_mana:X*B:"
+      ]
+    },
+    {
+      "name": "Brassclaw Orcs",
+      "oracleId": "c8ce324f-aa58-48f9-9f56-435e49dfff0a",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Orc",
+      "colors": [
+        "R"
+      ],
+      "power": "3",
+      "toughness": "2",
+      "oracleText": "This creature can't block creatures with power 2 or greater.",
+      "abilities": [
+        "cannot_block=creature power>=2"
+      ]
+    },
+    {
+      "name": "Breeding Pit",
+      "oracleId": "ddc83b35-cf7c-495b-bd30-e409b622e299",
+      "manaCost": "{3}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {B}{B}.\nAt the beginning of your end step, create a 0/1 black Thrull creature token.",
+      "abilities": [
+        "upkeep_pay_or_sacrifice:{B}{B}",
+        "when:end_step you::create_token:Thrull:"
+      ]
+    },
+    {
+      "name": "Combat Medic",
+      "oracleId": "541b7b2f-7bb0-4858-8dc5-6e50de443c33",
+      "manaCost": "{2}{W}",
+      "typeLine": "Creature — Human Cleric Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "{1}{W}: Prevent the next 1 damage that would be dealt to any target this turn.",
+      "abilities": [
+        "activated:{1}{W}::prevent_damage:1:any"
+      ]
+    },
+    {
+      "name": "Conch Horn",
+      "oracleId": "b019cc20-d32d-4cdf-80cc-eafb3f78db88",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}, Sacrifice this artifact: Draw two cards, then put a card from your hand on top of your library.",
+      "abilities": [
+        "activated:1_tap_sacrifice::draw:2:&choose_hand:1:&put_on_top::@chosen"
+      ]
+    },
+    {
+      "name": "Deep Spawn",
+      "oracleId": "d1aba343-d85a-4829-bdfe-db31fcb3c320",
+      "manaCost": "{5}{U}{U}{U}",
+      "typeLine": "Creature — Homarid",
+      "colors": [
+        "U"
+      ],
+      "power": "6",
+      "toughness": "6",
+      "oracleText": "Trample\nAt the beginning of your upkeep, sacrifice this creature unless you mill two cards.\n{U}: This creature gains shroud until end of turn and doesn't untap during your next untap step. Tap this creature. (A creature with shroud can't be the target of spells or abilities.)",
+      "abilities": [
+        "trample",
+        "when:upkeep you::[present,library>1]may::&[yes]mill:2:&[no]sacrifice::@this",
+        "activated:{U}::until_end_of_turn:shroud:@this&add_counters:1 note:misses_untap max=1:@this&tap::@this"
+      ]
+    },
+    {
+      "name": "Delif's Cone",
+      "oracleId": "8af33199-d3ad-44fe-8ee0-abbe36a2278b",
+      "manaCost": "{0}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{T}, Sacrifice this artifact: This turn, when target creature you control attacks and isn't blocked, you may gain life equal to its power. If you do, it assigns no combat damage this turn.",
+      "abilities": [
+        "activated:tap_sacrifice::target::creature you_control&watch:unblocked @target:may::+++[yes]gain_life:power:@you+++[yes]prevent_combat_damage_by::@target"
+      ]
+    },
+    {
+      "name": "Delif's Cube",
+      "oracleId": "3106ba15-08d7-474c-a384-6848b713ba8d",
+      "manaCost": "{1}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{2}, {T}: This turn, when target creature you control attacks and isn't blocked, it assigns no combat damage this turn and you put a cube counter on this artifact.\n{2}, Remove a cube counter from this artifact: Regenerate target creature.",
+      "abilities": [
+        "activated:2_tap::target::creature you_control&watch:unblocked @target:prevent_combat_damage_by::@target+++add_counters:1 cube:@this",
+        "activated:2_remove(1 cube)::regenerate::creature"
+      ]
+    },
+    {
+      "name": "Derelor",
+      "oracleId": "43f2969e-46eb-4fd4-8b2d-ff81aafcc24a",
+      "manaCost": "{3}{B}",
+      "typeLine": "Creature — Thrull",
+      "colors": [
+        "B"
+      ],
+      "power": "4",
+      "toughness": "4",
+      "oracleText": "Black spells you cast cost {B} more to cast.",
+      "abilities": [
+        "spell_cost:{B}:black you_control"
+      ]
+    },
+    {
+      "name": "Draconian Cylix",
+      "oracleId": "0880b36a-6141-4955-b532-cf88daca0869",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{2}, {T}, Discard a card at random: Regenerate target creature.",
+      "abilities": [
+        "activated:2_tap_discard(random)::regenerate::creature"
+      ]
+    },
+    {
+      "name": "Dwarven Armorer",
+      "oracleId": "5bbd27b1-0afd-4d98-a73c-c348c8f08625",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Dwarf",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "{R}, {T}, Discard a card: Put a +0/+1 counter or a +1/+0 counter on target creature.",
+      "abilities": [
+        "activated:{R}_tap_discard()::target::creature&choose_option:+0/+1 counter|+1/+0 counter:&[option<1]add_counters:1 +0/+1:@target&[option>0]add_counters:1 +1/+0:@target"
+      ]
+    },
+    {
+      "name": "Dwarven Catapult",
+      "oracleId": "2aae77ed-1a91-41f5-8dc2-e353d63a7586",
+      "manaCost": "{X}{R}",
+      "typeLine": "Instant",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Dwarven Catapult deals X damage divided evenly, rounded down, among all creatures target opponent controls.",
+      "abilities": [
+        "spell:target::opponent&divided_damage:X:@all creature controlled_by=target_id"
+      ]
+    },
+    {
+      "name": "Dwarven Hold",
+      "oracleId": "4a6625bd-3dd2-45f1-8dc9-034c833fa90c",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\nYou may choose not to untap this land during your untap step.\nAt the beginning of your upkeep, if this land is tapped, put a storage counter on it.\n{T}, Remove any number of storage counters from this land: Add {R} for each storage counter removed this way.",
+      "abilities": [
+        "enters_tapped",
+        "may_stay_tapped",
+        "when:upkeep you:this=tapped:add_counters:1 storage:@this",
+        "activated:tap_remove(X storage)::add_mana:X*R:"
+      ]
+    },
+    {
+      "name": "Dwarven Lieutenant",
+      "oracleId": "06e18c42-d158-494d-979c-c2ac074a8ee3",
+      "manaCost": "{R}{R}",
+      "typeLine": "Creature — Dwarf Soldier",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{1}{R}: Target Dwarf creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "activated:{1}{R}::until_end_of_turn:+1/+0:creature dwarf"
+      ]
+    },
+    {
+      "name": "Dwarven Ruins",
+      "oracleId": "cbef6ad5-717f-4b02-9c62-e5deba407ad1",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {R}.\n{T}, Sacrifice this land: Add {R}{R}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:R",
+        "mana_tap_sacrifice:RR"
+      ]
+    },
+    {
+      "name": "Dwarven Soldier",
+      "oracleId": "88f9075c-ea96-4f8d-b0d1-e5e244e824c1",
+      "manaCost": "{1}{R}",
+      "typeLine": "Creature — Dwarf Soldier",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Whenever this creature blocks or becomes blocked by one or more Orcs, this creature gets +0/+2 until end of turn.",
+      "abilities": [
+        "when:begins_blocking this:~any=creature orc blocked_by_this:until_end_of_turn:+0/+2:@this",
+        "when:becomes_blocked this:~any=creature orc blocking_this:until_end_of_turn:+0/+2:@this"
+      ]
+    },
+    {
+      "name": "Ebon Praetor",
+      "oracleId": "0501af1f-c67c-4cb1-aced-4be426c83316",
+      "manaCost": "{4}{B}{B}",
+      "typeLine": "Creature — Avatar Praetor",
+      "colors": [
+        "B"
+      ],
+      "power": "5",
+      "toughness": "5",
+      "oracleText": "First strike, trample\nAt the beginning of your upkeep, put a -2/-2 counter on this creature.\nSacrifice a creature: Remove a -2/-2 counter from this creature. If the sacrificed creature was a Thrull, put a +1/+0 counter on this creature. Activate only during your upkeep and only once each turn.",
+      "abilities": [
+        "first_strike",
+        "trample",
+        "when:upkeep you::add_counters:1 -2/-2:@this",
+        "activated:sac(creature):your_upkeep,once:remove_counters:1 -2/-2:@this&[paid_thrull>0]add_counters:1 +1/+0:@this"
+      ]
+    },
+    {
+      "name": "Ebon Stronghold",
+      "oracleId": "4d4b9512-d29d-4b99-9249-d37e1199a1f5",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {B}.\n{T}, Sacrifice this land: Add {B}{B}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:B",
+        "mana_tap_sacrifice:BB"
+      ]
+    },
+    {
+      "name": "Elven Fortress",
+      "oracleId": "29f34e18-2102-4ded-912f-4ac3e9e6744c",
+      "manaCost": "{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{1}{G}: Target blocking creature gets +0/+1 until end of turn.",
+      "abilities": [
+        "activated:{1}{G}::until_end_of_turn:+0/+1:creature blocking"
+      ]
+    },
+    {
+      "name": "Elven Lyre",
+      "oracleId": "7601378d-42cb-4351-8316-8f78a3b49a85",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}, Sacrifice this artifact: Target creature gets +2/+2 until end of turn.",
+      "abilities": [
+        "activated:1_tap_sacrifice::until_end_of_turn:+2/+2:creature"
+      ]
+    },
+    {
+      "name": "Elvish Farmer",
+      "oracleId": "91fe1075-e170-4575-ae28-8d692f051637",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elf",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "At the beginning of your upkeep, put a spore counter on this creature.\nRemove three spore counters from this creature: Create a 1/1 green Saproling creature token.\nSacrifice a Saproling: You gain 2 life.",
+      "abilities": [
+        "when:upkeep you::add_counters:1 spore:@this",
+        "activated:remove(3 spore)::create_token:Saproling:",
+        "activated:sac(saproling)::gain_life:2:"
+      ]
+    },
+    {
+      "name": "Elvish Hunter",
+      "oracleId": "49b351d8-8b63-4f9e-a323-344ed35fdfff",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elf Archer",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{G}, {T}: Target creature doesn't untap during its controller's next untap step.",
+      "abilities": [
+        "activated:{1}{G}_tap::add_counters:1 note:misses_untap max=1:creature"
+      ]
+    },
+    {
+      "name": "Elvish Scout",
+      "oracleId": "d39a492e-a599-4283-bfc1-8e99065a9303",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Elf Scout",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{G}, {T}: Untap target attacking creature you control. Prevent all combat damage that would be dealt to and dealt by it this turn.",
+      "abilities": [
+        "activated:{G}_tap::untap_and_prevent_combat_damage::creature attacking you_control"
+      ]
+    },
+    {
+      "name": "Farrel's Mantle",
+      "oracleId": "ffae3ff4-67f7-4e41-b166-c63f88c7aa08",
+      "manaCost": "{2}{W}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Enchant creature\nWhenever enchanted creature attacks and isn't blocked, its controller may have it deal damage equal to its power plus 2 to another target creature. If that player does, the attacking creature assigns no combat damage this turn.",
+      "abilities": [
+        "when:unblocked enchanted_by_this::target::creature nonenchanted_by_this&may::@enchanted_controller&[yes]unique:enchanted_strikes:@target&[yes]prevent_combat_damage_by::@enchanted"
+      ]
+    },
+    {
+      "name": "Farrel's Zealot",
+      "oracleId": "0d063c0e-66bc-4a9c-98aa-a381b9cea120",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Whenever this creature attacks and isn't blocked, you may have it deal 3 damage to target creature. If you do, this creature assigns no combat damage this turn.",
+      "abilities": [
+        "when:unblocked this::target::creature&may::&[yes]damage:3:@target&[yes]prevent_combat_damage_by::@this"
+      ]
+    },
+    {
+      "name": "Farrelite Priest",
+      "oracleId": "3ee18e5f-3d12-489e-b337-29208caaed7a",
+      "manaCost": "{1}{W}{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "3",
+      "oracleText": "{1}: Add {W}. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.",
+      "abilities": [
+        "activated:1::add_mana:W:&[uses>3]later:end_step:sacrifice::@this"
+      ]
+    },
+    {
+      "name": "Feral Thallid",
+      "oracleId": "3953fd17-03f4-4431-99b5-87dcac5a279d",
+      "manaCost": "{3}{G}{G}{G}",
+      "typeLine": "Creature — Fungus",
+      "colors": [
+        "G"
+      ],
+      "power": "6",
+      "toughness": "3",
+      "oracleText": "At the beginning of your upkeep, put a spore counter on this creature.\nRemove three spore counters from this creature: Regenerate this creature.",
+      "abilities": [
+        "when:upkeep you::add_counters:1 spore:@this",
+        "activated:remove(3 spore)::regenerate::"
+      ]
+    },
+    {
+      "name": "Fungal Bloom",
+      "oracleId": "fa76ee16-ff48-418b-819a-69f1139b36f3",
+      "manaCost": "{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{G}{G}: Put a spore counter on target Fungus.",
+      "abilities": [
+        "activated:{G}{G}::add_counters:1 spore:permanent fungus"
+      ]
+    },
+    {
+      "name": "Goblin Chirurgeon",
+      "oracleId": "ea55db87-a5c3-49f7-b968-77510cdeb469",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Goblin Shaman",
+      "colors": [
+        "R"
+      ],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "Sacrifice a Goblin: Regenerate target creature.",
+      "abilities": [
+        "activated:sac(goblin)::regenerate::creature"
+      ]
+    },
+    {
+      "name": "Goblin Flotilla",
+      "oracleId": "014ca38f-d4ac-4417-bfa8-785a7d6fce43",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Goblin",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nAt the beginning of each combat, unless you pay {R}, whenever this creature blocks or becomes blocked by a creature this combat, that creature gains first strike until end of turn.",
+      "abilities": [
+        "landwalk_island",
+        "when:combat each::[present]pay:{R}:@you&[no]lasting:combat when:fights this > creature::until_end_of_turn:first_strike:@event:@this"
+      ]
+    },
+    {
+      "name": "Goblin Grenade",
+      "oracleId": "20aecb7b-7e37-4efe-ac27-f9f9042203f4",
+      "manaCost": "{R}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "As an additional cost to cast this spell, sacrifice a Goblin.\nGoblin Grenade deals 5 damage to any target.",
+      "abilities": [
+        "cast_cost:sac(goblin)",
+        "spell:damage:5:any"
+      ]
+    },
+    {
+      "name": "Goblin Kites",
+      "oracleId": "6efd11c8-be8a-4d44-a776-66d058638ad1",
+      "manaCost": "{1}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "{R}: Target creature you control with toughness 2 or less gains flying until end of turn. Flip a coin at the beginning of the next end step. If you lose the flip, sacrifice that creature.",
+      "abilities": [
+        "activated:{R}::until_end_of_turn:flying:creature you_control toughness<=2&later:end_step:flip_coin::+++[no]sacrifice::@target you_control"
+      ]
+    },
+    {
+      "name": "Goblin War Drums",
+      "oracleId": "29c21edd-781b-448e-824a-17bc8b8f4077",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "Creatures you control have menace. (They can't be blocked except by two or more creatures.)",
+      "abilities": [
+        "all_ability:menace:creature you_control"
+      ]
+    },
+    {
+      "name": "Goblin Warrens",
+      "oracleId": "c1161505-1623-4475-a88e-2e48072cc2f1",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "{2}{R}, Sacrifice two Goblins: Create three 1/1 red Goblin creature tokens.",
+      "abilities": [
+        "activated:{2}{R}_sac(2*goblin)::create_token:3 Goblin:"
+      ]
+    },
+    {
+      "name": "Hand of Justice",
+      "oracleId": "af8eb20a-dfa2-49a4-892b-26d7e276fcd2",
+      "manaCost": "{5}{W}",
+      "typeLine": "Creature — Avatar",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "6",
+      "oracleText": "{T}, Tap three untapped white creatures you control: Destroy target creature.",
+      "abilities": [
+        "activated:tap_tap(3*creature white untapped you_control)::destroy::creature"
+      ]
+    },
+    {
+      "name": "Havenwood Battleground",
+      "oracleId": "18cbb47a-85b1-48f6-a024-8c3bbffa0d87",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {G}.\n{T}, Sacrifice this land: Add {G}{G}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:G",
+        "mana_tap_sacrifice:GG"
+      ]
+    },
+    {
+      "name": "Heroism",
+      "oracleId": "74716642-fc8c-4f62-a556-154ed0b4af0e",
+      "manaCost": "{2}{W}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Sacrifice a white creature: For each attacking red creature, prevent all combat damage that would be dealt by that creature this turn unless its controller pays {2}{R}.",
+      "abilities": [
+        "activated:sac(creature white)::[took<1]unique:forget_spared:&remember:1:took&choose:0-1:@active creature red attacking nonspared&[chosen>0]pay:{2}{R}:@active&[chosen>0,yes]fact:spared:@chosen&[chosen>0,yes]again::&prevent_combat_damage_by::@all creature red attacking nonspared"
+      ]
+    },
+    {
+      "name": "High Tide",
+      "oracleId": "dc671205-f2fa-454f-9957-921a6069ad53",
+      "manaCost": "{U}",
+      "typeLine": "Instant",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}.",
+      "abilities": [
+        "spell:fact:extra_blue_island:@you"
+      ]
+    },
+    {
+      "name": "Hollow Trees",
+      "oracleId": "3348df85-e61c-47b5-857d-c79befb38a8a",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\nYou may choose not to untap this land during your untap step.\nAt the beginning of your upkeep, if this land is tapped, put a storage counter on it.\n{T}, Remove any number of storage counters from this land: Add {G} for each storage counter removed this way.",
+      "abilities": [
+        "enters_tapped",
+        "may_stay_tapped",
+        "when:upkeep you:this=tapped:add_counters:1 storage:@this",
+        "activated:tap_remove(X storage)::add_mana:X*G:"
+      ]
+    },
+    {
+      "name": "Homarid",
+      "oracleId": "5d02b0d9-cc53-4967-84bb-8b7f5c489b5c",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Homarid",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "This creature enters with a tide counter on it.\nAt the beginning of your upkeep, put a tide counter on this creature.\nAs long as there is exactly one tide counter on this creature, it gets -1/-1.\nAs long as there are exactly three tide counters on this creature, it gets +1/+1.\nWhenever there are four or more tide counters on this creature, remove all tide counters from it.",
+      "abilities": [
+        "enters_with:1 tide",
+        "when:upkeep you::add_counters:1 tide:@this",
+        "static:counters=tide>0,counters=tide<2:-1/-1:@this",
+        "static:counters=tide>2,counters=tide<4:+1/+1:@this",
+        "when:state:counters=tide>3:remove_counters:999 tide:@this"
+      ]
+    },
+    {
+      "name": "Homarid Shaman",
+      "oracleId": "137e3974-74e1-4941-8597-10aeba6cac37",
+      "manaCost": "{2}{U}{U}",
+      "typeLine": "Creature — Homarid Shaman",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "{U}: Tap target green creature.",
+      "abilities": [
+        "activated:{U}::tap::creature green"
+      ]
+    },
+    {
+      "name": "Homarid Spawning Bed",
+      "oracleId": "173f2b8e-8072-4fdd-a469-8a1fb0bb6e64",
+      "manaCost": "{U}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "{1}{U}{U}, Sacrifice a blue creature: Create X 1/1 blue Camarid creature tokens, where X is the sacrificed creature's mana value.",
+      "abilities": [
+        "activated:{1}{U}{U}_sac(creature blue)::create_token:paid_mv Camarid:"
+      ]
+    },
+    {
+      "name": "Homarid Warrior",
+      "oracleId": "6facb0f6-fa49-4ce6-9f95-15bb3ce4bcf2",
+      "manaCost": "{4}{U}",
+      "typeLine": "Creature — Homarid Warrior",
+      "colors": [
+        "U"
+      ],
+      "power": "3",
+      "toughness": "3",
+      "oracleText": "{U}: This creature gains shroud until end of turn and doesn't untap during your next untap step. Tap it. (A creature with shroud can't be the target of spells or abilities.)",
+      "abilities": [
+        "activated:{U}::until_end_of_turn:shroud:@this&add_counters:1 note:misses_untap max=1:@this&tap::@this"
+      ]
+    },
+    {
+      "name": "Hymn to Tourach",
+      "oracleId": "992d9a72-d34d-47d7-96fb-37f0efb515ef",
+      "manaCost": "{B}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Target player discards two cards at random.",
+      "abilities": [
+        "spell:discard_at_random:2:player"
+      ]
+    },
+    {
+      "name": "Icatian Infantry",
+      "oracleId": "9eb274f3-ef55-4545-81b4-29454a48f075",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}: This creature gains first strike until end of turn.\n{1}: This creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+      "abilities": [
+        "activated:1::until_end_of_turn:first_strike:",
+        "activated:1::until_end_of_turn:banding:"
+      ]
+    },
+    {
+      "name": "Icatian Javelineers",
+      "oracleId": "26112ba7-2859-4af3-93c3-e62c31177216",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "This creature enters with a javelin counter on it.\n{T}, Remove a javelin counter from this creature: It deals 1 damage to any target.",
+      "abilities": [
+        "enters_with:1 javelin",
+        "activated:tap_remove(1 javelin)::damage:1:any"
+      ]
+    },
+    {
+      "name": "Icatian Lieutenant",
+      "oracleId": "51e9af95-745b-45b9-b870-7f768578fa4f",
+      "manaCost": "{W}{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{1}{W}: Target Soldier creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "activated:{1}{W}::until_end_of_turn:+1/+0:creature soldier"
+      ]
+    },
+    {
+      "name": "Icatian Moneychanger",
+      "oracleId": "9b81aa32-e0f7-493f-92b8-85c2c46aef91",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human",
+      "colors": [
+        "W"
+      ],
+      "power": "0",
+      "toughness": "2",
+      "oracleText": "This creature enters with three credit counters on it.\nWhen this creature enters, it deals 3 damage to you.\nAt the beginning of your upkeep, put a credit counter on this creature.\nSacrifice this creature: You gain 1 life for each credit counter on this creature. Activate only during your upkeep.",
+      "abilities": [
+        "enters_with:3 credit",
+        "when:enters this::damage:3:@you",
+        "when:upkeep you::add_counters:1 credit:@this",
+        "activated:sacrifice:your_upkeep:gain_life:counters=credit:"
+      ]
+    },
+    {
+      "name": "Icatian Phalanx",
+      "oracleId": "a1160b8d-c4e4-4869-b7a5-c6a826eb1ba4",
+      "manaCost": "{4}{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "4",
+      "oracleText": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
+      "abilities": [
+        "banding"
+      ]
+    },
+    {
+      "name": "Icatian Priest",
+      "oracleId": "3a9d29ce-e8e2-402f-b0c2-873f70418234",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Cleric",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{W}{W}: Target creature gets +1/+1 until end of turn.",
+      "abilities": [
+        "activated:{1}{W}{W}::until_end_of_turn:+1/+1:creature"
+      ]
+    },
+    {
+      "name": "Icatian Scout",
+      "oracleId": "b1a9f49a-b0e2-481f-806d-0bc321517a4f",
+      "manaCost": "{W}",
+      "typeLine": "Creature — Human Soldier Scout",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}, {T}: Target creature gains first strike until end of turn.",
+      "abilities": [
+        "activated:1_tap::until_end_of_turn:first_strike:creature"
+      ]
+    },
+    {
+      "name": "Icatian Skirmishers",
+      "oracleId": "8ddbe82b-7fc9-4b2c-85de-dc747adbb3ca",
+      "manaCost": "{3}{W}",
+      "typeLine": "Creature — Human Soldier",
+      "colors": [
+        "W"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "First strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)\nWhenever this creature attacks, all creatures banded with it gain first strike until end of turn.",
+      "abilities": [
+        "first_strike",
+        "banding",
+        "when:attacks this::until_end_of_turn_all:first_strike:creature banded_with_this"
+      ]
+    },
+    {
+      "name": "Icatian Store",
+      "oracleId": "87a0e0b9-6c2d-47a4-a3ed-7e0ae62fbffc",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\nYou may choose not to untap this land during your untap step.\nAt the beginning of your upkeep, if this land is tapped, put a storage counter on it.\n{T}, Remove any number of storage counters from this land: Add {W} for each storage counter removed this way.",
+      "abilities": [
+        "enters_tapped",
+        "may_stay_tapped",
+        "when:upkeep you:this=tapped:add_counters:1 storage:@this",
+        "activated:tap_remove(X storage)::add_mana:X*W:"
+      ]
+    },
+    {
+      "name": "Icatian Town",
+      "oracleId": "aa8b60b6-cf55-4aaa-9caa-2b17942d8269",
+      "manaCost": "{5}{W}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "W"
+      ],
+      "oracleText": "Create four 1/1 white Citizen creature tokens.",
+      "abilities": [
+        "spell:create_token:4 Citizen:"
+      ]
+    },
+    {
+      "name": "Implements of Sacrifice",
+      "oracleId": "74558981-4226-4961-be33-0af867d0bdf2",
+      "manaCost": "{2}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{1}, {T}, Sacrifice this artifact: Add two mana of any one color.",
+      "abilities": [
+        "activated:1_tap_sacrifice::choose_option:white|blue|black|red|green:&add_mana:2*chosen:"
+      ]
+    },
+    {
+      "name": "Initiates of the Ebon Hand",
+      "oracleId": "0bf359ef-669f-41dc-8ab5-ba8e58b2f398",
+      "manaCost": "{B}",
+      "typeLine": "Creature — Cleric",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}: Add {B}. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.",
+      "abilities": [
+        "activated:1::add_mana:B:&[uses>3]later:end_step:sacrifice::@this"
+      ]
+    },
+    {
+      "name": "Merseine",
+      "oracleId": "b6b6e085-eef8-486d-9d66-1b7f1ee7d0dc",
+      "manaCost": "{2}{U}{U}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Enchant creature\nThis Aura enters with three net counters on it.\nEnchanted creature doesn't untap during its controller's untap step if this Aura has a net counter on it.\nPay enchanted creature's mana cost: Remove a net counter from this Aura. Only the controller of the enchanted creature may activate this ability.",
+      "abilities": [
+        "enters_with:3 net",
+        "static:counters=net>0:stays_tapped:@enchanted",
+        "activated:hostcost:host_controller_only:remove_counters:1 net:@this"
+      ]
+    },
+    {
+      "name": "Mindstab Thrull",
+      "oracleId": "43abe1f3-7b92-411a-bf93-e158f949685c",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Thrull",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Whenever this creature attacks and isn't blocked, you may sacrifice it. If you do, defending player discards three cards.",
+      "abilities": [
+        "when:unblocked this::may::&[yes]unique:sacrifice_this:&[yes]choose_hand:3:@nonactive&[chosen>0]discard::@chosen"
+      ]
+    },
+    {
+      "name": "Necrite",
+      "oracleId": "e6ab8a04-e225-4ff0-bb8b-c80d0e6ce50c",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Creature — Thrull",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Whenever this creature attacks and isn't blocked, you may sacrifice it. If you do, destroy target creature defending player controls. It can't be regenerated.",
+      "abilities": [
+        "when:unblocked this::target::creature defending&may::&[yes]unique:sacrifice_this:&[yes]bury::@target"
+      ]
+    },
+    {
+      "name": "Night Soil",
+      "oracleId": "3165fe8f-52d7-40f7-bb14-8f4300a564e6",
+      "manaCost": "{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "{1}, Exile two creature cards from a single graveyard: Create a 1/1 green Saproling creature token.",
+      "abilities": [
+        "activated:1_graves(creature)_same(creature)::create_token:Saproling:"
+      ]
+    },
+    {
+      "name": "Orcish Captain",
+      "oracleId": "76c06de7-39ff-4b80-8e54-20910372cffd",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Orc Warrior",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}: Flip a coin. If you win the flip, target Orc creature gets +2/+0 until end of turn. If you lose the flip, it gets -0/-2 until end of turn.",
+      "abilities": [
+        "activated:1::target::creature orc&flip_coin::&[yes]until_end_of_turn:+2/+0:@target&[no]until_end_of_turn:-0/-2:@target"
+      ]
+    },
+    {
+      "name": "Orcish Spy",
+      "oracleId": "0d058991-3751-4afe-80c9-79f0c6e10282",
+      "manaCost": "{R}",
+      "typeLine": "Creature — Orc Rogue",
+      "colors": [
+        "R"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{T}: Look at the top three cards of target player's library.",
+      "abilities": [
+        "activated:tap::target::player&look:3:"
+      ]
+    },
+    {
+      "name": "Orcish Veteran",
+      "oracleId": "a3b66180-ee08-4bef-90aa-7859dc77cb10",
+      "manaCost": "{2}{R}",
+      "typeLine": "Creature — Orc",
+      "colors": [
+        "R"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "This creature can't block white creatures with power 2 or greater.\n{R}: This creature gains first strike until end of turn.",
+      "abilities": [
+        "cannot_block=creature white power>=2",
+        "activated:{R}::until_end_of_turn:first_strike:"
+      ]
+    },
+    {
+      "name": "Order of Leitbur",
+      "oracleId": "d8f5279f-c58e-4560-9c68-77d226a3c86c",
+      "manaCost": "{W}{W}",
+      "typeLine": "Creature — Human Cleric Knight",
+      "colors": [
+        "W"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Protection from black\n{W}: This creature gains first strike until end of turn.\n{W}{W}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "protection_B",
+        "activated:{W}::until_end_of_turn:first_strike:",
+        "activated:{W}{W}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Order of the Ebon Hand",
+      "oracleId": "2f65f16f-c6c2-48f0-b556-63cf7d162000",
+      "manaCost": "{B}{B}",
+      "typeLine": "Creature — Cleric Knight",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "Protection from white\n{B}: This creature gains first strike until end of turn.\n{B}{B}: This creature gets +1/+0 until end of turn.",
+      "abilities": [
+        "protection_W",
+        "activated:{B}::until_end_of_turn:first_strike:",
+        "activated:{B}{B}::until_end_of_turn:+1/+0:"
+      ]
+    },
+    {
+      "name": "Orgg",
+      "oracleId": "f6ea2b1b-1403-4ccd-a23c-48e0e81ceb91",
+      "manaCost": "{3}{R}{R}",
+      "typeLine": "Creature — Orgg",
+      "colors": [
+        "R"
+      ],
+      "power": "6",
+      "toughness": "6",
+      "oracleText": "Trample\nThis creature can't attack if defending player controls an untapped creature with power 3 or greater.\nThis creature can't block creatures with power 3 or greater.",
+      "abilities": [
+        "trample",
+        "attack_barred_by=creature untapped power>=3",
+        "cannot_block=creature power>=3"
+      ]
+    },
+    {
+      "name": "Raiding Party",
+      "oracleId": "1d9b8859-14e3-4bbe-ad92-916b25a37b31",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "R"
+      ],
+      "oracleText": "This enchantment can't be the target of white spells or abilities from white sources.\nSacrifice an Orc: Each player may tap any number of untapped white creatures they control. For each creature tapped this way, that player chooses up to two Plains. Then destroy all Plains that weren't chosen this way by any player.",
+      "abilities": [
+        "no_targets_from=white",
+        "activated:sac(orc)::unique:forget_spared:&choose:0-*:@active creature white untapped you_control&tap::@chosen&choose:0-2*chosen:@active plains nonspared&fact:spared:@chosen&choose:0-*:@nonactive creature white untapped you_control&tap::@chosen&choose:0-2*chosen:@nonactive plains nonspared&fact:spared:@chosen&destroy::@all plains nonspared"
+      ]
+    },
+    {
+      "name": "Rainbow Vale",
+      "oracleId": "76695b15-d0ba-41eb-85f1-52ba5d14b8ba",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "{T}: Add one mana of any color. An opponent gains control of this land at the beginning of the next end step.",
+      "abilities": [
+        "activated:tap::choose_option:white|blue|black|red|green:&add_mana:chosen:&later:end_step:give_control::@this"
+      ]
+    },
+    {
+      "name": "Ring of Renewal",
+      "oracleId": "45964368-ea9e-415f-9faf-870c7bf550d4",
+      "manaCost": "{5}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "{5}, {T}: Discard a card at random, then draw two cards.",
+      "abilities": [
+        "activated:5_tap::discard_at_random:1:&draw:2:"
+      ]
+    },
+    {
+      "name": "River Merfolk",
+      "oracleId": "2f503ee5-9180-438e-8af5-2af7f8f08a3a",
+      "manaCost": "{U}{U}",
+      "typeLine": "Creature — Merfolk",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "1",
+      "oracleText": "{U}: This creature gains mountainwalk until end of turn. (It can't be blocked as long as defending player controls a Mountain.)",
+      "abilities": [
+        "activated:{U}::until_end_of_turn:landwalk_mountain:"
+      ]
+    },
+    {
+      "name": "Ruins of Trokair",
+      "oracleId": "ad7b610c-e276-4c71-9b53-1ccb6d2dafd2",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {W}.\n{T}, Sacrifice this land: Add {W}{W}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:W",
+        "mana_tap_sacrifice:WW"
+      ]
+    },
+    {
+      "name": "Sand Silos",
+      "oracleId": "48a830f1-8965-4f97-b3d8-ca98eab1ba33",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\nYou may choose not to untap this land during your untap step.\nAt the beginning of your upkeep, if this land is tapped, put a storage counter on it.\n{T}, Remove any number of storage counters from this land: Add {U} for each storage counter removed this way.",
+      "abilities": [
+        "enters_tapped",
+        "may_stay_tapped",
+        "when:upkeep you:this=tapped:add_counters:1 storage:@this",
+        "activated:tap_remove(X storage)::add_mana:X*U:"
+      ]
+    },
+    {
+      "name": "Seasinger",
+      "oracleId": "13745b92-1e30-4075-9733-5d00da11408c",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Creature — Merfolk",
+      "colors": [
+        "U"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "When you control no Islands, sacrifice this creature.\nYou may choose not to untap this creature during your untap step.\n{T}: Gain control of target creature whose controller controls an Island for as long as you control this creature and this creature remains tapped.",
+      "abilities": [
+        "sacrifice_without:island",
+        "may_stay_tapped",
+        "activated:tap::gain_control:source_tapped:creature controller_has=island"
+      ]
+    },
+    {
+      "name": "Soul Exchange",
+      "oracleId": "366ea3b4-5e7e-4693-9f4b-1e549972609e",
+      "manaCost": "{B}{B}",
+      "typeLine": "Sorcery",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "As an additional cost to cast this spell, exile a creature you control.\nReturn target creature card from your graveyard to the battlefield. Put a +2/+2 counter on that creature if the exiled creature was a Thrull.",
+      "abilities": [
+        "cast_cost:exile(creature)",
+        "spell:put_onto_battlefield:chosen:card_in_your_graveyard creature&[paid_thrull>0]add_counters:1 +2/+2:@chosen"
+      ]
+    },
+    {
+      "name": "Spirit Shield",
+      "oracleId": "db53fad4-03b8-47bb-9459-b1eb6cca961c",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "You may choose not to untap this artifact during your untap step.\n{2}, {T}: Target creature gets +0/+2 for as long as this artifact remains tapped.",
+      "abilities": [
+        "may_stay_tapped",
+        "activated:2_tap::lasting:source_tapped +0/+2:creature"
+      ]
+    },
+    {
+      "name": "Spore Cloud",
+      "oracleId": "36d55084-4696-4d16-ab3a-b00f1456603f",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Instant",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Tap all blocking creatures. Prevent all combat damage that would be dealt this turn. Each attacking creature and each blocking creature doesn't untap during its controller's next untap step.",
+      "abilities": [
+        "spell:tap_all::creature blocking&prevent_all_combat_damage::&add_counters:1 note:misses_untap max=1:@all creature attacking|creature blocking"
+      ]
+    },
+    {
+      "name": "Spore Flower",
+      "oracleId": "f352ec62-bf09-45f2-b5b7-75931177b15f",
+      "manaCost": "{G}{G}",
+      "typeLine": "Creature — Fungus",
+      "colors": [
+        "G"
+      ],
+      "power": "0",
+      "toughness": "1",
+      "oracleText": "At the beginning of your upkeep, put a spore counter on this creature.\nRemove three spore counters from this creature: Prevent all combat damage that would be dealt this turn.",
+      "abilities": [
+        "when:upkeep you::add_counters:1 spore:@this",
+        "activated:remove(3 spore)::prevent_all_combat_damage::"
+      ]
+    },
+    {
+      "name": "Svyelunite Priest",
+      "oracleId": "fb7adbee-a3b0-42bf-988f-9d4faf6bd006",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Merfolk Cleric",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{U}{U}, {T}: Target creature gains shroud until end of turn. Activate only during your upkeep. (It can't be the target of spells or abilities.)",
+      "abilities": [
+        "activated:{U}{U}_tap:your_upkeep:until_end_of_turn:shroud:creature"
+      ]
+    },
+    {
+      "name": "Svyelunite Temple",
+      "oracleId": "5578cf33-62f5-456c-a58c-f744a25df79b",
+      "manaCost": "",
+      "typeLine": "Land",
+      "colors": [],
+      "oracleText": "This land enters tapped.\n{T}: Add {U}.\n{T}, Sacrifice this land: Add {U}{U}.",
+      "abilities": [
+        "enters_tapped",
+        "mana_tap:U",
+        "mana_tap_sacrifice:UU"
+      ]
+    },
+    {
+      "name": "Thallid",
+      "oracleId": "46abaabe-7015-4d82-a5aa-2706b1f51bed",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Fungus",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "At the beginning of your upkeep, put a spore counter on this creature.\nRemove three spore counters from this creature: Create a 1/1 green Saproling creature token.",
+      "abilities": [
+        "when:upkeep you::add_counters:1 spore:@this",
+        "activated:remove(3 spore)::create_token:Saproling:"
+      ]
+    },
+    {
+      "name": "Thallid Devourer",
+      "oracleId": "b7326fd9-7648-4db3-b506-61a7de8a4094",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Fungus",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "At the beginning of your upkeep, put a spore counter on this creature.\nRemove three spore counters from this creature: Create a 1/1 green Saproling creature token.\nSacrifice a Saproling: This creature gets +1/+2 until end of turn.",
+      "abilities": [
+        "when:upkeep you::add_counters:1 spore:@this",
+        "activated:remove(3 spore)::create_token:Saproling:",
+        "activated:sac(saproling)::until_end_of_turn:+1/+2:"
+      ]
+    },
+    {
+      "name": "Thelon's Chant",
+      "oracleId": "ff4ccf8d-7d3d-4a44-a9ab-6bc88e90d6a7",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {G}.\nWhenever a player puts a Swamp onto the battlefield, this enchantment deals 3 damage to that player unless the player puts a -1/-1 counter on a creature they control.",
+      "abilities": [
+        "upkeep_pay_or_sacrifice:{G}",
+        "when:enters swamp::choose:0-1:@that_player creature you_control&add_counters:1 -1/-1:@chosen&[chosen<1]damage:3:@that_player"
+      ]
+    },
+    {
+      "name": "Thelon's Curse",
+      "oracleId": "f6880f71-a05a-4752-ba33-ffbc450606bf",
+      "manaCost": "{G}{G}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "G"
+      ],
+      "oracleText": "Blue creatures don't untap during their controllers' untap steps.\nAt the beginning of each player's upkeep, that player may choose any number of tapped blue creatures they control and pay {U} for each creature chosen this way. If the player does, untap those creatures.",
+      "abilities": [
+        "untap_forbidden=creature blue",
+        "when:upkeep each::choose:0-*:@active creature blue tapped you_control&[chosen>0]pay:chosen*{U}:@active&[chosen>0,yes]untap::@chosen"
+      ]
+    },
+    {
+      "name": "Thelonite Druid",
+      "oracleId": "adbc8970-1bbc-4f30-9a2e-eebaf074eae6",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Human Cleric Druid",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{G}, {T}, Sacrifice a creature: Forests you control become 2/3 creatures until end of turn. They're still lands.",
+      "abilities": [
+        "activated:{1}{G}_tap_sac(creature)::until_end_of_turn_all:type+Creature;=2/3:forest you_control"
+      ]
+    },
+    {
+      "name": "Thelonite Monk",
+      "oracleId": "26b0b742-48f7-4ab5-93de-6bd39a7f61ea",
+      "manaCost": "{2}{G}{G}",
+      "typeLine": "Creature — Insect Monk Cleric",
+      "colors": [
+        "G"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "{T}, Sacrifice a green creature: Target land becomes a Forest. (This effect lasts indefinitely.)",
+      "abilities": [
+        "activated:tap_sac(creature green)::lasting:forever land=Forest:land"
+      ]
+    },
+    {
+      "name": "Thorn Thallid",
+      "oracleId": "1239d3bf-06e8-4732-b1e2-f6eb145e5894",
+      "manaCost": "{1}{G}{G}",
+      "typeLine": "Creature — Fungus",
+      "colors": [
+        "G"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "At the beginning of your upkeep, put a spore counter on this creature.\nRemove three spore counters from this creature: It deals 1 damage to any target.",
+      "abilities": [
+        "when:upkeep you::add_counters:1 spore:@this",
+        "activated:remove(3 spore)::damage:1:any"
+      ]
+    },
+    {
+      "name": "Thrull Champion",
+      "oracleId": "728f0a3f-722d-4936-ade8-31883499f56d",
+      "manaCost": "{4}{B}",
+      "typeLine": "Creature — Thrull",
+      "colors": [
+        "B"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "Thrull creatures get +1/+1.\n{T}: Gain control of target Thrull for as long as you control this creature.",
+      "abilities": [
+        "all_pt:+1/+1:creature thrull",
+        "activated:tap::gain_control:source:permanent thrull"
+      ]
+    },
+    {
+      "name": "Thrull Retainer",
+      "oracleId": "81a47019-1343-4a63-893a-0d8ba5e848d5",
+      "manaCost": "{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant creature\nEnchanted creature gets +1/+1.\nSacrifice this Aura: Regenerate enchanted creature.",
+      "abilities": [
+        "enchanted_pt:+1/+1",
+        "activated:sacrifice::regenerate::@enchanted"
+      ]
+    },
+    {
+      "name": "Thrull Wizard",
+      "oracleId": "3cae0e4b-1827-4ed2-832f-98f8e79941a5",
+      "manaCost": "{2}{B}",
+      "typeLine": "Creature — Thrull Wizard",
+      "colors": [
+        "B"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{1}{B}: Counter target black spell unless that spell's controller pays {B} or {3}.",
+      "abilities": [
+        "activated:{1}{B}::target::spell black&choose_option:Pay {B}|Pay {3}|Do not pay:@controller&[option<1]pay:{B}:@controller&[option>0,option<2]pay:{3}:@controller&[option>1]counter::@target&[option<2,no]counter::@target"
+      ]
+    },
+    {
+      "name": "Tidal Flats",
+      "oracleId": "bf39d0f7-f689-45fd-b37b-12d1618fd6e7",
+      "manaCost": "{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "{U}{U}: For each attacking creature without flying, its controller may pay {1}. If that player doesn't, creatures you control blocking that creature gain first strike until end of turn.",
+      "abilities": [
+        "activated:{U}{U}::[took<1]unique:forget_spared:&remember:1:took&choose:0-1:@active creature nonflying attacking nonspared&[chosen>0]pay:{1}:@active&[chosen>0,yes]fact:spared:@chosen&[chosen>0,yes]again::&fact:unpaid:@all creature nonflying attacking nonspared&until_end_of_turn_all:first_strike:creature you_control blocking_unpaid"
+      ]
+    },
+    {
+      "name": "Tidal Influence",
+      "oracleId": "b1393388-b8b3-4c54-a086-f5e6d9908972",
+      "manaCost": "{2}{U}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "U"
+      ],
+      "oracleText": "Cast this spell only if no permanents named Tidal Influence are on the battlefield.\nThis enchantment enters with a tide counter on it.\nAt the beginning of your upkeep, put a tide counter on this enchantment.\nAs long as there is exactly one tide counter on this enchantment, all blue creatures get -2/-0.\nAs long as there are exactly three tide counters on this enchantment, all blue creatures get +2/+0.\nWhenever there are four or more tide counters on this enchantment, remove all tide counters from it.",
+      "abilities": [
+        "cast_only_without_namesake",
+        "enters_with:1 tide",
+        "when:upkeep you::add_counters:1 tide:@this",
+        "static:counters=tide>0,counters=tide<2:-2/-0:creature blue",
+        "static:counters=tide>2,counters=tide<4:+2/+0:creature blue",
+        "when:state:counters=tide>3:remove_counters:999 tide:@this"
+      ]
+    },
+    {
+      "name": "Tourach's Chant",
+      "oracleId": "bdf4e225-23b5-47d9-9936-ddcec8aa1ca4",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Enchantment",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {B}.\nWhenever a player puts a Forest onto the battlefield, this enchantment deals 3 damage to that player unless they put a -1/-1 counter on a creature they control.",
+      "abilities": [
+        "upkeep_pay_or_sacrifice:{B}",
+        "when:enters forest::choose:0-1:@that_player creature you_control&add_counters:1 -1/-1:@chosen&[chosen<1]damage:3:@that_player"
+      ]
+    },
+    {
+      "name": "Tourach's Gate",
+      "oracleId": "03e27ebd-6141-4002-b41f-0bf9d6ec2908",
+      "manaCost": "{1}{B}{B}",
+      "typeLine": "Enchantment — Aura",
+      "colors": [
+        "B"
+      ],
+      "oracleText": "Enchant land you control\nSacrifice a Thrull: Put three time counters on this Aura.\nAt the beginning of your upkeep, remove a time counter from this Aura. If there are no time counters on this Aura, sacrifice it.\nTap enchanted land: Attacking creatures you control get +2/-1 until end of turn. Activate only if enchanted land is untapped.",
+      "abilities": [
+        "activated:sac(thrull)::add_counters:3 time:@this",
+        "when:upkeep you::remove_counters:1 time:@this&[counters=time<1]sacrifice::@this",
+        "activated:tap(land enchanted_by_this untapped)::until_end_of_turn_all:+2/-1:creature attacking you_control"
+      ]
+    },
+    {
+      "name": "Vodalian Knights",
+      "oracleId": "f6daa28f-e5ce-440c-8dc2-b36f59ae0d4f",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Creature — Merfolk Knight",
+      "colors": [
+        "U"
+      ],
+      "power": "2",
+      "toughness": "2",
+      "oracleText": "First strike\nThis creature can't attack unless defending player controls an Island.\nWhen you control no Islands, sacrifice this creature.\n{U}: This creature gains flying until end of turn.",
+      "abilities": [
+        "first_strike",
+        "attack_needs=island",
+        "sacrifice_without:island",
+        "activated:{U}::until_end_of_turn:flying:"
+      ]
+    },
+    {
+      "name": "Vodalian Mage",
+      "oracleId": "8dee4577-0315-4c9f-ab1c-0c68e2ab6a76",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Merfolk Wizard",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "1",
+      "oracleText": "{U}, {T}: Counter target spell unless its controller pays {1}.",
+      "abilities": [
+        "activated:{U}_tap::pay:{1}:@controller&[no]counter::spell"
+      ]
+    },
+    {
+      "name": "Vodalian Soldiers",
+      "oracleId": "0e3ac78c-8a98-4786-b86c-ecfe61e13c83",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Merfolk Soldier",
+      "colors": [
+        "U"
+      ],
+      "power": "1",
+      "toughness": "2",
+      "oracleText": "",
+      "abilities": []
+    },
+    {
+      "name": "Vodalian War Machine",
+      "oracleId": "f72511b0-9993-4998-b646-65a855cb8170",
+      "manaCost": "{1}{U}{U}",
+      "typeLine": "Creature — Wall",
+      "colors": [
+        "U"
+      ],
+      "power": "0",
+      "toughness": "4",
+      "oracleText": "Defender (This creature can't attack.)\nTap an untapped Merfolk you control: This creature can attack this turn as though it didn't have defender.\nTap an untapped Merfolk you control: This creature gets +2/+1 until end of turn.\nWhen this creature dies, destroy all Merfolk tapped this turn to pay for its abilities.",
+      "abilities": [
+        "defender",
+        "activated:tap(merfolk untapped)::until_end_of_turn:attacks_despite_defender:",
+        "activated:tap(merfolk untapped)::until_end_of_turn:+2/+1:",
+        "when:dies this::destroy::@all merfolk tapped_for_this"
+      ]
+    },
+    {
+      "name": "Zelyon Sword",
+      "oracleId": "991038e0-f8d6-42e6-b8a2-3d77aae7a256",
+      "manaCost": "{3}",
+      "typeLine": "Artifact",
+      "colors": [],
+      "oracleText": "You may choose not to untap this artifact during your untap step.\n{3}, {T}: Target creature gets +2/+0 for as long as this artifact remains tapped.",
+      "abilities": [
+        "may_stay_tapped",
+        "activated:3_tap::lasting:source_tapped +2/+0:creature"
+      ]
+    }
+  ]
+}

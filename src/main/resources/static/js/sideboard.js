@@ -48,6 +48,13 @@ window.match = (() => {
     changed = false;
   }
 
+  /** How many there are of each name. */
+  function countOf(names) {
+    const copies = new Map();
+    for (const name of names) copies.set(name, (copies.get(name) || 0) + 1);
+    return copies;
+  }
+
   /** Those who have drafted can use as many basic lands as they want, so they lie beside the drafted cards. */
   function withLands(main, sideboard, limited) {
     return { main: { ...main }, sideboard: { ...sideboard, ...limited && Object.fromEntries(Object.keys(basicLands).map(name => [name, Infinity])) } };
@@ -55,7 +62,7 @@ window.match = (() => {
 
   /** Called with what the server says about the deck after a draft, and with null when that is over. */
   function build(next) {
-    const same = building && next && building.id === next.id;
+    const same = building && next && building.id === next.id, planned = next?.planned && !Object.keys(next.deck).length ? next.planned : null;
     const ended = building && !next;
     building = next;
     if (!next) {
@@ -63,14 +70,17 @@ window.match = (() => {
       return;
     }
     if (!same) {
-      const left = {};
-      for (const name of next.drafted) left[name] = (left[name] || 0) + 1;
-      for (const name of Object.keys(next.deck)) if (left[name] && !(left[name] -= next.deck[name])) delete left[name];
-      cards = withLands(next.deck, left, true);
+      const left = countOf(next.drafted), deck = planned || next.deck;
+      for (const [name, copies] of Object.entries(deck)) {
+        if (left.get(name) > copies) left.set(name, left.get(name) - copies);
+        else left.delete(name);
+      }
+      cards = withLands(deck, Object.fromEntries(left), true);
       changed = false;
     }
     $("sideboarding").hidden = false;
-    draw();
+    // What was put together during the draft is sent at once, so that it counts if the time runs out.
+    if (!same && planned) edited(); else draw();
   }
 
   /** Called when the table has been drawn. */
@@ -118,29 +128,47 @@ window.match = (() => {
 
   const isLand = name => /\bLand\b/.test(state.catalog.get(name)?.typeLine || "");
 
+  /** How many sources a color gets at least, so that one card of a third color can be cast too. */
+  const LEAST_SOURCES = 3;
+
+  /** How much of a land a cheap spell stands for: most for an artifact that makes mana, less for a creature that can die, and a little for drawing cards. */
+  function worthAsLand(name) {
+    const { typeLine = "", oracleText = "", manaCost } = state.catalog.get(name) || {};
+    if (manaValue(manaCost) > 2) return 0;
+    if (manaFrom(name).length || /\badds? /i.test(oracleText)) return /Artifact/.test(typeLine) && !/Creature/.test(typeLine) ? .5 : .25;
+    return !/Creature/.test(typeLine) && /\bdraws? (a|two|three) cards?\b/i.test(oracleText) ? .28 : 0;
+  }
+
   /**
-   * The lands that suit the spells of the deck. How many follows Frank Karsten's rule for 60 cards, 19.59 + 1.90 x the average cost, for the 40 cards of a
-   * draft. Two cheap artifacts that make mana stand for one land. How they are divided follows the mana symbols in the pie, and counts what other cards make.
+   * The lands that suit the spells of the deck. How many follows Frank Karsten's formula for 60 cards, 19.59 + 1.90 x the average cost, for the 40 cards of a
+   * draft (tcgplayer.com, How Many Lands Do You Need in Your Deck). He takes away a land for three or four cheap spells that draw cards or make mana, and for two
+   * or three of the best ones. X counts as 2. How the lands are divided follows the mana symbols in the pie, and counts what other cards make.
    */
   function suggestedLands() {
     const main = Object.entries(cards.main), spells = main.filter(([name]) => !isLand(name)), sum = list => list.reduce((all, [, copies]) => all + copies, 0);
-    const own = main.filter(([name]) => isLand(name) && !basicLands[name]), costOfOne = name => manaValue(state.catalog.get(name)?.manaCost), chosen = sum(spells);
+    const nonbasic = main.filter(([name]) => isLand(name) && !basicLands[name]), own = nonbasic.filter(([name]) => manaFrom(name).length), chosen = sum(spells);
+    const costOfOne = name => { const cost = state.catalog.get(name)?.manaCost || ""; return manaValue(cost) + 2 * (cost.match(/\{X\}/g) || []).length; };
     const average = chosen ? spells.reduce((all, [name, copies]) => all + costOfOne(name) * copies, 0) / chosen : 0;
-    const cheap = sum(spells.filter(([name]) => costOfOne(name) <= 2 && manaFrom(name).length));
+    const cheap = spells.reduce((all, [name, copies]) => all + worthAsLand(name) * copies, 0);
     // The average of a few cards says little.
-    const wanted = chosen < 8 ? 17 : Math.min(18, Math.max(13, Math.round((19.59 + 1.9 * average) * 2 / 3 - cheap / 2)));
-    const room = Math.max(0, 40 - chosen), total = room <= wanted + 1 ? room : wanted;
+    const wanted = chosen < 8 ? 17 : Math.min(18, Math.max(13, Math.round((19.59 + 1.9 * average) * 2 / 3 - cheap)));
+    // A land without mana, such as Maze of Ith, takes the place of a spell. One land more or less is better than a deck of another size.
+    const room = 40 - chosen - sum(nonbasic) + sum(own), total = Math.abs(room - wanted) <= 1 ? room : wanted;
     const symbols = symbolsToPay(), made = {}, basics = {};
-    for (const [name, copies] of [...own, ...spells]) for (const color of usefulMana(name, symbols)) made[color] = (made[color] || 0) + copies;
+    for (const [name, copies] of [...own, ...spells]) {
+      // An elf that costs green mana does not help you to cast it.
+      const cost = isLand(name) ? "" : state.catalog.get(name)?.manaCost || "";
+      for (const color of usefulMana(name, symbols)) if (!cost.includes(color)) made[color] = (made[color] || 0) + copies;
+    }
     const lands = Object.keys(basicLands).filter(name => symbols[basicLands[name]]);
     if (!lands.length) lands.push(...Object.keys(basicLands));
     for (let missing = total - sum(own); missing > 0; missing--) {
-      const share = name => ((made[basicLands[name]] || 0) + .5) / (symbols[basicLands[name]] || 1);
+      const share = name => { const sources = made[basicLands[name]] || 0; return sources < LEAST_SOURCES ? sources - LEAST_SOURCES : (sources + .5) / (symbols[basicLands[name]] || 1); };
       const next = lands.reduce((best, name) => share(name) < share(best) ? name : best);
       made[basicLands[next]] = (made[basicLands[next]] || 0) + 1;
       basics[next] = (basics[next] || 0) + 1;
     }
-    return { basics, own: sum(own), total: Math.max(total, sum(own)), wanted, chosen, average };
+    return { basics, own: sum(own), total: Math.max(total, sum(own)), wanted, chosen, average, tooMany: Math.max(0, wanted - room) };
   }
 
   const usesSuggestion = ({ basics }) => Object.keys(basicLands).every(name => (cards.main[name] || 0) === (basics[name] || 0));
@@ -162,13 +190,13 @@ window.match = (() => {
 
   /** The suggestion in words, below what the costs need and what the lands make. */
   function drawAdvice(root) {
-    const { basics, own, total, wanted, chosen, average } = suggestedLands(), parts = Object.entries(basics).sort(([, a], [, b]) => b - a).map(([name, copies]) => `${copies} ${name}`);
+    const { basics, own, total, wanted, chosen, average, tooMany } = suggestedLands(), parts = Object.entries(basics).sort(([, a], [, b]) => b - a).map(([name, copies]) => `${copies} ${name}`);
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] || "";
     const lines = [`Suggested: ${total} lands`, `${list}${own ? `${list ? ", with " : ""}your ${own} other${own === 1 ? "" : "s"}` : ""}`];
     if (chosen >= 8) lines.push(`Average cost ${average.toFixed(1)}`);
-    if (chosen >= 8 && total < wanted) lines.push(`${wanted} would suit these costs. Take out ${wanted - total} spell${wanted - total === 1 ? "" : "s"}`);
+    if (chosen >= 8 && tooMany) lines.push(`${total < wanted ? `${wanted} would suit these costs. ` : ""}Take out ${tooMany} card${tooMany === 1 ? "" : "s"} for a deck of 40`);
     root.replaceChildren(...lines.filter(Boolean).map((line, index) => element(index ? "span" : "b", "", line)));
-    root.title = "How many follows the average cost of your spells. How they are divided follows the pie, and counts the lands and artifacts you already have.";
+    root.title = "How many follows the average cost of your spells. How they are divided follows the pie, and counts the lands and artifacts you already have. A color gets at least three sources, and X counts as 2.";
   }
 
   /** What is built is sent now and then, so that nothing is lost if the time runs out or the page is closed. */
@@ -257,8 +285,14 @@ window.match = (() => {
       else kinds[/\bCreature\b/.test(type) ? "creature" : "other"][column].push(name);
     }
     const total = columns => columns.flat().reduce((sum, name) => sum + copies[name], 0);
-    root.querySelector(".creature-label").textContent = pile === "picks" && !names.length ? "The cards you take come here" : `Creatures ${total(kinds.creature)}`;
-    root.querySelector(".other-label").textContent = `Other spells ${total(kinds.other)}`;
+    const machines = total(kinds.creature.map(column => column.filter(name => /\bArtifact\b/.test(typeOf(name)))));
+    root.querySelector(".creature-label").replaceChildren(...pile === "picks" && !names.length ? ["The cards you take come here"]
+      : [`Creatures ${total(kinds.creature)}`, ...machines ? [element("small", "", `${machines} of them artifact${machines === 1 ? "" : "s"}`)] : []]);
+    // Each card is counted once, so the numbers are the whole deck together with the creatures and the lands.
+    root.querySelector(".other-label").replaceChildren(...["Artifact", "Enchantment", "Instant", "Sorcery"].map(kind => {
+      const number = total(kinds.other.map(column => column.filter(name => new RegExp(`\\b${kind}\\b`).test(typeOf(name)))));
+      return element("span", number ? "" : "none", `${kind === "Sorcery" ? "Sorceries" : `${kind}s`} ${number}`);
+    }));
     root.querySelector(".land-label").textContent = `Lands ${total(kinds.land)}`;
     root.classList.toggle("empty", !names.length);
     // The row with the tallest pile gets the most room.
@@ -562,7 +596,9 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, layCurve, bringIntoView, showMana,
+    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, showMana,
+    /** A card of a draft with the number of copies, as in the columns. */
+    tileOf: (name, copies) => tileFor(new Map(), name, copies, "picks"),
     /** Whether the player can start something else, because the match or the single game is over. */
     isOver: view => view.phase === "FINISHED" && (!matchOf(view) || Boolean(matchOf(view).winner)),
     /** Whether this is the next game of the match on the table. */

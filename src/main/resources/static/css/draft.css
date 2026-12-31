@@ -13,9 +13,9 @@
   & footer { grid-row: 6; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
   & #draft-note { flex: 1; color: #c9bda3; font-size: 15px; text-align: right; }
   /* The same buttons as on the start page, whatever table is chosen. */
-  & footer :is(#draft-main, #draft-leave) { width: auto; margin: 0; border: 0; border-radius: 99px; font-family: var(--plain-text); text-shadow: none; text-transform: none; letter-spacing: normal; }
-  & footer #draft-leave { padding: 10px 21px; background: #2a1f18; color: var(--bone); font-size: 15px; font-weight: 400; }
-  & footer #draft-leave:hover:not(:disabled) { background: #47362a; }
+  & footer :is(#draft-main, #draft-leave, #draft-keep, #draft-own) { width: auto; margin: 0; border: 0; border-radius: 99px; font-family: var(--plain-text); text-shadow: none; text-transform: none; letter-spacing: normal; }
+  & footer :is(#draft-leave, #draft-keep, #draft-own) { padding: 10px 21px; background: #2a1f18; color: var(--bone); font-size: 15px; font-weight: 400; }
+  & footer :is(#draft-leave, #draft-keep, #draft-own):hover:not(:disabled) { background: #47362a; }
   & footer :is(#draft-main, #draft-leave.alone) { min-width: 260px; padding: 13px 24px; background: radial-gradient(120% 160% at 30% 0, #f6cf74, #d99a35 60%, #b9702a); color: #1c120b; font-size: 17px; font-weight: 700; }
   & footer :is(#draft-main, #draft-leave.alone):hover:not(:disabled) { filter: brightness(1.1); }
   & #draft-main:disabled { opacity: .45; }
@@ -92,6 +92,8 @@
   & .mana-cost i:nth-last-child(n + 5) { display: none; }
   & .mana-cost i { min-width: 14px; height: 14px; font-size: 10px; }
 }
+.creature-label small { margin-left: 12px; color: var(--muted); font: 400 13px/1.2 var(--plain-text); }
+.other-label { display: flex; flex-wrap: wrap; gap: 0 14px; & span { white-space: nowrap; } & .none { opacity: .45; } }
 .curve-side { grid-area: 1 / 7 / -1 / auto; display: flex; flex-direction: column; min-height: 0; padding-left: 8px; border-left: 2px solid #efe4cb26; }
 .curve-side > * { flex: none; }
 /* A few lands lie as a pile, and the last one can be cut off at the bottom, since its name tells what it is. */
@@ -109,6 +111,14 @@
     & .mana-cost { display: none; }
   }
   .curve-side .color-share { flex: 0 1 min(156px, 17dvh); min-height: 58px; & svg { height: 100%; margin: 0 auto; } }
+  /* While the deck is built, the lands lie at the top, so that no table of colors can push them out of sight. What is below them scrolls in a low window. */
+  .sideboarding.limited .sideboard-cards.curve .curve-side {
+    overflow: hidden auto; scrollbar-width: thin;
+    & .land-label { order: -2; padding-top: 0; }
+    & .stack.lands { order: -1; flex: none; margin-bottom: 8px; }
+    & .color-share { flex: none; height: min(156px, 17dvh); }
+  }
+  .sideboarding.limited .sideboard-cards.curve:not(.many-lands) .curve-side .stack.lands { height: calc(var(--land-strips, 0) * 22px + 84px); }
 }
 /* The colors are those of the mana signs, always in the same order. The gaps are the color of what lies behind. */
 .color-share {
@@ -212,6 +222,24 @@
   & .packs { display: none; }
 }
 @media (max-width: 760px) { .draft[data-phase="OPEN"] .draft-seats li { flex-basis: 150px; padding: 16px 8px; font-size: 16px; } }
+/* Those who can be asked to sit down. */
+.draft-invite {
+  grid-area: 4 / 1 / auto / -1; justify-self: center; box-sizing: border-box; width: min(860px, 100%); padding: 10px 20px; border-radius: 4px; background: #17110ec4; font-size: 15px;
+  &[hidden] { display: none; }
+  & p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; }
+  & strong { font: 600 18px var(--storybook); }
+  & :is(small, #draft-nobody) { color: #c9bda3; font-size: 14px; }
+  & ul { display: flex; flex-wrap: wrap; gap: 8px 12px; max-height: 21dvh; margin: 8px 0; padding: 0; overflow-y: auto; list-style: none; }
+  & li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 99px; background: #efe4cb1f; overflow-wrap: anywhere; }
+  & .avatar { width: 28px; height: 28px; margin-left: -6px; }
+  & #draft-copy, & #draft-free .decision-button { width: auto; margin: 0; padding: 9px 17px; border: 0; border-radius: 0; background: none; border-image: url("/img/draft/brass.webp") 36 fill / 11px stretch; color: #1a0f07; font: 700 14px var(--plain-text); letter-spacing: normal; text-shadow: 0 1px 0 #ffe9b066; text-transform: none; }
+  & #draft-copy { border-image: url("/img/draft/leather.webp") 46 fill / 11px stretch; color: var(--bone); text-shadow: none; }
+  & #draft-free .decision-button:disabled { border-image: none; color: #c9bda3; text-shadow: none; opacity: 1; }
+  & :is(#draft-copy, #draft-free .decision-button):hover:not(:disabled) { filter: brightness(1.1); }
+  & input { flex: 1 1 260px; min-width: 0; padding: 7px 10px; border: 1px solid #efe4cb44; border-radius: 4px; background: #0006; color: var(--bone); font: 14px var(--plain-text); user-select: text; }
+}
+/* Somebody asks for a new draft while the result of the last one is on the table. */
+.app-shell:has(#draft[data-phase="OVER"]:not([hidden])) .challenges { position: fixed; inset: 12px 12px auto; z-index: 9; width: fit-content; margin: 0 auto; & .same-draft { display: none; } &:not(:has(.challenge:not(.same-draft))) { display: none; } }
 /* What a card costs. It lies on the picture, under the name. */
 .mana-cost { display: flex; flex-wrap: wrap; justify-content: end; gap: 2px; max-width: 88%;
   & i { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 2px; border-radius: 9px; background: #cfc6b4; color: #17110e; font: 700 12px/1 var(--plain-text); box-shadow: 0 1px 2px #000b; }
@@ -243,3 +271,107 @@
   :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .curve-side .stack { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; & > * { height: auto; } }
 }
 @media (max-width: 1199px) { :is(.sideboarding.limited .sideboard-cards, .draft-picks).curve .mana-cost i:nth-last-child(n + 4) { display: none; } }
+/* The beginning of a draft: fifteen cards in each pack. The packs are foil with the paintings of the tables. */
+.pack-table { --wide: clamp(62px, min(9.4vw, 17dvh), 124px); position: relative; grid-row: 3 / 5; grid-column: 1 / -1; z-index: 2; display: grid; grid-template-rows: 1fr auto; place-items: center; gap: 18px; min-height: 0; cursor: pointer; }
+.draft[data-dealing] :is(#draft-pack, #draft-picks) { display: none; }
+.draft[data-dealing] .draft-seats .packs i { opacity: 0; }
+.pack-row { display: grid; grid-template-columns: repeat(8, auto); gap: clamp(14px, 3dvh, 34px) clamp(10px, 1.8vw, 30px); }
+.booster { position: relative; width: var(--wide); height: calc(var(--wide) * 1.42); perspective: 600px;
+  & > * { position: absolute; box-sizing: border-box; }
+  & .booster-back { inset: 0; border-radius: 3px; background: linear-gradient(#2a2019, #120d0a); }
+  & .booster-card { inset: 9% 7% 5%; opacity: 0; }
+  & .booster-front { inset: 13% 0 0; border-radius: 0 0 3px 3px; background-size: 60% 100%, auto 150%; background-position: -160% 0, 50% 0; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px #ffffff40, inset 0 -7px 0 #0003, inset 7px 0 10px #0005, inset -7px 0 10px #0005, 0 10px 20px #000a; }
+  /* The upper edge is folded down over the cards, and has the ribs of a pack that is welded together. */
+  & .booster-flap { inset: 0 0 auto; height: 14%; border-radius: 3px 3px 0 0; opacity: 0; transform-origin: 50% 0; background-size: 60% 100%, cover; background-position: -160% 0, top; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px #ffffff40; }
+  & .booster-flap::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #ffffff38 0 2px, #0004 2px 4px); }
+  &.yours { filter: drop-shadow(0 0 12px #f0a03fcc); }
+}
+:root .pack-table .pack-pile.card-back { width: calc(var(--wide) * .86); height: calc(var(--wide) * 1.2); border-radius: 5px; box-shadow: calc(5px * var(--left, 1)) calc(7px * var(--left, 1)) 0 #1c0f0a, calc(9px * var(--left, 1)) calc(13px * var(--left, 1)) 18px #000b; }
+.pack-count { position: absolute; bottom: calc(var(--wide) * .45); translate: calc(var(--wide) * .5 + 46px) 0; min-width: 44px; color: #f6cf74; font: 600 34px/1 var(--storybook); font-variant-numeric: lining-nums tabular-nums; text-align: left; }
+@media (max-width: 760px) { .pack-table { --wide: min(19vw, 15dvh); } .pack-row { grid-template-columns: repeat(4, auto); } }
+/* A grid of open cards for two. The opponent's cards lie to the left, and yours to the right. */
+.draft-pack.open-grid { --handle: 34px; grid-template-columns: var(--handle) repeat(3, var(--card-width, 120px)); grid-template-rows: var(--handle) repeat(3, calc(var(--card-width, 120px) * 1.4)); gap: 10px; place-items: stretch;
+  & .draft-card { cursor: pointer; }
+  & .draft-card.taken .game-card { box-shadow: 0 0 0 4px #e8dcc2, 0 12px 22px #000b; }
+  & .gone { border: 2px dashed #efe4cb2e; border-radius: 5px; }
+}
+.line-handle { position: relative; padding: 0; border: 0; border-radius: 99px; background: #efe4cb1f; cursor: pointer; touch-action: manipulation; transition: background .12s;
+  &::before { content: ""; position: absolute; top: 50%; left: 50%; width: 9px; height: 9px; border: solid var(--bone); border-width: 0 3px 3px 0; translate: -50% -50%; rotate: 45deg; margin-top: -2px; }
+  &.row::before { rotate: -45deg; margin: 0 0 0 -2px; }
+  &:hover:not(:disabled) { background: #c99b4580; }
+  &.chosen { background: var(--ember); }
+  &:disabled { opacity: .25; cursor: default; }
+}
+.draft.open-cards .draft-seats {
+  & li { flex-basis: 230px; opacity: 1; }
+  @media (max-width: 760px) { & .avatar { width: 18px; height: 18px; margin-right: 3px; border-width: 1px; } }
+  & li.turn { box-shadow: inset 0 -3px var(--ember); }
+  & .packs { order: 1; height: auto; font-size: 12px; font-weight: 400; }
+}
+/* Whose turn it is and what is taken stands above the cards, where everybody looks. */
+.draft.open-cards {
+  & header { display: grid; grid-template-columns: 1fr minmax(0, 3fr) 1fr; align-items: center; min-height: 58px; }
+  & #draft-text { color: var(--bone); font: 600 24px/1.2 var(--storybook); text-align: center; text-wrap: balance; }
+  &.your-turn #draft-text { color: #f6cf74; }
+}
+/* What each of them took the last three times, the newest first. Only the names, below the lands. */
+.recent-picks { flex: none; display: grid; gap: 5px; padding-top: 6px;
+  & h4 { padding: 0 0 1px; }
+  & > div { display: grid; align-content: start; gap: 1px; }
+  & > div:nth-of-type(2) { opacity: .8; }
+  & > div:nth-of-type(3) { opacity: .6; }
+  & span[data-name] { display: block; height: 20px; overflow: clip; border-radius: 3px; }
+  & span[data-name] > .game-card { width: 100%; min-width: 0; aspect-ratio: 1; height: auto; transform: none; pointer-events: none; }
+}
+@media (max-width: 760px) { .recent-picks { flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); & h4 { grid-column: 1 / -1; } } }
+/* What the opponent took last, as whole cards. Older cards are not shown again. */
+.draft-picks.theirs { overflow: hidden auto; scrollbar-width: thin;
+  & .recent-picks { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0; }
+  & h4 { margin: 0; color: var(--bone); font: 600 14px/1.35 var(--storybook); }
+  & .recent-picks > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  & .recent-picks span[data-name] { height: auto; overflow: visible; }
+}
+/* What you do not want in your deck lies as a row below the rest, always in sight. */
+.draft-away {
+  position: sticky; bottom: -10px; z-index: 2; grid-area: 6 / 1 / auto / -1; margin: 0 -4px -10px; padding: 0 4px 8px; border-top: 2px dashed #efe4cb40; background: #1d1612;
+  & > div { display: flex; padding-right: 58px; }
+  & > div > * { flex: 0 1 62px; min-width: 0; height: 60px; opacity: .78; }
+  & > div > :hover { z-index: 1; opacity: 1; }
+  & .game-card { width: 58px; }
+  & .mana-cost { display: none; }
+  & .copies { left: 0; right: auto; }
+  &.over { background: #4a3718; border-color: var(--brass); }
+}
+.draft[data-phase="DRAFTING"] #draft-picks .sideboard-tile { cursor: pointer; }
+.draft-theirs[hidden], .draft-picks[hidden] { display: none; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .draft.open-cards { grid-template-columns: minmax(0, .62fr) minmax(0, 1.12fr) minmax(0, 1.26fr);
+    & .draft-pack { grid-area: 3 / 2; } & .draft-picks { grid-area: 3 / 3; } & .draft-picks.theirs { grid-area: 3 / 1; }
+  }
+}
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .draft.open-cards {
+    & .draft-seats li { cursor: pointer; }
+    & .draft-picks { grid-row: 4; }
+    &:not(.see-theirs) .draft-picks.theirs, &.see-theirs .draft-picks:not(.theirs) { display: none; }
+  }
+}
+@media (max-width: 760px) { .draft-pack.open-grid { --handle: 28px; gap: 6px; } }
+@media (max-width: 760px) {
+  .draft.open-cards header { grid-template-columns: 1fr auto; min-height: 84px; & #draft-text { grid-area: 2 / 1 / auto / -1; min-height: 44px; display: grid; place-items: center; font-size: 18px; } }
+}
+@media (max-width: 760px) { .draft-away { grid-row: 7; bottom: -8px; margin-bottom: -8px; & h4 { font-size: 12px; } & > div > * { height: 30px; overflow: clip; } & .game-card { width: 58px; } } }
+@media (max-width: 760px) { .other-label { gap: 0 9px; font-size: 13px; } }
+
+/* One medal for each Grid that has to be won against the robot. */
+.grid-wins {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; margin: 16px 0 0; font-size: 16px; line-height: 1.35;
+  & .avatar { grid-row: span 2; width: 76px; height: 76px; border: 2px solid #b98a3e; border-radius: 50%; box-shadow: 0 2px 8px #000a; }
+  & .medals { align-self: end; } & .avatar ~ :last-child { align-self: start; }
+  &[hidden] { display: none; }
+  & .medals { display: flex; flex: none; gap: 5px; }
+  & i { width: 24px; height: 24px; border: 2px solid #8d6a33; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #2a1c10 0 55%, #1a110a 56%); box-shadow: inset 0 1px 3px #000a; }
+  & i.won { border-color: #f3cf7a; background: radial-gradient(circle at 34% 28%, #fff0b8 0 8%, #edb949 30%, #a86a17 78%); box-shadow: 0 1px 4px #0008, inset 0 -2px 3px #5e350880; }
+  &.all { color: #f6d88b; font-weight: 700; }
+}
+.contest-link { margin: 10px 0 0; font-size: 15px; line-height: 1.4; & a { color: #f6d88b; font-weight: 700; } }

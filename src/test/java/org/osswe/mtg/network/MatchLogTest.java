@@ -202,7 +202,7 @@ class MatchLogTest {
             for (int moves = 0; moves < 3_000 && !room.isFinished(); moves++) {
                 String player = room.waitsFor("Robot a") ? "Robot a" : "Robot b";
                 GameView view = room.view(player);
-                PlayerDecision decision = new RobotPlayer(view, random, DeckAdvice.NONE).decide(refused, 0);
+                PlayerDecision decision = new RobotPlayer(view, random, DeckAdvice.NONE).decide(refused, List.of());
                 try {
                     room.decide(player, view.revision(), decision, (name, update) -> { });
                     refused.clear();

@@ -142,5 +142,5 @@ window.dice = (() => {
   /** Said when the winner has let the other one begin, since that is not what most players do. */
   const letBegin = view => view.dice?.beginner && view.dice.beginner !== view.dice.winner ? `${nameOf(view, view.dice.winner)} won the roll and chose to draw first. ` : "";
 
-  return { show, pending, title, text, wordsFor, letBegin, nameOf, isRolling: () => rolling };
+  return { show, pending, title, text, wordsFor, letBegin, nameOf, drawDie, turned, isRolling: () => rolling };
 })();

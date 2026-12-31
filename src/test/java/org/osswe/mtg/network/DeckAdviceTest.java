@@ -17,13 +17,13 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** What Proxy13 does with the advice for its decks, in whole games against the other shared decks. */
+/** What Spellslingerx13 does with the advice for its decks, in whole games against the other shared decks. */
 class DeckAdviceTest {
     private static final CardCatalog CATALOG = CardCatalog.load();
-    private static final String PROXY = Robots.NAME + "Proxy13", OTHER = Robots.NAME + "Ask", GRIXIS = "Grixis Tempo Flying";
+    private static final String PROXY = Robots.NAME + "Spellslingerx13", OTHER = Robots.NAME + "Ask", GRIXIS = "Grixis Tempo Flying";
 
     /** @param target null without one */
-    private record Used(String card, boolean cast, GameStep step, boolean ownTurn, CardView target, int life) {}
+    private record Used(String card, boolean cast, GameStep step, boolean ownTurn, CardView target, int life, int turn) {}
 
     private static List<SharedDeck> decks() throws IOException {
         List<SharedDeck> decks = new ArrayList<>();
@@ -53,7 +53,7 @@ class DeckAdviceTest {
             GameView.StackView top = view.stack().getLast();
             if (!top.controllerId().equals(view.you()) || top.card() == null) return;
             CardView target = top.targets().isEmpty() ? null : view.players().stream().flatMap(player -> player.battlefield().stream()).filter(card -> card.id().equals(top.targets().getFirst())).findFirst().orElse(null);
-            used.add(new Used(top.card().name(), top.kind().name().startsWith("SPELL"), view.step(), view.activePlayer().equals(view.you()), target, view.players().getFirst().life()));
+            used.add(new Used(top.card().name(), top.kind().name().startsWith("SPELL"), view.step(), view.activePlayer().equals(view.you()), target, view.players().getFirst().life(), view.turn()));
         });
         game.begin();
         while (!game.isOver()) game.decide();
@@ -77,6 +77,33 @@ class DeckAdviceTest {
         assertNotEquals(with.stream().map(Used::card).toList(), off.stream().map(Used::card).toList());
     }
 
+    /** Whether Relic Barrier can tap Howling Mine instead of the own Winter Orb. */
+    @Test
+    void itStaysLockedWhenItHasEnoughMana() {
+        assertTrue(DimirParfaitAdvice.canStayLocked(1, 4, 2, List.of(3, 4)));
+        assertFalse(DimirParfaitAdvice.canStayLocked(0, 4, 1, List.of(3)));
+        assertTrue(DimirParfaitAdvice.canStayLocked(0, 4, 1, List.of(8, 2)), "It could not pay for the first one anyway");
+        assertFalse(DimirParfaitAdvice.canStayLocked(0, 4, 0, List.of()), "One mana is not enough to draw for");
+        assertTrue(DimirParfaitAdvice.canStayLocked(4, 4, 0, List.of(4)));
+    }
+
+    /** One land and an empty hand, against somebody who has just kept seven cards. */
+    @Test
+    void balanceCountsWhatTheOpponentLoses() {
+        assertEquals(5, DimirParfaitAdvice.gainOfBalance(2, 1, 0, 7, 1, 0));
+        assertEquals(-4, DimirParfaitAdvice.gainOfBalance(6, 2, 0, 3, 1, 0));
+        assertEquals(3, DimirParfaitAdvice.gainOfBalance(1, 3, 0, 1, 3, 3));
+    }
+
+    @Test
+    void balanceComesInTheFirstTurnsAfterTheCheapArtifacts() throws IOException {
+        SharedDeck deck = new SharedDeck(UUID.randomUUID(), "Dimir Parfait", null, Map.of("Balance", 1, "Black Vise", 4, "Mox Pearl", 1, "Mox Jet", 1, "Mox Sapphire", 1, "Sol Ring", 1, "Black Lotus", 1,
+                "Tundra", 4, "Plains", 46), Map.of(), List.of(Ruleset.SWEDISH));
+        List<Used> all = decks().parallelStream().flatMap(other -> Stream.of(1L, 2L, 3L, 4L).flatMap(seed -> play(deck, new DimirParfaitAdvice(), other, seed).stream())).toList();
+        assertTrue(all.stream().filter(each -> each.card().equals("Balance")).allMatch(Used::ownTurn));
+        assertTrue(all.stream().anyMatch(each -> each.card().equals("Balance") && each.turn() <= 4), "It is best early");
+    }
+
     /** Whether it casts Wheel of Fortune or Timetwister. */
     @Test
     void sevenNewCardsAreNotForAnOpponentWhoIsLocked() {
@@ -89,7 +116,7 @@ class DeckAdviceTest {
     }
 
     @Test
-    void proxy13FollowsTheAdvice() throws IOException {
+    void spellslingerFollowsTheAdvice() throws IOException {
         List<SharedDeck> decks = decks();
         SharedDeck grixis = decks.stream().filter(deck -> deck.name().equals(GRIXIS)).findFirst().orElseThrow();
         List<Used> used = decks.stream().filter(deck -> deck != grixis).flatMap(other -> Stream.of(1L, 2L, 3L).flatMap(seed -> play(grixis, other, seed).stream())).toList();
@@ -112,9 +139,9 @@ class DeckAdviceTest {
             "Underground Sea", 4, "Swamp", 21, "Island", 10);
 
     @Test
-    void proxy13OpensItsOwnWinterOrbInTheEndStepOfTheOpponent() throws IOException {
+    void spellslingerOpensItsOwnWinterOrbInTheEndStepOfTheOpponent() throws IOException {
         SharedDeck dimir = new SharedDeck(UUID.randomUUID(), "Dimir Parfait", null, DIMIR, Map.of(), List.of(Ruleset.SWEDISH));
-        List<Used> used = decks().stream().flatMap(other -> Stream.of(1L, 2L).flatMap(seed -> play(dimir, new DimirParfaitAdvice(), other, seed).stream())).toList();
+        List<Used> used = decks().parallelStream().flatMap(other -> Stream.of(1L, 2L, 3L, 4L, 5L).flatMap(seed -> play(dimir, new DimirParfaitAdvice(), other, seed).stream())).toList();
 
         List<Used> barriers = used.stream().filter(each -> each.card().equals("Relic Barrier") && !each.cast()).toList();
         assertTrue(barriers.stream().noneMatch(Used::ownTurn), barriers::toString);

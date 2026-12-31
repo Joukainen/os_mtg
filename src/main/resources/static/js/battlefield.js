@@ -23,6 +23,8 @@ window.battlefield = (() => {
 
   // The layout is only where the cards start. The player can put a card of their own anywhere on their side, or on another card, such as a Relic Barrier
   // on the Winter Orb it is meant for. It is a reminder and nothing more: the rules never hear of it. A place is kept until the card leaves the battlefield.
+  // The lands are the ground the rest stands on, so they always lie where the layout puts them, also a land that is a creature for now.
+  const isFixed = id => /\bLand\b/.test(findVisibleCard(id)?.typeLine || "");
   const KEPT = "places";
   /** Where a card lies, as the middle of it from the middle of the board, in heights of the board; and which card another one lies on, and how far from it, in widths of a card. */
   let moved = { game: null, spots: {}, on: {} };
@@ -43,9 +45,10 @@ window.battlefield = (() => {
     const here = new Map(groups.map(group => [group.card.id, group]));
     let changed = false;
     for (const id of [...Object.keys(moved.spots), ...Object.keys(moved.on)]) {
-      if (here.has(id) && (!moved.on[id] || here.has(moved.on[id].host))) continue;
+      const fixed = isFixed(id);
+      if (!fixed && here.has(id) && (!moved.on[id] || here.has(moved.on[id].host))) continue;
       // What lay on a card that is gone stays where it was.
-      const spot = here.has(id) && spotOf(here.get(id).element);
+      const spot = !fixed && here.has(id) && spotOf(here.get(id).element);
       delete moved.spots[id];
       delete moved.on[id];
       if (spot) moved.spots[id] = spot;
@@ -75,7 +78,7 @@ window.battlefield = (() => {
   function drop(id, event, above = 0) {
     const board = $("own-board"), box = board.getBoundingClientRect(), near = box.height * .2, zoom = box.height / board.clientHeight;
     const x = Math.max(box.left, Math.min(event.clientX, box.right)), y = Math.max(box.top, Math.min(event.clientY, box.bottom));
-    if (!painted() || !large.matches || !state.view || Math.hypot(x - event.clientX, y - event.clientY) > near) return false;
+    if (!painted() || !large.matches || !state.view || isFixed(id) || Math.hypot(x - event.clientX, y - event.clientY) > near) return false;
     const under = document.elementsFromPoint(x, y).map(element => element.closest("#own-board .game-card")).find(element => element && ![element.dataset.cardId, element.dataset.on].includes(id));
     const host = under && (under.dataset.on || under.dataset.cardId), at = host && laid(state.cards.get(host));
     delete moved.spots[id];
@@ -191,13 +194,16 @@ window.battlefield = (() => {
     let at = 0, width = 0;
     for (const pile of piles) {
       const sideways = pile.length > 1 && pile.every(({ card, element }) => card.tapped && !element.classList.contains("half-turn"));
-      const seen = typeof share === "function" ? share(pile) : share, close = seen * Math.min(1, step), first = at, last = first + close * (pile.length - 1);
-      pile.forEach(({ element, under }, index) => {
+      const seen = typeof share === "function" ? share(pile) : share, close = seen * Math.min(1, step), first = at;
+      const cards = pile.map(({ element, under }, index) => {
+        const card = [];
         if (index) at += close;
-        for (const each of under) { cells.push({ element: each, at }); at += Number(each.style.getPropertyValue("--peek")); }
-        // The name of a card that is turned all the way is to the right, so there the next one lies to the left of it.
-        cells.push({ element, at: sideways ? first + last - at : at });
+        for (const each of under) { card.push({ element: each, at }); at += Number(each.style.getPropertyValue("--peek")); }
+        card.push({ element, at });
+        return card;
       });
+      // The name of a card that is turned all the way is to the right, so there the first one is on top. All of them lie still.
+      cells.push(...(sideways ? cards.reverse() : cards).flat());
       width = at + 1;
       marks.push({ pile, middle: (first + at + 1) / 2, end: TALL });
       at += step;
@@ -232,9 +238,12 @@ window.battlefield = (() => {
    * to the left of the portrait, and what else makes mana to the right of it. The groups beside the portrait begin at the same line in both
    * rows, and no row lies over the other. New cards come on the outside, and a card that is turned keeps its place, so that the others lie still.
    */
-  function layTable({ lands, notable, mana, effects, creatures }, asked, height, from, to, hole, above, most) {
-    const artifacts = withPartners(effects.filter(({ zone }) => zone === "artifacts")).reverse(), enchantments = [...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments"))];
-    const makers = byName(mana), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
+  function layTable({ lands, notable, mana, effects, creatures }, own, asked, height, from, to, hole, above, most) {
+    // Everything is laid from left to right on the screen, also what the opponent has, where the outside is the other way.
+    const outside = (piles, toTheLeft) => toTheLeft === own ? [...piles].reverse() : piles;
+    const artifacts = outside(withPartners(effects.filter(({ zone }) => zone === "artifacts")), true);
+    const enchantments = outside([...notable.map(land => [land]), ...byName(effects.filter(({ zone }) => zone === "enchantments"))], false);
+    const makers = outside(byName(mana), false), ranks = ranksOf(creatures), chair = (hole.from + hole.to) / 2;
     const part = (tight, from, to) => Math.max(0, Math.min(1, (tight - from) / (to - from)));
     // First the air goes, then the cards get smaller, and only at last do they lie over each other.
     const stepAt = tight => 1 + AIR - .1 * part(tight, 0, .15) - .46 * part(tight, .65, 1), nearStepAt = tight => stepAt(tight) - .17 * part(tight, .65, 1);
@@ -247,7 +256,7 @@ window.battlefield = (() => {
     };
     // All lands lie together in one row to the left of the portrait, so that they can be counted at a glance. The first lies nearest it. What else makes mana lies to the right.
     const groundAt = (tight, size) => {
-      const ground = rowOf([...lands].reverse(), nearStepAt(tight), pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1))), shore = hole.from - ground.width * size;
+      const ground = rowOf(outside(lands, true), nearStepAt(tight), pile => pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : Math.min(.3, 1.2 / Math.max(1, pile.length - 1))), shore = hole.from - ground.width * size;
       return { fits: shore >= from, rows: [[ground, shore, true]] };
     };
     const othersAt = (tight, size) => {
@@ -287,15 +296,14 @@ window.battlefield = (() => {
   }
 
   /** Lays one side with cards that are no wider than this, and answers how wide they became. */
-  function laySide(view, side, most = Infinity) {
-    const own = side === "own", board = $(`${side}-board`), seat = $(`${side}-seat`), width = board.clientWidth, height = board.clientHeight;
-    for (const label of board.querySelectorAll(".pile-count")) label.remove();
-    if (!painted() || !width || !height) return most;
+  function laySide(view, side, { width, height, column, inset, seatWide, seatHigh, stackWide, dockWide }, most = Infinity) {
+    const own = side === "own", board = $(`${side}-board`), labels = new Map([...board.querySelectorAll(".pile-count")].map(label => [label.dataset.cards, label]));
+    if (!painted() || !width || !height) { labels.forEach(label => label.remove()); return most; }
     const cards = new Map(view.players.flatMap(player => player.battlefield || []).map(card => [card.id, card])), groups = groupsOn(board, cards);
     const { alone, riders } = own && large.matches ? sortMoved(view, groups) : { alone: [], riders: [] };
     const elsewhere = new Set([...alone, ...riders].flatMap(({ element, under }) => [element, ...under]));
     const zones = Object.groupBy(groups, group => group.zone), { lands = [], enchantments = [], creatures = [], artifacts = [], mana = [] } = zones;
-    const seated = large.matches, column = parseFloat(getComputedStyle(board).paddingLeft), wide = Math.max(30, Math.min(138, (height - 2 * EDGE) * (seated ? .44 : .47) * 5 / 7 - 7));
+    const seated = large.matches, wide = Math.max(30, Math.min(138, (height - 2 * EDGE) * (seated ? .44 : .47) * 5 / 7 - 7));
     const asked = new Set(view.decision?.kind === "PRIORITY" ? [] : view.decision?.options || []), order = [], places = new Map();
     const place = (element, size, left, top) => {
       // Only css/painted.css uses these, and only on the battlefield: the same drawing can lie in a hand or on the stack later.
@@ -305,9 +313,11 @@ window.battlefield = (() => {
     };
     const count = (pile, middle, edge) => {
       if (pile.length < 2 || pile.some(({ card }) => card.name !== pile[0].card.name)) return;
-      const label = Object.assign(document.createElement("b"), { className: "pile-count", textContent: countOf(pile) });
+      const ids = pile.map(({ card }) => card.id).join(" "), label = labels.get(ids) || Object.assign(document.createElement("b"), { className: "pile-count" });
+      labels.delete(ids);
+      write(label, countOf(pile));
       label.dataset.count = pile.length;
-      label.dataset.cards = pile.map(({ card }) => card.id).join(" ");
+      label.dataset.cards = ids;
       label.style.left = `${middle.toFixed(1)}px`;
       label.style.top = `${edge.toFixed(1)}px`;
       label.classList.toggle("shown", label.dataset.cards.includes(pointed));
@@ -317,10 +327,9 @@ window.battlefield = (() => {
     let largest = most;
     if (seated) {
       // The corners belong to the library and the graveyard, the name and hand of the opponent, what has happened, and your own large button with what you pay above it.
-      const dock = document.querySelector(".decision-dock"), stack = document.querySelector(`.${side}-zone .piles`), inset = parseFloat(getComputedStyle(stack)[own ? "marginLeft" : "marginRight"]) || 0;
-      const corner = Math.max(inset, own ? window.near?.isOn() ? dock.offsetWidth + 30 : EDGE + 10 : column + 44);
-      const deck = inset + stack.offsetWidth + 18, air = seat.offsetWidth * .28, hole = { from: (width - seat.offsetWidth) / 2 - air, to: (width + seat.offsetWidth) / 2 + air };
-      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seat.offsetHeight - 14, most);
+      const corner = Math.max(inset, own ? window.near?.isOn() ? dockWide + 30 : EDGE + 10 : column + 44);
+      const deck = inset + stackWide + 18, air = seatWide * .28, hole = { from: (width - seatWide) / 2 - air, to: (width + seatWide) / 2 + air };
+      const table = layTable({ lands: pilesOf(lands.filter(({ card }) => !NOTABLE.has(card.name))), notable: lands.filter(({ card }) => NOTABLE.has(card.name)), mana, effects: groups.filter(({ zone }) => zone === "artifacts" || zone === "enchantments"), creatures }, own, asked, height - 2 * EDGE, deck, width - corner, hole, height - EDGE - seatHigh - 14, most);
       largest = table.size;
       for (const { cells, piles: inLane, x, width: units, height: tall, size, near, lean = 0 } of table.placed) {
         const start = own ? x : width - x - units * size, top = own === Boolean(near) ? height - EDGE - size * tall : EDGE;
@@ -354,15 +363,26 @@ window.battlefield = (() => {
       }
     }
     // What comes later lies on top.
-    if (order.some((element, index) => board.children[index] !== element)) board.append(...order);
+    labels.forEach(label => label.remove());
+    const known = new Set(order);
+    let next = board.firstElementChild;
+    for (const element of [...[...board.children].filter(child => !known.has(child)), ...order]) {
+      if (element === next) next = next.nextElementSibling; else board.insertBefore(element, next);
+    }
     window.painted.keepWavesGoing();
     return largest;
   }
 
   /** The cards are equally large on both sides. */
   function lay(view) {
-    const own = laySide(view, "own"), theirs = laySide(view, "opponent", own);
-    if (theirs < own) laySide(view, "own", theirs);
+    // Everything is measured before anything is moved. Each time the two are mixed, the browser has to work out the whole table again.
+    const [ours, others] = ["own", "opponent"].map(side => {
+      const board = $(`${side}-board`), stack = document.querySelector(`.${side}-zone .piles`);
+      return { width: board.clientWidth, height: board.clientHeight, column: parseFloat(getComputedStyle(board).paddingLeft), inset: parseFloat(getComputedStyle(stack)[side === "own" ? "marginLeft" : "marginRight"]) || 0,
+        seatWide: $(`${side}-seat`).offsetWidth, seatHigh: $(`${side}-seat`).offsetHeight, stackWide: stack.offsetWidth, dockWide: document.querySelector(".decision-dock").offsetWidth };
+    });
+    const own = laySide(view, "own", ours), theirs = laySide(view, "opponent", others, own);
+    if (theirs < own) laySide(view, "own", ours, theirs);
   }
 
   function point(event) {
@@ -377,5 +397,5 @@ window.battlefield = (() => {
   const resized = new ResizeObserver(() => { if (state.view && painted() && !$("game").hidden) lay(state.view); });
   for (const side of ["own", "opponent"]) resized.observe($(`${side}-board`));
 
-  return { lay, drop, putBack, isMoved: id => Boolean(moved.spots[id] || moved.on[id]) };
+  return { lay, drop, putBack, isFixed, isMoved: id => Boolean(moved.spots[id] || moved.on[id]) };
 })();

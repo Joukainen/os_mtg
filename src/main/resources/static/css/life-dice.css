@@ -1,0 +1,10 @@
+/* The life of each player as dice on the table. In a small window there is no room for them, and the number says it alone. */
+.life-dice, #life-dice-button { display: none; }
+:root[data-near][data-table] {
+  & .game-view[data-more] .game-controls > #life-dice-button { display: block; flex: 0 0 100%; order: -1; padding: 9px 14px; border-radius: 99px; background: #17110ef2; font-size: 14px; }
+  &[data-life-dice] .life-dice:not(:empty) { display: flex; gap: 7px; height: 34px; pointer-events: none; }
+  & .life-dice.yours { order: -1; justify-content: flex-end; margin-bottom: 3px; }
+  & .life-dice.theirs { margin-top: 7px; }
+  & .life-dice .die { --size: 32px; flex: none; perspective: 340px; filter: drop-shadow(2px 5px 3px #000a); }
+}
+@media (max-height: 639px) { .life-dice { display: none !important; } }

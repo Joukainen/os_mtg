@@ -128,7 +128,7 @@ How Old School stays safe:
 
 ## What is built
 
-**The separation.** `CardPool` says which cards belong to Old School and which to Premodern, and every `Ruleset` has a pool. `CardCatalog.load()` gives the 883 Old School cards as before; `load(true)`, which the setting turns on, adds the Premodern ones. A game remembers its pool, so that naming a card offers the cards of that format, and so that the places in the Old School list never move. The draft takes only the Old School pool. `CardPoolTest` holds all of this in place.
+**The separation.** `CardPool` says which cards belong to Old School and which to Premodern, and every `Ruleset` has a pool. `CardCatalog.load()` gives the Old School cards as before (985 since Fallen Empires, which has a pool of its own, `WITH_FALLEN_EMPIRES`); `load(true)`, which the setting turns on, adds the Premodern ones. A game remembers its pool, so that naming a card offers the cards of that format, and so that the places in the Old School list never move. The draft takes only the Old School pool. `CardPoolTest` holds all of this in place.
 
 **The cards.** `cards/premodern-ability-keys.json` is written by hand. `scripts/premodern_cards.py` fills in the rules text and the card data from Scryfall's bulk file, and stops if a rules text has changed since the keys were written. The browser fetches `data/premodern-cards.json` only when the server is open for Premodern. `cards/premodern-names.json` is the list of the 499 cards that both formats have.
 

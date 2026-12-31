@@ -1,7 +1,10 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AttemptLimiter;
+import org.osswe.mtg.card.DeckList;
 import org.osswe.mtg.card.Ruleset;
+import org.osswe.mtg.deck.CubeLibrary;
+import org.osswe.mtg.deck.LimitedLibrary;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.slf4j.Logger;
@@ -20,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -36,8 +40,9 @@ public class GameCommandDispatcher {
      * @param sideboard may be left out
      * @param bestOf    1 or 3 games; only for {@code CREATE_GAME}, and 1 if it is left out
      * @param ruleset   only for {@code CREATE_GAME} and {@code JOIN_GAME}, and {@code SWEDISH} if it is left out
+     * @param limited   only for {@code CHOOSE_DECK}: the deck from a draft that {@code deck} is a part of
      */
-    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset) {
+    record DeckPayload(Map<String, Integer> deck, Map<String, Integer> sideboard, Integer bestOf, Ruleset ruleset, UUID limited) {
         DeckPayload {
             requireCards(deck, sideboard);
             if (ruleset == null) ruleset = Ruleset.SWEDISH;
@@ -65,8 +70,8 @@ public class GameCommandDispatcher {
         SideboardPayload { requireCards(deck, sideboard); }
     }
 
-    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 and {@code ruleset} is {@code SWEDISH} if they are left out. */
-    record ChallengePayload(String player, Integer bestOf, Ruleset ruleset) {
+    /** The payload of {@code CHALLENGE}. {@code bestOf} is 1 and {@code ruleset} is {@code SWEDISH} if they are left out, and {@code limited} is for decks from drafts. */
+    record ChallengePayload(String player, Integer bestOf, Ruleset ruleset, Boolean limited) {
         ChallengePayload {
             if (player == null) throw new IllegalArgumentException("A player is required");
             if (ruleset == null) ruleset = Ruleset.SWEDISH;
@@ -99,16 +104,25 @@ public class GameCommandDispatcher {
         }
     }
 
-    /** The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out. */
-    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf) {
+    /**
+     * The payload of {@code OPEN_DRAFT}. {@code strong} is false and {@code bestOf} is 1 if they are left out.
+     *
+     * @param cube one that the player has saved. The cards in it then decide instead of {@code withPower} and {@code strong}
+     * @param open whether two players choose rows and columns of open cards; false if it is left out
+     */
+    record OpenDraftPayload(Integer seats, Boolean withPower, Boolean strong, Integer bestOf, UUID cube, Boolean open) {
         OpenDraftPayload {
-            if (seats == null || withPower == null) throw new IllegalArgumentException("seats and withPower are required");
+            if (seats == null || withPower == null && cube == null) throw new IllegalArgumentException("seats, and withPower or a cube, are required");
             if (strong == null) strong = false;
+            if (open == null) open = false;
             bestOf = checkedBestOf(bestOf);
         }
     }
 
-    /** The payload of {@code JOIN_DRAFT}. */
+    /** The payload of {@code START_DRAFT}, which can be left out. */
+    record StartDraftPayload(Boolean ownRobot) {}
+
+    /** The payload of {@code JOIN_DRAFT} and {@code DECLINE_DRAFT}. */
     record JoinDraftPayload(UUID draft) {
         JoinDraftPayload {
             if (draft == null) throw new IllegalArgumentException("A draft is required");
@@ -119,6 +133,13 @@ public class GameCommandDispatcher {
     record PickPayload(String card) {
         PickPayload {
             if (card == null) throw new IllegalArgumentException("A card is required");
+        }
+    }
+
+    /** The payload of {@code TAKE_LINE}, in a draft of open cards. {@code line} is 0 to 2 for a row from the top, and 3 to 5 for a column from the left. */
+    record TakeLinePayload(Integer grid, Integer line) {
+        TakeLinePayload {
+            if (grid == null || line == null) throw new IllegalArgumentException("A grid and a line are required");
         }
     }
 
@@ -143,10 +164,17 @@ public class GameCommandDispatcher {
         }
     }
 
-    /** The payload of {@code SET_PROFILE}. The avatar stays as it is if it is left out. */
-    record ProfilePayload(String affiliation, String avatar, Boolean hidden) {
+    /** The payload of {@code SET_PROFILE}. The avatar and the sleeves stay as they are if they are left out. */
+    record ProfilePayload(String affiliation, String avatar, String sleeve, Boolean hidden) {
         ProfilePayload {
             if (hidden == null) throw new IllegalArgumentException("hidden is required");
+        }
+    }
+
+    /** The payload of {@code UNLOCK_SLEEVE}. */
+    record CodePayload(String code) {
+        CodePayload {
+            if (code == null || code.isBlank() || code.length() > 40) throw new IllegalArgumentException("code is required, with at most 40 characters");
         }
     }
 
@@ -180,18 +208,29 @@ public class GameCommandDispatcher {
     private final JsonMapper jsonMapper;
     private final TrainingGames training;
     private final RobotSchool school;
+    /** The cubes that a player has saved. */
+    private final BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes;
+    /** The decks from drafts that a player has kept. */
+    private final BiFunction<String, UUID, Optional<DeckList>> limited;
     /** Whether everybody is told at once about what this player did. Otherwise only the player is, and the others within a second, together with all other news. */
     private final Predicate<String> toldAtOnce;
 
     @Autowired
-    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school) {
-        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()));
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, CubeLibrary cubes, LimitedLibrary limited) {
+        this(lobby, jsonMapper, training, school, fewAtOnce(Clock.systemUTC()), (player, id) -> cubes.find(player, id).map(cube -> new DraftTable.OwnCube(cube.name(), cube.cards())), limited::find);
     }
 
     /** Nobody who plays does so many things in the lobby. Somebody who does it on purpose would otherwise make work for the server for everybody who is online. */
     static Predicate<String> fewAtOnce(Clock clock) { return new AttemptLimiter(20, Duration.ofSeconds(10), clock)::allow; }
 
     GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce) {
+        this(lobby, jsonMapper, training, school, toldAtOnce, (player, id) -> Optional.empty(), (player, id) -> Optional.empty());
+    }
+
+    GameCommandDispatcher(GameLobby lobby, JsonMapper jsonMapper, TrainingGames training, RobotSchool school, Predicate<String> toldAtOnce,
+                          BiFunction<String, UUID, Optional<DraftTable.OwnCube>> cubes, BiFunction<String, UUID, Optional<DeckList>> limited) {
+        this.cubes = cubes;
+        this.limited = limited;
         this.toldAtOnce = toldAtOnce;
         this.school = school;
         this.lobby = lobby;
@@ -267,7 +306,7 @@ public class GameCommandDispatcher {
                 }
                 case "CHALLENGE" -> {
                     ChallengePayload challenge = payload(command, ChallengePayload.class);
-                    lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset()));
+                    lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset(), Boolean.TRUE.equals(challenge.limited()) ? Terms.Format.LIMITED : Terms.Format.CONSTRUCTED));
                     yield Optional.empty();
                 }
                 case "WITHDRAW_CHALLENGE" -> {
@@ -275,7 +314,13 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "ACCEPT_CHALLENGE" -> {
-                    lobby.accept(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    lobby.accept(authenticatedPlayer, payload(command, PlayerPayload.class).player())
+                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
+                    yield Optional.empty();
+                }
+                case "PLAY_DRAFT_AGAIN" -> {
+                    lobby.playDraftAgain(authenticatedPlayer, payload(command, PlayerPayload.class).player())
+                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
                     yield Optional.empty();
                 }
                 case "DECLINE_CHALLENGE" -> {
@@ -293,8 +338,9 @@ public class GameCommandDispatcher {
                 }
                 case "CHOOSE_DECK" -> {
                     DeckPayload cards = payload(command, DeckPayload.class);
-                    lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
-                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
+                    Optional<GameRoom> agreed = cards.limited() == null ? lobby.chooseDeck(authenticatedPlayer, cards.deck(), cards.sideboard())
+                            : lobby.chooseLimitedDeck(authenticatedPlayer, limited.apply(authenticatedPlayer, cards.limited()).orElseThrow(() -> new GameRuleViolation("You have no such deck")), cards.deck());
+                    agreed.ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
                     yield Optional.empty();
                 }
                 case "LEAVE_MATCH" -> {
@@ -311,11 +357,21 @@ public class GameCommandDispatcher {
                 }
                 case "OPEN_DRAFT" -> {
                     OpenDraftPayload draft = payload(command, OpenDraftPayload.class);
-                    lobby.openDraft(authenticatedPlayer, new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf()));
+                    DraftTable.Options options = draft.cube() == null ? new DraftTable.Options(draft.seats(), draft.withPower(), draft.strong(), draft.bestOf())
+                            : new DraftTable.Options(draft.seats(), draft.bestOf(), cubes.apply(authenticatedPlayer, draft.cube()).orElseThrow(() -> new GameRuleViolation("You have no such cube")));
+                    lobby.openDraft(authenticatedPlayer, draft.open() ? options.asGrid() : options);
                     yield Optional.empty();
                 }
                 case "JOIN_DRAFT" -> {
                     lobby.joinDraft(authenticatedPlayer, payload(command, JoinDraftPayload.class).draft());
+                    yield Optional.empty();
+                }
+                case "INVITE_TO_DRAFT" -> {
+                    lobby.inviteToDraft(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
+                case "DECLINE_DRAFT" -> {
+                    lobby.declineDraft(authenticatedPlayer, payload(command, JoinDraftPayload.class).draft());
                     yield Optional.empty();
                 }
                 case "LEAVE_DRAFT" -> {
@@ -323,11 +379,17 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "START_DRAFT" -> {
-                    lobby.startDraft(authenticatedPlayer);
+                    StartDraftPayload wanted = command.payload() == null || command.payload().isNull() ? null : payload(command, StartDraftPayload.class);
+                    lobby.startDraft(authenticatedPlayer, wanted != null && Boolean.TRUE.equals(wanted.ownRobot()));
                     yield Optional.empty();
                 }
                 case "PICK" -> {
                     lobby.pick(authenticatedPlayer, payload(command, PickPayload.class).card());
+                    yield Optional.empty();
+                }
+                case "TAKE_LINE" -> {
+                    TakeLinePayload chosen = payload(command, TakeLinePayload.class);
+                    lobby.takeLine(authenticatedPlayer, chosen.grid(), chosen.line());
                     yield Optional.empty();
                 }
                 case "BUILD_DECK" -> {
@@ -345,7 +407,11 @@ public class GameCommandDispatcher {
                 }
                 case "SET_PROFILE" -> {
                     ProfilePayload profile = payload(command, ProfilePayload.class);
-                    lobby.changeProfile(authenticatedPlayer, profile.affiliation(), profile.avatar(), profile.hidden());
+                    lobby.changeProfile(authenticatedPlayer, profile.affiliation(), profile.avatar(), profile.sleeve(), profile.hidden());
+                    yield Optional.empty();
+                }
+                case "UNLOCK_SLEEVE" -> {
+                    lobby.unlockSleeve(authenticatedPlayer, payload(command, CodePayload.class).code());
                     yield Optional.empty();
                 }
                 case "DECIDE" -> {

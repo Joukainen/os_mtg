@@ -38,6 +38,11 @@ public class SecurityConfiguration {
      */
     static final String CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
             + "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    /**
+     * Nobody on the way may change a page. Cloudflare put a script that counts visitors into the pages for everybody outside Europe. No browser
+     * ran it, because of the policy above, but the pages were no longer the same as in the open code.
+     */
+    static final String UNCHANGED = "no-cache, no-store, max-age=0, must-revalidate, no-transform";
 
     @Bean
     PasswordEncoder passwordEncoder() { return PasswordEncoderFactories.createDelegatingPasswordEncoder(); }
@@ -60,11 +65,14 @@ public class SecurityConfiguration {
                         // A missing file should answer 404 instead of redirecting to the login page.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(HttpMethod.GET, "/css/**", "/js/**", "/avatars/**", "/actuator/health",
-                                "/login", "/login.html", "/security", "/security.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/**", "/img/os-logo.png", "/img/os-badge.png", "/api/account", "/api/account/email", "/api/protocol", "/api/program").permitAll()
+                                "/login", "/login.html", "/security", "/security.html", "/faq", "/faq.html", "/contest.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/**", "/img/cellar.webp", "/img/os-logo.png", "/img/os-badge.png", "/api/account", "/api/account/email", "/api/protocol", "/api/program").permitAll()
                         .requestMatchers(HttpMethod.POST, AttemptFilter.REGISTER, AttemptFilter.CONFIRM, AttemptFilter.FORGOT, AttemptFilter.RESET).permitAll()
                         .anyRequest().authenticated())
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
-                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
+                        .addHeaderWriter((request, response) -> {
+                            if (response.getContentType() != null && response.getContentType().startsWith(MediaType.TEXT_HTML_VALUE)) response.setHeader("Cache-Control", UNCHANGED);
+                        }))
                 // The page sends the XSRF-TOKEN cookie back in the X-XSRF-TOKEN header.
                 .csrf(CsrfConfigurer::spa)
                 // The login page always goes to the start page. Keeping what was asked for would give every visitor a session, which takes memory for hours.

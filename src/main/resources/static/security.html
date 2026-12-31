@@ -21,21 +21,24 @@
       <li>A fingerprint of your email address, made with a secret key, and not the address itself. It lets you have one account for each address and choose a new password if you lose it. Nobody can read your address from it. Somebody with both the database and the key could only try whether an address they already know is yours.</li>
       <li>Your address is used when you ask for a code, and for nothing else. The message goes through <a href="https://www.agentmail.to/legal/privacy" rel="noopener">AgentMail</a>, a company in the United States. Until the server deletes it there, about a quarter of an hour later, the owner of the server could read it too. AgentMail can have copies and logs of their own.</li>
       <li>Your password as a BCrypt hash, which cannot be read back. Still, use a password that you do not use anywhere else.</li>
-      <li>The decks you save.</li>
+      <li>The decks and cubes you save, and the decks you keep from drafts. Those who sit at your draft table can see the name and the cards of the cube you draft there.</li>
+      <li>Decks you send to another player, with your message, until the other keeps the deck or throws it away, and for at most 30 days. The owner of the server could read the message. Also which players you have blocked, and they are not told.</li>
       <li>Games and drafts that are not finished, encrypted. They are deleted when they are over.</li>
       <li>A record of every game, encrypted, for 90 days: each choice and event with the time, also the hidden cards. It is there to find out what happened if somebody is accused of cheating, so it stays for those 90 days even if one of the players deletes their account. The owner of the server can read it. An encrypted copy can also be kept in the owner's Google Drive for as long, without the key, so that nobody can remove it from the server unseen.</li>
-      <li>The avatar you choose.</li>
+      <li>The avatar and the sleeves you choose.</li>
       <li>Your ratings, and how many matches you have won, lost and drawn. The others only see your rank. All of it is deleted with your account.</li>
-      <li>Problems you report, with everything that happened in that game, for up to 90 days. The owner of the server reads them, also the hidden cards.</li>
+      <li>How many Grids you have won against a robot, and when. The owner of the server can look it up, for example if you enter a contest with it. It is deleted with your account.</li>
+      <li>Problems you report, with everything that happened in that game, for up to 90 days. The owner of the server reads what you write, together with Claude, the AI from Anthropic that helps to build the game, so your player name and your words are sent there. Only the owner can see the game and its hidden cards.</li>
       <li>The owner of the server can keep their own games, and those of players who have said yes, to make a training robot better: what that player saw and chose. If you were the opponent, your name and your hidden cards are not in it.</li>
       <li>In a draft, you choose whether the robots may learn from you. If you say yes, your picks, your deck and your result are kept when the draft is over or you leave it, without your name. They are deleted with your account.</li>
       <li>How many players and games there are each day, as numbers without names.</li>
       <li>Your network address for a short time, to stop people who guess passwords.</li>
+      <li>Everything you send and get goes through <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare</a>, which stops attacks on the site. It is encrypted on the way to them and from them to the server, but they could read it in between, and they see your network address.</li>
       <li>Backup copies of the accounts, the decks and the encrypted games for a little over two weeks.</li>
     </ul>
     <p>There are no advertisements and no tracking. The two cookies are for your login and for protecting it. Settings such as the volume stay in your browser.</p>
 
-    <p>You can delete your account, with your decks and everything else, on <a href="/login">the login page</a> when you are logged in. It is gone from the backup copies after a little over two weeks.</p>
+    <p>You can delete your account, with your decks, your cubes and everything else, on <a href="/login">the login page</a> when you are logged in. It is gone from the backup copies after a little over two weeks.</p>
 
     <h2>Fair games</h2>
     <p>The server shuffles, and it never sends your browser the cards in your opponent's hand or the order of a library, unless the rules let you see them.</p>

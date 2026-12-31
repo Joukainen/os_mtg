@@ -1,0 +1,29 @@
+/* The end of a match. What it belongs to is in js/ending.js. */
+.ending { position: fixed; z-index: 70; inset: 0; overflow: hidden; container-type: size; background: #0b0807; color: var(--bone, #efe4cb); animation: ending-in 1.4s ease-out; }
+.ending[hidden] { display: none; }
+@keyframes ending-in { from { opacity: 0; } }
+/* The painting covers the whole window, and --look says which part of it stays when there is not room for all. */
+.ending-scene { --look: 50%; position: absolute; left: var(--look); top: 50%; width: max(100cqw, 100cqh * 1672 / 941); aspect-ratio: 1672 / 941; translate: calc(-1 * var(--look)) -50%; background: center / cover no-repeat; }
+.ending-scene::after { content: ""; position: absolute; inset: 0; background: radial-gradient(34% 44% at 45% 62%, #0b0807cc 30%, #0b080700); }
+/* The candle that still burns, or the wick that has just gone out. */
+.ending-light { position: absolute; width: 11%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(#ffd48a80, #ff9a3c33 40%, transparent 68%); animation: ending-breath 3.4s ease-in-out infinite alternate; }
+[data-outcome="won"] .ending-light { left: 82.1%; top: 35.6%; }
+[data-outcome="lost"] .ending-light { left: 13.9%; top: 52.2%; width: 1.5%; background: radial-gradient(#ff7a3cb3, #ff3a1a33 45%, transparent 70%); }
+@keyframes ending-breath { from { opacity: .35; } }
+.ending-words { position: absolute; left: 45cqw; top: 62cqh; display: grid; justify-items: center; gap: 14px; width: min(560px, 88cqw); translate: -50% -50%; text-align: center; text-shadow: 0 2px 12px #000; animation: ending-rise 1.5s .5s ease-out backwards; }
+@keyframes ending-rise { from { opacity: 0; transform: translateY(14px); } }
+.ending h2 { margin: 0; font: 600 clamp(48px, 7cqw, 92px)/1 var(--storybook, Georgia, serif); }
+.ending[data-outcome="won"] h2 { color: #f6d88b; }
+.ending-lines { font-size: 20px; line-height: 1.4; & p { margin: 0; } & .rating-change { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; font-weight: 600; & img { height: 72px; } } }
+.ending-choices { box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; margin-top: 8px; & .decision-button { width: auto; margin: 0; padding: 12px 24px; border-radius: 99px; background: #17110ecc; font-size: 16px; text-shadow: none; } & .decision-button:hover { background: #3a2a1ccc; } & .decision-button.lead { flex: 1 0 100%; max-width: 300px; margin-inline: calc(50% - 150px); padding: 15px 40px; border-color: #f6d88b; background: linear-gradient(#f3ae57, #d9742c); color: #1a0d07; font-size: 20px; font-weight: 700; } & .decision-button.lead:hover { background: linear-gradient(#ffc170, #e58239); } }
+/* Held upright, the wreath and the last cards lie in the lower half, and the writing stands above them. */
+@media (orientation: portrait) {
+  .ending-scene { --look: 88%; }
+  .ending[data-outcome="lost"] .ending-scene { --look: 90%; }
+  .ending-scene::after { background: linear-gradient(#0b080799, #0b080766 30%, #0b080700 46%, #0b080700 72%, #0b0807cc); }
+  .ending-words { left: 50cqw; top: 5cqh; bottom: 4cqh; grid-template-rows: auto auto 1fr; align-content: start; translate: -50% 0; }
+  .ending h2 { margin-top: 8cqh; }
+  .ending-choices { align-self: end; }
+}
+:root[data-motion="off"] .ending, :root[data-motion="off"] .ending * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ending, .ending * { animation: none; } }

@@ -23,6 +23,8 @@ import java.util.stream.Stream;
  *
  * <p>{@code banding} and {@code bands_with=<filter>} are the two kinds of banding. {@code blocks_more=<number>} is how many
  * additional creatures a creature can block, and {@code blocks_all} says that it must block every attacker it can.
+ * {@code menace} is that at least two creatures must block it, and {@code attack_barred_by=<filter>} that it cannot attack while the
+ * defending player controls such a permanent.
  * {@code attack_cost:<steps>} is asked before attackers are declared; the creature can attack if the steps leave the fact
  * {@code attack_paid} on it. {@code attack_needs_activity} is Arboria.
  */
@@ -66,6 +68,7 @@ final class CombatEngine {
         if (onBattlefield(state).anyMatch(card -> has(derived, card, "attack_needs_activity"))
                 && state.scheduled().facts(BUSY).stream().noneMatch(fact -> fact.player().equals(defender))) return false;
         return arguments(c, "attack_needs=").allMatch(land -> controls(state, derived, defender(state), land))
+                && arguments(c, "attack_barred_by=").noneMatch(filter -> controls(state, derived, defender(state), filter))
                 && onBattlefield(state).noneMatch(other -> arguments(derived.characteristics(other.instanceId()), "cannot_attack=")
                         .anyMatch(filter -> Targets.matches(filter, other.controllerId(), other.instanceId(), state, creature.instanceId(), c)));
     }
@@ -154,7 +157,7 @@ final class CombatEngine {
         for (UUID blocker : possibleBlockers(state, derived)) {
             List<UUID> lures = state.combat().attackers().stream().filter(attacker -> {
                 DerivedCharacteristics a = derived.characteristics(attacker.instanceId());
-                return canBlock(state, derived, state.cardInstances().get(blocker), attacker) && arguments(a, "lure=")
+                return canBlock(state, derived, state.cardInstances().get(blocker), attacker) && enoughBlockers(state, derived, attacker) && arguments(a, "lure=")
                         .anyMatch(filter -> fits(state, filter, attacker.instanceId(), a, blocker, derived.characteristics(blocker)));
             }).map(CardObjectReference::instanceId).toList();
             if (!lures.isEmpty()) required.put(blocker, lures);
@@ -172,17 +175,52 @@ final class CombatEngine {
         Map<UUID, List<UUID>> required = new HashMap<>();
         int limit = blockLimit(state, derived);
         for (UUID blocker : possibleBlockers(state, derived)) {
-            if (required.size() < limit && has(derived, state.cardInstances().get(blocker), "blocks_all")) required.put(blocker, blockable(state, derived, blocker));
+            if (required.size() < limit && has(derived, state.cardInstances().get(blocker), "blocks_all")) required.put(blocker, blockableAlone(state, derived, blocker));
         }
-        for (var entry : mustBlock(state, derived).entrySet()) {
-            if (required.size() < limit) required.putIfAbsent(entry.getKey(), List.of(entry.getValue().getFirst()));
+        required.values().removeIf(List::isEmpty);
+        // A creature that needs two blockers gets as many as possible, so that it is not left with one.
+        Map<UUID, List<UUID>> lured = mustBlock(state, derived);
+        for (var entry : lured.entrySet()) {
+            if (required.size() < limit) required.putIfAbsent(entry.getKey(), List.of(entry.getValue().stream().max(java.util.Comparator.<UUID, Boolean>comparing(id -> !hasMenace(derived, id))
+                    .thenComparing(id -> lured.values().stream().filter(lures -> lures.contains(id)).count())).orElseThrow()));
         }
-        return required;
+        return withoutLoneBlockers(derived, required);
+    }
+
+    static final String MENACE = "menace";
+
+    private static boolean hasMenace(DerivedGameState derived, UUID attacker) { return derived.characteristics(attacker).abilities().contains(MENACE); }
+
+    /** Whether there are two creatures that can block an attacker that cannot be blocked by only one (CR 702.111b). */
+    private static boolean enoughBlockers(GameState state, DerivedGameState derived, CardObjectReference attacker) {
+        return !hasMenace(derived, attacker.instanceId()) || creaturesOf(state, derived, defender(state)).filter(card -> canBlock(state, derived, card, attacker)).limit(2).count() == 2;
+    }
+
+    /** What a creature can block whatever the others do. */
+    private List<UUID> blockableAlone(GameState state, DerivedGameState derived, UUID blocker) {
+        return blockable(state, derived, blocker).stream().filter(id -> !hasMenace(derived, id)).toList();
+    }
+
+    /** The attackers that need two blockers and have one. */
+    private static List<UUID> blockedByOne(DerivedGameState derived, Map<UUID, List<UUID>> blocks) {
+        return blocks.values().stream().flatMap(List::stream).distinct().filter(id -> hasMenace(derived, id)
+                && blocks.values().stream().filter(attackers -> attackers.contains(id)).count() == 1).toList();
+    }
+
+    private static Map<UUID, List<UUID>> withoutLoneBlockers(DerivedGameState derived, Map<UUID, List<UUID>> blocks) {
+        List<UUID> free = blockedByOne(derived, blocks);
+        if (free.isEmpty()) return blocks;
+        Map<UUID, List<UUID>> left = new HashMap<>();
+        blocks.forEach((blocker, attackers) -> {
+            List<UUID> rest = attackers.stream().filter(id -> !free.contains(id)).toList();
+            if (!rest.isEmpty()) left.put(blocker, rest);
+        });
+        return left;
     }
 
     List<UUID> blockable(GameState state, DerivedGameState derived, UUID blocker) {
         boolean hidden = isCamouflaged(state);
-        return state.combat().attackers().stream().filter(attacker -> hidden || canBlock(state, derived, state.cardInstances().get(blocker), attacker))
+        return state.combat().attackers().stream().filter(attacker -> hidden || canBlock(state, derived, state.cardInstances().get(blocker), attacker) && enoughBlockers(state, derived, attacker))
                 .map(CardObjectReference::instanceId).toList();
     }
 
@@ -194,7 +232,7 @@ final class CombatEngine {
             return creaturesOf(state, derived, defender(state)).filter(card -> !card.tapped()).map(CardInstance::instanceId).toList();
         }
         return creaturesOf(state, derived, defender(state))
-                .filter(card -> state.combat().attackers().stream().anyMatch(attacker -> canBlock(state, derived, card, attacker)))
+                .filter(card -> state.combat().attackers().stream().anyMatch(attacker -> canBlock(state, derived, card, attacker) && enoughBlockers(state, derived, attacker)))
                 .map(CardInstance::instanceId).toList();
     }
 
@@ -220,13 +258,14 @@ final class CombatEngine {
         } else {
             int limit = blockLimit(state, derived);
             if (chosen.size() > limit) throw new GameRuleViolation("No more than " + limit + " creatures can block");
-            Map<UUID, List<UUID>> required = mustBlock(state, derived);
+            if (!blockedByOne(derived, chosen).isEmpty()) throw new GameRuleViolation("A creature with menace must be blocked by two or more creatures, or not at all");
+            Map<UUID, List<UUID>> required = mustBlock(state, derived), least = requiredBlocks(state, derived);
             if (required.entrySet().stream().filter(entry -> chosen.getOrDefault(entry.getKey(), List.of()).stream().anyMatch(entry.getValue()::contains)).count()
-                    < Math.min(limit, required.size())) {
+                    < required.entrySet().stream().filter(entry -> least.getOrDefault(entry.getKey(), List.of()).stream().anyMatch(entry.getValue()::contains)).count()) {
                 throw new GameRuleViolation("A creature that must block was not chosen, or blocks another creature");
             }
             if (limit == Integer.MAX_VALUE && possible.stream().filter(id -> has(derived, state.cardInstances().get(id), "blocks_all"))
-                    .anyMatch(id -> !chosen.getOrDefault(id, List.of()).containsAll(blockable(state, derived, id)))) {
+                    .anyMatch(id -> !chosen.getOrDefault(id, List.of()).containsAll(blockableAlone(state, derived, id)))) {
                 throw new GameRuleViolation("A creature must block every attacker it can");
             }
         }
@@ -250,7 +289,7 @@ final class CombatEngine {
                     state.cardInstances().get(blocker), state.cardInstances().get(attacker).objectReference())).toList();
             if (!real.isEmpty()) blocks.put(blocker, real);
         });
-        return blocks;
+        return withoutLoneBlockers(derived, blocks);
     }
 
     /** Removes creatures that left the battlefield, stopped being creatures or changed controller (CR 506.4). */

@@ -6,6 +6,10 @@ let mode = "LOG_IN";
 /** Whether an account needs an email address on this server. */
 let needsEmail = false;
 
+/** The game, or the draft table that the player followed a link to. */
+const invited = /^#draft=[0-9a-f-]{36}$/.test(location.hash);
+const home = () => `/${invited ? location.hash : ""}`;
+
 /** Every change must carry the token that the server gave in a cookie. */
 function post(url, body, type) {
   const token = document.cookie.split("; ").find(cookie => cookie.startsWith("XSRF-TOKEN="));
@@ -24,6 +28,7 @@ async function showAccount() {
 }
 
 function showForm(next, about = "") {
+  if (!about && invited && ["LOG_IN", "CREATE"].includes(next)) about = "You are invited to a draft. Log in or create an account, and you come to the table.";
   mode = next;
   const logIn = mode === "LOG_IN", create = mode === "CREATE", reset = mode === "RESET", confirm = mode === "CONFIRM", forgot = mode === "FORGOT";
   byId("title").textContent = { LOG_IN: "Log in", CREATE: "Create account", CONFIRM: "Look in your email", FORGOT: "Lost password", RESET: "Choose a new password" }[mode];
@@ -84,7 +89,7 @@ async function submit() {
     await fetch("/api/account", { cache: "no-store" });
     await post("/api/account/avatar", JSON.stringify({ avatar }), "application/json").catch(() => { });
   }
-  window.location.assign("/");
+  window.location.assign(home());
   return "";
 }
 
@@ -141,6 +146,10 @@ byId("delete-form").addEventListener("submit", async event => {
   }
 });
 
+if (invited) {
+  showForm("LOG_IN");
+  document.querySelector("#logged-in .button").href = home();
+}
 showAccount().catch(() => {
   byId("account-form").hidden = false;
   byId("message").textContent = "The server does not answer.";

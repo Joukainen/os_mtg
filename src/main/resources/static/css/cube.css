@@ -1,0 +1,53 @@
+/* The page where a player makes a cube. The colors of the piles are those of the cards. */
+:root { --pile-W: #f1e6c4; --pile-U: #7db4e6; --pile-B: #b9a5c9; --pile-R: #f08a66; --pile-G: #8cc88a; --pile-M: #e5c16e; --pile-C: #c9c2b6; --pile-L: #c9a27a; }
+[data-pile="W"] { --of: var(--pile-W); } [data-pile="U"] { --of: var(--pile-U); } [data-pile="B"] { --of: var(--pile-B); } [data-pile="R"] { --of: var(--pile-R); }
+[data-pile="G"] { --of: var(--pile-G); } [data-pile="M"] { --of: var(--pile-M); } [data-pile="C"] { --of: var(--pile-C); } [data-pile="L"] { --of: var(--pile-L); }
+
+:root #lobby {
+  & .cube-page { grid-template-columns: minmax(0, 300px) minmax(0, 1040px); justify-content: center; gap: 56px; padding-top: calc(7vh / var(--zoom)); }
+  & .cube-choices { gap: 20px; }
+  & .cube-choices h2 { margin-bottom: 8px; font-size: 18px; }
+  & .cube-choices small { display: block; margin-top: 7px; }
+  & .cube-choices [hidden] { display: none; }
+  & .cube-picks { display: flex; flex-wrap: wrap; gap: 7px; }
+  & .cube-picks button {
+    flex: 1 1 auto; padding: 8px 13px; border: 0; border-radius: 99px; background: #2a1f18cc; color: var(--soft); font: 15px/1.3 var(--plain-text); cursor: pointer;
+    &:hover { background: #47362acc; }
+    &[aria-pressed="true"] { background: #8a4119; color: #fff3d6; }
+  }
+  & #cube-own summary { color: #e8bb62; font: 600 18px var(--storybook); cursor: pointer; }
+  & .cube-own { display: grid; gap: 20px; padding-top: 14px; }
+  & .cube-own input[type="range"] { width: 100%; padding: 0; background: none; accent-color: var(--brass); }
+  & #cube-saved button { display: block; width: 100%; padding: 5px 0; border: 0; background: none; color: var(--bone); font: 17px/1.35 var(--storybook); text-align: left; overflow-wrap: anywhere; cursor: pointer; &:hover { color: #f6cf74; } &[aria-pressed="true"] { color: #f6cf74; font-weight: 600; } }
+  & .cube-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  & .cube-name { display: flex; flex-wrap: wrap; gap: 10px; & input { flex: 1 1 240px; min-width: 0; font: 600 20px var(--storybook); } }
+  & #cube-about { margin: 0; }
+  & .cube-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 34px; margin: 4px 0 10px; & h2 { margin-bottom: 7px; font-size: 18px; } & [hidden] { display: none; } }
+  & .cube-foot { max-width: 70ch; }
+}
+.cube-bar { display: grid; grid-template-columns: 108px 1fr 28px; gap: 9px; align-items: center; font-size: 14px; & i { height: 9px; min-width: 2px; border-radius: 5px; background: var(--of, #e9702f); } & b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; } }
+.cube-curve { display: flex; gap: 5px; align-items: flex-end; height: 88px; & span { flex: 1; font-size: 13px; line-height: 1.3; text-align: center; } & i { display: block; border-radius: 4px 4px 0 0; background: #e9702f; } }
+.cube-pairs { margin: 0; padding: 0; list-style: none; font-size: 14px; & li { margin-bottom: 5px; } & b { color: #f6cf74; font-weight: 600; } }
+.cube-piles {
+  columns: 172px; column-gap: 22px;
+  & section { margin-bottom: 20px; }
+  & h3 { margin: 0 0 4px; color: var(--of); font: 600 18px/1.3 var(--storybook, Georgia, serif); break-after: avoid; }
+  & :is(button, p) { display: block; width: 100%; margin: 0; padding: 2px 0; border: 0; background: none; color: var(--of); font: 15px/1.35 var(--plain-text, sans-serif); text-align: left; overflow-wrap: anywhere; break-inside: avoid; }
+  & button { cursor: pointer; &:hover { color: #fff; } &[data-kept]::after { content: " ★"; color: #e0b04f; } }
+}
+:root #lobby .open-drafts > .deck-actions { margin-top: 14px; }
+#reader[popover] { right: auto; bottom: auto; margin: 0; }
+.question.cube-dialog {
+  width: min(440px, calc(100vw - 24px)); max-width: none; box-sizing: border-box;
+  & .cube-line { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  & .cube-line .mana-cost { position: static; }
+  & textarea { background: #0e0a08; }
+  & .cube-text { white-space: pre-line; }
+  & > input { width: 100%; box-sizing: border-box; padding: 9px 14px; border: 1px solid var(--line); border-radius: 20px; background: #0e0a08; color: var(--text); font: inherit; }
+  & .cube-hits { display: block; height: min(320px, 45vh); margin: 10px 0 14px; overflow-y: auto; }
+  & .cube-hits button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--of); font: 15px/1.35 var(--plain-text, sans-serif); text-align: left; cursor: pointer; &:hover { background: #ffffff14; } &[aria-pressed="true"]::before { content: "✓ "; } }
+  &.cube-look { width: min(980px, calc(100vw - 24px)); }
+  &.cube-look .cube-piles { display: block; max-height: min(70vh, 640px); margin-bottom: 14px; overflow-y: auto; }
+}
+@media (max-width: 900px) { :root #lobby .home-page.cube-page { grid-template-columns: minmax(0, 1fr); padding-top: 128px; gap: 30px; } .cube-piles { columns: 145px; column-gap: 16px; } }
+@media (max-width: 900px) { :root[data-start] #lobby .home-page.cube-page { padding-top: calc(53vw + 24px); } }

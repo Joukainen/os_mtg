@@ -113,20 +113,21 @@ class RobotsTest {
         return lobby.roomOf("anna").orElseThrow();
     }
 
-    private int annasTurn, annaActed;
+    private int annasTurn;
+    private final List<PlayerDecision> annaDid = new ArrayList<>();
 
     /** Anna decides like a robot, too, and like them she does not go on forever in one turn. */
     private void annaActs(GameRoom room, List<PlayerDecision> refused) {
         GameView view = room.view("anna");
-        if (view.turn() != annasTurn) annaActed = 0;
+        if (view.turn() != annasTurn) annaDid.clear();
         annasTurn = view.turn();
-        PlayerDecision decision = new RobotPlayer(view, random).decide(refused, annaActed);
+        PlayerDecision decision = new RobotPlayer(view, random).decide(refused, List.copyOf(annaDid));
         Optional<ServerMessage> answer = send("DECIDE", view.gameId(), view.revision(), decision);
         if (answer.isPresent() && answer.get().type().equals("CONFIRM_PAYMENT")) {
             answer = send("DECIDE", view.gameId(), view.revision(), decision.paidWith(json.treeToValue(answer.get().payload(), GameView.PaymentView.class).taps()));
         }
         if (answer.isEmpty()) {
-            if (decision.action() != PlayerDecision.Action.PASS) annaActed++;
+            if (decision.action() != PlayerDecision.Action.PASS) annaDid.add(decision);
             refused.clear();
             return;
         }
@@ -151,6 +152,18 @@ class RobotsTest {
         assertEquals(List.of("Zeb", "Robot 1", "Robot 2"), online().valueStream().map(player -> player.get("name").asString()).toList());
         assertEquals(List.of(false, true, true), online().valueStream().map(player -> player.get("robot").asBoolean()).toList());
         assertFalse(java.util.regex.Pattern.compile("[\\p{IsLatin}0-9_-]{2,20}").matcher(ROBOT).matches());
+    }
+
+    /** The list is short on a small screen, so the robot with a name and a face must not be below the edge. */
+    @Test
+    void aRobotThatBelongsToSomebodyComesBeforeTheNumberedOnes() {
+        startServer(2);
+        String own = Robots.NAME + "Spellslingerx13";
+        lobby.addOwner(own, "Zeb", null, () -> false);
+        lobby.addRobot(own);
+        dispatcher.connectionChanged(own, () -> true, this::push);
+        connect("Zeb", true);
+        assertEquals(List.of("Zeb", own, "Robot 1", "Robot 2"), online().valueStream().map(player -> player.get("name").asString()).toList());
     }
 
     @Test
@@ -184,7 +197,8 @@ class RobotsTest {
         assertEquals(List.of("Goblins", "Sligh", "Stiflenought"), decks.stream().map(SharedDeck::name).toList());
         startServer(1);
         Set<String> seen = new TreeSet<>();
-        for (int game = 0; game < 9; game++) {
+        // At least nine games, and more if the three cards have not been drawn yet.
+        for (int game = 0; game < 9 || game < 20 && !seen.containsAll(List.of("Goblin Lackey", "Jackal Pup", "Portent")); game++) {
             assertEquals(List.of(Ruleset.PREMODERN), decks.get(game % 3).rulesets());
             GameRoom room = start(1, Ruleset.PREMODERN, decks.get(game % 3));
             playOn(room);
@@ -192,7 +206,7 @@ class RobotsTest {
                 Stream.of(player.battlefield(), player.graveyard(), player.exile()).flatMap(List::stream).forEach(card -> seen.add(card.name()));
             }
         }
-        assertTrue(seen.contains("Goblin Lackey") && seen.contains("Jackal Pup") && seen.contains("Portent"), seen::toString);
+        assertTrue(seen.containsAll(List.of("Goblin Lackey", "Jackal Pup", "Portent")), seen::toString);
     }
 
     /** A robot never throws Phyrexian Dreadnought away: it waits for Stifle or Vision Charm, and uses them in time. */
@@ -219,6 +233,20 @@ class RobotsTest {
         }
         assertTrue(kept.size() >= 4, () -> kept.size() + " of " + tried.size());
         assertTrue(kept.size() * 2 >= tried.size(), () -> kept.size() + " of " + tried.size());
+    }
+
+    /** Every card of Fallen Empires is in one of these decks. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 4})
+    void robotsPlayWithFallenEmpires(int number) {
+        decks = sharedDecks("/fallen-empires-decks.json", catalog);
+        assertFalse(decks.get(number).rulesets().contains(Ruleset.SWEDISH));
+        startServer(1);
+        for (int game = 0; game < 2; game++) {
+            GameRoom room = start(1, Ruleset.ATLANTIC, decks.get(number));
+            playOn(room);
+            assertTrue(room.view("anna").turn() > 2);
+        }
     }
 
     @Test
@@ -296,6 +324,16 @@ class RobotsTest {
         return lobby.roomOf("anna").orElseThrow();
     }
 
+    /** Only games that somebody won are among the results of a robot, and once in a while both lose at the same time. */
+    private static boolean isDrawn(GameRoom room, OwnRobot robot) { return room.view(robot.name()).winner() == null; }
+
+    /** What the robot played in the newest of its results, which has to be from this game. */
+    private String lastDeckOf(OwnRobot robot, GameRoom room) {
+        JsonNode last = school("MY_ROBOT", Map.of("looking", false)).get("results").get(0);
+        assertEquals(room.gameId().toString(), last.get("game").asString(), () -> "The result is missing after turn " + room.view(robot.name()).turn());
+        return last.get("deck").asString();
+    }
+
     /** Which deck it is, by one of its cards that no other deck it has contains. */
     private static boolean plays(GameRoom room, String robot, OwnRobot.Known known) {
         GameView view = room.view(robot);
@@ -331,10 +369,11 @@ class RobotsTest {
         assertEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops());
     }
 
-    /** Anna owns this one. */
+    /** Anna owns this one. It is taught about Swamps, and has so many that it does not lose a match before it draws one. */
     private OwnRobot annasRobot(Path folder) throws IOException {
-        OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
-        return new OwnRobot(robot.name(), "Anna", robot.decks());
+        String list = LIST.replace("14 Swamp", "26 Swamp").replace("14 Island", "2 Island");
+        OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), list), DECKS);
+        return new OwnRobot(robot.key(), robot.name(), "Anna", robot.decks());
     }
 
     private void startServerWith(OwnRobot robot) {
@@ -401,9 +440,14 @@ class RobotsTest {
         dispatcher.tellNews(this::push);
         JsonNode lesson = school("MY_ROBOT", Map.of("looking", false)).get("lessons").get(0);
         assertFalse(school("CHANGE_LESSON", Map.of("lesson", lesson.get("id"), "on", false)).get("lessons").get(0).get("on").asBoolean());
-        room = startOwn(robot);
-        playOn(room);
-        assertTrue(swamps(room, robot) > 0, "The lesson is turned off");
+        // It may draw no Swamp in one game, or lose them all.
+        long played = 0;
+        for (int game = 0; game < 5 && played == 0; game++) {
+            room = startOwn(robot);
+            playOn(room);
+            played = swamps(room, robot);
+        }
+        assertTrue(played > 0, "The lesson is turned off");
         assertEquals(0, school("CHANGE_LESSON", Map.of("lesson", lesson.get("id"))).get("lessons").size());
     }
 
@@ -497,6 +541,19 @@ class RobotsTest {
     }
 
     @Test
+    void theOwnerCanTurnOffHowItDrafts(@TempDir Path folder) throws IOException {
+        OwnRobot robot = annasRobot(folder), proxy = OwnRobot.proxy13(folder.resolve("dimir.txt"), List.of());
+        RobotSchool own = new RobotSchool(folder.resolve("own"), java.time.InstantSource.system());
+        own.enrol(robot);
+        assertFalse(own.draftsByPlan(robot.name()), "It has no plan");
+        own.enrol(proxy);
+        assertTrue(own.draftsByPlan(proxy.name()));
+        own.turn("Joukainen", OwnRobot.DRAFT_PLAN, false);
+        assertFalse(own.draftsByPlan(proxy.name()));
+        assertFalse(own.draftsByPlan("Robot 1"));
+    }
+
+    @Test
     void theOwnerSetsHowEachDeckIsPlayed(@TempDir Path folder) throws IOException {
         OwnRobot robot = annasRobot(folder);
         startServerWith(robot);
@@ -524,23 +581,28 @@ class RobotsTest {
         assertEquals("[\"My own\"]", school("MY_ROBOT", Map.of("looking", false)).get("savedDecks").toString());
         assertEquals("ILLEGAL_ACTION", refused("anna", "ROBOT_DECK", Map.of("deck", "Not ready")).code());
         assertEquals("My own", school("ROBOT_DECK", Map.of("deck", "My own")).get("deck").asString());
-        GameRoom room = startOwn(robot);
-        assertTrue(plays(room, robot.name(), new OwnRobot.Known(red, DeckAdvice.NONE)));
-        startServerWith(robot);
-        room = lobby.roomOf("anna").orElseThrow();
-        playOn(room);
-        robotActs();
-        assertEquals("My own", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        GameRoom room;
+        do {
+            room = startOwn(robot);
+            assertTrue(plays(room, robot.name(), new OwnRobot.Known(red, DeckAdvice.NONE)));
+            startServerWith(robot);
+            room = lobby.roomOf("anna").orElseThrow();
+            playOn(room);
+            robotActs();
+        } while (isDrawn(room, robot));
+        assertEquals("My own", lastDeckOf(robot, room));
         Map<String, Integer> winter = new HashMap<>(robot.decks().getFirst().deck().main());
         winter.put("Badlands", 1);
         savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Winter", winter, Map.of(), List.of(Ruleset.SWEDISH), null));
         assertEquals("Winter", school("ROBOT_DECK", Map.of("deck", "Winter")).get("deck").asString());
         dispatcher.tellNews(this::push);
-        room = startOwn(robot);
-        playOn(room);
-        robotActs();
+        do {
+            room = startOwn(robot);
+            playOn(room);
+            robotActs();
+        } while (isDrawn(room, robot));
         assertNotEquals(robot.decks().getFirst().advice().stops(), room.view(robot.name()).automation().stops(), "Every deck has concepts of its own");
-        assertEquals("Winter", school("MY_ROBOT", Map.of("looking", false)).get("results").get(0).get("deck").asString());
+        assertEquals("Winter", lastDeckOf(robot, room));
         savedDecks.clear();
         dispatcher.tellNews(this::push);
         assertTrue(school("MY_ROBOT", Map.of("looking", false)).get("deck").isNull(), "It is gone, so it goes on with its own");
@@ -573,7 +635,7 @@ class RobotsTest {
     @Test
     void theOwnRobotStaysWhereItIsWhenItPlaysAlready(@TempDir Path folder) throws IOException {
         OwnRobot robot = OwnRobot.proxy13(Files.writeString(folder.resolve("dimir.txt"), LIST), DECKS);
-        startServerWith(new OwnRobot(robot.name(), "Bo", robot.decks()));
+        startServerWith(new OwnRobot(robot.key(), robot.name(), "Bo", robot.decks()));
         startOwn(robot);
         connect("Bo", true);
         lobby.openDraft("Bo", new org.osswe.mtg.draft.DraftTable.Options(4, true, false, 1));
@@ -581,6 +643,22 @@ class RobotsTest {
         dispatcher.tellNews(this::push);
         assertTrue(latest.get("Bo").get("DRAFT").get("payload").get("players").valueStream().noneMatch(seat -> seat.get("name").asString().equals(robot.name())));
         assertFalse(lobby.robotsAtDrafts().contains(robot.name()));
+    }
+
+    @Test
+    void onlyTheOwnerOfARobotCanUseItsPicture(@TempDir Path folder) throws IOException {
+        startServerWith(annasRobot(folder));
+        connect("Bo", true);
+        Map<String, Object> profile = Map.of("hidden", false, "avatar", Profiles.SPELLSLINGER);
+        assertEquals("INVALID_PAYLOAD", refused("Bo", "SET_PROFILE", profile).code());
+        assertEquals("INVALID_PAYLOAD", refused("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", Profiles.GRID_KEEPER)).code(), "That robot is not hers");
+        assertEquals(Optional.empty(), send("SET_PROFILE", null, null, profile));
+        dispatcher.tellNews(this::push);
+        JsonNode seen = latest.get("Bo").get("LOBBY").get("payload").get("players");
+        for (String name : List.of("anna", "Robot Spellslingerx13")) {
+            assertTrue(seen.valueStream().anyMatch(player -> player.get("name").asString().equals(name) && player.get("avatar").asString("").equals(Profiles.SPELLSLINGER)), name);
+        }
+        assertTrue(seen.valueStream().anyMatch(player -> player.get("avatar").asString("").equals("brassjaw")), "The others look as before");
     }
 
     @Test

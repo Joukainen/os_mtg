@@ -22,26 +22,30 @@
 :root[data-table="savannah"] { --painting: url("/img/battlefields/savannah.jpg"); }
 :root[data-table="tropical-island"] { --painting: url("/img/battlefields/tropical-throne.jpg"); }
 :root[data-table="badlands"] { --painting: url("/img/battlefields/badlands-dusk.jpg"); }
-:root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-sea.jpg"); }
+:root[data-table="underground-sea"] { --painting: url("/img/battlefields/underground-ship.jpg"); }
 :root[data-table="plateau"] { --painting: url("/img/battlefields/plateau.jpg"); }
 :root[data-table="scrubland"] { --painting: url("/img/battlefields/scrubland.jpg"); }
 :root[data-table="taiga"] { --painting: url("/img/battlefields/taiga.jpg"); }
 :root[data-table="volcanic-island"] { --painting: url("/img/battlefields/volcanic-serpent.jpg"); }
+:root[data-table="grid-hall"] { --painting: url("/img/battlefields/grid-hall.jpg"); --shade: #17110e14; }
+:root[data-table="factory-forest"] { --painting: url("/img/battlefields/factory-forest.jpg"); }
 /* A photo of a real playmat with much going on in it, so it lies darker under the cards. The server only sends it to those who own one. */
 :root[data-table="playmat"] { --painting: url("/api/playmats/playmat"); --shade: #17110e80; }
 /* These paintings are lighter than the others, and the writing on them is light too. */
-:root[data-table="scrubland"] { --shade: #17110e73; }
+:root[data-table="scrubland"] { --shade: #17110e3d; }
 :root[data-table="tundra"] { --shade: #17110e5c; }
 :root[data-table="savannah"] { --shade: #17110e52; }
 /* A phone held upright shows a quarter of the painting. It is the part with somebody in it. */
 @media (orientation: portrait) and (max-width: 760px) {
-  :root[data-table="underground-sea"] { --look: 80%; }
-  :root[data-table="tropical-island"] { --look: 88%; }
+  :root[data-table="underground-sea"] { --look: 90%; }
+  :root[data-table="tropical-island"] { --look: 92%; }
   :root[data-table="volcanic-island"] { --look: 7%; }
   :root[data-table="plateau"] { --look: 10%; }
-  :root[data-table="taiga"] { --look: 18%; }
+  :root[data-table="taiga"] { --look: 11%; }
   :root[data-table="scrubland"] { --look: 11%; }
-  :root[data-table="badlands"] { --look: 12%; }
+  :root[data-table="badlands"] { --look: 7%; }
+  :root[data-table="grid-hall"] { --look: 92%; }
+  :root[data-table="factory-forest"] { --look: 62%; }
 }
 
 :root[data-table] {
@@ -49,6 +53,12 @@
   --text: var(--bone); --muted: #c9bda3; --gold: #e3bb6a; --line: #efe4cb2e; --panel2: #17110e99;
 
   & body { background: linear-gradient(var(--shade, #17110e33), var(--shade, #17110e33)), var(--painting) var(--look, 50%) 50% / cover fixed, var(--ink); }
+  /* A table with --veil is only darker where something lies: behind the cards, the hand and the writing. The rest of the painting keeps its light. */
+  &[data-table="underground-sea"]:has(#game:not([hidden])) {
+    --shade: #17110e0d; --veil: 6 12 18;
+    --behind: linear-gradient(90deg, rgb(var(--veil) / .55), rgb(var(--veil) / .3) 9%, transparent 17%), linear-gradient(transparent 72%, rgb(var(--veil) / .42) 90%), radial-gradient(48% 46% at 50% 56%, rgb(var(--veil) / .42) 35%, transparent), radial-gradient(38% 26% at 50% 8%, rgb(var(--veil) / .3) 30%, transparent);
+    & body { background: var(--behind), linear-gradient(var(--shade), var(--shade)), var(--painting) var(--look, 50%) 50% / cover fixed, var(--ink); }
+  }
   & button, & select, & input { font-family: inherit; }
   & :focus-visible { outline: 3px solid var(--verdigris); outline-offset: 2px; }
   & .lobby-panel { background: #17110ee0; border: 0; border-radius: 4px; }
@@ -56,6 +66,7 @@
   & .lobby-intro .eyebrow { display: none; }
   & .inspector, & .question { background: #17110ef5; border-color: #efe4cb3d; border-radius: 4px; }
   & .card-detail p { font-size: 14px; white-space: pre-line; }
+  & #table-tale { margin-top: 14px; padding-top: 10px; border-top: 1px solid #efe4cb2e; color: #d9ccb0; font-size: 14px; line-height: 1.45; & summary { cursor: pointer; font: 600 15px var(--storybook); } & p { margin: 8px 0 10px; } }
   & .topbar { border: 0; }
   & .topbar small, & #match-meta { display: none; }
   & .brand strong { font: 600 17px var(--storybook); letter-spacing: 0; }
@@ -72,8 +83,8 @@
     container-type: inline-size; padding: 0; border: 1px solid #0d0908; border-radius: 4.5% / 3.2%;
     background: linear-gradient(100deg, var(--frame-a) 35%, var(--frame-b) 65%); color: var(--ink);
     box-shadow: 0 2px 3px #0009, 0 7px 14px #0007;
-    & .card-name { padding: 3cqi 6cqi 2cqi; border: 0; background: none; color: #fffaf0; font: 600 max(9px, 9.4cqi)/1.15 var(--storybook); text-shadow: 0 1px 2px #000c, 0 0 1px #000; }
-    & .card-art { position: relative; margin: 0 5cqi; border: 1px solid #0d0908aa; background: var(--art) var(--art-place) / 330% auto; font-size: 0; min-height: 0; }
+    & .card-name { padding: 3cqi 6cqi 2cqi; border: 0; background: none; color: #fffaf0; font: 600 calc(max(9px, 9.4cqi) * var(--name-size, 1))/1.15 var(--storybook); text-shadow: 0 1px 2px #000c, 0 0 1px #000; }
+    & .card-art { position: relative; margin: 0 5cqi; border: 1px solid #0d0908aa; background: var(--art) var(--art-place) / var(--art-size, 330% auto); font-size: 0; min-height: 0; }
     & .card-type { padding: 2cqi 6cqi; border: 0; background: none; color: #fffaf0; font: max(8px, 6.8cqi)/1.2 var(--storybook); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000c; }
     & .card-rules { flex: 0 0 34%; min-height: 0; margin: 0 5cqi 5cqi; padding: 3cqi 4cqi; border: 0; background: #efe4cb; white-space: pre-line; font: max(8px, 6.9cqi)/1.2 var(--storybook); }
     &[data-note]::after { content: attr(data-note); position: absolute; left: 18cqi; width: 64cqi; box-sizing: border-box; top: 27cqi; padding: 3cqi 2cqi 4cqi; rotate: -16deg; border-radius: 1px; background: linear-gradient(#b9e4f2, #8fcfe4); color: #0d0908; font: 700 max(9px, 12.5cqi)/1.05 var(--storybook); text-align: center; box-shadow: 0 1px 2px #000b, 0 4px 8px #0008; }
@@ -84,7 +95,7 @@
     & .card-art::after { content: ""; position: absolute; inset: 14% 25%; background: #fff6e0; opacity: .88; mask: var(--sign) center / contain no-repeat; filter: drop-shadow(0 1px 1px #000); }
     &:hover, &:focus-visible, &.selected { box-shadow: 0 0 0 3px var(--brass), 0 10px 18px #000a; }
   }
-  & [data-kind="land"] .card-art::after { display: none; }
+  & :is([data-kind="land"], [data-painted]) .card-art::after { display: none; }
   /* A creature that came this turn: waves in broken circles of chrome, from one point in the middle of the card. */
   & .summoning-sick .card-art::after { opacity: .25; }
   & .waves {
@@ -264,12 +275,13 @@
   & #named-players button.you:not(:only-child) { position: absolute; left: calc(100% + 12px); }
   & #named-players button:hover, & #named-players button.selected { background: var(--brass); }
   /* The stack: a pile over the middle of the table, with the newest on top. The edge tells whose it is. */
-  & .card-back { border: 1px solid #0d0908; border-radius: 3px; box-shadow: 0 1px 4px #000a; background: radial-gradient(ellipse, var(--brass) 48%, #0000 56%) center / 33% 38% no-repeat, linear-gradient(#5b2f1e, #3a1d14) center / 74% 82% no-repeat, var(--brass); }
+  & .card-back { border: 1px solid #7a5f35; border-radius: 3px; box-shadow: 0 1px 4px #000a; background: #1a1210 url("/img/sleeves/fire.webp") center / cover; }
+  & .living-paint { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--art-place); pointer-events: none; }
   & #effects .card-back { width: 78px; height: 109px; border-radius: 5px; z-index: 45; }
   & #effects .piled { width: min(140px, 27vw, 20vh); box-shadow: 0 0 0 2px var(--whose), 0 20px 28px #000a; }
   & #effects .mine { --whose: var(--bone); } & #effects .theirs { --whose: var(--verdigris); }
   & #effects .piled.legendary { box-shadow: 0 0 0 3px var(--brass), 0 0 60px 14px #c99b45aa, 0 24px 34px #000c; }
-  & #effects :is(.piled, .from-stack) .card-rules { display: block; }
+  & #effects :is(.piled, .from-stack, .handed) .card-rules { display: block; }
   & #effects .from-stack { z-index: 40; }
   & .pile-label { position: absolute; inset: auto 0 0; padding: 2px; text-align: center; font: 700 12px/1.4 var(--plain-text); background: var(--whose); color: var(--ink); }
   & #effects .piled.target-available { pointer-events: auto; cursor: crosshair; }
@@ -277,9 +289,14 @@
   &:has(.card-row :is(.target-available, .selected), #named-players) #effects .piled:not(.target-available) { opacity: .25; }
   & .app-shell:has(#game[hidden]) #effects { display: none; }
   & #effects #target-lines path { fill: none; stroke-width: 5; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 1px 2px #000); }
+  /* From a spell on the stack to the one it aims at. It lies over the pile, and the cards can be read through it. */
+  & #effects #pile-lines { z-index: 43; opacity: .72; }
+  & #effects #pile-lines path { fill: none; stroke: #6fc3ff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 2px #04121f) drop-shadow(0 0 7px #2f8fe0); }
+  & #effects .pile { fill: #6fc3ff; }
+  &:has(.card-row :is(.target-available, .selected), #named-players) #effects #pile-lines { opacity: .25; }
   & #effects .block { stroke: var(--brass); fill: var(--brass); } & #effects .mine { stroke: var(--ember); fill: var(--ember); } & #effects .theirs { stroke: var(--verdigris); fill: var(--verdigris); }
   & #effects marker { stroke: none !important; }
-  & #effects :is(.number, .bolt, .turn-mark, .turn-banner, .trample, .splinter) { z-index: 50; }
+  & #effects :is(.number, .bolt, .turn-mark, .turn-banner, .turn-why, .trample, .splinter) { z-index: 50; }
   /* Trample: what goes through a blocker. */
   & .trample path { fill: none; stroke: #ffb04a; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1 1; filter: drop-shadow(0 0 5px #ff6a1e) drop-shadow(0 0 13px #ff4a12); }
   & .number.surge { z-index: 51; color: #ffe27a; font-size: 44px; text-shadow: 0 0 4px #000, 0 0 12px #e0360c, 0 0 20px #e0360c; }
@@ -288,8 +305,13 @@
   & .number.loss { color: #ff8a5c; } & .number.gain { color: #b9e08f; }
   & .bolt { width: 90px; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #d8602f00, var(--ember) 60%, #fff3d0); transform-origin: 100% 50%; }
   & .turn-banner { padding: 8px 70px 10px; font: 600 34px/1.1 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(24px 0, calc(100% - 24px) 0, 100% 50%, calc(100% - 24px) 100%, 24px 100%, 0 50%); background: var(--brass); }
-  & .turn-banner.opponent, & .turn-mark.opponent { background: var(--verdigris); }
+  & .turn-why { width: max-content; max-width: min(460px, 86vw); padding: 12px 26px 14px; border-radius: 14px; text-align: center; font: 600 22px/1.25 var(--storybook); color: var(--bone); background: #17110ee6; box-shadow: 0 10px 34px #000a; & span { display: block; margin-top: 4px; font: 16px/1.4 var(--plain-text); color: #efe4cb; } }
+  & .turn-banner.opponent, & .turn-mark.opponent { background: var(--ember); }
   & .turn-mark { padding: 6px 26px 7px 18px; font: 600 18px/1.2 var(--storybook); color: var(--ink); white-space: nowrap; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); background: var(--brass); }
+}
+/* On a phone the cards lie all the way across, so there the veil is a soft band behind them and a little stronger behind the hand. */
+@media (max-width: 767px), (max-height: 559px) {
+  :root[data-table="underground-sea"]:has(#game:not([hidden])) { --behind: linear-gradient(rgb(var(--veil) / .3), rgb(var(--veil) / .4) 14%, rgb(var(--veil) / .4) 46%, rgb(var(--veil) / .58) 62%); }
 }
 @media (max-width: 1100px), (max-height: 559px) {
   :root[data-table] .app-shell:has(#game:not([hidden])) .game-view { grid-template-columns: minmax(0, 1fr) 250px; }
@@ -314,6 +336,12 @@
     & #pass-button { grid-area: 2 / 1 / 3 / 3; }
     & #concede-button { grid-area: 2 / 3 / 3 / 4; }
     & .clock { font-size: 11px; }
+    /* The choices get the room of the stack when nothing is on it. */
+    & .game-view:not([data-opening], :has(#stack-list .stack-item, #blackjack-panel:not([hidden]), #shown-panel:not([hidden]))) {
+      & .middle-rail { grid-row: 1; align-self: start; max-height: 50px; }
+      & #turn-waiting, & .stack-panel { display: none; }
+      & .decision-dock { grid-row: 1 / -1; margin-top: 52px; }
+    }
   }
 }
 /* A phone on its side: everything in the menu on one line. */
@@ -367,6 +395,11 @@
     & .clock { font-size: 11px; }
   }
   :root[data-table]:has(#game:not([hidden])) .inspector { right: 8px; left: 8px; top: 50px; bottom: auto; max-height: 60dvh; }
+}
+
+/* On a phone lying down the card is read at the left edge, beside the buttons and not on top of them. */
+@media (orientation: landscape) and (max-height: 559px) {
+  :root[data-table]:has(#game:not([hidden])) .inspector { left: 8px; right: auto; top: 46px; bottom: auto; width: 290px; max-height: calc(100dvh - 54px); }
 }
 
 /* The beat starts in the middle and goes out through one layer after the other, slowly, so that it never flickers. */

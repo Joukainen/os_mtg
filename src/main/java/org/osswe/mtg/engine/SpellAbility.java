@@ -54,7 +54,7 @@ record SpellAbility(Operation operation, String amount, String targetFilter, Str
         /** Damage to the opponent, and as much life for the controller. */
         DRAIN_OPPONENT,
         REGENERATE, FORBID_REGENERATION, TAP, UNTAP, TAP_OR_UNTAP, PREVENT_ALL_COMBAT_DAMAGE, DISCARD_AT_RANDOM, MILL, EXILE_GRAVEYARD,
-        /** Puts the card on the battlefield under the controller's control. */
+        /** Puts the card on the battlefield under the controller's control. With the amount {@code chosen}, later steps can be about it. */
         PUT_ONTO_BATTLEFIELD,
         /** Counters a target that is a spell, and destroys one that is a permanent. */
         COUNTER_OR_DESTROY,

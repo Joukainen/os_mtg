@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 
 /**
@@ -20,7 +21,7 @@ import java.util.random.RandomGenerator;
  * <p>Nobody waits for the whole table: a player who is quick gets the next pack as soon as the neighbour has passed it.
  * Not safe for several threads. Use a {@link java.security.SecureRandom} for real drafts, so that nobody can predict the packs.
  */
-public final class Draft {
+public final class Draft implements CardDraft {
     public static final int MOST_SEATS = 8;
 
     /**
@@ -91,6 +92,8 @@ public final class Draft {
     private final Settings settings;
     private final InstantSource time;
     private final List<Seat> seats;
+    /** Which robots follow the {@link DraftPlan}. */
+    private final Predicate<String> planned;
     /** What will be opened in the coming rounds, one pack after another. */
     private final Deque<List<CardDefinition>> unopened = new ArrayDeque<>();
     private int round;
@@ -99,7 +102,11 @@ public final class Draft {
      * @param players in the order of the table, clockwise
      * @param strong  whether the packs have more of the strongest cards
      */
-    public Draft(List<Player> players, Cube cube, boolean strong, Settings settings, RandomGenerator random, InstantSource time) {
+    public Draft(List<Player> players, Cube cube, boolean strong, Settings settings, RandomGenerator random, InstantSource time) { this(players, cube, strong, settings, random, time, robot -> false); }
+
+    /** @param planned which robots follow the {@link DraftPlan}, by name */
+    Draft(List<Player> players, Cube cube, boolean strong, Settings settings, RandomGenerator random, InstantSource time, Predicate<String> planned) {
+        this.planned = planned;
         if (players.size() < 2 || players.size() > MOST_SEATS) throw new IllegalArgumentException("A draft is for 2 to " + MOST_SEATS + " players");
         if (new HashSet<>(players.stream().map(Player::name).toList()).size() < players.size()) throw new IllegalArgumentException("A player can only have one seat");
         this.settings = settings;
@@ -111,7 +118,10 @@ public final class Draft {
     }
 
     /** Everybody gets the full time for their pick again. */
-    public Draft(Saved saved, CardCatalog catalog, InstantSource time) {
+    public Draft(Saved saved, CardCatalog catalog, InstantSource time) { this(saved, catalog, time, robot -> false); }
+
+    Draft(Saved saved, CardCatalog catalog, InstantSource time, Predicate<String> planned) {
+        this.planned = planned;
         settings = saved.settings();
         this.time = time;
         round = saved.round();
@@ -139,12 +149,14 @@ public final class Draft {
     public Settings settings() { return settings; }
 
     /** A robot picks for a player who has left. */
-    public void leave(String player) {
+    @Override public void leave(String player) {
         seat(player).player = new Player(player, true);
         goOn();
     }
 
-    public boolean isOver() { return unopened.isEmpty() && seats.stream().allMatch(seat -> seat.packs.isEmpty()); }
+    @Override public List<CardDefinition> picks(String player) { return List.copyOf(seat(player).picks); }
+
+    @Override public boolean isOver() { return unopened.isEmpty() && seats.stream().allMatch(seat -> seat.packs.isEmpty()); }
 
     /** Takes a card from the pack in front of the player, and passes the rest on. */
     public void pick(String player, String card) {
@@ -158,7 +170,7 @@ public final class Draft {
     }
 
     /** Picks for the players who have no time left. Call it now and then. Returns whether anything has changed. */
-    public boolean timePasses() {
+    @Override public boolean timePasses() {
         List<Seat> late = seats.stream().filter(seat -> !seat.packs.isEmpty() && left(seat).isZero()).toList();
         for (Seat seat : late) {
             seat.missed++;
@@ -225,7 +237,7 @@ public final class Draft {
             changed = false;
             for (Seat seat : seats) {
                 while (!seat.packs.isEmpty() && (seat.player.robot() || seat.packs.peek().size() == 1)) {
-                    take(seat, DraftRobot.choose(seat.packs.peek(), seat.picks));
+                    take(seat, DraftRobot.choose(seat.packs.peek(), seat.picks, seat.player.robot() && planned.test(seat.player.name())));
                     changed = true;
                 }
             }

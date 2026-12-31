@@ -65,12 +65,11 @@ class DeckTest {
     /** A misspelt name in the list would silently allow four copies. */
     @Test
     void everyRestrictedNameIsACard() {
-        // Hymn to Tourach is from Fallen Empires, which this game does not have yet.
         for (Ruleset ruleset : CATALOG.rulesets()) {
             java.util.Set<String> names = new java.util.TreeSet<>(ruleset.restricted());
             names.addAll(ruleset.points().keySet());
             for (String name : names) {
-                assertEquals(!name.equals("Hymn to Tourach"), CATALOG.find(name).filter(card -> card.name().equals(name)).isPresent(), name);
+                assertTrue(CATALOG.find(name).filter(card -> card.name().equals(name)).isPresent(), name);
             }
         }
         assertEquals(java.util.List.of(22, 21, 22, 21, 21), CATALOG.rulesets().stream().map(ruleset -> ruleset.restricted().size()).toList());

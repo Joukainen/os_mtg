@@ -103,7 +103,8 @@ async function goToLoginIfNeeded() {
 
 function goToLogin() {
   state.loggedOut = true;
-  location.href = "/login";
+  // A link to a draft table is still there after the login.
+  location.href = `/login${location.hash}`;
 }
 
 /** The browser asks before a window is closed by mistake in the middle of a game or a draft. The browser chooses the words. */
@@ -134,7 +135,7 @@ function handleMessage(message) {
     return;
   }
   if (message.type === "ERROR") {
-    showError(`${message.code || "ERROR"}: ${message.message || "Request rejected"}`);
+    showError(message.message || `Request rejected: ${message.code || "ERROR"}`);
     if (message.code === "STALE_REVISION") send("SYNC", { gameId: state.gameId });
     window.match.refused();
     window.myRobot.refused(message);
@@ -142,7 +143,10 @@ function handleMessage(message) {
     return;
   }
   if (message.type === "CONFIRM_PAYMENT") {
-    if (message.revision === state.revision) renderPayment(message.payload);
+    if (message.revision !== state.revision) return;
+    const instead = payAround(message.payload.taps, message.payload.sources);
+    if (instead) decide({ ...state.sentPayload, taps: instead });
+    else renderPayment(message.payload);
     return;
   }
   if (message.type === "NO_GAME") {
@@ -198,10 +202,11 @@ function updateDeckField() {
     const { main, sideboard } = readDeck(field.value, state.catalog.keys());
     const total = count(main), side = count(sideboard);
     read = main;
-    const rules = window.rulesets.aboutDeck(main, sideboard);
-    status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok && side <= 15 ? " Ready to play." : ""}`;
-    if (side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard${side > 15 ? ", and at most 15 are allowed" : ""}.`;
-    if (rules.text) status += ` ${rules.text}`;
+    const rules = limitedDeck() ? null : window.rulesets.aboutDeck(main, sideboard);
+    if (!rules) status = aboutLimited(main);
+    else status = total < 60 ? `${total} cards. Add ${60 - total} more.` : `${total} cards.${rules.ok && side <= 15 ? " Ready to play." : ""}`;
+    if (rules && side) status += ` ${side} card${side === 1 ? "" : "s"} in the sideboard${side > 15 ? ", and at most 15 are allowed" : ""}.`;
+    if (rules?.text) status += ` ${rules.text}`;
   } catch (error) { status = error.message; }
   $("deck-status").textContent = $("play-deck-note").textContent = status;
   // While a card is only half written, the colors of the list as it was stay.
@@ -209,6 +214,7 @@ function updateDeckField() {
 }
 
 function deckPayload() {
+  if (limitedDeck()) throw new Error("This deck is from a draft, and only meets other decks from drafts. Challenge one of the players, or choose a constructed deck.");
   const { main: deck, sideboard } = readDeck($("deck-list").value, state.catalog.keys());
   if (!deck || Array.isArray(deck) || typeof deck !== "object") throw new Error("Deck must be a JSON object of card names and copy counts.");
   const entries = Object.entries(deck);
@@ -419,9 +425,32 @@ function manaSigns(manaCost) {
 
 /** Shows what a card costs on the card itself. On the battlefield it has been paid, so there it is taken away. */
 function showCost(element, card, shown = true) {
-  element.querySelector(".mana-cost")?.remove();
-  const cost = card.manaCost ?? cardData(card).manaCost;
-  if (shown && cost) element.append(manaSigns(cost));
+  const cost = shown && (card.manaCost ?? cardData(card).manaCost) || "", signs = element.querySelector(".mana-cost");
+  if (signs && signs.dataset.cost === cost) return;
+  signs?.remove();
+  if (!cost) return;
+  element.append(manaSigns(cost));
+  element.querySelector(".mana-cost").dataset.cost = cost;
+}
+
+/** Writes only what is new. Writing the same again makes the browser measure the whole table once more, and with many cards that can be seen as a jerk. */
+function write(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+/** The cards that were laid in each row last, and what each of them lay on. */
+const laidIn = new WeakMap();
+
+/** On a painted table js/battlefield.js decides the order, so there only the cards that have come or gone are touched. */
+function putInRow(root, cards, nodes) {
+  const before = laidIn.get(root), now = new Map(cards.map(card => [card.id, card.attachedTo || ""]));
+  laidIn.set(root, now);
+  const same = before && document.documentElement.dataset.table && root.classList.contains("card-row") && root.id !== "hand"
+    && [...now].every(([id, on]) => before.has(id) ? before.get(id) === on && state.cards.get(id).parentElement === root : !on);
+  if (!same) { root.replaceChildren(...nodes); return; }
+  const stay = new Set(nodes);
+  for (const element of root.querySelectorAll(":scope > .game-card")) if (!stay.has(element)) element.remove();
+  root.append(...nodes.filter(node => node.parentElement !== root));
 }
 
 function renderCards(root, cards, zone, previousElements) {
@@ -440,12 +469,12 @@ function renderCards(root, cards, zone, previousElements) {
       showActionsOf(card);
     };
     element.ondblclick = event => doubleClickCard(card, event);
-    element.querySelector(".card-name").textContent = card.name;
-    element.querySelector(".card-type").textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
-    element.querySelector(".card-rules").textContent = card.rulesText || cardData(card).oracleText || "";
+    write(element.querySelector(".card-name"), document.documentElement.dataset.table && copiedBy(card) || card.name);
+    write(element.querySelector(".card-type"), [card.typeLine || "", ...cardNotes(card)].join(" · "));
+    write(element.querySelector(".card-rules"), card.rulesText || cardData(card).oracleText || "");
     const stats = element.querySelector(".card-stats");
     if (card.power != null && card.toughness != null) {
-      if (stats) stats.textContent = `${card.power}/${card.toughness}`;
+      if (stats) write(stats, `${card.power}/${card.toughness}`);
       else {
         const badge = document.createElement("span");
         badge.className = "card-stats";
@@ -459,7 +488,7 @@ function renderCards(root, cards, zone, previousElements) {
     return element;
   });
   layAttached(cards);
-  root.replaceChildren(...nodes);
+  putInRow(root, cards, nodes);
   // The row only grows while a card is moved out of it.
   root.classList.toggle("has-raised", cards.some(isAnimatedLand));
 }
@@ -492,6 +521,7 @@ function renderGame(view, events = [], previous = null) {
   for (const [id, element] of state.cards) beforeRects.set(id, element.getBoundingClientRect());
   $("lobby").hidden = true;
   $("game").hidden = false;
+  window.painted?.visit(view);
   window.near?.arrange();
   window.draft?.refresh();
   window.rulesets.showAtTable(view);
@@ -506,6 +536,7 @@ function renderGame(view, events = [], previous = null) {
   showTableAvatar("own-name", you);
   renderPlayer(opponent, "opponent");
   renderPlayer(you, "own");
+  window.lifeDice.show(view);
   renderCards($("opponent-board"), cardsOnSide(opponent, view), "opponent battlefield");
   renderCards($("own-board"), cardsOnSide(you, view), "your battlefield");
   renderCards($("hand"), view.hand || [], "your hand");
@@ -525,6 +556,7 @@ function renderGame(view, events = [], previous = null) {
   if (view.phase === "FINISHED") $("winner-banner").textContent = window.match.result(view);
   window.ratings.result();
   window.shuffle.drawn(view);
+  window.ending?.drawn(view, previous);
   $("event-line").textContent = events.length ? events.map(event => event.name ? `${event.type}: ${event.name}` : event.type).join(" · ") : "Game state synchronized";
   $("lobby-status").textContent = "";
   window.painted?.table(view);
@@ -579,9 +611,9 @@ function renderAutoPass(enabled) {
 /** The mode is the player's own choice, and the server forgets it after each game. So it is sent once in every new game. */
 function renderStopMode(view) {
   const { stopMode, fullControl } = view.automation, button = $("stop-mode-button");
-  button.textContent = stopMode === "ARENA_STYLE" ? "Stops: Arena style" : "Stops: Every phase";
+  button.textContent = stopMode === "ARENA_STYLE" ? "Stops: Key moments" : "Stops: Every phase";
   button.title = stopMode === "ARENA_STYLE" ? "You are asked in your main phases, around attacks, and in your opponent's end step, when you can do something. Click to be asked in every phase."
-    : "You are asked in every phase where you can do something, also in your second main phase with nothing to play. Click for fewer stops, as in MTG Arena.";
+    : "You are asked in every phase where you can do something, also in your second main phase with nothing to play. Click for fewer stops.";
   button.disabled = fullControl || view.phase === "FINISHED";
   if (state.stopModeSentFor === view.gameId || view.phase === "FINISHED") return;
   state.stopModeSentFor = view.gameId;
@@ -680,7 +712,7 @@ function renderBlackjack(view) {
   for (const player of view.players) {
     if (round.hands[player.id]) addLine(`${player.name}: ${round.hands[player.id].join(" ")} = ${round.totals[player.id] ?? "?"}`);
   }
-  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? `${round.card} hits` : `${round.card} misses`);
+  if (round.result !== "PLAYING") addLine(round.result === "HIT" ? `${round.card} hits${round.real ? ", by a real flip" : ""}` : `${round.card} misses${round.real ? ", by a real flip" : ""}`);
 }
 
 const choiceTitles = {
@@ -781,7 +813,12 @@ function renderDecision(decision, view) {
     if (view.activePlayer === view.you && !view.stack.length && ["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) {
       const wakes = [...new Set((decision.actions || []).filter(action => action.ability?.includes("::become_creature:") && !action.targets?.length).map(action => action.cardId))].map(findVisibleCard);
       const awake = (decision.attackers || []).map(findVisibleCard).filter(card => /\bLand\b/.test(card?.typeLine || "")), ready = [...awake, ...wakes].find(card => card && !card.summoningSick && !card.tapped);
-      if (ready) addActionButton(root, `Attack with ${ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
+      const together = attackTogether(decision, view);
+      if (together.length > 1) {
+        const [name, ...others] = new Set(together.map(card => card.name));
+        addActionButton(root, `Attack with ${together.length} ${others.length ? "lands" : `× ${name}`}`, () => attackWithCard(together[0], true, together.map(card => card.id)), "secondary wake");
+      }
+      if (ready) addActionButton(root, `Attack with ${together.length > 1 ? "only one" : ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
       else if (wakes[0]?.summoningSick) addHint(root, `${wakes[0].name} came this turn, and can attack from your next turn.`);
     }
     const wakesToBlock = couldBlock(decision, view).wakes[0];
@@ -800,7 +837,7 @@ function renderDecision(decision, view) {
       seen.add(same);
     }
     window.painted?.actions(root);
-  } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW") {
+  } else if (decision.kind === "ORB_GENTLEMAN" || decision.kind === "ORB_DRAW" || decision.kind === "ORB_REAL" || decision.kind === "ORB_HIT") {
     renderBlackjackChoice(root, decision, view);
   } else if (decision.kind === "DECLARE_BLOCKERS") {
     renderBlockChoice(root, decision);
@@ -891,9 +928,10 @@ function tapForMana(card) {
 /**
  * Attacks with your creature after a double click or a pull, and then returns true.
  *
- * @param pulled whether the card was pulled to the opponent. A land that can become a creature, such as Mishra's Factory, then becomes one first
+ * @param pulled   whether the card was pulled to the opponent. A land that can become a creature, such as Mishra's Factory, then becomes one first
+ * @param together the lands that attack at the same time. The others become creatures after this one
  */
-function attackWithCard(card, pulled = false) {
+function attackWithCard(card, pulled = false, together = [card.id]) {
   const view = state.view, decision = view?.decision;
   if (!decision || view.activePlayer !== view.you || state.pendingAction?.payment) return;
   if (decision.kind === "DECLARE_ATTACKERS") {
@@ -902,16 +940,42 @@ function attackWithCard(card, pulled = false) {
   }
   if (decision.kind !== "PRIORITY") return;
   if ((decision.attackers || []).includes(card.id)) {
-    state.attackWith = state.attackNow = card.id;
-    state.attackSent = view.revision;
-    decide({ action: "PASS" });
+    state.attackWith = state.attackNow = together;
+    state.attackWoken = new Set([card.id]);
+    continueAttack(decision, view);
     return true;
   }
-  const becomes = pulled && (decision.actions || []).find(action => action.cardId === card.id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+  const becomes = pulled && wakingOf(card.id, decision);
   if (!becomes || card.summoningSick || card.tapped || view.stack.length || !["PRECOMBAT_MAIN", "BEGIN_COMBAT"].includes(view.step)) return;
-  state.attackWith = state.attackNow = card.id;
+  state.attackWith = state.attackNow = together;
+  state.attackWoken = new Set([card.id]);
   finishAction(becomes, `Activate ${card.name}`, []);
   return true;
+}
+
+/** What makes this land a creature, if it can become one now. */
+const wakingOf = (id, decision) => (decision.actions || []).find(action => action.cardId === id && action.ability?.includes("::become_creature:") && !action.targets?.length);
+
+/** Your lands that can attack together in this turn: as many as the rest of your mana can wake, and those that are creatures already. */
+function attackTogether(decision, view) {
+  const awake = decision.attackers || [], lands = view.players[0].battlefield.filter(card => /\bLand\b/.test(card.typeLine || "") && !card.summoningSick && !card.tapped);
+  const up = lands.filter(card => awake.includes(card.id)), asleep = lands.filter(card => !awake.includes(card.id) && wakingOf(card.id, decision));
+  const makers = new Set((decision.actions || []).filter(action => action.kind === "ADD_MANA").map(action => action.cardId)), pool = Object.values(view.players[0].mana || {}).reduce((sum, count) => sum + count, 0);
+  const costOf = card => Number(/^activated:(\d+):/.exec(wakingOf(card.id, decision).ability)?.[1] ?? 99);
+  for (let count = asleep.length; count > 0; count--) {
+    const group = [...up, ...asleep.slice(0, count)], others = [...makers].filter(id => !group.some(card => card.id === id)).length;
+    if (asleep.slice(0, count).reduce((sum, card) => sum + costOf(card), 0) <= pool + others) return group;
+  }
+  return up;
+}
+
+/** Lands that attack together never pay for each other, as long as something else can. */
+function payAround(taps, sources) {
+  const group = state.attackNow || [], used = new Set(taps.map(tap => tap.cardId));
+  if (group.length < 2 || !group.includes(state.sentPayload?.cardId) || !taps.some(tap => group.includes(tap.cardId))) return null;
+  const others = sources.filter(source => !group.includes(source.cardId) && !used.has(source.cardId)).sort((one, two) => one.mana.length - two.mana.length);
+  const instead = taps.map(tap => { const other = group.includes(tap.cardId) && others.shift(); return other ? { cardId: other.cardId, mana: other.mana[0] } : tap; });
+  return instead.some(tap => group.includes(tap.cardId)) ? null : instead;
 }
 
 /** While the opponent attacks and nothing is on the stack: your creatures that are untapped, and your lands that can become one. Later than this, a land can no longer block. */
@@ -948,19 +1012,26 @@ function continueBlock(decision, view) {
 
 /** After that double click: goes on to the attack when the land is a creature, and declares it when nothing else can attack. */
 function continueAttack(decision, view) {
-  const id = state.attackNow;
-  if (!id || state.attackSent === view.revision) return;
+  const together = state.attackNow;
+  if (!together || state.attackSent === view.revision) return;
   if (view.activePlayer !== view.you || view.phase === "FINISHED") { state.attackNow = null; return; }
   if (decision.kind === "PRIORITY") {
-    if ((decision.attackers || []).includes(id)) {
+    if (view.stack.length) return;
+    // Each land is only woken once, also when the opponent has an answer to it.
+    const awake = decision.attackers || [], next = together.find(id => !state.attackWoken.has(id) && !awake.includes(id) && wakingOf(id, decision) && !findVisibleCard(id).tapped);
+    if (next) {
+      state.attackSent = view.revision;
+      state.attackWoken.add(next);
+      finishAction(wakingOf(next, decision), `Activate ${findVisibleCard(next).name}`, []);
+    } else if (together.some(id => awake.includes(id))) {
       state.attackSent = view.revision;
       decide({ action: "PASS" });
-    } else if (!view.stack.length) state.attackNow = null;
+    } else state.attackNow = null;
   } else if (decision.kind === "DECLARE_ATTACKERS") {
     state.attackNow = null;
-    if (decision.options.length === 1 && state.selected.has(id)) {
+    if (decision.options.every(id => together.includes(id) && state.selected.has(id))) {
       state.attackSent = view.revision;
-      decide({ action: "CHOOSE", cards: [id] });
+      decide({ action: "CHOOSE", cards: decision.options });
     }
   }
 }
@@ -1124,25 +1195,42 @@ function renderChoice(root, decision, view) {
 
 function renderBlackjackChoice(root, decision, view) {
   if (window.blackjack.isOpen()) {
-    root.querySelector("h3").textContent = "Blackjack";
+    root.querySelector("h3").textContent = view.blackjack.real ? "A real flip" : "Blackjack";
     addHint(root, "Play on the table in the middle.");
     return;
   }
-  const yes = () => decide({ action: "CHOOSE", cards: decision.options }), no = () => decide({ action: "CHOOSE", cards: [] });
+  const yes = () => decide({ action: "CHOOSE", cards: decision.options.slice(0, 1) }), no = () => decide({ action: "CHOOSE", cards: [] });
   const flipping = view.stack.at(-1)?.controllerId === view.you, name = view.stack.at(-1)?.card?.name || "The card", aim = window.blackjack.aimText(view.blackjack.aimIds);
   const hint = document.createElement("p");
   if (decision.kind === "ORB_GENTLEMAN") {
     root.querySelector("h3").textContent = "Gentleman blackjack?";
-    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.aimIds.length)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)} and also beat them` : "beat them without passing 21"}.`;
+    hint.textContent = `Recommended: play against your opponent. Alone you need ${window.blackjack.odds(view.blackjack.lowestHit)} to hit ${aim}. Against your opponent you must ${view.blackjack.aimIds.length > 1 ? `have ${window.blackjack.range(view.blackjack.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     root.append(hint);
     addActionButton(root, "Gentleman blackjack", yes);
     addActionButton(root, "Play alone", no, "secondary");
+    if (decision.options.length > 1) addActionButton(root, "Flip a real card", () => decide({ action: "CHOOSE", cards: decision.options.slice(1) }), "secondary");
+    return;
+  }
+  if (decision.kind === "ORB_REAL") {
+    root.querySelector("h3").textContent = "A real flip?";
+    hint.textContent = `${view.players[1].name} would like to flip a real card on their own table at ${aim}, and tell us whether it hits. Is that all right with you?`;
+    root.append(hint);
+    addActionButton(root, "Yes, flip it", yes);
+    addActionButton(root, "No, blackjack", no);
+    return;
+  }
+  if (decision.kind === "ORB_HIT") {
+    root.querySelector("h3").textContent = "Did it hit?";
+    hint.textContent = `Flip a real card on your own table, from at least one foot (30 cm) up. It must turn over completely. Did it hit?`;
+    root.append(hint);
+    addActionButton(root, "Hit", yes);
+    addActionButton(root, "Miss", no);
     return;
   }
   const round = view.blackjack;
   root.querySelector("h3").textContent = `You have ${round.totals[view.you]}`;
   hint.textContent = round.hands[view.you].join(" ") + (flipping ? round.gentleman ? " · Your opponent draws after you." : ` · You need ${window.blackjack.range(round.lowestHit)}.`
-    : ` · You need ${round.totals[round.flipperId]} to stop ${name}.`);
+    : ` · You need more than ${round.totals[round.flipperId]} to stop ${name}.`);
   root.append(hint);
   addActionButton(root, "Draw a card", yes, "secondary");
   addActionButton(root, "Stand", no);
@@ -1268,7 +1356,7 @@ function showActionsOf(card) {
   root.append(heading);
   if (attacks) {
     addActionButton(root, `Attack with ${card.name}`, () => {
-      state.attackWith = card.id;
+      state.attackWith = [card.id];
       decide({ action: "PASS" });
     }).title = "Next time, double-click the card to attack with it.";
   }
@@ -1340,7 +1428,7 @@ function renderPayment({ cost, taps, sources, reasons }) {
   }
   state.pendingAction = { payment: change };
   pay = addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }), "lead");
-  addActionButton(root, "Cancel", () => renderDecision(state.view.decision, state.view), "secondary");
+  addActionButton(root, "Cancel", () => { state.attackNow = null; renderDecision(state.view.decision, state.view); }, "secondary");
   show();
 }
 
@@ -1362,6 +1450,30 @@ function whyNot(card, otherwise = `${card.name} cannot be played now.`) {
   if (!counters) return inHand ? [otherwise, ...limitsOn(card)].join(" ") : otherwise;
   if (stack.some(item => /^SPELL/.test(item.kind))) return otherwise;
   return stack.length ? `${card.name} can only stop a spell, and this is an ability.` : `There is no spell for ${card.name} to stop now.`;
+}
+
+/**
+ * What keeps the player from the cards still in hand, for a turn that ended by itself because nothing more could be played: a color that is missing,
+ * or too little mana. Says nothing about a card when neither is certain.
+ */
+function whyNothingMore(view) {
+  const colors = { W: "white", U: "blue", B: "black", R: "red", G: "green" }, textOf = card => card.rulesText || cardData(card).oracleText || "";
+  // The five basic lands have no text, so what they make comes from the type.
+  const basic = { Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" };
+  const makes = card => (textOf(card).match(/: Add [^.\n]*/g) || Object.keys(basic).filter(type => new RegExp(`Land.*\\b${type}\\b`).test(card.typeLine || "")).map(type => `: Add {${basic[type]}}`)).join(" or ");
+  const sources = view.players[0].battlefield.filter(makes), untapped = sources.filter(card => !card.tapped);
+  const plain = card => /^(: Add |\{[WUBRGC]\}|, | or )+$/.test(makes(card)) && !/\badd\b[^.]*\b(instead|additional)\b/.test(textOf(card));
+  const gives = (card, color) => makes(card).includes(`{${color}}`) || !plain(card);
+  // A Sol Ring makes two. Where the texts do not say plainly how much there is, such as with Mana Flare, nothing is said about the amount.
+  const more = view.players.some(player => player.battlefield.some(card => /for mana[^.]*\badds?\b/.test(textOf(card))));
+  const amounts = untapped.map(card => more || !plain(card) ? Infinity : / or /.test(makes(card)) ? 1 : makes(card).match(/\{[WUBRGC]\}/g).length), mana = amounts.reduce((sum, amount) => sum + amount, 0);
+  const reasons = (view.hand || []).filter(card => !/\bLand\b/.test(card.typeLine || "")).map(card => {
+    const symbols = (card.manaCost || "").match(/\{[^}]+\}/g) || [], cost = symbols.reduce((sum, symbol) => sum + (Number(symbol.slice(1, -1)) || (/\{[WUBRGC]\}/.test(symbol) ? 1 : 0)), 0);
+    const missing = Object.keys(colors).find(color => symbols.includes(`{${color}}`) && !untapped.some(source => gives(source, color)));
+    if (missing) return { cost, text: `No ${colors[missing]} mana${sources.some(source => gives(source, missing)) ? " left" : ""} for ${card.name}.` };
+    return cost > mana ? { cost, text: `Not enough mana for ${card.name}.` } : null;
+  }).filter(Boolean).sort((a, b) => a.cost - b.cost);
+  return [...new Set(reasons.map(reason => reason.text))].slice(0, 2);
 }
 
 /** Only needed when the permanent has several abilities, or for a card in the hand, where it is not what a card usually does. */
@@ -1403,19 +1515,22 @@ function findVisibleCard(id) {
     ...(player.revealed || []), player.topCard]), ...(view?.decision?.cards || []), ...(view?.stack || []).map(item => item.card)].find(card => card?.id === id);
 }
 
+/** Relic Barrier and Icy Manipulator are tapped to be used, so to tap themselves does nothing. It is allowed, but as good as always one click too many. */
+const tapsItself = (action, id) => action?.kind === "USE_ABILITY" && action.cardId === id && /^(activated:(\w+_)?tap::tap::|relic_barrier_tap)/.test(action.ability || "");
+
 function chooseTarget(action, label, chosen = []) {
   const minimum = action.minimumTargets ?? 1, maximum = Math.max(1, action.maximumTargets || 1), divided = action.divided || 0;
   state.pendingAction = { action, label, chosen, minimum, maximum, divided };
   document.querySelectorAll("[data-card-id], [data-stack-id]").forEach(element => {
     const item = element.dataset.stackId && state.view.stack.find(one => one.id === element.dataset.stackId);
-    if (item ? targetOnStack(item, action.targets) : action.targets.includes(element.dataset.cardId)) element.classList.add("target-available");
+    if (item ? targetOnStack(item, action.targets) : action.targets.includes(element.dataset.cardId) && !tapsItself(action, element.dataset.cardId)) element.classList.add("target-available");
   });
   const root = startPanel();
   addHint(root, label);
   addHint(root, divided ? `Click a target once for each damage it gets, ${divided} in all.` : maximum === 1 ? "Click a highlighted target." : `Click ${minimum === maximum ? minimum : `${minimum} to ${maximum}`} highlighted targets.`
     + (action.maximumX != null && action.kind === "CAST" ? " Each target after the first makes X one lower." : ""));
   // Cards that are not on the table get buttons instead.
-  const elsewhere = action.targets.filter(id => !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
+  const elsewhere = action.targets.filter(id => tapsItself(action, id) || !state.view.players.some(player => player.id === id || player.battlefield.some(card => card.id === id)));
   state.pendingAction.buttons = new Map(elsewhere.map(id => [id, addActionButton(root, `Target: ${describe(id)}`, () => submitTarget(id), "secondary")]));
   if (maximum > 1 || minimum === 0) state.pendingAction.done = addActionButton(root, "Targets chosen", () => submitTarget(null), "lead");
   if (divided) {
@@ -1431,6 +1546,7 @@ function chooseCardForAction(cardId) {
   if (!state.pendingAction) return;
   if (state.pendingAction.payment) state.pendingAction.payment(cardId);
   else if (state.pendingAction.onCard) state.pendingAction.onCard(cardId);
+  else if (tapsItself(state.pendingAction.action, cardId)) showError(`Now click what ${describe(cardId)} shall tap.`);
   else if (state.pendingAction.action?.targets?.includes(cardId)) submitTarget(cardId);
   else if (state.pendingAction.options?.includes(cardId)) toggleSelected(cardId);
 }
@@ -1532,7 +1648,7 @@ function addSelectionPrompt(root, options, minimum, maximum, view) {
   required.slice(0, maximum).forEach(id => state.selected.add(id));
   if (decision.kind === "ORDER_TRIGGERS") options.forEach(id => state.selected.add(id));
   // The creature that the player clicked to attack with. More can be added.
-  if (decision.kind === "DECLARE_ATTACKERS" && options.includes(state.attackWith) && state.selected.size < maximum) state.selected.add(state.attackWith);
+  if (decision.kind === "DECLARE_ATTACKERS") for (const id of state.attackWith || []) if (options.includes(id) && state.selected.size < maximum) state.selected.add(id);
   if (decision.kind === "DECLARE_ATTACKERS" && options.length > 1 && maximum >= options.length) {
     addActionButton(root, "Attack with all", () => {
       options.forEach(id => state.selected.add(id));
@@ -1591,7 +1707,7 @@ function toggleSelected(id) {
 function showSelected() {
   document.querySelectorAll("[data-card-id]").forEach(element => element.classList.toggle("selected", state.selected.has(element.dataset.cardId)));
   const { buttons, ordered, confirm, flip } = state.pendingAction, chosen = [...state.selected];
-  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length === 1 ? "1 creature" : `${chosen.length} creatures`}: need ${window.blackjack.odds(chosen.length)}` : "Choose what to hit";
+  if (flip) flip.textContent = chosen.length ? `Flip at ${chosen.length === 1 ? "1 creature" : `${chosen.length} creatures`}: need ${window.blackjack.odds(14 + chosen.length)}` : "Choose what to hit";
   if (confirm) confirm.textContent = chosen.length ? `Attack with ${chosen.length}` : "No attack";
   buttons.forEach((button, id) => {
     const mark = !chosen.includes(id) ? "" : ordered ? `${chosen.indexOf(id) + 1}. ` : "✓ ";
@@ -1621,6 +1737,10 @@ function renderBlockChoice(root, decision) {
   const showBlocks = () => {
     const pairs = [...fields].flatMap(([blockerId, select]) => [...select.selectedOptions].filter(option => option.value).map(option => [blockerId, option.value]));
     confirm.textContent = pairs.length ? `Block with ${new Set(pairs.map(([blocker]) => blocker)).size}` : "No blocks";
+    // Menace: two blockers or none.
+    const alone = pairs.map(([, attackerId]) => attackerId).find((id, index, all) => all.indexOf(id) === all.lastIndexOf(id) && findVisibleCard(id)?.abilities?.includes("menace"));
+    confirm.disabled = Boolean(alone);
+    if (alone) confirm.textContent = `${findVisibleCard(alone).name} needs two blockers`;
     window.painted?.blocks(pairs);
   };
   fields.forEach(select => select.addEventListener("change", showBlocks));
@@ -1665,21 +1785,22 @@ function renderBlockChoice(root, decision) {
 }
 
 function renderDamageChoice(root, decision) {
-  const damage = {};
+  const damage = new Map();
   for (const division of decision.divisions || []) {
     const attacker = findVisibleCard(division.attackerId);
     const heading = document.createElement("p");
     heading.textContent = `Assign ${division.power} damage from ${attacker?.name || "attacker"}`;
     root.append(heading);
     // Start with a legal division: lethal damage in order, and the rest to the player or the last blocker.
-    const suggested = damage[division.attackerId] = {};
+    const suggested = new Map();
+    damage.set(division.attackerId, suggested);
     let left = division.power;
     for (const [id, lethal] of Object.entries(division.lethal || {})) {
-      suggested[id] = Math.min(left, lethal);
-      left -= suggested[id];
+      suggested.set(id, Math.min(left, lethal));
+      left -= suggested.get(id);
     }
     const last = division.tramplesOver || Object.keys(division.lethal || {}).at(-1);
-    if (last && left) suggested[last] = (suggested[last] || 0) + left;
+    if (last && left) suggested.set(last, (suggested.get(last) || 0) + left);
     const recipients = [...Object.keys(division.lethal || {}), ...(division.tramplesOver ? [division.tramplesOver] : [])];
     const fields = document.createElement("div");
     fields.className = "damage-fields";
@@ -1692,16 +1813,18 @@ function renderDamageChoice(root, decision) {
       input.type = "number";
       input.min = "0";
       input.max = String(division.power);
-      input.value = String(suggested[id] || 0);
+      input.value = String(suggested.get(id) || 0);
       input.addEventListener("input", () => {
-        suggested[id] = Number(input.value);
+        suggested.set(id, Number(input.value));
       });
       label.append(input);
       fields.append(label);
     }
     root.append(fields);
   }
-  addActionButton(root, "Confirm damage", () => decide({ action: "ASSIGN_DAMAGE", damage }), "lead");
+  addActionButton(root, "Confirm damage", () => {
+    decide({ action: "ASSIGN_DAMAGE", damage: Object.fromEntries([...damage].map(([attacker, dealt]) => [attacker, Object.fromEntries(dealt)])) });
+  }, "lead");
 }
 
 function decide(payload) {
@@ -1709,6 +1832,7 @@ function decide(payload) {
   if (!state.view || !state.gameId || window.painted?.busy() || state.sentFor === state.revision) return;
   clearError();
   state.sentPayload = payload;
+  if (!window.near?.isOn()) $("inspector").hidden = true;
   if (send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload })) state.sentFor = state.revision;
 }
 
@@ -1740,6 +1864,10 @@ async function initialize() {
   });
   for (const [prefix, index] of [["own", 0], ["opponent", 1]]) $(`${prefix}-graveyard`).addEventListener("click", () => { if (state.view) showPlayersPile(index, "graveyard"); });
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
+  // In a small window it lies over the table and the buttons, so a tap anywhere puts it away. The tap then does what it was for.
+  document.addEventListener("click", event => {
+    if (!window.near?.isOn() && !event.target.closest?.("#inspector-toggle, #inspector button")) $("inspector").hidden = true;
+  }, true);
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-button").addEventListener("click", () => { if (!window.feel?.press()) decide({ action: "PASS" }); });
   $("pass-turn-button").addEventListener("click", () => decide({ action: "PASS_TURN" }));

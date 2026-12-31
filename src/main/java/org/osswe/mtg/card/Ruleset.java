@@ -10,12 +10,12 @@ import java.util.TreeSet;
  * The rules that the players can agree on before a game: which cards are restricted, whether some of them cost points, and mana burn.
  * Every list was read card by card at its source on 2026-12-23, except for Premodern.
  *
- * <p>All of them ban the seven ante cards, which {@link Deck#ONLY_FOR_ANTE} refuses. For Old School, all but the Swedish rules also allow Fallen Empires,
- * which this game does not have yet. Chaos Orb and Falling Star are played by the house rule of this game in all of them.
+ * <p>All of them ban the seven ante cards, which {@link Deck#ONLY_FOR_ANTE} refuses. For Old School, all but the Swedish rules also allow Fallen Empires.
+ * Chaos Orb and Falling Star are played by the house rule of this game in all of them.
  */
 public enum Ruleset {
     /** The page has no date, and says that the list is reviewed after each World Championship. */
-    SWEDISH("Swedish", "http://oldschool-mtg.blogspot.com/p/banrestriction.html", false, List.of("Mishra's Workshop", "Strip Mine"), Map.of(), 0),
+    SWEDISH("Swedish", "http://oldschool-mtg.blogspot.com/p/banrestriction.html", false, List.of("Mishra's Workshop", "Strip Mine"), Map.of(), 0, CardPool.OLD_SCHOOL, List.of()),
     ATLANTIC("Atlantic", "https://sentineloldschoolmtg.com/atlantic-93-94/", true, List.of("Strip Mine"), Map.of(), 0),
     /** The page was last updated on 2019-09-07. */
     ETERNAL_CENTRAL("Eternal Central", "https://www.eternalcentral.com/9394rules/", true, List.of("Recall", "Time Vault"), Map.of(), 0),
@@ -55,9 +55,9 @@ public enum Ruleset {
     private final CardPool pool;
     private final Set<String> banned;
 
-    /** For Old School, where nothing but the ante cards is banned. */
+    /** For Old School with Fallen Empires, where nothing but the ante cards is banned. */
     Ruleset(String title, String source, boolean manaBurn, List<String> alsoRestricted, Map<Integer, List<String>> points, int maximumPoints) {
-        this(title, source, manaBurn, alsoRestricted, points, maximumPoints, CardPool.OLD_SCHOOL, List.of());
+        this(title, source, manaBurn, alsoRestricted, points, maximumPoints, CardPool.WITH_FALLEN_EMPIRES, List.of());
     }
 
     /** For Premodern, where cards are banned and not restricted. */
@@ -100,7 +100,7 @@ public enum Ruleset {
         return all;
     }
 
-    private Set<String> common() { return pool == CardPool.OLD_SCHOOL ? COMMON : Set.of(); }
+    private Set<String> common() { return pool == CardPool.PREMODERN ? Set.of() : COMMON; }
 
     /** What each copy of a card costs. Empty for rules without points. */
     public Map<String, Integer> points() { return new TreeMap<>(points); }

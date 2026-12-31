@@ -10,7 +10,10 @@
   color: var(--bone); font-family: var(--plain-text);
 
   & body { background: linear-gradient(#17110e8c, #17110e1f 26%, #17110e40), var(--painting, none) center / cover fixed, var(--ink); }
-  &[data-start] body { background: linear-gradient(transparent 62%, #17110e 97%) fixed, url("/api/start-picture") 50% 46px / max(100vw, 150vh) auto no-repeat fixed, var(--ink); }
+  /* The whole playmat on a table, with the deck and the dice on it. The browser keeps a picture for a while, so a new one needs a new address, here and in js/home.js.
+     In the picture the mat is 2000 wide and 1188 high, 800 from the left and 300 from the top of 3600. */
+  --bar: calc(50px * var(--zoom)); --mat: min(96vw, (100vh - var(--bar) - 80px) * 1.823);
+  &[data-start] body { background: url("/api/start-picture?on-table") 50% calc(var(--bar) + 16px - var(--mat) * .15) / calc(var(--mat) * 1.8) auto no-repeat fixed, var(--ink); }
   & .app-shell { max-width: none; padding: 0; }
 
   & .topbar { height: auto; min-height: 50px; padding: 0 28px; gap: 26px; border: 0; background: linear-gradient(#17110e 62%, #17110ecc 78%, transparent); border-image: none; }
@@ -30,6 +33,8 @@
   @media (min-width: 901px) and (max-width: 1080px) { & .brand strong { display: none; } }
 
   & .home-nav { display: flex; gap: 6px; }
+  & .home-nav .waiting { position: absolute; top: 2px; right: -4px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #c8501e; color: #fff; font: 600 12px/18px var(--storybook); text-align: center; box-sizing: border-box; }
+  & .home-nav .waiting[hidden] { display: none; }
   & .home-nav button {
     position: relative; isolation: isolate; display: flex; align-items: center; gap: 7px; padding: 10px 14px; border: 0; background: none; color: var(--soft); font: 17px var(--storybook); cursor: pointer;
     &:hover { color: var(--bone); }
@@ -85,6 +90,8 @@
 
   /* The choices are words in a sentence. */
   & .say { margin: 0; font: 19px/1.85 var(--storybook); text-wrap: pretty; }
+  /* A deck may have a long name, which must not make the page wider than the window. */
+  & .your-game { grid-template-columns: minmax(0, 1fr); }
   & .say select {
     appearance: none; field-sizing: content; max-width: 100%; width: auto; padding: 0 4px; border: 0; border-radius: 0; color: #e8bb62; font: inherit; line-height: 1.4; text-overflow: ellipsis; cursor: pointer;
     background: linear-gradient(90deg, transparent, #e0b04fb3 12%, #e0b04fb3 88%, transparent) 0 92% / 100% 2px no-repeat;
@@ -94,7 +101,7 @@
   /* Everybody you can play against: anybody at your level first, and then the players who are here. */
   & :is(.find-match, .players-online, .open-drafts) { margin: 0; padding: 0; border: 0; background: none; }
   & .match-kinds { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0; }
-  & .players-online ul { display: grid; gap: 14px; max-height: none; margin: 0; overflow: visible; }
+  & .players-online ul { display: grid; grid-auto-rows: max-content; gap: 14px; max-height: none; margin: 0; overflow: visible; }
   & .match-kind, & .players-online li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; min-height: 58px; border: 0; }
   & .match-kind > * { grid-column: auto; grid-row: auto; }
   & .match-kind .rank-picture { width: 58px; height: 58px; }
@@ -105,6 +112,8 @@
   & .players-online small { color: var(--soft); }
   & #nobody-online { display: block; margin-top: 12px; }
   & #nobody-online[hidden] { display: none; }
+  & .server-counts { margin: 0 0 14px; color: var(--soft); font-size: 14px; }
+  & .server-counts[hidden] { display: none; }
   & .match-panel { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; border: 0; background: none; }
   & .match-panel strong { font: 600 18px/1.4 var(--storybook); }
   & .match-panel[hidden] { display: none; }
@@ -124,7 +133,7 @@
   & .whats-new:not([data-open])::before { content: ""; position: absolute; z-index: -1; inset: -12px -20px; background: #17110eb8; border-radius: 50px; filter: blur(20px); }
   /* On a large screen it lies between the two columns, below the figure on the painting. */
   @media (min-width: 1200px) {
-    & .play-page { grid-template-columns: minmax(0, 390px) minmax(0, 1fr) minmax(0, 370px); }
+    & .play-page { grid-template-columns: minmax(0, 420px) minmax(0, 1fr) minmax(0, 370px); }
     & .play-page .your-game { grid-column: 3; }
     & .play-page .whats-new:not([data-open]) { grid-area: 1 / 2; align-self: end; }
   }
@@ -153,12 +162,25 @@
   & #shuffle-kept { margin-top: 26px; }
   & #shuffle-kept-list { margin: 6px 0 0 -10px; padding: 0; list-style: none; }
   & #deck-names { & h2 { margin: 18px 0 6px; font-size: 18px; color: var(--soft); } & h2:first-child { margin-top: 0; } & ul { margin: 0; padding: 0; list-style: none; } }
+  & .deck-kinds {
+    display: flex; gap: 22px; margin: 0 0 14px;
+    & button { padding: 4px 0; border: 0; border-bottom: 2px solid #0000; background: none; color: var(--soft); font: 20px var(--storybook); cursor: pointer; &:hover { color: #f6cf74; } &[aria-pressed="true"] { border-color: #e0b04f; color: var(--bone); } }
+  }
+  & .decks-page[data-kind="limited"] .for-constructed, & .decks-page:not([data-kind="limited"]) .for-limited { display: none; }
+  /* There is nothing to change before a deck is kept. */
+  & .decks-page.none :is(.deck-editor > :not(#decks-match), .deck-mana) { display: none; }
   & :is(#deck-names, #shuffle-kept-list) button {
     position: relative; isolation: isolate; width: 100%; padding: 6px 10px; border: 0; background: none; color: var(--bone); font: 17px/1.35 var(--storybook); text-align: left; cursor: pointer;
     &:hover { color: #f6cf74; }
     &[aria-pressed="true"] { font-weight: 600; }
     &[aria-pressed="true"]::before { content: ""; position: absolute; z-index: -1; inset: -3px -14px; background: radial-gradient(60% 60% at 22% 50%, #f0702fa6, #e0b04f40 55%, transparent); }
   }
+  & #sent-decks[hidden], & #blocked-players[hidden] { display: none; }
+  & #sent-decks { margin-bottom: 24px; & h2 { margin: 0 0 6px; font-size: 18px; color: var(--soft); } & p { margin: 0 0 6px; overflow-wrap: anywhere; } & details { margin: 0 0 8px; } & summary { cursor: pointer; } & pre { margin: 6px 0; max-height: 220px; overflow-y: auto; font: inherit; } }
+  & .sent-deck { margin-bottom: 18px; }
+  & .sent-deck .words { padding-left: 12px; border-left: 2px solid #e0b04f; font-style: italic; }
+  & .sent-deck .deck-actions { gap: 8px; }
+  & #blocked-players { margin-top: 24px; font-size: 14px; color: var(--soft); & button { margin-left: 8px; padding: 2px 4px; border: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; cursor: pointer; } }
   & .deck-editor { grid-template-columns: minmax(0, 1fr); margin: 0; }
   & .saved-decks { margin: 0; }
   & #deck-name { width: 100%; font: 600 19px var(--storybook); }
@@ -169,9 +191,12 @@
   & .open-drafts ul:not(:empty) { margin: 0 0 20px; }
   & .open-drafts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 8px 0; border: 0; }
   & .open-drafts li small { grid-column: 1; }
+  & .open-drafts li.linked { margin: 0 -14px; padding: 12px 14px; border-radius: 6px; background: #e0a13a33; box-shadow: 0 0 0 2px #d99a35; }
+  & .draft-linked { margin: 0 0 16px; font-size: 16px; }
   & .open-drafts li .decision-button { grid-area: 1 / 2 / 3 / 3; }
   & .open-drafts > .decision-button { margin-top: 14px; }
   & .about-draft p { margin: 0; }
+  & .draft-alarm { display: grid; justify-items: start; gap: 6px; margin: 18px 0 0; padding: 0; border: 0; font-size: 15px; & legend { padding: 0 0 4px; font: 600 18px/1.25 var(--storybook); } & label { display: flex; align-items: baseline; gap: 9px; cursor: pointer; } & input { flex: none; accent-color: var(--brass, #c99b45); } & small:empty { display: none; } }
 
   & .shuffle-page { grid-template-columns: minmax(0, 480px) minmax(0, 370px); }
   & .shuffle-page p { margin: 0; }
@@ -184,16 +209,30 @@
   & .me-page { justify-content: start; grid-template-columns: minmax(0, 440px); }
   & .me-top { display: flex; align-items: center; gap: 26px; margin-bottom: 8px; & h1 { margin-bottom: 12px; overflow-wrap: anywhere; } }
   & #choose-avatar { min-height: 0; }
+  & #sleeve-title { margin: 0; font-size: 19px; }
+  & #sleeve-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-bottom: 8px; }
+  & #sleeve-choice button { padding: 6px 6px 8px; border: 2px solid transparent; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.25; cursor: pointer; }
+  & #sleeve-choice button:hover { border-color: #d5b66d66; }
+  & #sleeve-choice button[aria-pressed="true"] { border-color: #d5b66d; background: #d5b66d1c; }
+  & #sleeve-choice button:focus-visible { outline: 2px solid var(--brass, #c99b45); outline-offset: 2px; }
+  & p.sleeve-code { margin: 0 0 4px; }
+  & form.sleeve-code { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; &[hidden] { display: none; } & input { width: 180px; } }
+  & .sleeve { display: block; aspect-ratio: 5 / 7; margin-bottom: 6px; border: 1px solid #7a5f35; border-radius: 5px; background: #1a1210 center / cover; box-shadow: 0 3px 9px #000a; }
   & .me-line input:not([type="checkbox"]) { width: 180px; margin-left: 8px; }
 
-  & .home-foot { display: flex; gap: 22px; margin: 46px 0 0; }
+  & .home-foot { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 46px 0 0; }
+}
+
+/* The words begin below the deck and the dice, so that both can be seen. */
+@media (min-width: 901px) and (min-height: 760px) {
+  :root[data-start] #lobby .play-page { padding-top: calc((26px + var(--mat) * .215) / var(--zoom)); }
 }
 
 /* What happens now: a challenge, or something the server refuses. */
 .app-shell:has(#lobby:not([hidden])) {
   & .connection-banner[data-state="online"] { display: none; }
   & .challenges { position: relative; z-index: 6; max-width: 640px; padding: 14px 22px; border: 0; border-radius: 30px; background: #17110eeb; box-shadow: 0 0 40px 14px #17110eb3, 0 0 34px #f0702f80; font: 16px/1.4 var(--plain-text); }
-  & .challenge strong { font: 600 17px/1.35 var(--storybook); }
+  & .challenge strong { font: 600 17px/1.35 var(--storybook); & small { display: block; font: 14px/1.4 var(--plain-text); opacity: .8; } }
   & .challenge .decision-button { padding: 8px 18px; border: 0; border-radius: 99px; background: radial-gradient(120% 160% at 30% 0, #f6cf74, #d99a35 60%, #b9702a); color: #1c120b; font: 700 15px var(--plain-text); }
   & .challenge .decision-button.secondary { background: #3a2c23; color: var(--bone); font-weight: 400; }
 }
@@ -201,7 +240,7 @@
 @media (max-width: 900px) {
   :root:has(#lobby:not([hidden])) {
     & body, &[data-start] body { background: linear-gradient(#17110ecc 50px, transparent 110px, transparent 190px, var(--ink) 296px) 0 0 / 100% 380px no-repeat, var(--painting, none) 50% 0 / max(100vw, 560px) auto no-repeat, var(--ink); }
-    &[data-start] body { background: linear-gradient(#17110e 44px, transparent 74px, transparent calc(44px + 42vw), var(--ink) calc(44px + 60vw)) 0 0 / 100% calc(60px + 80vw) no-repeat, url("/api/start-picture") 50% 44px / 100% auto no-repeat, var(--ink); }
+    &[data-start] body { background: url("/api/start-picture?on-table") 50% calc(56px - 14.4vw) / 173vw auto no-repeat, var(--ink); }
     & .app-shell > .topbar { flex-wrap: nowrap; height: 50px; gap: 0 8px; padding: 0 12px; }
     & .app-shell .top-actions { width: auto; gap: 2px; flex-wrap: nowrap; }
     & #table-picker { width: 88px; padding-inline: 4px; text-overflow: ellipsis; }
@@ -224,7 +263,7 @@
     & .match-kind, & .players-online li { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 0 12px; }
     & .home-foot { margin-top: 34px; }
   }
-  :root[data-start] #lobby .home-page { padding-top: calc(50vw + 24px); }
+  :root[data-start] #lobby .home-page { padding-top: calc(53vw + 24px); }
 }
 
 /* The browser marks chosen text and a tap in blue. Here it is amber, and so is a search that is going on. */
@@ -232,16 +271,46 @@
 :root[data-table] ::selection { background: #b87318; color: #fff6e0; }
 :root #lobby #search-status { color: #f6c65b; & .decision-button { margin-left: 4px; color: #17110e; background: #e9a53a; } & .decision-button:hover { background: #f3b752; } }
 
-/* On the picture of the start page it begins below the chin of the demon, which moves with the width of the window, as long as all of it still fits. */
-@media (min-width: 901px) and (min-height: 700px) {
-  :root[data-start] #lobby .your-game { margin-top: min(6px + .262 * max(100vw, 150vh) / var(--zoom) - 15vh / var(--zoom), 85vh / var(--zoom) - 385px); }
+/* On the picture of the start page the two columns end at the same height, below the deck and the dice, and the news lies on the table below the mat. */
+@media (min-width: 901px) and (min-height: 560px) {
+  :root[data-start] #lobby {
+    & .your-game { margin-top: 0; align-self: end; }
+    & .home-foot { margin-top: 16px; }
+    & .whats-new:not([data-open]) { display: flex; align-items: center; gap: 8px 12px; margin-bottom: -10px; & h2 { margin: 0; } }
+    & .whats-new[hidden] { display: none; }
+  }
 }
+
+/* All of the start page fits in the window, also the questions and answers at the bottom. With many players online, only their list is scrolled. */
+@media (min-width: 901px) and (min-height: 560px) {
+  .app-shell:has(#lobby:not([hidden]) .play-page:not([hidden])) { display: flex; flex-direction: column; height: calc(100dvh / var(--zoom)); min-height: 0; & > * { flex: none; } }
+  :root .app-shell > #lobby:not([hidden]):has(.play-page:not([hidden])) {
+    flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding-bottom: 12px;
+    & .play-page { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); gap: 0 40px; padding-top: 12px; }
+    & .play-page > .home-column { grid-row: 1; align-self: end; max-height: 100%; box-sizing: border-box; margin-top: 0; }
+    & .play-page > .home-column:not(.your-game) { grid-template-rows: repeat(3, auto) minmax(110px, 1fr); gap: 10px; }
+    & .your-game { gap: 10px; & .say { line-height: 1.7; } }
+    & .find-match > :is(.match-kinds, #search-status) { margin: 0; }
+    & .match-kinds { gap: 10px; } & .match-kind { min-height: 52px; } & .match-kind small { line-height: 1.35; }
+    & .players-online { min-height: 0; display: flex; flex-direction: column; }
+    & .players-online ul { min-height: 0; gap: 8px; margin: -4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; }
+    & .players-online li { min-height: 50px; } & #player-list li .avatar { --size: 42px; margin-left: 8px; }
+    & .home-foot { margin-top: 14px; }
+    /* The news lies in the same line as the questions and answers. */
+    & .whats-new:not([data-open]) { margin-bottom: -36px; &::before { inset: -4px -20px; } }
+  }
+}
+/* Without room for the news between the columns, it lies in a row of its own. */
+@media (min-width: 901px) and (max-width: 1199px) and (min-height: 560px) {
+  :root .app-shell > #lobby:not([hidden]) .play-page { grid-template-rows: minmax(0, 1fr) auto; & .whats-new:not([data-open]) { margin: 10px 0 0; } }
+}
+@media (max-width: 900px) { #fullscreen-button { display: none; } }
 
 /* A phone lying down is so low that the painting would fill it. There it lies behind the page instead. */
 @media (max-width: 900px) and (max-height: 520px) {
   :root:has(#lobby:not([hidden])) {
     & body, &[data-start] body { background: linear-gradient(#17110eb8, #17110ed9) fixed, var(--painting, none) 50% 0 / cover no-repeat fixed, var(--ink); }
-    &[data-start] body { background: linear-gradient(#17110ea6, #17110ed9) fixed, url("/api/start-picture") 50% 30% / cover no-repeat fixed, var(--ink); }
+    &[data-start] body { background: linear-gradient(#17110ea6, #17110ed9) fixed, url("/api/start-picture?on-table") 50% 45% / max(180vw, 303vh) auto no-repeat fixed, var(--ink); }
     & .home-nav { padding-top: 14px; }
     & .home-nav button { flex-direction: row; justify-content: center; gap: 8px; }
     & .home-nav button[aria-current]::before { height: 36px; }

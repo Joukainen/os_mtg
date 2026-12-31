@@ -27,7 +27,7 @@ class SecurityConfigurationTest {
     void setUp() { mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build(); }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/login.html", "/security", "/security.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/bayou.jpg", "/img/os-logo.png", "/img/os-badge.png", "/css/app.css", "/js/app.js", "/actuator/health", "/api/program"})
+    @ValueSource(strings = {"/login.html", "/img/cellar.webp", "/security", "/security.html", "/faq", "/faq.html", "/contest.html", "/tv", "/tv.html", "/api/tv", "/img/battlefields/bayou.jpg", "/img/os-logo.png", "/img/os-badge.png", "/css/app.css", "/js/app.js", "/actuator/health", "/api/program"})
     void clientFilesNeedNoLogin(String path) throws Exception {
         // The files belong to the client branch, so "not found" is fine here; being stopped is not.
         int status = mvc.perform(get(path)).andReturn().getResponse().getStatus();
@@ -43,7 +43,7 @@ class SecurityConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/index.html", "/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json", "/api/start-picture", "/api/playmats", "/api/playmats/playmat", "/api/rating-rules", "/private/playmat/playmat-start.jpg"})
+    @ValueSource(strings = {"/", "/index.html", "/ws/games", "/actuator/info", "/anything", "/application.yml", "/cards/card-data.json", "/api/start-picture", "/api/locked-sleeves/tryllepapp", "/api/grid-wins?player=Anna", "/api/playmats", "/api/playmats/playmat", "/api/rating-rules", "/api/problems", "/private/playmat/playmat-start.jpg"})
     void everythingElseNeedsALogin(String path) throws Exception {
         assertEquals(401, mvc.perform(get(path)).andReturn().getResponse().getStatus());
     }
@@ -56,6 +56,13 @@ class SecurityConfigurationTest {
         assertFalse(SecurityConfiguration.CONTENT_POLICY.contains("unsafe"));
         assertEquals("same-origin", answer.getHeader("Referrer-Policy"));
         assertEquals("nosniff", answer.getHeader("X-Content-Type-Options"));
+    }
+
+    /** Cloudflare lies in between, and would otherwise put a script of its own into the pages. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/login.html", "/security.html", "/faq.html", "/contest.html", "/tv.html"})
+    void nobodyMayChangeAPageOnTheWay(String path) throws Exception {
+        assertEquals(SecurityConfiguration.UNCHANGED, mvc.perform(get(path)).andReturn().getResponse().getHeader("Cache-Control"));
     }
 
     /** The policy stops these in the browser, so a page that has them would not work. */

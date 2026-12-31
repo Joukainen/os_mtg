@@ -24,8 +24,12 @@ import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** The cards that are drafted. There is one of each, so that every card can be picked by one player only. */
-public record Cube(List<CardDefinition> cards) {
+/**
+ * The cards that are drafted. There is one of each, so that every card can be picked by one player only.
+ *
+ * @param byRarity whether the packs are like those in a shop. Otherwise somebody has chosen the cards, and each of them is as likely as the others
+ */
+public record Cube(List<CardDefinition> cards, boolean byRarity) {
     /** The nine cards that are usually called power. */
     public static final Set<String> POWER = Set.of("Black Lotus", "Mox Pearl", "Mox Sapphire", "Mox Jet", "Mox Ruby", "Mox Emerald",
             "Ancestral Recall", "Time Walk", "Timetwister");
@@ -44,10 +48,15 @@ public record Cube(List<CardDefinition> cards) {
         }
     }
 
+    public Cube(List<CardDefinition> cards) { this(cards, true); }
+
     /** A cube of these cards, by name. */
     public static Cube of(CardCatalog catalog, Collection<String> names) {
         return new Cube(names.stream().map(name -> catalog.find(name).orElseThrow(() -> new IllegalArgumentException("Unknown card: " + name))).toList());
     }
+
+    /** A cube that somebody has made. */
+    public static Cube chosen(CardCatalog catalog, Collection<String> names) { return new Cube(of(catalog, names).cards(), false); }
 
     /** Every Old School card that can be played, until there is a list of chosen ones. */
     public static Cube ofAll(CardCatalog catalog, boolean withPower) {
@@ -79,11 +88,13 @@ public record Cube(List<CardDefinition> cards) {
      * commons, twice as many of the last, and one land that is not basic lies last. With 15 cards there are 2, 4, 8 and 1.
      * Strong packs have four {@linkplain #STRONG strong cards} instead of the rares, and a strong land as long as there are any;
      * with 15 cards there are 4, 3, 7 and 1. If the cube runs out of one kind, the place is filled with the kind it has the most of.
+     * The cards of a cube that is not made {@linkplain #byRarity by rarity} are only shuffled and dealt.
      */
     List<List<CardDefinition>> packs(int packs, int size, boolean strong, RandomGenerator random) {
         if (cards.size() < packs * size) throw new IllegalArgumentException("The cube has " + cards.size() + " cards; this draft needs " + packs * size);
         List<CardDefinition> shuffled = new ArrayList<>(cards);
         Collections.shuffle(shuffled, java.util.Random.from(random));
+        if (!byRarity) return java.util.stream.IntStream.range(0, packs).mapToObj(pack -> List.copyOf(shuffled.subList(pack * size, (pack + 1) * size))).toList();
         Map<Slot, Deque<CardDefinition>> left = new EnumMap<>(Slot.class);
         for (Slot slot : Slot.values()) left.put(slot, new ArrayDeque<>());
         for (CardDefinition card : shuffled) left.get(slotFor(card, strong)).add(card);

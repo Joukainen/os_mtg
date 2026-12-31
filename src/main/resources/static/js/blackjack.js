@@ -1,4 +1,5 @@
-// The blackjack that replaces the flip of Chaos Orb and Falling Star, on a small table in the middle of the screen. Both players see
+// The blackjack that replaces the flip of Chaos Orb and Falling Star, on a small table in the middle of the screen. A player can also flip
+// a real card on their own table instead if the opponent agrees, and say whether it hit. Both players see
 // it, and the server hides the cards that a player may not see yet. The plain table shows the same in the panels at the side.
 "use strict";
 
@@ -11,11 +12,11 @@ window.blackjack = (() => {
   /** The flip: which result it belongs to, the card in the air, and what is hidden and planned meanwhile. */
   let flown = "", flying = null;
 
-  // How often the best play of one hand reaches 16, 17 and so on without passing 21: each possible draw from a new deck, counted.
-  const chances = [80, 72, 62, 51, 38, 18];
-  const range = lowest => lowest < 21 ? `${lowest} to 21` : "exactly 21";
-  /** What it takes to hit this many permanents at once. */
-  const odds = count => `${range(15 + count)} (${chances[count - 1]}%)`;
+  // How often the best play of one hand reaches 15, 16 and so on without passing 21: each possible draw from a new deck, counted.
+  const chances = [87, 80, 72, 62, 51, 38];
+  const range = lowest => `${lowest} to 21`;
+  /** What it takes to hit alone when this is the lowest total that does. */
+  const odds = lowest => `${range(lowest)} (${chances[lowest - 15]}%)`;
   const aimText = ids => {
     const names = ids.map(id => describe(id).replace(", tapped", ""));
     return ids.length > 3 ? `${ids.length} creatures` : ids.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
@@ -73,10 +74,13 @@ window.blackjack = (() => {
     const yours = round.flipperId === view.you, opponent = view.players[1].name, aim = aimText(round.aimIds), kind = view.decision?.kind;
     if (round.result !== "PLAYING") return round.result === "HIT" ? `${round.card} hits ${aim}!` : `${round.card} misses.${tooLow(round) ? ` ${round.totals[round.flipperId]} is too low: ${yours ? "you" : "they"} needed ${range(round.lowestHit)}.` : ""}`;
     if (kind === "ORB_GENTLEMAN") {
-      return `Alone, you need ${odds(round.aimIds.length)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)} and also beat them` : "beat them without passing 21"}.`;
+      return `${view.decision.options.length < 2 ? `${opponent} would rather have a blackjack. ` : ""}Alone, you need ${odds(round.lowestHit)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     }
+    if (kind === "ORB_HIT") return `Flip a real card on your own table, from at least one foot (30 cm) up. It must turn over completely. Did it hit?`;
+    if (kind === "ORB_REAL") return `${opponent} would like to flip a real card on their own table, and tell us whether it hits. Is that all right with you?`;
+    if (round.real) return yours ? `Asking ${opponent} whether you can flip a real card…` : `${opponent} flips a real card on their own table, and tells us whether it hits…`;
     if (kind === "ORB_DRAW") {
-      if (!yours) return `Now it is your turn to draw. You need ${round.totals[round.flipperId]} to stop ${round.card}.`;
+      if (!yours) return `Now it is your turn to draw. You need more than ${round.totals[round.flipperId]} to stop ${round.card}.`;
       const need = `You need ${range(round.lowestHit)}.`;
       if (!round.gentleman) return need;
       return `${round.aimIds.length > 1 ? `${need} ` : ""}${opponent} draws after you, and does not see your cards yet.`;
@@ -124,7 +128,7 @@ window.blackjack = (() => {
     const boxes = goals.map(element => ({ ...middleOf(element), width: element.offsetWidth, height: element.offsetHeight })), size = { width: boxes[0].width, height: boxes[0].height };
     const middle = { x: boxes.reduce((sum, box) => sum + box.x, 0) / boxes.length, y: boxes.reduce((sum, box) => sum + box.y, 0) / boxes.length }, hits = round.result === "HIT";
     const aim = hits ? { x: middle.x + size.width * .06, y: middle.y + size.height * .05 } : besides({ ...boxes.at(-1) }, size), start = from ? middleOf(from) : middleOf($("table-middle"));
-    const card = addEffect("flip-card", aim), turning = make("div", "flip-turning"), front = drawnCard(source), back = make("div", "card-back"), shadow = addEffect("flip-shadow", aim);
+    const card = addEffect("flip-card", aim), turning = make("div", "flip-turning"), front = drawnCard(source), back = window.sleeves.put(make("div", "card-back"), state.view.players.find(player => player.id === source.ownerId)), shadow = addEffect("flip-shadow", aim);
     for (const element of [card, shadow]) { element.style.width = `${size.width}px`; element.style.height = `${size.height}px`; }
     front.style.width = "100%";
     turning.append(front, back);
@@ -200,8 +204,9 @@ window.blackjack = (() => {
     const players = view.players.filter(player => player.id === round.flipperId || round.gentleman);
     if (!short && Object.keys(round.hands).length) for (const player of players.reverse()) table.append(hand(player, round, view, before[player.id] || 0));
     table.append(make("p", "", text));
+    if (finished && round.real) table.append(make("small", "", round.flipperId === view.you ? "A real flip. We take your word for it." : "A real flip. We take their word for it."));
     if (finished && goesOn(view)) table.append(make("small", "", goesOn(view)));
-    if (["ORB_GENTLEMAN", "ORB_DRAW"].includes(view.decision?.kind)) table.append(buttons(round, view));
+    if (["ORB_GENTLEMAN", "ORB_DRAW", "ORB_REAL", "ORB_HIT"].includes(view.decision?.kind)) table.append(buttons(round, view));
     document.querySelector(".app-shell").append(table);
     place();
   }
@@ -212,10 +217,17 @@ window.blackjack = (() => {
       row.querySelectorAll("button").forEach(button => { button.disabled = true; });
       decide({ action: "CHOOSE", cards });
     };
+    if (kind === "ORB_HIT" || kind === "ORB_REAL") {
+      addActionButton(row, kind === "ORB_HIT" ? "Hit" : "Yes, flip it", answer(options));
+      addActionButton(row, kind === "ORB_HIT" ? "Miss" : "No, blackjack", answer([]));
+      return row;
+    }
     const misses = kind === "ORB_DRAW" && yours && tooLow(round);
     const [yes, no] = kind === "ORB_DRAW" ? ["Draw a card", misses ? "Stand and miss" : "Stand"] : ["Gentleman blackjack", "Play alone"];
-    addActionButton(row, yes, answer(options), kind === "ORB_DRAW" && !misses ? "secondary" : "");
+    addActionButton(row, yes, answer(options.slice(0, 1)), kind === "ORB_DRAW" && !misses ? "secondary" : "");
     addActionButton(row, no, answer([]), kind === "ORB_DRAW" && !misses ? "" : "secondary");
+    // It is not offered again when the opponent has said no.
+    if (kind === "ORB_GENTLEMAN" && options.length > 1) addActionButton(row, "Flip a real card", answer(options.slice(1)), "secondary");
     return row;
   }
 

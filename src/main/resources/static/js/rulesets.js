@@ -33,13 +33,15 @@ window.rulesets = (() => {
     if (!ruleset) return { ok: true, text: "" };
     const copies = { ...main };
     for (const [name, count] of Object.entries(sideboard)) copies[name] = (copies[name] || 0) + count;
-    const banned = (ruleset.banned || []).filter(name => copies[name]), elsewhere = Object.keys(copies).filter(name => state.catalog.get(name)?.onlyPremodern && ruleset.id !== "PREMODERN");
+    const banned = (ruleset.banned || []).filter(name => copies[name]), elsewhere = Object.keys(copies).filter(name => state.catalog.get(name)?.onlyPremodern && ruleset.id !== "PREMODERN"),
+      fallen = ruleset.id === "SWEDISH" ? Object.keys(copies).filter(name => state.catalog.get(name)?.fallenEmpires) : [];
     const tooMany = ruleset.restricted.filter(name => copies[name] > 1), points = pointsOf(ruleset, copies), notes = [];
     if (tooMany.length) notes.push(`Only one ${tooMany.join(", one ")} by the ${ruleset.title} rules.`);
     if (banned.length) notes.push(`${banned.join(", ")} ${banned.length === 1 ? "is" : "are"} banned by the ${ruleset.title} rules.`);
     if (elsewhere.length) notes.push(`${elsewhere.join(", ")} can only be played by the Premodern rules.`);
+    if (fallen.length) notes.push(`${fallen.join(", ")} ${fallen.length === 1 ? "is" : "are"} from Fallen Empires, which the Swedish rules do not allow.`);
     if (ruleset.maximumPoints) notes.push(`Costs ${points} of ${ruleset.maximumPoints} points.`);
-    return { ok: !tooMany.length && !banned.length && !elsewhere.length && points <= ruleset.maximumPoints, text: notes.join(" ") };
+    return { ok: !tooMany.length && !banned.length && !elsewhere.length && !fallen.length && points <= ruleset.maximumPoints, text: notes.join(" ") };
   }
 
   /** What to add to the name of a deck that cannot be played by the rules that are chosen. */
@@ -170,8 +172,8 @@ window.rulesets = (() => {
       about.replaceChildren(details(ruleset));
     };
     notes.className = "ruleset-notes";
-    notes.textContent = "Mana burn: you lose 1 life for each mana you have not used when a step or phase ends. The cards of Fallen Empires are not in the game yet. "
-      + "The ante cards are banned everywhere, and Chaos Orb and Falling Star are played as blackjack by all rulesets. Drafted decks have their own rules.";
+    notes.textContent = "Mana burn: you lose 1 life for each mana you have not used when a step or phase ends. Fallen Empires is legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish. "
+      + "The ante cards are banned everywhere, and Chaos Orb and Falling Star are played as blackjack by all rulesets, or with a real card on your own table if you both agree. Drafted decks have their own rules.";
     const buttons = document.createElement("div");
     buttons.className = "ruleset-buttons";
     addActionButton(buttons, "Close", () => dialog.close(), "secondary");
@@ -198,12 +200,12 @@ window.rulesets = (() => {
     if (shown) button.textContent = `${titleOf(view.ruleset)} rules`;
   }
 
-  /** The cards that only these rules have. They are not even fetched while nobody can play by them. */
-  async function loadPremodern() {
-    const response = await fetch("/data/premodern-cards.json", { cache: "no-cache" });
-    if (!response.ok) throw new Error(`The Premodern cards could not be read: HTTP ${response.status}`);
+  /** Cards that not all rules have, with a mark that says so. */
+  async function loadCards(file, title, mark) {
+    const response = await fetch(`/data/${file}`, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`The ${title} cards could not be read: HTTP ${response.status}`);
     const { cards } = await response.json();
-    for (const card of cards) state.catalog.set(card.name, { ...card, onlyPremodern: true });
+    for (const card of cards) state.catalog.set(card.name, { ...card, [mark]: true });
     updateDeckField();
   }
 
@@ -220,7 +222,9 @@ window.rulesets = (() => {
       showChoice();
     });
     showChoice();
-    if (find("PREMODERN")) await loadPremodern();
+    await loadCards("fallen-empires-cards.json", "Fallen Empires", "fallenEmpires");
+    // These are not even fetched while nobody can play by them.
+    if (find("PREMODERN")) await loadCards("premodern-cards.json", "Premodern", "onlyPremodern");
     if (state.view) showAtTable(state.view);
     if (state.lobby) { renderChallenges(state.lobby); renderPlayers(state.lobby); renderMatch(state.lobby.match); }
   }

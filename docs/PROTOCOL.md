@@ -30,12 +30,13 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
 | `FIND_MATCH`, `STOP_SEARCH` | `FIND_MATCH` has a deck payload and `kind`, `CASUAL` or `RANKED`. Ranked is always `"bestOf": 3` and `SWEDISH`. See "Ratings" | the same, and `GAME_UPDATE` to both players when an opponent is found |
 | `CHOOSE_DECK` | a deck payload without `bestOf` and `ruleset`. The deck must follow the rules that were agreed | the same, and `GAME_UPDATE` to both players when both have chosen |
-| `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "hidden": false}` | the same |
+| `SET_PROFILE` | `payload: {"affiliation": "WAK", "avatar": "dawnfist", "sleeve": "lmc", "hidden": false}` | the same |
+| `UNLOCK_SLEEVE` | `payload: {"code": "..."}` | the same, with the sleeve chosen. Five wrong codes in ten minutes, and the player must wait |
 | `DECIDE` | `gameId`, `expectedRevision` and a decision | `GAME_UPDATE` to both players |
 | `SET_AUTOMATION` | `gameId` and settings, see "Automatic passing" | `GAME_SNAPSHOT` to you |
 | `CONCEDE` | `gameId` | `GAME_UPDATE` to both players |
 | `SIDEBOARD` | `gameId` and new cards, see "Best of three" | `MATCH` to both players, and `GAME_UPDATE` with the next game when both are ready |
-| `OPEN_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
+| `OPEN_DRAFT`, `INVITE_TO_DRAFT`, `DECLINE_DRAFT`, `JOIN_DRAFT`, `LEAVE_DRAFT`, `START_DRAFT`, `PICK`, `BUILD_DECK`, `READY_FOR_MATCH` | see "Draft" | `DRAFT` to everybody at the table who sees a difference, and `LOBBY` |
 | `CLAIM_WIN` | `gameId`, see "Time and lost connections" | `GAME_UPDATE` to both players |
 | `ADDS_NUMBERS`, `LOCK_NUMBER`, `SHOW_NUMBER` | see "Shuffles that can be checked" | none, or `GAME_UPDATE` to both players when the cards are dealt |
 | `MY_ROBOT`, `TEACH_ROBOT`, `CHANGE_LESSON`, `ROBOT_DECK`, `NOTE_ROBOT`, `CHANGE_NOTE`, `TURN_CONCEPT`, `SET_HABIT` | see "Your own robot" | `MY_ROBOT` to you |
@@ -69,19 +70,21 @@ Leave out fields that are not used, or send null. Unknown fields are rejected.
 come at once. After somebody has done more than 20 things in 10 seconds, the others are told within a second instead.
 
 ```json
-{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false,
+{"you": {"name": "anna", "affiliation": "WAK", "avatar": "dawnfist", "rank": null}, "hidden": false, "sleeve": "lmc", "sleeves": ["fire", "lmc"],
  "players": [{"name": "Bo", "affiliation": null, "avatar": null, "rank": "GOLD_VETERAN", "status": "FREE", "robot": false}],
  "incoming": [{"name": "Bo", "affiliation": null, "avatar": null, "bestOf": 3, "ruleset": "SWEDISH"}], "outgoing": null, "match": null,
- "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3}], "draft": null, "developers": ["anna"],
+ "drafts": [{"id": "...", "players": [{"name": "Bo", "affiliation": null, "avatar": null}], "seats": 8, "withPower": true, "strong": false, "bestOf": 3, "cube": null}], "draft": null, "draftInvitations": [{"draft": "...", "from": {"name": "Bo", "affiliation": null, "avatar": null}}], "invitedToDraft": [], "developers": ["anna"],
  "ratings": {"casual": {"rating": 1520, "wins": 1, "losses": 0, "draws": 0, "placement": 9, "rank": null}, "ranked": {"rating": 1500, "wins": 0, "losses": 0, "draws": 0, "placement": 10, "rank": null}},
  "search": null, "looking": {"casual": 0, "ranked": 1}, "stake": null, "result": {"gameId": "...", "kind": "CASUAL", "rating": 1520, "change": 20, "rank": null, "newRank": false}}
 ```
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
   that is lower than the last, but start again after connecting.
-- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`. With `"robot": true` the server plays. Robots are last, take
-  every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
+- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`. With `"robot": true` the server plays. Robots are last, those that
+  belong to somebody before the numbered ones, take every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
 - `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
+- `draftInvitations` are the tables in `drafts` where somebody has asked you to sit down, the oldest first. `invitedToDraft` are the names
+  of those who are asked to your own table, and have not answered.
 - `incoming` are those who challenge you, `outgoing` is the one you have challenged. A player has one open challenge; a new one replaces
   it. It ends after 2 minutes, when it is refused or withdrawn, and when one of the two leaves or starts to play. After a refusal or a
   withdrawal, the same player cannot be challenged again by the same player for 2 minutes.
@@ -90,12 +93,17 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
   opponent is never told which deck it is. Either player can cancel with `LEAVE_MATCH`, and it ends by itself after 10 minutes.
 - Two players who challenge each other to the same number of games have agreed. With another number, the last challenge replaces the first.
 - `developers` are the players who build the game, also when they are offline. Show a mark behind their names. The owner of the server names them.
+- `counts` is `{"online": 3, "games": 1, "accounts": 42}` for those in `developers`, and null for everybody else. Players who are hidden are counted, and robots are not.
 - `rank`, `ratings`, `search`, `looking`, `stake` and `result`: see "Ratings".
 - `affiliation` is a clan or team of up to 16 characters, or null. Show it as `[WAK]anna`. The player writes it, and nobody checks it.
 - `avatar` is the picture the player has chosen, or null. It is one of `dawnfist`, `undertow`, `gravehook`, `cinderheel`, `bramblehorn`, `brassjaw`,
   `thunderpalm` and `duskveil`, with the picture at `/avatars/dawnfist.webp`. `SET_PROFILE` keeps it as it is when it is left out. It is also in the
   players of a game and the seats of a draft.
   Always send `name` alone. In a game it is in `players` of the view.
+- `sleeve` is the back you have chosen for your cards, one of those in `sleeves`, or null if you have not chosen. `SET_PROFILE` keeps it as it is when it is
+  left out. In a game, `players` has the sleeves of both.
+  A sleeve can belong to one player alone, the first who writes its code with `UNLOCK_SLEEVE`. The others do not find it in `sleeves`.
+  Its picture is at `/api/locked-sleeves/<name>`, and that of the others at `/img/sleeves/<name>.webp`.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
 
@@ -139,6 +147,18 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 - An unknown card or a missing name is refused with 400 and `{"code": "INVALID_DECK", "message": ...}`.
 - `CREATE_GAME`, `JOIN_GAME` and `CHOOSE_DECK` do not use the saved decks. They take the cards of the deck and the sideboard.
 
+Cubes are saved in the same way:
+
+| Request | Answer |
+|---|---|
+| `GET /api/cubes` | all cubes of the player, ordered by name, as `{"id": ..., "name": ..., "cards": ["Abu Ja'far", ...]}` |
+| `POST /api/cubes` with `{"name": "Old friends", "cards": ["Serra Angel", ...]}` | the saved cube; it replaces the player's cube with the same name |
+| `DELETE /api/cubes/<id>` | 204, or 404 if the player has no such cube |
+
+- A cube has one of each card, and only Old School cards that can be drafted: no basic lands and no cards for ante. Anything else is refused with 400 and
+  `{"code": "INVALID_CUBE", "message": ...}`. It can be saved before it has the 360 cards that a draft needs. A player can have 50 cubes.
+- `/data/cube-cards.json` has a guess at how strong each card is and what it is good for. The page uses it to suggest a cube. No rule depends on it.
+
 ## Rulesets
 
 The players agree on one of these before they play: `SWEDISH`, `ATLANTIC`, `ETERNAL_CENTRAL`, `PACIFIC` or `X_POINTS`. `GET /api/decks/rulesets` explains them, in the
@@ -149,7 +169,7 @@ order they should be shown: `[{"id": "X_POINTS", "title": "X-points", "restricte
 - Saved and shared decks have `rulesets`: those they can be played by. A deck that no ruleset allows is not saved.
 - `GameView.ruleset` says what the game is played by. Drafted decks have their own rules, and are always `SWEDISH` here.
 - With mana burn, a player loses 1 life for each mana that is unspent when a step or phase ends (`MANA_BURNED`). It is not damage.
-- Fallen Empires is legal in all of them but the Swedish, but its cards are not in the game yet. A name in `points` can therefore be missing from the catalog.
+- Fallen Empires is legal in all of the Old School rules but the Swedish. The page has its cards in a file of their own, `/data/fallen-empires-cards.json`, so that it can say so. Drafts do not use them.
 - Every list was read at its `source`. A change there must also be made in `Ruleset.java`.
 
 ## Shuffles that can be checked
@@ -265,10 +285,13 @@ eight, spread between the others. They take cards like robots, play no matches, 
 
 | `type` | `payload` | When |
 |---|---|---|
-| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out | not in a game, a match or another draft |
+| `OPEN_DRAFT` | `{"seats": 8, "withPower": true, "strong": false, "bestOf": 3}`; `strong` is false if it is left out. With `"cube": id` one of your own cubes is drafted, and `withPower` and `strong` are not used | not in a game, a match or another draft |
 | `JOIN_DRAFT` | `{"draft": id}` from `LOBBY.drafts` | the same |
+| `INVITE_TO_DRAFT` | `{"player": "Bo"}`. The player must be online, visible and free. Whoever says no cannot be asked again by you for ten minutes | you sit at a table that has not started, and there is a seat |
+| `DECLINE_DRAFT` | `{"draft": id}` | always. An invitation also ends when the table is full, starts or closes, or when the one who sent it leaves |
 | `START_DRAFT` | | only `host`, while the table is `OPEN` |
 | `PICK` | `{"card": "Fireball"}` | a card in the pack in front of you |
+| `TAKE_LINE` | `{"grid": 3, "line": 4}`; lines 0 to 2 are the rows from the top, and 3 to 5 the columns from the left | in a draft with `"open": true`, when `grid.turn` is you. `grid.theirRecent` is what the other took the last three times; older choices are not sent again |
 | `BUILD_DECK` | `{"deck": {"Mountain": 9, ...}, "ready": true}` | only drafted cards and basic lands. With `ready: false` it is kept, however small it is |
 | `READY_FOR_MATCH` | | before a round |
 | `TRAIN_ROBOTS` | `{"allowed": true}` | at a table, until the draft is over. See `learning` |
@@ -281,7 +304,7 @@ eight, spread between the others. They take cards like robots, play no matches, 
  "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "ghost": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000, "hurried": false},
- "building": null, "playing": null, "learning": false}
+ "building": null, "playing": null, "learning": false, "cube": null}
 ```
 
 - `phase` is `OPEN`, `DRAFTING`, `BUILDING`, `PLAYING` or `OVER`. While the table is open, `players` stand in the order they sat down. After
@@ -292,6 +315,8 @@ eight, spread between the others. They take cards like robots, play no matches, 
   `ghost` is true for one that only drafts, and `robot` is then true as well.
 - `learning` says whether you let the robots learn from this draft, and is false until you send `TRAIN_ROBOTS`. If it is true when the draft is over
   or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
+- `cube` is `{"name": "Old friends", "size": 360, "cards": [...]}` when somebody has made what is drafted. `cards` is null after the draft has started. The cards
+  are those that were in the cube when the table was opened. They are only shuffled and dealt, without places for rares and lands.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
   "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],
@@ -383,7 +408,7 @@ The exact fields are in `GameView.java`. The most important ones:
 | `COPY_ARTIFACT` | choose the permanent to copy, or none | `{"action": "CHOOSE", "cards": [...]}` |
 | `SACRIFICE_LANDS`, `DISCARD_CARDS`, `SACRIFICE_CREATURES` | choose what to lose to Balance; `DISCARD_CARDS` is also used by Recall | `{"action": "CHOOSE", "cards": [...]}` |
 | `RETURN_TO_HAND` | choose cards in your graveyard | `{"action": "CHOOSE", "cards": [...]}` |
-| `ORB_AIM`, `ORB_GENTLEMAN`, `ORB_DRAW` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
+| `ORB_AIM`, `ORB_GENTLEMAN`, `ORB_DRAW`, `ORB_REAL`, `ORB_HIT` | see "Chaos Orb and Falling Star" | `{"action": "CHOOSE", "cards": [...]}` |
 | `DECLARE_BLOCKERS` | `blocks`: attackers by possible blocker | `{"action": "BLOCK", "blocks": {"<blocker>": "<attacker>"}}` |
 | `ASSIGN_COMBAT_DAMAGE` | `divisions` | `{"action": "ASSIGN_DAMAGE", "damage": {"<attacker>": {"<recipient>": 2}}}` |
 
@@ -448,7 +473,10 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with that code, or one from the owner of the server, and
   ends all logins. It answers 204, 400 `INVALID_PASSWORD`, 403 `INVALID_CODE` or 429.
 - `POST /api/problem` with `{"text": "...", "client": "..."}` reports a problem. The server adds the latest game of the player, and never sends it
-  back. `text` has at most 2000 characters, and `client` says which browser and version. It answers 204, or 400 `REFUSED` with a `message` to show.
+  back. `text` has at most 2000 characters, and `client` says which browser and version. `toldOfClaude` is true when the client has told the player that
+  Claude reads the reports too, together with the owner of the server. It answers 204, or 400 `REFUSED` with a `message` to show.
+- `GET /api/problems` gives the owner of the server, the player in `OS_SWE_OWNER`, the latest 100 reports as `{"problems": [...]}`, the newest first. Each has
+  `at`, `player`, `text`, `client`, `game` (whether a game came with it) and `toldOfClaude`, but never the game itself. Everybody else gets 404.
 - A connection that sends too many messages gets the error `TOO_MANY_MESSAGES`, and is closed with code 1013 if it goes on. More than 10 connections of
   one player are closed at once with the same code. Wait before connecting again.
 - `POST /api/account/delete` with `{"password": "..."}` deletes the account of the player who is logged in, with profile and decks, and ends all
@@ -486,19 +514,23 @@ Illusionary Mask, are never paid for or used automatically.
 ## Chaos Orb and Falling Star
 
 The physical flip is replaced by a quick blackjack. This is a house rule of this game, not from the card. The view shows
-it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` (what is hit if the flip succeeds), `lowestHit` (the total that is needed alone), `gentleman`, `hands` and `totals` by player, and
-`result` (`PLAYING`, `HIT` or `MISS`).
+it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` (what is hit if the flip succeeds), `lowestHit` (the total that is needed alone), `gentleman`, `hands` and `totals` by player,
+`result` (`PLAYING`, `HIT` or `MISS`), and `real` (whether a real card is flipped instead, or has been asked for).
 
 1. `ORB_AIM` asks the flipper what to hit: any other permanent that is not a token for Chaos Orb, and one to six creatures for Falling Star, `maximum` in the decision. It is chosen
    when the card resolves and is not a target, so nobody can respond to it. Without anything to hit there is no blackjack.
 2. `ORB_GENTLEMAN` asks the player who flips. The one option means "play against the opponent", which the client should
-   recommend; none means "play alone". The opponent is not asked, and plays along.
+   recommend; none means "play alone". The opponent is not asked, and plays along. A second option, which is the id of the
+   flipper, means "I would like to flip a real card on my own table". `ORB_REAL` then asks the opponent, where the option means yes and none
+   means no. After a no, `ORB_GENTLEMAN` is asked again without the second option. After a yes, `ORB_HIT` asks the flipper, where the option
+   means that it hit and none that it missed. It is a matter of trust, and no playing cards are drawn.
 3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.
-4. Alone, 16 to 21 hits. In gentleman blackjack the flipper must beat the opponent; a tie misses. Over 21 loses.
-   Each creature after the first makes Falling Star harder: 17 to 21 for two, 18 for three, 19 for four, 20 for five and exactly 21 for six.
-   From two creatures, the flipper needs that total in gentleman blackjack too, and must also beat the opponent.
+4. Alone, 15 to 21 hits. In gentleman blackjack the flipper needs at least as much as the opponent; a tie hits. Over 21 loses.
+   With 21 the flipper has won, so the opponent does not draw.
+   Each creature after the first makes Falling Star harder: 16 to 21 for two, 17 for three, 18 for four, 19 for five and 20 for six.
+   From two creatures, the flipper needs that total in gentleman blackjack too, and at least as much as the opponent.
 5. After a hit, Chaos Orb destroys the permanent, and is itself destroyed anyway. Falling Star deals 3 damage to each of the creatures, and taps those that were dealt damage.
 
 ## Shahrazad

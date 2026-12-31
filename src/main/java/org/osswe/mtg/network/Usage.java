@@ -15,7 +15,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Counts how much the server is used, for its owner to read with {@code deploy/osswe.sh}. Only numbers are stored, and never who played. The names of
+ * Counts how much the server is used, for its owner to read with {@code deploy/osswe.sh}, and on the start page. Only numbers are stored, and never who played. The names of
  * today's players are kept in memory to count each of them once, so after a restart the number can be too low.
  */
 @Component
@@ -44,6 +44,7 @@ class Usage {
         this.lobby = lobby;
         this.database = database;
         this.time = time;
+        lobby.accounts(() -> database.sql("SELECT count(*) FROM account").query(Integer.class).single());
     }
 
     /** A new day begins at midnight UTC. */

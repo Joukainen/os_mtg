@@ -128,13 +128,21 @@ class NetworkGameTest {
         assertEquals(json.valueToTree(settings), view(player).get("automation"));
     }
 
+    /** What the next game is played by. {@link #deck} has cards of Fallen Empires if these rules do. */
+    private Ruleset ruleset = Ruleset.SWEDISH;
+
     private void startAutomatic(Map<String, Integer> anna, Map<String, Integer> bo) {
         received.values().forEach(List::clear);
-        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(anna)), null);
+        JsonNode created = send("anna", "CREATE_GAME", Map.of("deck", legal(anna), "ruleset", ruleset), null);
         assertEquals("GAME_CREATED", created.get("type").asString(), created.toString());
         gameId = created.get("gameId").asString();
-        assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo)), null));
+        assertNull(send("bo", "JOIN_GAME", Map.of("deck", legal(bo), "ruleset", ruleset), null));
         assertNull(decide(decider(), Map.of("action", "PLAY_FIRST")));
+    }
+
+    /** A random game can be so long that a test stops watching it. It must end before the players can begin another, and a subgame ends before the game around it. */
+    private void endGame() {
+        while (!view("anna").get("phase").asString().equals("FINISHED")) assertNull(send("anna", "CONCEDE", null, null));
     }
 
     /**
@@ -657,6 +665,34 @@ class NetworkGameTest {
      * Whole games with many different cards. Every offered choice must be accepted, hands must stay secret, and
      * a client that only follows the CARD_MOVED events must end up with the same cards as the view.
      */
+    /** Decks with every card of Fallen Empires between them. */
+    @Test
+    void everyOfferedChoiceIsAcceptedWithFallenEmpires() throws java.io.IOException {
+        ruleset = Ruleset.ATLANTIC;
+        List<Map<String, Integer>> decks = new ArrayList<>();
+        try (var input = getClass().getResourceAsStream("/fallen-empires-decks.json")) {
+            for (JsonNode deck : json.readTree(input)) {
+                Map<String, Integer> main = new TreeMap<>();
+                deck.get("main").properties().forEach(card -> main.put(card.getKey(), card.getValue().asInt()));
+                decks.add(main);
+            }
+        }
+        int first = Integer.getInteger("fallen.from", 0), games = Integer.getInteger("fallen.games", 5);
+        for (int seed = first; seed < first + games; seed++) {
+            Random random = new Random(seed);
+            latest.clear();
+            gameId = null;
+            startAutomatic(decks.get(seed % 5), decks.get((seed + 1 + seed / 5 % 4) % 5));
+            for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED"); commands++) {
+                assertTrue(commands < 20_000, "Game did not end, seed " + seed);
+                String player = decider();
+                JsonNode decision = view(player).get("decision");
+                accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
+                assertHandsAreSecret();
+            }
+        }
+    }
+
     @Test
     void everyOfferedChoiceIsAcceptedInWholeGames() {
         Set<String> kinds = new TreeSet<>(), events = new TreeSet<>(), actions = new TreeSet<>();
@@ -666,6 +702,7 @@ class NetworkGameTest {
             latest.clear();
             gameId = null;
             // Every other game is played with automatic passing.
+            ruleset = seed % 2 == 0 ? Ruleset.SWEDISH : Ruleset.ATLANTIC;
             Map<String, Integer> anna = deck(Set.of("R", "G"), "Mountain", "Forest"), bo = deck(Set.of("W", "B"), "Plains", "Swamp");
             // Tramplers and blockers, so that damage is divided in most runs.
             anna.put("War Mammoth", 4);
@@ -737,7 +774,7 @@ class NetworkGameTest {
     void rareChoicesAreAcceptedOverTheNetwork() {
         Map<String, Integer> deck = Map.of("Island", 24, "Copy Artifact", 4, "Chaos Orb", 4, "Stasis", 4, "Recall", 4,
                 "Black Vise", 4, "Mox Sapphire", 4, "Fellwar Stone", 4, "Mishra's Factory", 4, "Sol Ring", 4);
-        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_AIM"));
+        playPowerGames(deck, deck, 0, Set.of("PAY_COST", "COPY_ARTIFACT", "ORB_GENTLEMAN", "ORB_DRAW", "ORB_AIM", "ORB_REAL", "ORB_HIT"));
     }
 
     /** In gentleman blackjack nobody knows the other player's cards before they have finished drawing. */
@@ -855,12 +892,15 @@ class NetworkGameTest {
         int compared = 0, games = Integer.getInteger("secrecy.games", 4);
         // Cards that have been somewhere else than in a hand or a library, or have been shown.
         Set<String> known = new HashSet<>();
+        // How many times each card had moved after the former command.
+        Map<UUID, Long> moves = new HashMap<>();
         Map<String, Integer> found = new TreeMap<>();
         for (int seed = Integer.getInteger("secrecy.from", 0), end = seed + games; seed < end; seed++) {
             Random random = new Random(seed);
             latest.clear();
             gameId = null;
             int one = seed % 4, two = (seed + 1) % 4;
+            ruleset = seed % 2 == 0 ? Ruleset.ATLANTIC : Ruleset.SWEDISH;
             startAutomatic(deck(colors.get(one), lands.get(one)[0], lands.get(one)[1]), deck(colors.get(two), lands.get(two)[0], lands.get(two)[1]));
             for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && commands < 1_500; commands++) {
                 String player = decider();
@@ -869,7 +909,23 @@ class NetworkGameTest {
                 if (view("anna").get("phase").asString().equals("FINISHED")) break;
                 GameRoom room = lobby.roomOf("anna").orElseThrow();
                 GameState real = (GameState) field.get(room);
-                for (CardInstance card : real.cardInstances().values()) if (card.zone() != Zone.HAND && card.zone() != Zone.LIBRARY) known.add(card.instanceId().toString());
+                // The games that wait for a subgame to end lie open too.
+                for (GameState game = real; game != null; game = game.scheduled().outer()) {
+                    for (CardInstance card : game.cardInstances().values()) if (card.zone() != Zone.HAND && card.zone() != Zone.LIBRARY) known.add(card.instanceId().toString());
+                }
+                // A card can be played and be hidden again after one command: with Shahrazad, a land and Ankh of Mishra can end the subgame, and all of it
+                // goes back to the library. What is sent is not enough to say so. The game itself must also have moved the card twice.
+                for (String viewer : List.of("anna", "bo")) for (JsonNode message : received.get(viewer)) for (JsonNode event : message.path("payload").path("events")) {
+                    if (!event.path("type").asString("").equals("CARD_MOVED") || !List.of("STACK", "BATTLEFIELD", "GRAVEYARD", "EXILE").contains(event.path("to").asString(""))) continue;
+                    // Which card it was is only left out when it is exiled face down, such as with Knowledge Vault.
+                    if (event.path("cardId").asString("").isEmpty()) {
+                        if (!event.get("to").asString().equals("EXILE")) found.merge("A card without an id went to " + event.get("to").asString(), 1, Integer::sum);
+                        continue;
+                    }
+                    CardInstance card = real.cardInstances().get(UUID.fromString(event.get("cardId").asString()));
+                    if (card != null && card.zoneChangeCount() >= moves.getOrDefault(card.instanceId(), Long.MAX_VALUE - 2) + 2) known.add(card.instanceId().toString());
+                }
+                real.cardInstances().forEach((id, card) -> moves.put(id, card.zoneChangeCount()));
                 for (String viewer : List.of("anna", "bo")) for (JsonNode message : received.get(viewer)) {
                     for (JsonNode event : message.path("payload").path("events")) if (event.path("type").asString("").equals("CARD_REVEALED")) known.add(event.get("cardId").asString());
                     // Such as with Field of Dreams or Revelation in play, which show these cards to everybody.
@@ -887,11 +943,13 @@ class NetworkGameTest {
                     while (id.find()) {
                         CardInstance card = known.contains(id.group()) || known.contains(viewer + id.group()) ? null : real.cardInstances().get(UUID.fromString(id.group()));
                         if (card != null && !you.isEmpty() && !card.ownerId().value().toString().equals(you)) {
-                            found.merge("The id of a hidden card: " + text.substring(Math.max(0, id.start() - 160), id.start()), 1, Integer::sum);
+                            String moved = StreamSupport.stream(received.get(viewer).spliterator(), false).flatMap(sent -> StreamSupport.stream(sent.path("payload").path("events").spliterator(), false))
+                                    .filter(event -> event.toString().contains(card.instanceId().toString())).map(event -> event.path("type").asString("") + " " + event.path("from").asString("") + ">" + event.path("to").asString("")).toList().toString();
+                            found.merge("The id of a hidden card: " + real.cardDefinitions().get(card.cardDefinitionId()).name() + " in " + card.zone() + " " + moved + " " + text.substring(Math.max(0, id.start() - 160), id.start()), 1, Integer::sum);
                         }
                     }
                 }
-                for (String viewer : List.of("anna", "bo")) {
+                if (!Boolean.getBoolean("secrecy.quick")) for (String viewer : List.of("anna", "bo")) {
                     String before = json.writeValueAsString(withoutClock(room.view(viewer)));
                     field.set(room, withOtherHiddenCards(real, room.view(viewer), before, random));
                     String after = json.writeValueAsString(withoutClock(room.view(viewer)));
@@ -900,9 +958,10 @@ class NetworkGameTest {
                     if (!before.equals(after)) found.merge(difference(json.readTree(before), json.readTree(after), ""), 1, Integer::sum);
                 }
             }
+            endGame();
         }
         assertEquals(Map.of(), found);
-        assertTrue(compared > 100, "Compared " + compared);
+        assertTrue(compared > 100 || Boolean.getBoolean("secrecy.quick"), "Compared " + compared);
     }
 
     /** Somebody who writes their own messages gets no further than somebody who uses the page: what is refused changes nothing, and nothing makes the server stumble. */
@@ -919,6 +978,7 @@ class NetworkGameTest {
             latest.clear();
             gameId = null;
             int one = seed % 4, two = (seed + 1) % 4;
+            ruleset = seed % 2 == 0 ? Ruleset.ATLANTIC : Ruleset.SWEDISH;
             startAutomatic(deck(colors.get(one), lands.get(one)[0], lands.get(one)[1]), deck(colors.get(two), lands.get(two)[0], lands.get(two)[1]));
             for (int commands = 0; !view("anna").get("phase").asString().equals("FINISHED") && commands < 600; commands++) {
                 GameRoom room = lobby.roomOf("anna").orElseThrow();
@@ -950,6 +1010,7 @@ class NetworkGameTest {
                 JsonNode decision = view(player).get("decision");
                 accept(player, decision.get("kind").asString().equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random));
             }
+            endGame();
         }
         // Abilities that have been read are remembered for good, so nobody may add their own.
         java.lang.reflect.Field parsed = Class.forName("org.osswe.mtg.engine.ActivatedAbility").getDeclaredField("PARSED");
@@ -1425,6 +1486,7 @@ class NetworkGameTest {
     void gamesGoOnAfterTheServerIsRestartedAtAnyMoment() {
         Map<String, Integer> shahrazad = Map.of("Plains", 24, "Shahrazad", 4, "Savannah Lions", 4, "White Knight", 4, "Mesa Pegasus", 4,
                 "Sol Ring", 4, "Mox Pearl", 4, "Black Lotus", 4, "Holy Strength", 4, "Swords to Plowshares", 4);
+        ruleset = Ruleset.ATLANTIC;
         Map<String, Integer> varied = deck(Set.of("U", "B", "R"), "Island", "Swamp"), other = deck(Set.of("W", "G", "R"), "Plains", "Forest");
         int subgames = 0, openings = 0;
         for (int seed = 0; seed < 2 || seed < 25 && subgames == 0; seed++) {
@@ -1675,6 +1737,11 @@ class NetworkGameTest {
         };
     }
 
+    private boolean hasMenace(String player, String card) {
+        for (JsonNode one : view(player).get("players").get(1).get("battlefield")) if (one.get("id").asString().equals(card)) return texts(one.get("abilities")).contains("menace");
+        return false;
+    }
+
     private void accept(String player, Map<String, ?> decision) {
         long revision = view(player).get("revision").asLong();
         JsonNode offered = view(player).get("decision");
@@ -1695,6 +1762,18 @@ class NetworkGameTest {
         if (answer != null && (decision.containsKey("moreTargets") || Integer.valueOf(0).equals(decision.get("x")))) {
             assertError("ILLEGAL_ACTION", answer);
             accept(player, Map.of("action", "PASS"));
+            return;
+        }
+        // Menace, as Goblin War Drums gives: which blockers go together is not part of the offer.
+        if (answer != null && answer.get("message").asString("").contains("menace")) {
+            assertError("ILLEGAL_ACTION", answer);
+            Map<String, Object> pairs = new HashMap<>();
+            ((Map<?, ?>) decision.get("blocks")).forEach((blocker, attacker) -> pairs.put((String) blocker, attacker));
+            List<Object> attackers = List.copyOf(pairs.values());
+            assertTrue(pairs.values().removeIf(attacker -> java.util.Collections.frequency(attackers, attacker) == 1 && hasMenace(player, (String) attacker)), "Nothing was wrong with " + decision);
+            Map<String, Object> without = new HashMap<>(decision);
+            without.put("blocks", pairs);
+            accept(player, without);
             return;
         }
         assertNull(answer, () -> decision + " was rejected: " + answer + " for " + offered);
@@ -1867,9 +1946,9 @@ class NetworkGameTest {
     private static <T> T pick(List<T> values, Random random) { return values.get(random.nextInt(values.size())); }
 
     /** One each of 36 random playable cards in the colors. Cards that return permanents to a hand would make a hand card public. */
-    private static Map<String, Integer> deck(Set<String> colors, String land, String otherLand) {
+    private Map<String, Integer> deck(Set<String> colors, String land, String otherLand) {
         List<String> names = CardCatalog.load().all().stream()
-                .filter(card -> SpellEngine.isSupported(card) && colors.containsAll(card.colors()))
+                .filter(card -> SpellEngine.isSupported(card) && ruleset.pool().contains(card.name()) && colors.containsAll(card.colors()))
                 .filter(card -> card.abilities().stream().noneMatch(key -> key.contains("return_to_hand")))
                 .map(card -> card.name()).collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(names);

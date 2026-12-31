@@ -163,7 +163,7 @@ class RobotSchool {
 
     /** Two decks can look the same as far as they have been seen, so the chosen one comes first. */
     private Optional<OwnRobot.Known> playedBy(Pupil pupil, GameView view) {
-        return deckOf(pupil.robot.name()).flatMap(chosen -> new OwnRobot(pupil.robot.name(), pupil.robot.owner(), List.of(chosen)).known(view)).or(() -> withSaved(pupil.robot).known(view));
+        return deckOf(pupil.robot.name()).flatMap(chosen -> new OwnRobot(pupil.robot.key(), pupil.robot.name(), pupil.robot.owner(), List.of(chosen)).known(view)).or(() -> withSaved(pupil.robot).known(view));
     }
 
     /** What it plays by in a game that has begun before the server was started. */
@@ -313,8 +313,16 @@ class RobotSchool {
     private static List<String> names(List<OwnRobot.Known> decks) { return decks.stream().map(known -> known.deck().name()).toList(); }
 
     private static List<Known> known(Pupil pupil) {
-        return pupil.robot.decks().stream().flatMap(known -> known.advice().concepts().stream()
-                .map(concept -> new Known(concept.id(), known.deck().name(), concept.title(), concept.text(), !pupil.kept.off().contains(concept.id())))).toList();
+        return Stream.concat(pupil.robot.decks().stream().flatMap(known -> known.advice().concepts().stream().map(concept -> known(pupil, known.deck().name(), concept))),
+                pupil.robot.drafting().stream().map(concept -> known(pupil, OwnRobot.IN_A_DRAFT, concept))).toList();
+    }
+
+    private static Known known(Pupil pupil, String deck, Concept concept) { return new Known(concept.id(), deck, concept.title(), concept.text(), !pupil.kept.off().contains(concept.id())); }
+
+    /** Whether it drafts by the plan it has, which its owner can turn off. */
+    synchronized boolean draftsByPlan(String robot) {
+        Pupil pupil = pupils.get(robot);
+        return pupil != null && known(pupil).stream().anyMatch(known -> known.id().equals(OwnRobot.DRAFT_PLAN) && known.on());
     }
 
     /** Turns something the robot knew from the beginning off or on. */
@@ -453,7 +461,7 @@ class RobotSchool {
         pupil.kept = kept;
     }
 
-    private Path file(OwnRobot robot) { return folder.resolve(robot.name().replaceAll("[^A-Za-z0-9]", "-") + ".json"); }
+    private Path file(OwnRobot robot) { return folder.resolve(robot.key() + ".json"); }
 
-    private Path notes(OwnRobot robot) { return folder.resolve(robot.name().replaceAll("[^A-Za-z0-9]", "-") + "-notes.jsonl"); }
+    private Path notes(OwnRobot robot) { return folder.resolve(robot.key() + "-notes.jsonl"); }
 }

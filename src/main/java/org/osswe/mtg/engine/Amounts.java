@@ -36,7 +36,7 @@ import java.util.UUID;
  */
 final class Amounts {
     /** Numbers that are zero until something sets them. */
-    private static final Set<String> FROM_ZERO = Set.of("yes", "chosen", "destroyed", "moved", "dealt", "paid_power", "noted", "noted_mv", "aura", "moves",
+    private static final Set<String> FROM_ZERO = Set.of("yes", "chosen", "destroyed", "moved", "dealt", "paid_power", "paid_thrull", "noted", "noted_mv", "aura", "moves",
             "price", "able", "left", "took", "number", "option", "copies", "copied");
 
     private Amounts() {}

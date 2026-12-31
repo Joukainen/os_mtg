@@ -33,6 +33,29 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals("Copy Artifact", Effects.definition(state, copy).name());
     }
 
+    /** The copy is a colorless enchantment land. Disenchant reaches it at any time, Divine Offering only while it is an artifact. */
+    @Test
+    void aCopiedFactoryIsAnEnchantmentAllTheTimeAndAnArtifactOnlyWhileItIsActivated() {
+        UUID factory = mine("Mishra's Factory"), copy = hand(t.one, "Copy Artifact");
+        UUID disenchant = hand(t.two, "Disenchant"), offering = hand(t.two, "Divine Offering"), tranquility = hand(t.one, "Tranquility");
+        GameState state = resolve(useKey(main(), t.one, factory, "become_creature", null));
+        GameState idle = choose(resolve(cast(state, t.one, copy, null)), factory), asked = pass(idle);
+        assertEquals(Set.of(), sequencer.project(idle).characteristics(copy).colors());
+        assertThrows(GameRuleViolation.class, () -> cast(asked, t.two, offering, copy));
+        GameState gone = resolve(cast(asked, t.two, disenchant, copy));
+        assertEquals(Zone.GRAVEYARD, zone(gone, copy));
+        assertEquals(Zone.BATTLEFIELD, zone(gone, factory));
+        GameState swept = resolve(cast(idle, t.one, tranquility, null));
+        assertEquals(Zone.GRAVEYARD, zone(swept, copy));
+        assertEquals(Zone.BATTLEFIELD, zone(swept, factory));
+        GameState active = pass(resolve(useKey(idle, t.one, copy, "become_creature", null)));
+        assertEquals(Set.of("Enchantment", "Land", "Artifact", "Creature"), sequencer.project(active).characteristics(copy).cardTypes());
+        int life = active.players().get(t.two).lifeTotal();
+        GameState offered = resolve(cast(active, t.two, offering, copy));
+        assertEquals(Zone.GRAVEYARD, zone(offered, copy));
+        assertEquals(life, offered.players().get(t.two).lifeTotal());
+    }
+
     /** With the Factory activated in response, the Disk destroys both. */
     @Test
     void anActivatedFactoryDiesToADiskToo() {
@@ -733,10 +756,10 @@ class SpecialCardsRulesTest extends CardRulesTest {
         state = game.choose(state, t.one, List.of(aims)).state();
         PendingChoice asked = game.pendingChoice(state).orElseThrow();
         assertEquals(ChoiceKind.ORB_GENTLEMAN, asked.kind());
-        assertEquals(List.of(star), asked.options());
+        assertEquals(List.of(star, t.one.value()), asked.options());
         state = game.choose(state, t.one, List.of()).state();
         while (game.pendingChoice(state).filter(choice -> choice.kind() == ChoiceKind.ORB_DRAW).isPresent()) {
-            state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 15 + aims.length ? List.of(star) : List.of()).state();
+            state = game.choose(state, t.one, state.scheduled().blackjack().total(t.one) < 14 + aims.length ? List.of(star) : List.of()).state();
         }
         assertEquals("Falling Star", state.scheduled().blackjack().card());
         return state;
@@ -796,8 +819,8 @@ class SpecialCardsRulesTest extends CardRulesTest {
             Blackjack round = state.scheduled().blackjack();
             boolean hit = round.result() == Blackjack.Result.HIT;
             seen.add(round.result());
-            assertEquals(18, round.lowestHit());
-            assertEquals(round.total(t.one) >= 18 && round.total(t.one) <= 21, hit);
+            assertEquals(17, round.lowestHit());
+            assertEquals(round.total(t.one) >= 17 && round.total(t.one) <= 21, hit);
             assertEquals(hit ? Zone.GRAVEYARD : Zone.BATTLEFIELD, zone(state, giant));
             assertEquals(hit ? 3 : 0, state.cardInstances().get(elemental).markedDamage());
             assertEquals(hit, state.cardInstances().get(elemental).tapped());
@@ -806,6 +829,20 @@ class SpecialCardsRulesTest extends CardRulesTest {
             assertTrue(state.stack().isEmpty());
         }
         assertEquals(2, seen.size());
+    }
+
+    /** A real flip hits all the creatures that were laid together, or none. */
+    @Test
+    void fallingStarCanBeFlippedForReal() {
+        UUID star = hand(t.one, "Falling Star"), giant = theirs("Hill Giant"), elemental = theirs("Air Elemental");
+        GameState state = resolveTop(cast(main(), t.one, star, null));
+        state = sequencer.choose(state, t.one, List.of(giant, elemental)).state();
+        state = sequencer.choose(state, t.one, List.of(t.one.value())).state();
+        state = sequencer.choose(state, t.two, List.of(star)).state();
+        GameState hit = sequencer.choose(state, t.one, List.of(star)).state(), miss = sequencer.choose(state, t.one, List.of()).state();
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.BATTLEFIELD), List.of(zone(hit, giant), zone(miss, giant)));
+        assertEquals(List.of(3, 0), List.of(hit.cardInstances().get(elemental).markedDamage(), miss.cardInstances().get(elemental).markedDamage()));
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.GRAVEYARD), List.of(zone(hit, star), zone(miss, star)));
     }
 
     @Test
@@ -818,7 +855,7 @@ class SpecialCardsRulesTest extends CardRulesTest {
         assertEquals(List.of(1, 6), List.of(choice.minimum(), choice.maximum()));
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.one, giants));
         assertThrows(GameRuleViolation.class, () -> sequencer.choose(state, t.one, List.of()));
-        assertEquals(21, sequencer.choose(state, t.one, giants.subList(0, 6)).state().scheduled().blackjack().lowestHit());
+        assertEquals(20, sequencer.choose(state, t.one, giants.subList(0, 6)).state().scheduled().blackjack().lowestHit());
     }
 
     /** Against an opponent, beating them is enough for one creature. For more of them, the total must be high enough too. */
@@ -826,8 +863,8 @@ class SpecialCardsRulesTest extends CardRulesTest {
     void severalCreaturesNeedTheSameTotalAgainstAnOpponent() {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();
         assertEquals(Blackjack.Result.HIT, against(List.of(a), "5♠", "7♥"));
-        assertEquals(Blackjack.Result.MISS, against(List.of(a, b), "9♠", "7♥"));
-        assertEquals(Blackjack.Result.HIT, against(List.of(a, b), "10♠", "7♥"));
+        assertEquals(Blackjack.Result.MISS, against(List.of(a, b), "8♠", "7♥"));
+        assertEquals(Blackjack.Result.HIT, against(List.of(a, b), "9♠", "7♥"));
     }
 
     /** The opponent has 11. */

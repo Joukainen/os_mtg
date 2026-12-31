@@ -10,8 +10,6 @@
 .arc.near { stroke: #fff6e0; stroke-width: 13; }
 /* The step of the ring under the pointer. */
 .arc-name { position: absolute; z-index: 2; left: 50%; top: 44%; translate: -50% -50%; display: grid; padding: 4px 10px 5px; border-radius: 9px; background: #17110ee6; color: #d9ccb0; font: 500 12px/1.25 var(--storybook); text-align: center; white-space: nowrap; pointer-events: none; &[hidden] { display: none; } & b { color: #fff6e0; font-size: 16px; } &.set { color: var(--ember-light, #ffd98a); } }
-/* The opponent's fire has another colour, as everything that is theirs. */
-#opponent-seat, #step-wheel[data-side="opponent"] { --fire: #a9e6d9; --burnt-out: #5f9d92; --glow: #4fb3a1; --ember-light: #c9f2ea; }
 
 .seat { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(#17110e 55%, #17110e88 66%, transparent 71%); color: #efe4cb; cursor: pointer; }
 .face { position: absolute; inset: 15%; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #5b4a3d, #251a15); box-shadow: 0 0 0 2px #17110e, 0 4px 16px #000; font: 600 calc(var(--seat, 60px) * .36)/1 var(--storybook); }
@@ -39,7 +37,7 @@
   & .player-bar:has(h2.target-available.selected) .face { box-shadow: 0 0 0 5px var(--bone), 0 0 24px var(--ember); }
 
   /* When the game is over, nothing hides who won. */
-  &:has(#winner-banner:not([hidden])) #effects :is(.piled, #pile-caption) { opacity: 0; }
+  &:has(#winner-banner:not([hidden])) #effects :is(.piled, #pile-lines, #pile-caption) { opacity: 0; }
   & #table-middle { grid-area: steps; position: relative; height: 0; }
   & #fuse { position: absolute; z-index: 3; left: 6%; right: 6%; top: -2px; height: 4px; border-radius: 4px; pointer-events: none;
     background: linear-gradient(90deg, transparent, #17110e99 6% var(--burnt), #ffb050 var(--burnt), #f0702f calc(var(--burnt) + 12%), #f0702f33);
@@ -115,10 +113,11 @@
       & .opponent-zone .piles { grid-area: their-cards; place-self: stretch end; flex-direction: column-reverse; justify-content: space-between; align-items: flex-end; margin: 0 var(--inset) 0 0; padding: 16px 24px 14px 0; }
       & .piles > * { pointer-events: auto; }
       & .library { width: var(--pile); height: calc(var(--pile) * 1.4); rotate: -2deg; }
+      /* The number stands on the lower edge, so that the picture on the back is seen. */
+      & .library b { z-index: 1; align-self: end; margin-bottom: -10px; padding: 1px 8px; background: #17110ed9; font-size: 15px; }
       & .library .card-back { border-radius: 5px; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 8px 16px #000a; }
-      /* A top card that is turned up covers the back, and the number stands on its lower edge. */
+      /* A top card that is turned up covers the back. */
       & .library .game-card { display: flex; position: absolute; left: 0; top: 0; width: var(--pile); height: auto; aspect-ratio: 5 / 7; min-width: 0; margin: 0; box-shadow: 2px 2px 0 #0009, 4px 4px 0 #0006, 0 0 14px 2px #e3bb6a99; & .card-rules, & .mana-cost { display: none; } & .card-name { font-size: max(9px, 10.4cqi); white-space: nowrap; } }
-      & .library[data-up]:not([data-up=""]) b { z-index: 1; align-self: end; margin-bottom: -10px; padding: 1px 8px; border-radius: 9px; background: #17110ed9; font-size: 14px; }
       & .stair { display: flex; flex-direction: column; flex: 0 1 auto; width: auto; min-width: var(--pile); min-height: calc(var(--pile) * 1.4); height: auto; }
       & .stair ol { display: grid; flex: 0 1 auto; min-height: 0; grid-auto-flow: column; grid-auto-columns: var(--pile); column-gap: calc(var(--pile) * .12); grid-template-rows: repeat(var(--rows, 0), minmax(3px, calc(var(--pile) * .26))) calc(var(--pile) * 1.4); }
       & .stair ol[style*="--rows: 0"] { grid-template-rows: calc(var(--pile) * 1.4); }
@@ -146,8 +145,6 @@
 
       /* js/battlefield.js keeps the cards away from the piles. */
       & #opponent-board, & #own-board { padding-inline: var(--column); }
-      /* Whose turn it is can be seen from the light around their portrait. The table itself has the same light everywhere. */
-      & .game-view[data-turn="own"] #own-seat, & .game-view[data-turn="opponent"] #opponent-seat { filter: drop-shadow(0 0 14px var(--glow, #f0702f)) drop-shadow(0 0 34px var(--glow, #f0702f)); }
       & .hand-dock { background: none; }
       & .hand-row { padding-inline: calc(var(--pile) * 2.12 + 34px) var(--column); }
     }
@@ -243,15 +240,24 @@
 @media (max-width: 760px) { #pile-viewer h2 { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .arc, #pile-viewer li { transition: none; } }
 
-/* The emerald above the player whose turn it is. */
-.emerald {
-  position: absolute; left: 50%; bottom: 96%; width: 21%; min-width: 15px; translate: -50% 0; overflow: visible; opacity: 0; scale: .4; transition: opacity .3s, scale .3s; pointer-events: none;
-  filter: drop-shadow(0 0 5px #36e08a) drop-shadow(0 0 13px #1fae66b3) drop-shadow(0 1px 2px #000);
-  & .edge { fill: #12a35c; stroke: #d9b45c; stroke-width: 2.4; }
-  & .cut { fill: none; stroke: #7ff0b4a6; stroke-width: 1.2; }
-  & .table { fill: #2fd486; }
-  & .shine { fill: #d6ffe9b3; }
+/* The player whose turn it is sits in the burning ring of the logo. Two of them lie on each other, and one turns slowly, so that the fire is alive.
+   They are pictures that only turn and fade, which costs next to nothing. The flames on top of them are in js/turn-fire.js. The middle of the ring in the picture is 49.5% from the left and 55% from the top. */
+.turn-fire {
+  position: absolute; left: 50%; top: 50%; width: 128%; aspect-ratio: 1; margin: -70.4% 0 0 -63.4%; opacity: 0; scale: .8; transform-origin: 49.5% 55%; transition: opacity .35s, scale .35s; pointer-events: none;
+  background: radial-gradient(circle at 49.5% 55%, #f0702f8c 34%, #f0702f40 47%, transparent 60%); /* The light around the fire. */
+  &::before, &::after { content: ""; position: absolute; inset: 0; background: url("/img/os-logo.png") center / 100% 100% no-repeat; mask: radial-gradient(circle at 49.5% 55%, transparent 50%, #000 52%); transform-origin: 49.5% 55%; }
+  &::after { opacity: .75; rotate: 150deg; }
 }
-.seat.turn .emerald { opacity: 1; scale: 1; }
-@media (prefers-reduced-motion: reduce) { .emerald { transition: none; } }
-:root[data-motion="off"] .emerald { transition: none; }
+.turn-fire canvas { position: absolute; z-index: 1; left: -25%; top: -25%; width: 150%; height: 150%; }
+.seat:is(.turn, .late) .turn-fire { opacity: 1; scale: 1; }
+.seat:not(.turn) .turn-fire { &::before, &::after { opacity: 0; } }
+/* In the last minute the light grows with the flames. */
+.seat.late .turn-fire { background: radial-gradient(circle at 49.5% 55%, #ff5a1f 30%, #f0502080 calc(44% + var(--heat) * 6%), transparent calc(58% + var(--heat) * 10%)); }
+/* The step that burns now is lighter than the fire around it. */
+.seat.turn .arc.now { stroke: #fff0c4; }
+.seat.turn .turn-fire::before { animation: turn-fire 2.3s ease-in-out infinite alternate; }
+.seat.turn .turn-fire::after { animation: turn-fire-round 26s linear infinite; }
+@keyframes turn-fire { from { transform: scale(.985); opacity: .82; } 55% { transform: scale(1.02); opacity: 1; } to { transform: scale(1); opacity: .9; } }
+@keyframes turn-fire-round { to { rotate: 510deg; } }
+@media (prefers-reduced-motion: reduce) { .turn-fire { transition: none; } .seat.turn .turn-fire::before, .seat.turn .turn-fire::after { animation: none; } }
+:root[data-motion="off"] { & .turn-fire { transition: none; } & .seat.turn .turn-fire::before, & .seat.turn .turn-fire::after { animation: none; } }

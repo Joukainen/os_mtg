@@ -1,0 +1,10 @@
+/* What players have reported, for the owner of the server. See js/problems.js. */
+#problems-page .home-column { grid-template-columns: minmax(0, 1fr); }
+#problems-line[hidden] { display: none; }
+.problem-list { display: grid; gap: 26px; margin: 18px 0 0; padding: 0; list-style: none; }
+.problem-list p { margin: 0 0 6px; }
+.problem-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.problem-head time, .problem-list small, .problem-note { color: var(--muted); font-size: 14px; }
+.problem-list small { overflow-wrap: anywhere; }
+.problem-new { padding: 1px 8px; border-radius: 4px; background: #e6b45a; color: #1a120a; font-size: 13px; }
+.problem-words { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

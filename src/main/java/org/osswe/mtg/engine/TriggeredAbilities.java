@@ -23,7 +23,7 @@ import java.util.stream.Stream;
  * <li>{@code upkeep}, {@code draw_step}, {@code combat}, {@code end_of_combat} and {@code end_step} with whose it is:
  *     {@code you}, {@code opponent}, {@code each} or {@code enchanted} for the controller of the enchanted permanent
  * <li>{@code enters}, {@code leaves}, {@code dies}, {@code to_graveyard}, {@code tapped}, {@code cast}, {@code attacks},
- *     {@code unblocked}, {@code becomes_blocked}, {@code tapped_for_mana} and {@code activated_without_tap} with a filter as in
+ *     {@code unblocked}, {@code becomes_blocked}, {@code begins_blocking}, which happens once however many creatures it blocks, {@code tapped_for_mana} and {@code activated_without_tap} with a filter as in
  *     {@link Targets}
  * <li>{@code you_cast this}, when the spell itself is cast, and {@code cycled this} when the card is
  * <li>{@code attack}, once however many creatures attack, {@code draws}, {@code discards} and {@code plays_land} with {@code you}, {@code opponent} or {@code each}
@@ -191,7 +191,10 @@ final class TriggeredAbilities {
         events.forEach(observer::happened);
         if (seen != null && state.combat() != null && state.combat().blockersDeclared() && (seen.combat() == null || !seen.combat().blockersDeclared())) {
             for (CardObjectReference attacker : state.combat().attackers()) {
-                if (!state.combat().blocked().contains(attacker)) observer.fire("unblocked", attacker.instanceId(), null, null, 0);
+                if (!state.combat().blocked().contains(attacker)) {
+                    observer.fire("unblocked", attacker.instanceId(), null, null, 0);
+                    observer.watched("unblocked", attacker.instanceId(), null, 0);
+                }
             }
         }
         observer.triggers.sort(Comparator.comparing(trigger -> !trigger.controllerId().equals(state.activePlayerId())));
@@ -328,7 +331,9 @@ final class TriggeredAbilities {
                 }
                 case BLOCKER_DECLARED -> {
                     boolean first = Stream.concat(facts.stream(), state.scheduled().facts().stream()).noneMatch(fact -> fact.key().equals("blocked") && event.targetId().equals(fact.target()));
+                    boolean begins = Stream.concat(facts.stream(), state.scheduled().facts().stream()).noneMatch(fact -> fact.key().equals("blocked") && reference(card).equals(fact.card()));
                     facts.add(new Fact("blocked", player, reference(card), event.targetId(), 1));
+                    if (begins) fire("begins_blocking", card, null, player, 0);
                     fire("blocks", event.targetId(), card, player, 0);
                     fire("fights", event.targetId(), card, player, 0);
                     fire("fights", card, event.targetId(), player, 0);

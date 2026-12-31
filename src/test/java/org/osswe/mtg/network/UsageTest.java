@@ -74,6 +74,23 @@ class UsageTest {
     }
 
     @Test
+    void onlyThoseWhoBuildTheGameSeeTheNumbers() {
+        new Usage(lobby, database, () -> now);
+        lobby.developers(List.of("Anna"));
+        int accounts = database.sql("SELECT count(*) FROM account").query(Integer.class).single();
+        online("Anna", true);
+        online("Bo", true);
+        assertEquals(new LobbyView.Counts(2, 0, accounts), lobby.news().views().get("Anna").counts());
+        lobby.changeProfile("Bo", null, null, null, true);
+        game("Anna", "Bo");
+        LobbyView annas = lobby.news().views().get("Anna");
+        assertEquals(new LobbyView.Counts(2, 1, accounts), annas.counts(), "Those who are hidden are counted too");
+        assertNull(lobby.newsFor("Bo").views().get("Bo").counts());
+        online("Bo", false);
+        assertEquals(1, lobby.news().views().get("Anna").counts().online(), "It is told at once");
+    }
+
+    @Test
     void onlyDraftsWithSomebodyThereAreCounted() {
         online("Anna", true);
         lobby.openDraft("Anna", new org.osswe.mtg.draft.DraftTable.Options(2, false, false, 1));

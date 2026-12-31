@@ -24,6 +24,17 @@ CREATE TABLE IF NOT EXISTS deck (
     UNIQUE (owner_key, name_key)
 );
 
+-- Cubes that players have made. The cards are a JSON list of names, one of each.
+CREATE TABLE IF NOT EXISTS cube (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    name_key  VARCHAR(120) NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    cards     TEXT         NOT NULL,
+    saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (owner_key, name_key)
+);
+
 -- What a player has chosen to show. A player who has never changed anything is missing.
 CREATE TABLE IF NOT EXISTS profile (
     owner_key   VARCHAR(40) PRIMARY KEY,
@@ -42,6 +53,18 @@ CREATE TABLE IF NOT EXISTS password_reset (
 CREATE TABLE IF NOT EXISTS avatar (
     owner_key VARCHAR(40) PRIMARY KEY,
     avatar    VARCHAR(20) NOT NULL
+);
+
+-- The back a player has chosen for their cards.
+CREATE TABLE IF NOT EXISTS sleeve (
+    owner_key VARCHAR(40) PRIMARY KEY,
+    sleeve    VARCHAR(20) NOT NULL
+);
+
+-- The sleeves that belong to one player, who has written the code for them.
+CREATE TABLE IF NOT EXISTS unlocked_sleeve (
+    sleeve    VARCHAR(20) PRIMARY KEY,
+    owner_key VARCHAR(40) NOT NULL
 );
 
 -- How well a player does, by kind: CASUAL or RANKED. A player without matches is missing.
@@ -85,4 +108,41 @@ CREATE TABLE IF NOT EXISTS signup (
     password_hash VARCHAR(200) NOT NULL,
     email_hash    CHAR(64)     NOT NULL,
     valid_until   BIGINT       NOT NULL
+);
+
+-- Decks from drafts. The sideboard is what was drafted and not played, so both together are the whole draft.
+CREATE TABLE IF NOT EXISTS limited_deck (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    main      TEXT         NOT NULL,
+    sideboard TEXT         NOT NULL,
+    saved_at  TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+-- The drafts of open cards that a player has won against a robot. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS grid_win (
+    owner_key VARCHAR(40) NOT NULL,
+    draft_id  VARCHAR(36) NOT NULL,
+    won_at    BIGINT      NOT NULL,
+    PRIMARY KEY (owner_key, draft_id)
+);
+
+-- Decks that a player has sent to another, until the other keeps it or throws it away. The time is in seconds since 1970.
+CREATE TABLE IF NOT EXISTS sent_deck (
+    id        VARCHAR(36)  PRIMARY KEY,
+    owner_key VARCHAR(40)  NOT NULL,
+    from_key  VARCHAR(40)  NOT NULL,
+    name      VARCHAR(60)  NOT NULL,
+    main      TEXT         NOT NULL,
+    sideboard TEXT         NOT NULL,
+    text      VARCHAR(200) NOT NULL,
+    sent_at   BIGINT       NOT NULL
+);
+
+-- Players that the owner of the row does not want anything from.
+CREATE TABLE IF NOT EXISTS blocked_player (
+    owner_key   VARCHAR(40) NOT NULL,
+    blocked_key VARCHAR(40) NOT NULL,
+    PRIMARY KEY (owner_key, blocked_key)
 );

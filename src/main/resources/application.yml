@@ -28,6 +28,8 @@ os-swe:
     key: ${OS_SWE_MAIL_KEY:}
     # Whether nobody can make an account until messages can be sent.
     required: false
+  # The one player who can read what the others report, on a page of the client. Make that account before you name it here; nobody without it.
+  owner: ${OS_SWE_OWNER:}
   # What players have reported, each with the game it is about.
   reports-folder: ${OS_SWE_DATA_DIR:./data/local}/reports
   # Everything that happens in each game between people or with a robot, encrypted with the key for the games.
@@ -39,9 +41,11 @@ os-swe:
     folder: ${OS_SWE_DATA_DIR:./data/local}/training
   # The players who build the game. They have its mark behind their names. Names with commas between.
   developers: ${OS_SWE_DEVELOPERS:Joukainen}
+  # The codes of the sleeves that belong to one player, the first who writes the code: sleeve=code, with commas between. Without a code, nobody can get it.
+  sleeve-codes: ${OS_SWE_SLEEVE_CODES:}
   # How many robots anyone can play against, "Robot 1" and so on. Each plays one game at a time.
   robots: ${OS_SWE_ROBOTS:3}
-  # The list of Dimir Parfait, for "Robot Proxy13", who plays Joukainen's decks with their advice. Without the file, that robot is not there.
+  # The list of Dimir Parfait, for "Robot Spellslingerx13", who plays Joukainen's decks with their advice. Without the file, that robot is not there.
   proxy13-deck: ${OS_SWE_PROXY13_DECK:}
   # What the owner of that robot has taught it.
   robot-school-folder: ${OS_SWE_DATA_DIR:./data/local}/robot-school

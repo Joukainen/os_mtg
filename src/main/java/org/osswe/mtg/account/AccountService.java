@@ -129,13 +129,21 @@ public class AccountService implements UserDetailsService {
         if (password == null || !encoder.matches(password, loadUserByUsername(name).getPassword())) throw new InvalidAccount("WRONG_PASSWORD", "Wrong password");
     }
 
-    /** Deletes the account, its profile and its decks. The name can be used by somebody else afterwards. */
+    /** Deletes the account, its profile, its decks and its cubes. The name can be used by somebody else afterwards. */
     @Transactional
     public void delete(String name) {
         database.sql("DELETE FROM deck WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM limited_deck WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM grid_win WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM cube WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM sent_deck WHERE owner_key = ? OR from_key = ?").params(key(name), key(name)).update();
+        // Also where others have blocked this player, since somebody else can take the name.
+        database.sql("DELETE FROM blocked_player WHERE owner_key = ? OR blocked_key = ?").params(key(name), key(name)).update();
         database.sql("DELETE FROM password_reset WHERE name_key = ?").param(key(name)).update();
         database.sql("DELETE FROM account_email WHERE name_key = ?").param(key(name)).update();
         database.sql("DELETE FROM avatar WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM sleeve WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM unlocked_sleeve WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM rating WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM profile WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM account WHERE name_key = ?").param(key(name)).update();

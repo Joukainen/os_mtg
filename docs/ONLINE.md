@@ -120,20 +120,32 @@ Anyone can play against a robot when nobody else is online. There are three, eac
 
 `OS_SWE_PREMODERN=true` opens Premodern, which is being built step by step ([PREMODERN.md](PREMODERN.md)). Without it, nobody sees it, and its cards are not in the game.
 
+Some sleeves belong to one player, the first who writes the code for them. The codes are in `OS_SWE_SLEEVE_CODES`, as `sleeve=code` with commas between. Set it
+like `OS_SWE_OWNER` below. It is kept at later updates, and without a code nobody can get the sleeve. The picture is
+`src/main/resources/private/playmat/sleeve-<name>.webp`, which Git ignores.
+
 The players in `OS_SWE_DEVELOPERS`, names with commas between, have the mark of the game behind their names. Without it, that is Joukainen.
+
+The player in `OS_SWE_OWNER` can read what others write under "Report a problem", on a page of the client, but not the games that came with it. Make that
+account first, since whoever has the name can read them. Without it, nobody can. Give it to `install.sh` once, and it is kept at later updates:
+`sudo env OS_SWE_OWNER=<name> bash install.sh ...`. The client tells the players that Claude reads the reports too; change that text if it is not so on your server.
 
 A table can be for a few players only. `src/main/resources/private/playmat`, which Git ignores, has the picture (`playmat.jpg`) and their names, one on each line (`players.txt`). The server gives it to nobody else, and a server that is built without these files has no such table.
 
-`OS_SWE_TV=true` turns on a channel for a television at `/tv`: robots play each other with the shared decks, one game after the other, with both hands open. Nobody has to log in, and it can never show a game between people. The game waits when nobody watches. Now and then it shows which deck beats which. `OS_SWE_TV_MORE_GAMES=true` also plays games without a picture all the time, so that this table has more to tell; it uses about half of one processor core. Proxy13 plays one of the decks with advice from its owner (`GrixisTempoAdvice`), and is counted apart from the same deck without it. The results are in `robot-results.json` in the data folder.
+`OS_SWE_TV=true` turns on a channel for a television at `/tv`: robots play each other with the shared decks, one game after the other, with both hands open. Nobody has to log in, and it can never show a game between people. The game waits when nobody watches. Now and then it shows which deck beats which. `OS_SWE_TV_MORE_GAMES=true` also plays games without a picture all the time, so that this table has more to tell; it uses about half of one processor core. Spellslingerx13 plays one of the decks with advice from its owner (`GrixisTempoAdvice`), and is counted apart from the same deck without it. The results are in `robot-results.json` in the data folder.
 They see only what a player in the same seat sees, and are not counted as players.
 
-`OS_SWE_DATA_DIR` has two files and three folders. Git ignores them.
+`OS_SWE_PROXY13_DECK` is the file with the deck of "Robot Spellslingerx13", which anyone can play against and only its owner can teach. `install.sh` sets it when there is a folder
+`proxy13` beside it with `deck.txt`, and also `Robot-Proxy13.json` and `Robot-Proxy13-notes.jsonl` if it has been taught on another computer. What it has learned on the server is never written over.
 
-- `accounts.db`: accounts, profiles, saved decks, and games in progress.
+`OS_SWE_DATA_DIR` has two files and four folders. Git ignores them.
+
+- `accounts.db`: accounts, profiles, saved decks and cubes, and games in progress.
 - `games.key`: created at the first start. Without it, games in progress are lost, but not accounts. Keep it apart from backups of
   `accounts.db`. The key can instead be given in `OS_SWE_GAME_KEY` as 32 bytes in Base64, for example from `openssl rand -base64 32`.
 - `reports/`: what players have reported, one readable file each. They are not encrypted, since whoever can read them can also read the key.
 - `match-logs/`: the record of each game, one encrypted file each. They need `games.key` too.
+- `robot-school/`: what the owner of a robot has taught it and written about it. It is copied every day together with the accounts.
 - `training/`: the games of the players in `OS_SWE_TRAINING_PLAYERS`, one compressed file each, and the drafts of players who let the robots learn from them.
 
 ## Limits

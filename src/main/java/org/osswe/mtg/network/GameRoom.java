@@ -971,7 +971,7 @@ final class GameRoom {
     private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
         PlayerState player = state.players().get(id);
         Profiles.Profile profile = profiles.getOrDefault(id, Profiles.Profile.NONE);
-        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), profile.sleeve(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
                 RulesSequencer.limitedMana(state, id),
                 player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),
@@ -999,7 +999,8 @@ final class GameRoom {
             hands.put(player.value(), cards);
             totals.put(player.value(), round.total(player));
         });
-        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit());
+        return new BlackjackView(round.flipper().value(), round.gentleman(), hands, totals, round.result().name(), round.card(), round.aims(), round.lowestHit(),
+                round.wasReal() || paused != null && (paused.reason() == Scheduled.PauseReason.ORB_REAL || paused.reason() == Scheduled.PauseReason.ORB_HIT));
     }
 
     /** A creature that has left stays in the engine's combat until the next step, but it is another object now, perhaps a card in a hand. */

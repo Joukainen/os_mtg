@@ -274,14 +274,73 @@ window.shuffle = (() => {
     return { dialog, buttons };
   }
 
+  /**
+   * The nine numbers as a picture of their own, with the names, the time and the whole lock, for comparing after the match.
+   *
+   * @param about { title, lock, line, players, at }
+   */
+  function pictureOf({ title, lock, line = null, players, at }) {
+    const canvas = make("canvas"), pen = canvas.getContext("2d"), wide = 720, middle = wide / 2;
+    Object.assign(canvas, { width: wide, height: 860 });
+    const write = (text, y, font, color) => { pen.font = font; pen.fillStyle = color; pen.fillText(text, middle, y, wide - 60); };
+    const face = getComputedStyle(document.body).getPropertyValue("--storybook") || "Georgia, serif";
+    pen.fillStyle = "#17110e";
+    pen.fillRect(0, 0, wide, canvas.height);
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    write("Old School Table", 56, `500 26px ${face}`, "#e6b45a");
+    write(title, 108, `600 40px ${face}`, "#efe4cb");
+    write(`${players[0]} against ${players[1]}`, 162, `500 28px ${face}`, "#efe4cb");
+    write(timeOf(at), 202, `400 24px ${face}`, "#b9ab93");
+    gridOf(lock).forEach((number, place) => {
+      const x = middle + (place % 3 - 1) * 156, y = 322 + Math.floor(place / 3) * 146, lit = line?.includes(place);
+      pen.fillStyle = "#0b0908";
+      pen.fillRect(x - 70, y - 64, 140, 128);
+      pen.lineWidth = lit ? 6 : 2;
+      pen.strokeStyle = lit ? "#e6b45a" : "#6d6353";
+      pen.strokeRect(x - 70, y - 64, 140, 128);
+      pen.font = `600 64px ${face}`;
+      pen.fillStyle = lit ? "#e6b45a" : "#efe4cb";
+      pen.fillText(number, x, y + 3);
+    });
+    write("The lock that the numbers come from:", 736, `400 20px ${face}`, "#b9ab93");
+    write(lock.slice(0, 32), 770, "400 24px monospace", "#efe4cb");
+    write(lock.slice(32), 802, "400 24px monospace", "#efe4cb");
+    return canvas;
+  }
+
+  /** A button that saves the picture among the downloads of the browser. */
+  function addPictureButton(root, about) {
+    const button = make("button", "shuffle-picture", "Save a picture");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const facts = about(), time = new Date(new Date(facts.at) - new Date(facts.at).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", "-").replace(":", "");
+      pictureOf(facts).toBlob(picture => {
+        if (!picture) { button.textContent = "It could not be saved"; return; }
+        const link = make("a"), address = URL.createObjectURL(picture);
+        Object.assign(link, { href: address, download: `shuffle-${time}${facts.line ? "-after" : ""}.png` });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(address), 10000);
+        button.textContent = "Saved";
+        root.querySelector(".shuffle-thought")?.remove();
+        button.title = "It is among the downloads of your browser. Press again for another one.";
+      });
+    });
+    root.append(button);
+  }
+
+  /** What the picture of the match that is going on says. */
+  const aboutNow = view => ({ title: "Before the match", lock: view.shuffleLock, players: view.players.map(shownName), at: new Date().toISOString() });
+
   /** The numbers, for as long as the match goes on. */
   function showNumbers() {
     const view = state.view;
     if (!view?.shuffleLock) return;
     if (window.match.isOver(view)) { openResult(); return; }
-    dialogOf("The numbers of this match", drawGrid(view.shuffleLock),
+    const { buttons } = dialogOf("The numbers of this match", drawGrid(view.shuffleLock),
       make("p", "", "Both of you see the same nine numbers. They come from the secret that the server locked before it shuffled, so it cannot choose another one now."),
       make("p", "", "When the match is over, one line lights up. If you remember the numbers in it, you can see for yourself that the lock is the same. This page also shuffles everything again and compares it with the cards you had."));
+    addPictureButton(buttons, () => ({ ...aboutNow(view), title: "The numbers of this match" }));
   }
 
   function openResult() {
@@ -304,7 +363,8 @@ window.shuffle = (() => {
   /** An earlier check with everything in one picture. */
   function showKept(one) {
     const { title, parts } = wordsOf(one);
-    dialogOf(title, make("p", "", `${one.you} against ${one.opponent}, ${timeOf(one.at)}`), drawLit(one.lock, one.line), ...parts);
+    const { buttons } = dialogOf(title, make("p", "", `${one.you} against ${one.opponent}, ${timeOf(one.at)}`), drawLit(one.lock, one.line), ...parts);
+    addPictureButton(buttons, () => ({ title: "After the match", lock: one.lock, line: one.line, players: [one.you, one.opponent], at: one.at }));
   }
 
   /** The earlier checks of whoever is logged in, on the page about the shuffle. */
@@ -372,10 +432,14 @@ window.shuffle = (() => {
       start = make("section", "shuffle-start");
       start.id = "shuffle-start";
       start.dataset.lock = view.shuffleLock;
-      start.append(make("h2", "", "The shuffle is locked"), drawGrid(view.shuffleLock), make("p", "", "You both see these numbers. With them you can check the shuffle after the match."));
+      start.append(make("h2", "", "The shuffle is locked"), drawGrid(view.shuffleLock), make("p", "", "You both see these numbers."));
+      addPictureButton(start, () => aboutNow(state.view));
+      start.lastElementChild.title = "For checking the shuffle after the match";
       $("game").append(start);
       think(start, view.shuffleLock);
     }
+    // After a mulligan there are more buttons, and the thought would lie on them.
+    if (view.decision?.kind === "PUT_ON_BOTTOM") start?.querySelector(".shuffle-thought")?.remove();
     if (view.shuffleLock && window.match.isOver(view) && canCheck && askedFor !== view.gameId) {
       askedFor = view.gameId;
       send("SHUFFLE_PROOF", { gameId: view.gameId });

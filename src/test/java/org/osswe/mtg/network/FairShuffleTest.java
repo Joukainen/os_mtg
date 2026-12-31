@@ -455,7 +455,7 @@ class FairShuffleTest {
                 }
                 String player = room.waitsFor("Robot a") ? "Robot a" : "Robot b";
                 GameView view = room.view(player);
-                PlayerDecision decision = new RobotPlayer(view, random).decide(refused, 0);
+                PlayerDecision decision = new RobotPlayer(view, random).decide(refused, List.of());
                 try {
                     try {
                         room.decide(player, view.revision(), decision, (to, update) -> { });

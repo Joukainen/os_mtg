@@ -227,7 +227,9 @@ final class PausedEffects {
                 int surplus = group.size() - balanced(state, Effects.opponentOf(state, player), paused.number()).size();
                 yield new PendingChoice(BALANCE.get(paused.number()), player, group, surplus, surplus);
             }
-            case ORB_GENTLEMAN -> new PendingChoice(ChoiceKind.ORB_GENTLEMAN, player, List.of(orb(state)), 0, 1);
+            case ORB_GENTLEMAN -> new PendingChoice(ChoiceKind.ORB_GENTLEMAN, player, paused.number() == REFUSED ? List.of(orb(state)) : List.of(orb(state), player.value()), 0, 1);
+            case ORB_REAL -> new PendingChoice(ChoiceKind.ORB_REAL, player, List.of(orb(state)), 0, 1);
+            case ORB_HIT -> new PendingChoice(ChoiceKind.ORB_HIT, player, List.of(orb(state)), 0, 1);
             case ORB_DRAW -> new PendingChoice(ChoiceKind.ORB_DRAW, player, List.of(orb(state)), 0, 1);
             case ORB_AIM -> new PendingChoice(ChoiceKind.ORB_AIM, player, canBeHit(state), 1,
                     isSpell(Effects.top(state)) ? Math.min(Blackjack.MOST_AIMS, canBeHit(state).size()) : 1);
@@ -261,9 +263,13 @@ final class PausedEffects {
             case ORB_GENTLEMAN -> {
                 // The player who flips decides. The opponent plays along without being asked.
                 PlayerId flipper = top.controllerId();
+                if (chosen.contains(flipper.value())) yield state.withScheduled(state.scheduled().pause(PauseReason.ORB_REAL, Effects.opponentOf(state, flipper), 0));
                 yield advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().withGentleman(!chosen.isEmpty()))
                         .pause(PauseReason.ORB_DRAW, flipper, 0)), events);
             }
+            case ORB_REAL -> state.withScheduled(chosen.isEmpty() ? state.scheduled().pause(PauseReason.ORB_GENTLEMAN, top.controllerId(), REFUSED)
+                    : state.scheduled().pause(PauseReason.ORB_HIT, top.controllerId(), 0));
+            case ORB_HIT -> settle(state, state.scheduled().blackjack().said(!chosen.isEmpty()), events);
             case ORB_DRAW -> chosen.isEmpty() ? stand(state, events)
                     : advance(state.withScheduled(state.scheduled().withBlackjack(state.scheduled().blackjack().draw(player, random))), events);
             case RECALL_DISCARD -> advance(pause(effects.discard(state, player, chosen, events), PauseReason.RECALL_RETURN, player, chosen.size()), events);
@@ -321,16 +327,19 @@ final class PausedEffects {
                 PlayerId player = paused.playerId();
                 if (!round.hands().containsKey(player)) round = round.draw(player, random).draw(player, random);
                 GameState next = state.withScheduled(state.scheduled().withBlackjack(round));
-                // The opponent wins a tie, so they never need to draw past the other total.
-                boolean done = round.total(player) >= (player.equals(round.flipper()) ? 21 : round.total(round.flipper()));
+                // A tie hits, so the opponent goes on until they have more than the flipper.
+                boolean done = player.equals(round.flipper()) ? round.total(player) >= 21 : round.total(player) > round.total(round.flipper());
                 yield done ? stand(next, events) : next;
             }
             case ORB_AIM -> canBeHit(state).isEmpty() ? finishFlip(state, events) : state;
-            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, COST, TRIGGER_TARGET, ORDER_TRIGGERS, UNTAP, SUBGAME -> state;
+            case SEARCH_LIBRARY, CHOOSE_UPKEEP_TARGET, RECALL_RETURN, ORB_GENTLEMAN, ORB_REAL, ORB_HIT, COST, TRIGGER_TARGET, ORDER_TRIGGERS, UNTAP, SUBGAME -> state;
         };
     }
 
     // Chaos Orb and Falling Star
+
+    /** The number of the pause when the opponent has said no to a real card. */
+    private static final int REFUSED = 1;
 
     private static UUID orb(GameState state) { return Amounts.source(Effects.top(state)); }
 
@@ -346,14 +355,18 @@ final class PausedEffects {
                 .filter(id -> !state.cardInstances().get(id).token() && !id.equals(orb(state))).toList();
     }
 
-    /** The player has finished drawing: the opponent is next in gentleman blackjack, otherwise the round is over. */
+    /** The player has finished drawing: the opponent is next in gentleman blackjack if they can still win, otherwise the round is over. */
     private GameState stand(GameState state, List<EngineEvent> events) {
         Blackjack round = state.scheduled().blackjack();
         PlayerId flipper = round.flipper();
-        if (round.gentleman() && state.scheduled().paused().playerId().equals(flipper) && round.canHit()) {
+        if (state.scheduled().paused().playerId().equals(flipper) && round.canBeStopped()) {
             return advance(state.withScheduled(state.scheduled().pause(PauseReason.ORB_DRAW, Effects.opponentOf(state, flipper), 0)), events);
         }
-        Blackjack finished = round.finish();
+        return settle(state, round.finish(), events);
+    }
+
+    /** The flip is over: what it hit is destroyed or damaged. */
+    private GameState settle(GameState state, Blackjack finished, List<EngineEvent> events) {
         GameState next = state.withScheduled(state.scheduled().withBlackjack(finished));
         List<UUID> hit = finished.aims().stream().filter(canBeHit(next)::contains).toList();
         if (finished.result() == Blackjack.Result.MISS || hit.isEmpty()) return finishFlip(next, events);

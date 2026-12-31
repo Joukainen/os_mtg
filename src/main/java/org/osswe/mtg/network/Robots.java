@@ -43,6 +43,8 @@ import java.util.stream.IntStream;
 class Robots {
     private static final Logger LOG = LoggerFactory.getLogger(Robots.class);
     static final String NAME = "Robot ";
+    /** Whoever drafts open cards alone meets this one. With more than one at the same time, the others get a number behind the name. */
+    static final String GRID = NAME + "Thegridprotector";
     private static final long TICK_MILLIS = 300;
     /** How long the opponent has to see what the robot did, before it does something more. */
     static final Duration PAUSE = Duration.ofMillis(1_200);
@@ -57,7 +59,8 @@ class Robots {
         private UUID game;
         private long revision = -1;
         private int turn;
-        private int acted;
+        /** What it has done this turn. */
+        private final List<PlayerDecision> done = new ArrayList<>();
         private final List<PlayerDecision> refused = new ArrayList<>();
         private Instant next = Instant.EPOCH;
         /** What it plays by; null until it is known. */
@@ -106,7 +109,7 @@ class Robots {
         own.put(robot.name(), robot);
         seats.put(robot.name(), new Seat());
         school.enrol(robot);
-        lobby.addOwner(robot.name(), robot.owner());
+        lobby.addOwner(robot.name(), robot.owner(), robot.avatar(), () -> school.draftsByPlan(robot.name()));
     }
 
     /** They have a thread of their own, so that nobody waits for a robot that thinks. */
@@ -235,7 +238,7 @@ class Robots {
             return;
         }
         if (!view.gameId().equals(seat.game) || view.revision() != seat.revision) seat.refused.clear();
-        if (!view.gameId().equals(seat.game) || view.turn() != seat.turn) seat.acted = 0;
+        if (!view.gameId().equals(seat.game) || view.turn() != seat.turn) seat.done.clear();
         seat.game = view.gameId();
         seat.revision = view.revision();
         seat.turn = view.turn();
@@ -248,7 +251,7 @@ class Robots {
             send(robot, "CONCEDE", room.gameId(), null, null);
             return;
         }
-        PlayerDecision decision = new RobotPlayer(view, random, seat.advice).decide(seat.refused, seat.acted);
+        PlayerDecision decision = new RobotPlayer(view, random, seat.advice).decide(seat.refused, List.copyOf(seat.done));
         Optional<ServerMessage> answer = send(robot, "DECIDE", view.gameId(), view.revision(), decision);
         if (answer.filter(message -> message.type().equals("CONFIRM_PAYMENT")).isPresent()) {
             GameView.PaymentView payment = json.treeToValue(answer.get().payload(), GameView.PaymentView.class);
@@ -261,7 +264,7 @@ class Robots {
         }
         if (school.isLesson(robot, room.players())) school.decided(robot, view, decision);
         if (RobotPlayer.isVisible(decision)) {
-            seat.acted++;
+            seat.done.add(decision);
             pause(robot, seat);
         }
     }

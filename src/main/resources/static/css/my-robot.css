@@ -41,6 +41,8 @@
 .teach-line .teach-away { margin-left: auto; padding: 4px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-shadow: 0 1px 3px #000; cursor: pointer; }
 .teach-line .teach-away:hover { color: var(--text); }
 .teach-line.away .teach-away { margin-left: 0; color: var(--text); text-decoration: underline; }
+/* The numbers of the shuffle lie in this corner until both have kept their hands. */
+body:has(#shuffle-start) .teach-line { display: none; }
 /* Without room for it, there is still "Teach your robot" beside the other buttons. */
 @media (max-width: 1100px), (max-height: 600px) { .teach-line { display: none; } }
 

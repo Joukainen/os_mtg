@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiPredicate;
 import java.util.random.RandomGenerator;
 
 /**
@@ -25,7 +24,8 @@ import java.util.random.RandomGenerator;
  * start, and must be told how they end. Not safe for several threads.
  *
  * <p>There are always {@value Draft#MOST_SEATS} packs around the table, so that a pack is as small when it comes back in a draft for two as
- * in a full one. Ghosts draft where nobody plays: they only take cards, and are gone when the draft is over.
+ * in a full one. Ghosts draft where nobody plays: they only take cards, and are gone when the draft is over. Two players can also
+ * draft open cards without packs and ghosts; see {@link GridDraft}.
  *
  * <p>The times, the number of rounds and the points are choices for this server.
  */
@@ -46,11 +46,27 @@ public final class DraftTable {
      * @param withPower whether the nine power cards are in the cube
      * @param strong    whether the packs have more of the strongest cards
      * @param bestOf    how many games each match can have: 1 or 3
+     * @param cube      what somebody has made; null for all cards
+     * @param grid      whether two players choose rows and columns of open cards, instead of cards from packs
      */
-    public record Options(int seats, boolean withPower, boolean strong, int bestOf) {
+    public record Options(int seats, boolean withPower, boolean strong, int bestOf, OwnCube cube, boolean grid) {
         public Options {
+            if (grid && seats != 2) throw new IllegalArgumentException("A grid is for two players");
             if (seats < 2 || seats > Draft.MOST_SEATS) throw new IllegalArgumentException("A draft has 2 to " + Draft.MOST_SEATS + " seats");
         }
+
+        public Options(int seats, boolean withPower, boolean strong, int bestOf) { this(seats, withPower, strong, bestOf, null, false); }
+
+        /** A draft of a cube that somebody has made. The one who made it has decided how strong it is. */
+        public Options(int seats, int bestOf, OwnCube cube) { this(seats, cube.cards().stream().anyMatch(Cube.POWER::contains), false, bestOf, cube, false); }
+
+        /** The same for two players with open cards. */
+        public Options asGrid() { return new Options(seats, withPower, strong, bestOf, cube, true); }
+    }
+
+    /** @param cards by name */
+    public record OwnCube(String name, List<String> cards) {
+        public OwnCube { cards = List.copyOf(cards); }
     }
 
     /**
@@ -85,7 +101,7 @@ public final class DraftTable {
     /**
      * What a player took themselves. A pick that the server made because the time was up is not here.
      *
-     * @param pack  from 1
+     * @param pack  from 1; in a grid the number of the grid, and there is one of these for each card in the row or column
      * @param cards what they could choose from
      */
     public record Choice(int pack, List<String> cards, String taken) {}
@@ -104,9 +120,12 @@ public final class DraftTable {
     /**
      * Everything that is needed to go on after a restart. It must never be sent to a player.
      *
+     * @param draft    null if it is a grid
      * @param learning by player
+     * @param grid     null if it is not a grid
      */
-    public record Saved(UUID id, Options options, Phase phase, Draft.Saved draft, List<Entrant> entrants, List<List<Match>> rounds, Map<String, Learning> learning) {}
+    public record Saved(UUID id, Options options, Phase phase, Draft.Saved draft, List<Entrant> entrants, List<List<Match>> rounds, Map<String, Learning> learning,
+                        GridDraft.Saved grid) {}
 
     private final UUID id;
     private final Options options;
@@ -114,13 +133,23 @@ public final class DraftTable {
     private final CardCatalog catalog;
     private final RandomGenerator random;
     private final InstantSource time;
-    /** Whether a player has this robot. */
-    private final BiPredicate<String, String> owns;
+    /** The robots that belong to somebody. */
+    @FunctionalInterface
+    public interface Owners {
+        boolean owns(String player, String robot);
+
+        /** Whether this robot follows the {@link DraftPlan}. */
+        default boolean isPlanned(String robot) { return false; }
+    }
+
+    private final Owners owns;
     private Phase phase = Phase.OPEN;
     /** Those who sit at the table, in its order. The first one opened it. */
     private final List<Entrant> entrants = new ArrayList<>();
     /** Null until the draft starts. It is kept afterwards, because it knows what everybody has drafted. */
     private Draft draft;
+    /** The same for two players with open cards. One of them is always null. */
+    private GridDraft grid;
     private final List<List<Match>> rounds = new ArrayList<>();
     private final Map<String, Learning> learning = new HashMap<>();
     /** When the time for the decks, or for the break before the matches of this round, began. */
@@ -131,12 +160,17 @@ public final class DraftTable {
         this(catalog, options, settings, host, random, time, (player, robot) -> false);
     }
 
-    public DraftTable(CardCatalog catalog, Options options, Draft.Settings settings, String host, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
+    public DraftTable(CardCatalog catalog, Options options, Draft.Settings settings, String host, RandomGenerator random, InstantSource time, Owners owns) {
         this(UUID.randomUUID(), options, settings, catalog, random, time, owns);
+        int needed = options.grid() ? GridDraft.GRIDS * GridDraft.CARDS : Draft.MOST_SEATS * settings.packs() * settings.packSize();
+        if (options.cube() != null && options.cube().cards().size() < needed) {
+            throw new GameRuleViolation("This cube has " + options.cube().cards().size() + " cards. A draft needs " + needed);
+        }
+        cube();
         sit(host);
     }
 
-    private DraftTable(UUID id, Options options, Draft.Settings settings, CardCatalog catalog, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
+    private DraftTable(UUID id, Options options, Draft.Settings settings, CardCatalog catalog, RandomGenerator random, InstantSource time, Owners owns) {
         this.id = id;
         this.owns = owns;
         this.options = options;
@@ -156,10 +190,11 @@ public final class DraftTable {
         this(catalog, saved, isPlayed, random, time, (player, robot) -> false);
     }
 
-    public DraftTable(CardCatalog catalog, Saved saved, java.util.function.Predicate<Match> isPlayed, RandomGenerator random, InstantSource time, BiPredicate<String, String> owns) {
-        this(saved.id(), saved.options(), saved.draft().settings(), catalog, random, time, owns);
+    public DraftTable(CardCatalog catalog, Saved saved, java.util.function.Predicate<Match> isPlayed, RandomGenerator random, InstantSource time, Owners owns) {
+        this(saved.id(), saved.options(), saved.grid() == null ? saved.draft().settings() : saved.grid().settings(), catalog, random, time, owns);
         phase = saved.phase();
-        draft = new Draft(saved.draft(), catalog, time);
+        if (saved.grid() == null) draft = new Draft(saved.draft(), catalog, time, owns::isPlanned);
+        else grid = new GridDraft(saved.grid(), catalog, time, owns::isPlanned);
         entrants.addAll(saved.entrants());
         learning.putAll(saved.learning());
         for (List<Match> round : saved.rounds()) {
@@ -168,8 +203,11 @@ public final class DraftTable {
         }
     }
 
+    private Cube cube() { return options.cube() == null ? Cube.ofAll(catalog, options.withPower()) : Cube.chosen(catalog, options.cube().cards()); }
+
     /** Only after the draft has started. */
-    public Saved saved() { return new Saved(id, options, phase, draft.saved(), List.copyOf(entrants), rounds.stream().map(List::copyOf).toList(), Map.copyOf(learning)); }
+    public Saved saved() { return new Saved(id, options, phase, draft == null ? null : draft.saved(), List.copyOf(entrants), rounds.stream().map(List::copyOf).toList(), Map.copyOf(learning),
+            grid == null ? null : grid.saved()); }
 
     public UUID id() { return id; }
     public Options options() { return options; }
@@ -189,7 +227,18 @@ public final class DraftTable {
     /** Two players meet once. Otherwise there are three rounds, which is enough to find one winner among 8. */
     public int roundsToPlay() { return entrants.size() == 2 ? 1 : 3; }
 
-    /** What this player may see of the draft itself. */
+    private CardDraft cards() { return grid == null ? draft : grid; }
+
+    /** What both players may see of a grid. */
+    public GridDraft.View gridView() { return grid.view(); }
+
+    /** What the player took from a grid the last times, the newest first. */
+    public List<List<CardDefinition>> recent(String player, int times) { return grid.recent(player, times); }
+
+    /** What the player has taken. */
+    public List<CardDefinition> picks(String player) { return cards().picks(player); }
+
+    /** What this player may see of the draft itself, if it is not a grid. */
     public Draft.View draftView(String player) { return draft.view(player); }
 
     public Entrant entrant(String player) {
@@ -226,7 +275,7 @@ public final class DraftTable {
         // Friends must not be able to choose who sits next to them.
         Collections.shuffle(entrants, java.util.Random.from(random));
         List<Draft.Player> seats = new ArrayList<>(entrants.stream().map(entrant -> new Draft.Player(entrant.player(), false)).toList());
-        int robots = options.seats() - seats.size(), ghosts = Draft.MOST_SEATS - options.seats();
+        int robots = options.seats() - seats.size(), ghosts = options.grid() ? 0 : Draft.MOST_SEATS - options.seats();
         // The robots are spread between the players, and the ghosts between all of them.
         for (int robot = 1; robot <= robots; robot++) {
             int place = spread(robot, robots, options.seats());
@@ -234,7 +283,8 @@ public final class DraftTable {
             entrants.add(place, new Entrant(robotNames.get(robot - 1), Map.of(), false, false, true));
         }
         for (int ghost = 1; ghost <= ghosts; ghost++) seats.add(spread(ghost, ghosts, Draft.MOST_SEATS), new Draft.Player(GHOST + ghost, true));
-        draft = new Draft(seats, Cube.ofAll(catalog, options.withPower()), options.strong(), settings, random, time);
+        if (options.grid()) grid = new GridDraft(seats, cube(), options.strong(), settings, random, time, owns::isPlanned);
+        else draft = new Draft(seats, cube(), options.strong(), settings, random, time, owns::isPlanned);
         phase = Phase.DRAFTING;
         revision++;
     }
@@ -245,6 +295,7 @@ public final class DraftTable {
     public void pick(String player, String card) {
         require(Phase.DRAFTING, "The draft is over");
         requireSeat(player);
+        if (draft == null) throw new GameRuleViolation("Choose a row or a column");
         Draft.View seen = draft.view(player);
         try {
             draft.pick(player, card);
@@ -252,6 +303,25 @@ public final class DraftTable {
             throw new GameRuleViolation(late.getMessage());
         }
         learning.put(player, learning(player).with(new Choice(seen.round(), seen.pack().stream().map(CardDefinition::name).toList(), card)));
+        revision++;
+        goOn();
+    }
+
+    /**
+     * @param number the grid that the player looked at
+     * @param line   0 to 2 is a row from the top, and 3 to 5 a column from the left
+     */
+    public void takeLine(String player, int number, int line) {
+        require(Phase.DRAFTING, "The draft is over");
+        requireSeat(player);
+        if (grid == null) throw new GameRuleViolation("Choose a card");
+        List<String> seen = grid.view().cards().stream().filter(java.util.Objects::nonNull).map(CardDefinition::name).toList();
+        try {
+            grid.take(player, number, line);
+        } catch (IllegalArgumentException late) {
+            throw new GameRuleViolation(late.getMessage());
+        }
+        for (CardDefinition card : grid.view().last().cards()) learning.put(player, learning(player).with(new Choice(number, seen, card.name())));
         revision++;
         goOn();
     }
@@ -303,7 +373,7 @@ public final class DraftTable {
             return;
         }
         replace(new Entrant(player, entrant(player).deck(), false, true, false));
-        if (phase == Phase.DRAFTING) draft.leave(player);
+        if (phase == Phase.DRAFTING) cards().leave(player);
         if (phase == Phase.PLAYING) {
             List<Match> round = rounds.getLast();
             round.replaceAll(match -> match.has(player) && !match.over() ? new Match(match.one(), match.two(), false, true, match.opponentOf(player)) : match);
@@ -314,7 +384,7 @@ public final class DraftTable {
     /** What the player plays with, once the decks are finished. */
     public DeckList deck(String player) { return DeckList.limited(catalog, drafted(player), entrant(player).deck()); }
 
-    private List<CardDefinition> drafted(String player) { return draft.view(player).picks(); }
+    private List<CardDefinition> drafted(String player) { return picks(player); }
 
     /** The matches that shall start now. Tell with {@link #started} when they have. */
     public List<Match> matchesToStart() {
@@ -343,14 +413,14 @@ public final class DraftTable {
      * @param absent whether a player has been without a connection for so long that those who have a deck need not wait for theirs
      */
     public void timePasses(java.util.function.Predicate<String> absent) {
-        if (phase == Phase.DRAFTING && draft.timePasses()) revision++;
+        if (phase == Phase.DRAFTING && cards().timePasses()) revision++;
         if (phase == Phase.BUILDING && entrants.stream().anyMatch(Entrant::ready)
                 && entrants.stream().allMatch(entrant -> entrant.needsNoTime() || absent.test(entrant.player()))) beginRounds();
         goOn();
     }
 
     private void goOn() {
-        if (phase == Phase.DRAFTING && draft.isOver()) {
+        if (phase == Phase.DRAFTING && cards().isOver()) {
             begin(Phase.BUILDING);
         }
         if (phase == Phase.BUILDING && (left().isZero() || entrants.stream().allMatch(Entrant::needsNoTime))) {
@@ -365,7 +435,10 @@ public final class DraftTable {
         nextRound();
     }
 
-    private Map<String, Integer> completed(Entrant entrant) { return Map.copyOf(DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck())); }
+    private Map<String, Integer> completed(Entrant entrant) {
+        return Map.copyOf(entrant.robot() ? DraftRobot.complete(catalog, drafted(entrant.player()), entrant.deck(), owns.isPlanned(entrant.player()) ? DraftRobot.Style.PLAN : options.grid() ? DraftRobot.Style.LEARNED : DraftRobot.Style.PLAIN)
+                : DraftRobot.finish(catalog, drafted(entrant.player()), entrant.deck()));
+    }
 
     private void nextRound() {
         List<String> players = entrants.stream().filter(entrant -> !entrant.left()).map(Entrant::player).toList();
@@ -385,7 +458,7 @@ public final class DraftTable {
         List<String> left = new ArrayList<>(players);
         // Those who have a robot of their own want to play it, so that comes first.
         if (rounds.isEmpty()) for (String player : players()) {
-            left.stream().filter(robot -> robots().contains(robot) && owns.test(player, robot)).findFirst().ifPresent(robot -> {
+            left.stream().filter(robot -> robots().contains(robot) && owns.owns(player, robot)).findFirst().ifPresent(robot -> {
                 pairs.add(new Pairings.Pair(player, robot));
                 left.removeAll(List.of(player, robot));
             });

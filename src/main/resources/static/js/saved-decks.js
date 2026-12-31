@@ -3,7 +3,11 @@
 const savedDecks = new Map();
 /** Decks that every player can use. Only the server can change them. */
 const sharedDecks = new Map();
-const findDeck = id => savedDecks.get(id) ?? sharedDecks.get(id);
+/** Decks from drafts. The sideboard is the rest of what was drafted. */
+const limitedDecks = new Map();
+const findDeck = id => savedDecks.get(id) ?? sharedDecks.get(id) ?? limitedDecks.get(id);
+/** The chosen deck if it is from a draft. */
+const limitedDeck = () => limitedDecks.get($("saved-decks").value);
 /** The list as it was last loaded or saved, to see if there are changes that would be lost. */
 let knownList = defaultDeck;
 
@@ -29,23 +33,47 @@ window.savedDeckNotes = () => {
   window.home.decks();
 };
 
+/** What the list needs before it can be played, for a deck from a draft. The server has the last word. */
+function aboutLimited(main) {
+  const deck = limitedDeck(), total = Object.values(main).reduce((sum, count) => sum + count, 0);
+  const strange = Object.keys(main).filter(name => !["Plains", "Island", "Swamp", "Mountain", "Forest"].includes(name) && main[name] > (deck.main[name] || 0) + (deck.sideboard[name] || 0));
+  if (strange.length) return `${total} cards. You did not draft ${main[strange[0]] > 1 ? `${main[strange[0]]} ` : ""}${strange.join(" or ")}.`;
+  return total < 40 ? `${total} cards. Add ${40 - total} more.` : `${total} cards. Ready to play.`;
+}
+
+function limitedPayload() {
+  const { main: deck } = readDeck($("deck-list").value, state.catalog.keys());
+  return { deck, limited: limitedDeck().id };
+}
+
+/** Keeps the deck from the draft that the player sits at. The server knows which cards it has. */
+async function keepDraftDeck(kind) {
+  const day = `${kind} ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`, names = new Set([...limitedDecks.values()].map(deck => deck.name));
+  let name = day;
+  for (let number = 2; names.has(name); number++) name = `${day}, ${number}`;
+  const kept = await deckRequest("POST", "/limited/from-draft", { name });
+  await refreshDecks($("saved-decks").value);
+  return kept;
+}
+
 async function refreshDecks(selected = "") {
-  const [own, shared] = await Promise.all([deckRequest("GET"), deckRequest("GET", "/shared")]);
-  for (const [decks, loaded] of [[savedDecks, own], [sharedDecks, shared]]) {
+  const [own, shared, limited] = await Promise.all([deckRequest("GET"), deckRequest("GET", "/shared"), deckRequest("GET", "/limited")]);
+  for (const [decks, loaded] of [[savedDecks, own], [sharedDecks, shared], [limitedDecks, limited]]) {
     decks.clear();
     for (const deck of loaded) decks.set(deck.id, deck);
   }
   const group = (label, decks) => {
     const options = document.createElement("optgroup");
     options.label = label;
+    options.dataset.kind = decks === limitedDecks ? "limited" : "constructed";
     options.append(...[...decks.values()].map(deck => new Option(deckLabel(deck), deck.id)));
     return options;
   };
-  $("saved-decks").replaceChildren(new Option(savedDecks.size + sharedDecks.size ? "Choose a deck" : "No saved decks", ""),
-    ...[["Your decks", savedDecks], ["Decks for everyone", sharedDecks]].filter(([, decks]) => decks.size).map(([label, decks]) => group(label, decks)));
-  $("saved-decks").value = selected;
-  $("delete-deck").disabled = !savedDecks.has(selected);
+  $("saved-decks").replaceChildren(new Option(savedDecks.size + sharedDecks.size + limitedDecks.size ? "Choose a deck" : "No saved decks", ""),
+    ...[["Your decks", savedDecks], ["Decks for everyone", sharedDecks], ["Limited, from drafts", limitedDecks]].filter(([, decks]) => decks.size).map(([label, decks]) => group(label, decks)));
+  $("saved-decks").value = findDeck(selected) ? selected : "";
   window.home.decks();
+  if (state.lobby) renderChallenges(state.lobby);
 }
 
 function putInField(text) {
@@ -60,19 +88,51 @@ async function mayReplaceList() {
 
 async function chooseDeck() {
   const deck = findDeck($("saved-decks").value);
-  if (deck && !await mayReplaceList()) { $("saved-decks").value = ""; $("delete-deck").disabled = true; window.home.decks(); return; }
-  $("delete-deck").disabled = !savedDecks.has(deck?.id);
-  if (!deck) return;
+  // The list that stays still belongs to the deck that was chosen before.
+  if (deck && !await mayReplaceList()) { $("saved-decks").value = window.home.shownDeck(); window.home.decks(); return; }
+  if (deck) showDeck(deck); else window.home.decks();
+}
+
+function showDeck(deck) {
+  $("saved-decks").value = deck.id;
   $("deck-name").value = deck.name;
   putInField(deckText(deck));
   window.home.decks();
+  if (limitedDecks.has(deck.id)) return;
   try { localStorage.setItem("deck", deck.id); } catch { /* Then it is chosen again next time. */ }
+}
+
+/** The deck that is seen first among the constructed or the limited ones. Returns false if the player wants to keep the list that is there. */
+async function showFirst(limited) {
+  if (limited && !limitedDecks.size || Boolean(limitedDeck()) === limited) return true;
+  if (!await mayReplaceList()) return false;
+  if (limited) showDeck(limitedDecks.values().next().value); else showConstructed();
+  return true;
+}
+
+/** The constructed deck from the last time. */
+function showConstructed() {
+  let last = null;
+  try { last = localStorage.getItem("deck"); } catch { }
+  const deck = savedDecks.get(last) ?? sharedDecks.get(last);
+  if (deck) { showDeck(deck); return; }
+  $("saved-decks").value = $("deck-name").value = "";
+  putInField(defaultDeck);
+  window.home.decks();
 }
 
 async function saveDeck() {
   const text = $("deck-list").value, name = $("deck-name").value.trim();
   if (!name) { $("deck-name").focus(); throw new Error("Give the deck a name first."); }
-  const { main, sideboard } = readDeck(text, state.catalog.keys());
+  const { main, sideboard } = readDeck(text, state.catalog.keys()), limited = limitedDeck();
+  if (limited) {
+    const saved = await deckRequest("POST", `/limited/${limited.id}`, { name, main });
+    await refreshDecks(saved.id);
+    // What was left out is in the sideboard now.
+    putInField(deckText(saved));
+    $("deck-status").textContent = "Saved.";
+    return;
+  }
   const same = [...savedDecks.values()].find(deck => deck.name.toLowerCase() === name.toLowerCase());
   if (same && same.id !== $("saved-decks").value && !await ask(`Replace the saved deck "${same.name}"?`, "Replace")) return;
   const saved = await deckRequest("POST", "", { name, main, sideboard });
@@ -82,10 +142,13 @@ async function saveDeck() {
 }
 
 async function deleteDeck() {
-  const deck = savedDecks.get($("saved-decks").value);
+  const deck = savedDecks.get($("saved-decks").value) ?? limitedDeck();
   if (!deck || !await ask(`Delete the saved deck "${deck.name}"? This cannot be undone.`, "Delete")) return;
-  await deckRequest("DELETE", `/${deck.id}`);
+  const limited = limitedDecks.has(deck.id);
+  await deckRequest("DELETE", `/${limited ? "limited/" : ""}${deck.id}`);
   await refreshDecks();
+  // Without the draft behind it, the list would be a constructed deck that is too small.
+  if (limited) { knownList = $("deck-list").value; if (limitedDecks.size) showDeck(limitedDecks.values().next().value); else showConstructed(); }
 }
 
 async function importDeck() {
@@ -100,7 +163,6 @@ async function importDeck() {
   knownList = null;
   $("deck-name").value = readDeck(text, state.catalog.keys(), true).name ?? file.name.replace(/\.[^.]+$/, "");
   $("saved-decks").value = "";
-  $("delete-deck").disabled = true;
   window.home.decks();
 }
 
@@ -120,7 +182,7 @@ guarded(async () => {
   // The deck from the last time, unless the player has begun to write one.
   let last = null;
   try { last = localStorage.getItem("deck"); } catch { }
-  if (!findDeck(last) || $("saved-decks").value || $("deck-list").value !== defaultDeck) return;
+  if (!findDeck(last) || limitedDecks.has(last) || $("saved-decks").value || $("deck-list").value !== defaultDeck) return;
   $("saved-decks").value = last;
   await chooseDeck();
 })();

@@ -92,12 +92,13 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
     /**
      * @param affiliation the clan or team the player has written; null if there is none
      * @param avatar    the picture the player has chosen; null if there is none
+     * @param sleeve    the back the player has chosen for their cards; null if they have not chosen
      * @param limitedMana the part of the mana that can only be spent on some spells
      * @param mulligans the number of mulligans taken so far; only counted during the opening hands
      * @param revealed  cards in hand that a card says must be revealed
      * @param topCard   the top card of the library while it must be revealed; otherwise null
      */
-    public record PlayerInfo(UUID id, String name, String affiliation, String avatar, int life, int poison, ManaPool mana, List<RulesSequencer.LimitedMana> limitedMana,
+    public record PlayerInfo(UUID id, String name, String affiliation, String avatar, String sleeve, int life, int poison, ManaPool mana, List<RulesSequencer.LimitedMana> limitedMana,
                              int handSize, int librarySize,
                              int mulligans, List<CardView> battlefield, List<CardView> graveyard, List<CardView> exile,
                              List<CardView> revealed, CardView topCard) {}
@@ -127,9 +128,10 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param card      the name of the card that is flipped
      * @param aimIds    the permanents that are hit if the flip succeeds
      * @param lowestHit what the flipper needs to hit alone, and against an opponent too with several in {@code aimIds}
+     * @param real      whether the flipper flips a real card instead, or has asked the opponent whether they may
      */
     public record BlackjackView(UUID flipperId, boolean gentleman, Map<UUID, List<String>> hands, Map<UUID, Integer> totals,
-                                String result, String card, List<UUID> aimIds, int lowestHit) {}
+                                String result, String card, List<UUID> aimIds, int lowestHit, boolean real) {}
 
     /** @param band the other attackers in the same band */
     public record AttackView(UUID attackerId, boolean blocked, List<UUID> blockers, List<UUID> band) {}

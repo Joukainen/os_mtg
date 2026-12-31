@@ -1,13 +1,82 @@
 // The painted table: the project's own battlefield paintings behind the game, cards in the colours of their mana,
 // and everything on one screen. It is only a look. It reads the view the server sent and never changes the game.
 
-const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands", "underground-sea": "Underground Sea", plateau: "Plateau", scrubland: "Scrubland", taiga: "Taiga", "volcanic-island": "Volcanic Island" };
+const paintedTables = { bayou: "Bayou", tundra: "Tundra", savannah: "Savannah", "tropical-island": "Tropical Island", badlands: "Badlands", "underground-sea": "Underground Sea", plateau: "Plateau", scrubland: "Scrubland", taiga: "Taiga", "volcanic-island": "Volcanic Island", "factory-forest": "Factory and Forest" };
+
+/** Some opponents have a table of their own: the picture of the player, the table, and its name. It lies there while you play against them. */
+const homeTables = { thegridprotector: ["grid-hall", "The Grid hall"] };
 
 /** Where to look in a painting for a card: the painting and the place, as background-position. */
 const paintedLands = {
-  Plains: ["savannah", "22% 30%"], Island: ["tropical-island", "58% 26%"], Swamp: ["bayou", "63% 4%"], Mountain: ["badlands", "74% 14%"], Forest: ["bayou", "4% 26%"],
   Tundra: ["tundra", "54% 18%"], Savannah: ["savannah", "0% 12%"], "Tropical Island": ["tropical-throne", "88% 6%"], Badlands: ["badlands-dusk", "10% 4%"], Bayou: ["bayou", "14% 42%"],
-  "Volcanic Island": ["volcanic-serpent", "5% 0%"], "Underground Sea": ["underground-sea", "82% 6%"], Plateau: ["plateau", "4% 0%"], Scrubland: ["scrubland", "9% 0%"], Taiga: ["taiga", "18% 0%"]
+  "Volcanic Island": ["volcanic-serpent", "5% 0%"], "Underground Sea": ["underground-ship", "80% 14%"], Plateau: ["plateau", "4% 0%"], Scrubland: ["scrubland", "9% 0%"], Taiga: ["taiga", "18% 0%"]
+};
+/** The basic lands have paintings of their own, and more than one, so that the same land can look different from card to card. Each shows the whole height of its painting. */
+const paintedBasics = {
+  Plains: [["plains-1", "21% 50%"], ["plains-2", "11% 50%"], ["plains-winter", "2% 50%"]], Swamp: [["swamp-2", "10% 50%"], ["swamp-1", "3% 50%"], ["swamp-winter", "0% 50%"]],
+  Island: [["island-2", "2% 50%"], ["island-1", "2% 50%"], ["island-falls", "43% 50%"], ["island-winter", "0% 50%"]], Mountain: [["mountain-1", "18% 50%"], ["mountain-winter", "0% 50%"]], Forest: [["forest-1", "28% 50%"], ["forest-2", "14% 50%"], ["forest-winter", "95% 50%"]]
+};
+/** The other cards that have a painting of their own, in img/cards, and which part of it to show. */
+const paintedCards = {
+  "Ancestral Recall": ["ancestral-recall", "50% 45%"],
+  "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
+  "Atog": ["atog", "50% 45%"],
+  "Balance": ["balance", "50% 45%"],
+  "Ball Lightning": ["ball-lightning", "50% 45%"],
+  "Black Knight": ["black-knight", "50% 45%"],
+  "Black Lotus": ["black-lotus", "50% 45%"],
+  "Black Vise": ["black-vise", "50% 45%"],
+  "Boomerang": ["boomerang", "50% 45%"],
+  "Braingeyser": ["braingeyser", "50% 45%"],
+  "Breeding Pit": ["breeding-pit", "50% 45%"],
+  "Chaos Orb": ["chaos-orb", "50% 45%"],
+  "City in a Bottle": ["city-in-a-bottle", "50% 45%"],
+  "City of Brass": ["city-of-brass", "50% 45%"],
+  "Copy Artifact": ["copy-artifact", "50% 45%"],
+  "Counterspell": ["counterspell", "50% 45%"],
+  "Dark Ritual": ["dark-ritual", "50% 45%"],
+  "Demonic Tutor": ["demonic-tutor", "50% 45%"],
+  "Disenchant": ["disenchant", "50% 45%"],
+  "Divine Offering": ["divine-offering", "50% 45%"],
+  "Fireball": ["fireball", "50% 45%"],
+  "Gloom": ["gloom", "50% 45%"],
+  "Howling Mine": ["howling-mine", "50% 45%"],
+  "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
+  "Juzám Djinn": ["juzam-djinn", "50% 45%"],
+  "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
+  "Lightning Bolt": ["lightning-bolt", "50% 45%"],
+  "Mana Drain": ["mana-drain", "50% 45%"],
+  "Maze of Ith": ["maze-of-ith", "50% 45%"],
+  "Millstone": ["millstone", "50% 45%"],
+  "Mind Twist": ["mind-twist", "50% 45%"],
+  "Mishra's Factory": ["mishras-factory", "50% 45%"],
+  "Moat": ["moat", "50% 45%"],
+  "Mox Emerald": ["mox-emerald", "50% 45%"],
+  "Mox Jet": ["mox-jet", "50% 45%"],
+  "Mox Pearl": ["mox-pearl", "50% 45%"],
+  "Mox Ruby": ["mox-ruby", "50% 45%"],
+  "Mox Sapphire": ["mox-sapphire", "50% 45%"],
+  "Paralyze": ["paralyze", "50% 45%"],
+  "Preacher": ["preacher", "35% 45%"],
+  "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
+  "Psionic Blast": ["psionic-blast", "50% 45%"],
+  "Recall": ["recall", "50% 45%"],
+  "Relic Barrier": ["relic-barrier", "50% 45%"],
+  "Savannah Lions": ["savannah-lions", "50% 45%"],
+  "Serra Angel": ["serra-angel", "50% 45%"],
+  "Shivan Dragon": ["shivan-dragon", "50% 45%"],
+  "Sinkhole": ["sinkhole", "50% 45%"],
+  "Sol Ring": ["sol-ring", "50% 45%"],
+  "Strip Mine": ["strip-mine", "50% 45%"],
+  "Su-Chi": ["su-chi", "50% 45%"],
+  "Swords to Plowshares": ["swords-to-plowshares", "50% 45%"],
+  "The Abyss": ["the-abyss", "50% 45%"],
+  "Time Walk": ["time-walk", "50% 45%"],
+  "Timetwister": ["timetwister", "50% 45%"],
+  "Underworld Dreams": ["underworld-dreams", "50% 45%"],
+  "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
+  "White Knight": ["white-knight", "50% 45%"],
+  "Winter Orb": ["winter-orb", "50% 45%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
@@ -19,6 +88,27 @@ function paintedNumber(name) {
   let number = 7;
   for (const letter of name) number = (number * 31 + letter.codePointAt(0)) >>> 0;
   return number;
+}
+
+/** Which painting each basic land in this game has. It keeps it for the whole game, also when the page is loaded again. */
+let basicsSeen = { game: null, versions: {}, next: {} };
+
+/** The lands of a player take turns, so that four in a row are as different as they can be. Only this page knows which one it is. */
+function basicVersion(card, count) {
+  const game = state.view?.gameId;
+  if (!game || !card.id || count < 2) return 0;
+  if (basicsSeen.game !== game) {
+    let kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem("basics")); } catch { /* It starts anew. */ }
+    basicsSeen = kept?.game === game && kept.versions && kept.next ? kept : { game, versions: {}, next: {} };
+  }
+  if (!(card.id in basicsSeen.versions)) {
+    const line = `${card.ownerId || ""} ${card.name}`, turn = basicsSeen.next[line] ?? paintedNumber(game + line) % count;
+    basicsSeen.versions[card.id] = turn;
+    basicsSeen.next[line] = (turn + 1) % count;
+    try { sessionStorage.setItem("basics", JSON.stringify(basicsSeen)); } catch { /* Then they are dealt again when the page is loaded again. */ }
+  }
+  return basicsSeen.versions[card.id] % count;
 }
 
 /** The colours of the frame. A land has the colours of the mana it makes. */
@@ -84,6 +174,8 @@ window.painted = {
   namePlayers,
   fitWriting,
   keepWavesGoing,
+  /** Whether a card has whole paintings of its own, as the basic lands have. */
+  hasPainting: name => Object.hasOwn(paintedBasics, name),
 
   /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
   card(element, card) {
@@ -91,14 +183,26 @@ window.painted = {
     element.dataset.kind = paintedKind(type).toLowerCase();
     element.style.setProperty("--frame-a", `var(--frame-${first})`);
     element.style.setProperty("--frame-b", `var(--frame-${last})`);
-    const number = paintedNumber(card.name), choices = paintedColors[(card.colors || [])[0] || ""];
-    const [painting, place] = paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
+    const number = paintedNumber(card.name), choices = /\bLand\b/.test(type) && paintedColors[first] || paintedColors[(card.colors || [])[0] || ""];
+    const basics = paintedBasics[card.name], [painting, place] = basics?.[basicVersion(card, basics.length)] || paintedLands[card.name] || [choices[number % choices.length], paintedPlaces[number % paintedPlaces.length]];
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
+    if (basics) element.style.setProperty("--art-size", "cover"); else element.style.removeProperty("--art-size");
+    const own = Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
+    if (own) {
+      element.style.setProperty("--art", `url("/img/cards/${own[0]}.jpg")`);
+      element.style.setProperty("--art-place", own[1]);
+      element.style.setProperty("--art-size", "cover");
+    }
+    // A long name is written a little smaller, so that all of it can be read.
+    element.style.setProperty("--name-size", Math.max(.72, Math.min(1, 14.5 / card.name.length)).toFixed(2));
+    // The painting shows what the card is, so it needs no sign for its type.
+    element.toggleAttribute("data-painted", Boolean(own));
+    window.livingCards.card(element, card.name);
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
     // So does a card that has changed its form, such as a land that is a creature now.
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
-    if (itself) element.querySelector(".card-name").textContent = itself;
+    if (itself) write(element.querySelector(".card-name"), itself);
     if (note) element.dataset.note = note; else delete element.dataset.note;
     showWaves(element, card);
   },
@@ -109,6 +213,7 @@ window.painted = {
     for (const mana of document.querySelectorAll(".mana")) mana.classList.toggle("none", / 0$/.test(mana.textContent));
     const yours = view.activePlayer === view.you, playing = view.phase === "PLAYING", opponent = $("opponent-name").textContent;
     $("turn-whose").textContent = view.phase === "FINISHED" ? "The game is over" : !playing ? "Opening hands" : yours ? "Your turn" : `${opponent}'s turn`;
+    fitWhose();
     if (playing) $("game").dataset.turn = yours ? "own" : "opponent"; else delete $("game").dataset.turn;
     $("turn-number").textContent = [playing && `Turn ${view.turn}, ${window.seats.stepName(view).toLowerCase()}`, window.match.label(view)].filter(Boolean).join(". ");
     $("turn-waiting").textContent = !view.waitingFor ? "" : view.waitingFor === view.you ? "Waiting for you" : `Waiting for ${opponent}`;
@@ -130,9 +235,16 @@ window.painted = {
   }
 };
 
+/** What was written on the left the last time it was made to fit. */
+let fitted = "";
+
 /** The writing on the left is as large as there is room for. A long name takes the place of the older news first, and is written smaller only when that is not enough. */
 function fitWriting() {
   const rail = document.querySelector(".middle-rail"), full = () => rail.scrollHeight > rail.clientHeight + 1;
+  // The same words in the same window fit as they did.
+  const words = [innerWidth, innerHeight, document.documentElement.dataset.table, $("game").dataset.log, rail.innerText].join("|");
+  if (words === fitted) return;
+  fitted = words;
   rail.classList.remove("one-line");
   rail.style.removeProperty("--fit");
   if (!document.documentElement.dataset.table || $("game").dataset.log !== undefined) return;
@@ -140,6 +252,19 @@ function fitWriting() {
   for (let fit = .95; fit >= .6 && full(); fit -= .05) rail.style.setProperty("--fit", fit.toFixed(2));
 }
 addEventListener("resize", fitWriting);
+
+/** Whose turn it is: a long name gets smaller letters, so that it is not broken in the middle. Only a very long one still is. */
+let whoseFitted = "";
+function fitWhose() {
+  const line = $("turn-whose"), key = `${line.textContent}|${line.clientWidth}|${innerHeight}|${document.documentElement.dataset.table || ""}`;
+  if (key === whoseFitted || !line.clientWidth) return;
+  line.style.fontSize = ""; line.style.overflowWrap = "normal";
+  const size = parseFloat(getComputedStyle(line).fontSize), over = line.scrollWidth / line.clientWidth;
+  if (over > 1) line.style.fontSize = `${Math.max(12, Math.floor(size / over * 9.7) / 10)}px`;
+  line.style.overflowWrap = "";
+  whoseFitted = `${line.textContent}|${line.clientWidth}|${innerHeight}|${document.documentElement.dataset.table || ""}`;
+}
+addEventListener("resize", () => { if ($("turn-whose")) fitWhose(); });
 
 /** A hand is held like a fan: each card is turned a little more than the one before it, and the outer ones lie lower. */
 function layFan(view) {
@@ -158,7 +283,7 @@ function layFan(view) {
   fan.style.setProperty("--room", Math.max(1, count));
   fan.setAttribute("aria-label", `${shownName(view.players[1])} has ${count} ${count === 1 ? "card" : "cards"} in hand`);
   fan.title = fan.getAttribute("aria-label");
-  [...fan.children].forEach((back, index) => lay(back, index, (count - 1) / 2));
+  [...fan.children].forEach((back, index) => lay(window.sleeves.put(back, view.players[1]), index, (count - 1) / 2));
 }
 
 /** Where a card goes to or comes from when it is not on the table. */
@@ -168,6 +293,12 @@ function placeOfZone(owner, zone) {
   if (pile) return pile;
   const name = { GRAVEYARD: "graveyard", HAND: "hand-count", LIBRARY: "library-count" }[zone];
   return name ? $(`${owner}-${name}`) : null;
+}
+
+/** The middle of a library. Before the game begins it is not on the table, and then it is thought to lie in the corner of its owner. */
+function libraryAt(owner) {
+  const element = placeOfZone(owner, "LIBRARY"), zoom = zoomOfPage();
+  return element?.getBoundingClientRect().width ? middleOf(element) : { x: innerWidth / zoom * .9, y: innerHeight / zoom * (owner === "own" ? .8 : -.1), shown: true };
 }
 
 /** A spell on the stack is shown as the card itself, with who cast it and what it aims at. */
@@ -261,8 +392,9 @@ function drawLines(view) {
   for (const [blocker, attacker] of motion.planned) lines.push([blocker, attacker, "block"]);
   for (const item of view.stack || []) for (const target of item.targets) lines.push([item.id, target, item.controllerId === view.you ? "mine" : "theirs"]);
   svg.replaceChildren();
+  drawPileLines(lines.filter(([from, to]) => motion.pile.has(from) && motion.pile.has(to)));
   for (const [from, to, kind] of lines) {
-    // Between two cards on the stack the line is hidden by the cards, which lie on top of each other.
+    if (motion.pile.has(from) && motion.pile.has(to)) continue;
     const piled = motion.pile.get(from), start = piled?.place || placeOf(from, view), end = motion.pile.get(to)?.place || placeOf(to, view);
     if (!start || !end) continue;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), bend = Math.min(70, Math.hypot(end.x - start.x, end.y - start.y) / 5);
@@ -270,6 +402,33 @@ function drawLines(view) {
     path.setAttribute("class", kind);
     path.setAttribute("marker-end", `url(#tip-${kind})`);
     svg.append(path);
+  }
+}
+
+/** From one spell on the stack to another, such as a Counterspell: over the top of the pile, down to the edge of the target that can be seen. */
+function drawPileLines(lines) {
+  const svg = $("pile-lines"), former = new Set([...svg.children].map(path => path.dataset.line));
+  svg.replaceChildren();
+  for (const [from, to] of lines) {
+    const source = motion.pile.get(from), target = motion.pile.get(to), wide = target.element.offsetWidth, left = target.place.x - wide / 2;
+    const [next] = [...motion.pile.values()].filter(other => other.place.x > target.place.x).sort((a, b) => a.place.x - b.place.x);
+    const middle = left + Math.min(wide, next ? next.place.x - target.place.x : wide) / 2, end = target.place.y - target.element.offsetHeight / 2 - 5;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), glide = source.glide;
+    path.setAttribute("marker-end", "url(#tip-pile)");
+    path.dataset.line = `${from} ${to}`;
+    svg.append(path);
+    // A new spell is held up before it is laid down, and an opponent can answer in that time. So the line follows the card.
+    const follow = () => {
+      if (!path.isConnected) return;
+      const box = source.element.getBoundingClientRect(), zoom = zoomOfPage(), start = { x: (box.left + box.width * .75) / zoom, y: box.top / zoom - 2 };
+      const x = Math.max(left + 8, Math.min(middle, box.left / zoom - 8)), top = Math.min(start.y, end) - 58;
+      path.setAttribute("d", `M${start.x} ${start.y}C${start.x} ${top} ${x} ${top} ${x} ${end}`);
+      if (glide?.playState === "running") requestAnimationFrame(follow);
+    };
+    follow();
+    if (former.has(path.dataset.line) || motionOff()) continue;
+    const risen = glide ? Math.max(0, glide.effect.getTiming().delay + pace(200) - (glide.currentTime || 0)) : 0;
+    path.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(150), delay: risen, fill: "backwards" });
   }
 }
 
@@ -429,10 +588,19 @@ function dealing(events) {
   return most < 2 ? { wait: () => 0, time: 0 } : { wait: event => turns.has(event) ? start + turns.get(event) * 110 : 0, time: start + (most - 1) * 110 + 340 };
 }
 
+/** In a mulligan, the whole hand goes into the library before the new one comes, one card after the other. In milliseconds. */
+const redeal = { apart: 45, away: 300, pause: 220, start: count => count ? (count - 1) * redeal.apart + redeal.away + redeal.pause : 0, time: 45 * 6 + 300 + 220 + 6 * 110 + 340 };
+/** The players who are dealt a whole new hand before the game begins. */
+const redealtIn = (events, view) => new Set(view.phase === "OPENING_HANDS" ? events.filter(event => event.type === "LIBRARY_SHUFFLED").map(event => event.playerId) : []);
+
+/** The player's own turn is over although they did not end it, and they still hold something they could have wanted to play. */
+const endedByItself = (view, before) => Boolean(before) && before.gameId === view.gameId && before.activePlayer === before.you && view.activePlayer !== view.you && view.phase !== "FINISHED"
+  && ["PLAY_LAND", "CAST", "USE_ABILITY"].includes(state.sentPayload?.action) && (before.hand || []).some(card => !/\bLand\b/.test(card.typeLine || ""));
+
 function timeFor(update, before = state.view) {
   const { view, events = [] } = update.payload;
-  const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : 450 : 0;
-  return pace(dealing(events).time + Math.max(turn, window.blackjack.timeFor(view, before), ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
+  const turn = before && view.activePlayer !== before.activePlayer ? firstRound(view) ? 800 : endedByItself(view, before) ? 1400 : 450 : 0;
+  return pace(dealing(events).time + Math.max(turn, redealtIn(events, view).size ? redeal.time : 0, window.blackjack.timeFor(view, before), ...events.map(event => (timeToSee[event.type] || [0, 0])[event.playerId === view.you ? 1 : 0])));
 }
 
 /** Keeps an update until the one before it has been seen. Returns false when it should be shown at once. */
@@ -466,7 +634,7 @@ function showNextUpdate() {
       next = later;
     }
     // When much is waiting it goes faster, so that nobody waits long for their own turn. What happens to a spell always gets most of its time.
-    const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 9000);
+    const all = [next, ...waiting.updates], left = waiting.updates.reduce((sum, update, index) => sum + timeFor(update, all[index].payload.view), 0), hurry = Math.max(1, left / 12000);
     // The card is flipped over the table as it was. What it hits is still there, and leaves when this is over.
     const flight = window.blackjack.flip(next.payload.view, state.view);
     if (flight) {
@@ -549,7 +717,7 @@ window.painted.before = () => {
 
 /** Called after the table is drawn. Returns false when the plain table should use its own movement. */
 window.painted.play = (events, view, previous) => {
-  if (!document.documentElement.dataset.table) { $("target-lines").replaceChildren(); return false; }
+  if (!document.documentElement.dataset.table) { $("target-lines").replaceChildren(); $("pile-lines").replaceChildren(); return false; }
   for (const element of state.cards.values()) for (const animation of element.getAnimations()) if (animation.id !== "striking") animation.cancel();
   const still = motionOff() || !previous || previous.gameId !== view.gameId || previous.subgame !== view.subgame;
   // The rest of the pile stays where it is until a countered spell and the one that countered it are gone.
@@ -557,6 +725,21 @@ window.painted.play = (events, view, previous) => {
   layPile(view, !still, events.some(event => event.type === "SPELL_COUNTERED") ? pace(800) : 0, pace(dealt.time));
   drawLines(view);
   if (still) return true;
+  window.livingCards.happened(events, view, previous);
+
+  // A card that is drawn again after a mulligan has been in the library too, so it leaves with the others.
+  const redealt = redealtIn(events, view), handed = new Map(redealt.has(view.you) ? view.hand.map((card, index) => [card.id, index]) : []), returned = handed.size ? (previous.hand || []).filter(card => motion.before.has(card.id)) : [];
+  const pile = handed.size ? libraryAt("own") : null, over = redeal.start(returned.length) + (handed.size - 1) * 110 + 340;
+  // The table is not laid before the game begins, so the library is shown for as long as it is needed.
+  if (pile?.shown) for (let i = 0; i < 4; i++) playOnce(window.sleeves.put(addEffect("card-back", { x: pile.x - i, y: pile.y - i * 2 }), view.players[0]), [{ transform: "translate(-50%, -50%)", opacity: 0 }, { transform: "translate(-50%, -50%)", opacity: 1, offset: .08 },
+    { transform: "translate(-50%, -50%)", opacity: 1, offset: .9 }, { transform: "translate(-50%, -50%)", opacity: 0 }], { duration: pace(over) });
+  returned.forEach((card, index) => {
+    const old = motion.before.get(card.id), end = pile, ghost = ghostOf(old), from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`;
+    ghost.classList.add("handed");
+    playOnce(ghost, [{ transform: from, opacity: 1 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.3)`, opacity: 1, offset: .92 }, { transform: `translate(calc(-50% + ${end.x - old.x}px), calc(-50% + ${end.y - old.y}px)) scale(.3)`, opacity: 0 }],
+      { duration: pace(redeal.away), delay: pace(index * redeal.apart), easing: "ease-in" });
+    motion.before.delete(card.id);
+  });
 
   // Combat first: each creature strikes what it damages. Everything that follows from it waits for the hit.
   const fighters = new Set(events.filter(event => event.type === "COMBAT_DAMAGE_DEALT").map(event => event.cardId));
@@ -575,7 +758,7 @@ window.painted.play = (events, view, previous) => {
     const old = event.type === "CARD_MOVED" && motion.before.get(event.cardId);
     if (!old || state.cards.get(event.cardId)?.isConnected || ghosts.has(event.cardId)) continue;
     const ghost = ghostOf(old), owner = event.playerId === view.you ? "own" : "opponent";
-    const pile = placeOfZone(owner, event.to), end = pile ? middleOf(pile) : old;
+    const pile = placeOfZone(owner, event.to), end = window.livingCards.mouthFor(event.cardId) || (pile ? middleOf(pile) : old);
     ghosts.set(event.cardId, ghost);
     // It leaves faster than something new arrives, and only what died in combat waits.
     const from = `translate(-50%, -50%) ${old.turn === "none" ? "" : old.turn}`, resolves = old.onStack && events.some(other => other.type === "SPELL_RESOLVED" && other.cardId === event.cardId);
@@ -602,7 +785,8 @@ window.painted.play = (events, view, previous) => {
     }
     // Something new on the table comes from where it was: a library, the opponent's hand, or nowhere for a token.
     const move = events.find(event => event.type === "CARD_MOVED" && event.cardId === id), owner = move?.playerId === view.you ? "own" : "opponent";
-    const from = placeOfZone(owner, move?.from), start = from ? middleOf(from) : now, options = { duration: pace(340), delay: gone + pace(dealt.wait(move)), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
+    const place = handed.get(id), from = place === undefined && placeOfZone(owner, move?.from), start = place !== undefined ? pile : from ? middleOf(from) : now;
+    const options = { duration: pace(340), delay: place === undefined ? gone + pace(dealt.wait(move)) : pace(redeal.start(returned.length) + place * 110), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
     element.animate([{ translate: `${start.x - now.x}px ${start.y - now.y}px`, scale: ".3" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
     element.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
   }
@@ -614,6 +798,12 @@ window.painted.play = (events, view, previous) => {
     const options = { duration: pace(340), delay: pace(dealt.wait(taken[index])), fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" };
     back.animate([{ translate: `${middleOf(from).x - now.x}px ${middleOf(from).y - now.y}px`, scale: ".4" }, { translate: "0px 0px", scale: "1" }], { ...options, composite: "add" });
     back.animate([{ opacity: 0 }, { opacity: 1, offset: .4 }, { opacity: 1 }], options);
+  });
+
+  // The opponent's mulligan is the same, seen from behind: the backs go to the library and come out again.
+  if (redealt.size && !redealt.has(view.you) || redealt.size > 1) [...$("opponent-fan").children].forEach((back, index) => {
+    const now = middleOf(back), end = libraryAt("opponent"), away = { translate: `${end.x - now.x}px ${end.y - now.y}px`, scale: ".4" }, whole = redeal.start(7) + 340, still = { translate: "0px 0px", scale: "1" };
+    back.animate([still, { ...away, offset: redeal.away / whole }, { ...away, offset: 1 - 340 / whole }, still], { duration: pace(whole), delay: pace(index * redeal.apart), easing: "ease-in-out", composite: "add" });
   });
 
   if (trampled.size) window.sounds?.trample(hit / 1000, surge * .9 / 1000);
@@ -658,7 +848,7 @@ window.painted.play = (events, view, previous) => {
     if (["LIBRARY_SHUFFLED", "HAND_AND_GRAVEYARD_SHUFFLED"].includes(event.type) && previous.phase === "PLAYING") showShuffle(event.playerId === view.you ? "own" : "opponent");
     if (event.type === "SPELL_DID_NOT_RESOLVE" && motion.before.get(event.cardId)) showNumber(motion.before.get(event.cardId), "No effect", "loss", 0);
   }
-  if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view);
+  if (view.phase === "PLAYING" && (previous.phase !== "PLAYING" || previous.activePlayer !== view.activePlayer)) announceTurn(view, previous);
   return true;
 };
 
@@ -666,7 +856,7 @@ window.painted.play = (events, view, previous) => {
 function showShuffle(owner) {
   const board = $(`${owner}-board`).getBoundingClientRect(), zoom = zoomOfPage(), place = { x: (board.left + board.width / 2) / zoom, y: (board.top + board.height / 2) / zoom }, end = middleOf(placeOfZone(owner, "LIBRARY"));
   for (let i = 0; i < 12; i++) {
-    const back = addEffect("card-back", place), left = i % 2 ? 1 : -1, lift = -i * 1.5;
+    const back = window.sleeves.put(addEffect("card-back", place), state.view?.players[owner === "own" ? 0 : 1]), left = i % 2 ? 1 : -1, lift = -i * 1.5;
     const apart = `translate(calc(-50% + ${left * 46}px), calc(-50% + ${lift}px)) rotate(${left * 7}deg)`, together = `translate(-50%, calc(-50% + ${lift}px))`, late = i * .008;
     playOnce(back, [{ transform: together, opacity: 0 }, { transform: together, opacity: 1, offset: .06 }, { transform: apart, offset: .22 }, { transform: together, offset: .34 + late }, { transform: apart, offset: .52 },
       { transform: together, offset: .64 + late }, { transform: together, opacity: 1, offset: .8, easing: "ease-in" }, { transform: `translate(calc(-50% + ${end.x - place.x}px), calc(-50% + ${end.y - place.y}px)) scale(.2)`, opacity: .3 }], { duration: pace(900), easing: "ease-in-out" });
@@ -749,7 +939,8 @@ function layPile(view, move, delay = 0, cards = 0) {
       $("effects").append(element);
       if (!motionOff()) element.animate([{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, calc(-50% - 6px))" }], { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
       const old = motion.before.get(item.card?.id), start = old || middleOf(placeOfZone(mine ? "own" : "opponent", "HAND")), size = old ? Math.min(1.2, old.width / (element.offsetWidth || 1)) : .45;
-      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${-beside * step}px ${-beside * 14}px`;
+      // It is held up in the middle, or beside the pile when it aims at something there.
+      const time = timeToSee[item.kind.startsWith("SPELL") ? "SPELL_CAST" : "ABILITY_ACTIVATED"][mine ? 1 : 0], up = "1.28", rise = Math.min(240, time * .5) / time, fall = 1 - Math.min(200, time * .4) / time, center = `${item.targets.some(id => known.has(id)) ? element.offsetWidth * .65 : -beside * step}px ${-beside * 14}px`;
       frames = [{ translate: `${start.x - place.x}px ${start.y - place.y}px`, scale: String(size), easing: "cubic-bezier(.2,.8,.2,1)" }, { translate: center, scale: up, offset: rise },
         { translate: center, scale: up, offset: fall, easing: "ease-in-out" }, { translate: "0px 0px", scale: "1" }];
       options = { duration: pace(time), delay: cards, fill: "backwards" };
@@ -838,11 +1029,20 @@ function pileCard(item, mine) {
   return element;
 }
 
+/** A turn that ends by itself can look like a mistake of the game, so the table says why, long enough to be read. */
+function sayWhyItEnded(previous, delay) {
+  const zoom = zoomOfPage(), line = $("table-middle").getBoundingClientRect(), why = whyNothingMore(previous);
+  const note = addEffect("turn-why", { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, "Nothing more to play now");
+  for (const reason of why) note.append(Object.assign(document.createElement("span"), { textContent: reason }));
+  playOnce(note, [{ opacity: 0, transform: "translate(-50%, -40%)" }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .1 }, { opacity: 1, transform: "translate(-50%, -50%)", offset: .88 }, { opacity: 0, transform: "translate(-50%, -50%)" }],
+    { duration: pace(why.length ? 1900 : 1300), delay, easing: "ease-out" });
+}
+
 /** Each player's first turn has a banner over the table, and so has every turn of your own. When the opponent begins, a mark at the left edge, on their side, is enough. */
 const firstRound = view => view.turn <= 2 || view.activePlayer === view.you;
 
-function announceTurn(view) {
-  document.querySelector("#effects :is(.turn-banner, .turn-mark)")?.remove();
+function announceTurn(view, previous) {
+  document.querySelectorAll("#effects :is(.turn-banner, .turn-mark, .turn-why)").forEach(element => element.remove());
   const zoom = zoomOfPage(), yours = view.activePlayer === view.you, whose = yours ? "own" : "opponent", text = $("turn-whose").textContent, delay = Math.max(0, motion.struckUntil - performance.now());
   if (firstRound(view)) {
     const line = $("table-middle").getBoundingClientRect(), banner = addEffect(`turn-banner ${whose}`, { x: (line.left + line.width / 2) / zoom, y: (line.top + line.height / 2) / zoom }, text);
@@ -850,6 +1050,7 @@ function announceTurn(view) {
       { duration: pace(1100), delay, easing: "ease-out" });
     return;
   }
+  if (endedByItself(view, previous)) sayWhyItEnded(previous, delay);
   const bar = $(`${whose}-seat`).getBoundingClientRect(), mark = addEffect(`turn-mark ${whose}`, { x: 0, y: (yours ? bar.top - 30 * zoom : bar.bottom + 30 * zoom) / zoom }, text);
   playOnce(mark, [{ transform: "translate(-100%, -50%)", easing: "cubic-bezier(.2,.8,.2,1)" }, { transform: "translate(0, -50%)", offset: .2 }, { transform: "translate(0, -50%)", offset: .82, easing: "ease-in" }, { transform: "translate(-100%, -50%)" }],
     { duration: pace(1300), delay });
@@ -871,7 +1072,7 @@ function announceTurn(view) {
   const effects = document.createElement("div");
   effects.id = "effects";
   effects.setAttribute("aria-hidden", "true");
-  effects.innerHTML = `<svg><defs>${["block", "mine", "theirs"].map(kind => `<marker id="tip-${kind}" class="${kind}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z"/></marker>`).join("")}</defs><g id="target-lines"></g></svg>`;
+  effects.innerHTML = `<svg><defs>${["block", "mine", "theirs", "pile"].map(kind => `<marker id="tip-${kind}" class="${kind}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10z"/></marker>`).join("")}</defs><g id="target-lines"></g></svg><svg id="pile-lines"></svg>`;
   document.querySelector(".app-shell").append(effects);
   document.addEventListener("visibilitychange", showNextUpdate);
   addEventListener("resize", () => { if (state.view && document.documentElement.dataset.table && !$("game").hidden) { layPile(state.view, false); drawLines(state.view); } });
@@ -896,7 +1097,7 @@ function announceTurn(view) {
   picker.setAttribute("aria-label", "Table");
   picker.append(new Option("Plain table", "plain"), ...Object.entries(paintedTables).map(([value, name]) => new Option(name, value)));
   const show = table => {
-    if (paintedTables[table]) document.documentElement.dataset.table = table; else delete document.documentElement.dataset.table;
+    if (paintedTables[table] || Object.values(homeTables).some(([name]) => name === table)) document.documentElement.dataset.table = table; else delete document.documentElement.dataset.table;
   };
   let chosen = null;
   // A browser that refuses to store anything can still change the table until the page is closed.
@@ -906,8 +1107,32 @@ function announceTurn(view) {
   picker.addEventListener("change", () => {
     show(picker.value);
     if (state.view && !$("game").hidden) renderGame(state.view);
+    if (guest.option?.selected) return;
+    guest.own = picker.value;
     try { localStorage.setItem("table", picker.value); } catch { }
   });
+
+  // The table of the opponent. Whoever has chosen the plain one keeps it, and it can be changed as any other.
+  const guest = { game: null, option: null, own: null };
+  const goHome = () => {
+    if (!guest.option) return;
+    const own = guest.option.selected ? guest.own : picker.value;
+    guest.option.remove();
+    guest.game = guest.option = null;
+    picker.value = own;
+    show(own);
+  };
+  window.painted.visit = view => {
+    if (guest.game === view.gameId) return;
+    goHome();
+    const [table, name] = homeTables[view.players[1].avatar] || [];
+    if (!table || picker.value === "plain") return;
+    Object.assign(guest, { game: view.gameId, option: new Option(name, table), own: picker.value });
+    picker.append(guest.option);
+    picker.value = table;
+    show(table);
+  };
+  new MutationObserver(() => { if ($("game").hidden) goHome(); }).observe($("game"), { attributeFilter: ["hidden"] });
   const choice = document.createElement("label"), word = document.createElement("span");
   choice.className = "table-choice";
   word.textContent = "Table";
@@ -919,6 +1144,7 @@ function announceTurn(view) {
     if (!tables.includes("playmat")) return;
     paintedTables.playmat = "My playmat";
     picker.append(new Option(paintedTables.playmat, "playmat"));
+    if (chosen === "playmat" && guest.option?.selected && guest.own === "bayou") guest.own = chosen;
     if (chosen !== "playmat" || picker.value !== "bayou") return;
     picker.value = chosen;
     show(chosen);

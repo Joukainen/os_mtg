@@ -332,6 +332,13 @@ class LobbyTest {
         accepted("anna", "SET_PROFILE", profile);
         assertEquals("undertow", lobby("Bo").get("players").get(0).get("avatar").asString(), "It stays when it is left out");
         assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", "nobody")).get("code").asString());
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "avatar", Profiles.GRID_KEEPER)).get("code").asString(), "It belongs to a robot");
+        assertTrue(lobby("anna").get("sleeve").isNull());
+        accepted("anna", "SET_PROFILE", Map.of("hidden", false, "affiliation", "WAK", "sleeve", "lmc"));
+        accepted("anna", "SET_PROFILE", profile);
+        assertEquals("lmc", lobby("anna").get("sleeve").asString(), "They stay when they are left out");
+        assertEquals("undertow", lobby("anna").get("you").get("avatar").asString());
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", Map.of("hidden", false, "sleeve", "nothing")).get("code").asString());
         profile.put("affiliation", "[admin]");
         JsonNode refused = send("anna", "SET_PROFILE", profile);
         assertEquals("INVALID_PAYLOAD", refused.get("code").asString());
@@ -347,7 +354,38 @@ class LobbyTest {
         assertEquals("WAK", players.get(1).get("affiliation").asString());
         assertEquals("undertow", players.get(1).get("avatar").asString());
         assertTrue(players.get(0).get("avatar").isNull());
+        assertEquals("lmc", players.get(1).get("sleeve").asString(), "The opponent sees them too");
+        assertTrue(players.get(0).get("sleeve").isNull());
         assertEquals("anna", players.get(1).get("name").asString());
+    }
+
+    @Test
+    void aLockedSleeveGoesToTheFirstWhoWritesItsCode() {
+        Map<String, Object> locked = Map.of("hidden", false, "sleeve", "tryllepapp");
+        assertEquals(Profiles.SLEEVES, lobby("anna").get("sleeves").valueStream().map(name -> name.asString()).toList());
+        assertEquals("INVALID_PAYLOAD", send("anna", "SET_PROFILE", locked).get("code").asString());
+        refused("anna", "UNLOCK_SLEEVE", Map.of("code", "open sesame"));
+        players.sleeveCodes(List.of("tryllepapp=OpenSesame", "nothing=x", "fire=y", ""));
+        refused("anna", "UNLOCK_SLEEVE", Map.of("code", "tryllepapp"));
+        accepted("anna", "SET_PROFILE", Map.of("hidden", false, "affiliation", "WAK"));
+        accepted("anna", "UNLOCK_SLEEVE", Map.of("code", " opensesame "));
+        assertEquals("tryllepapp", lobby("anna").get("sleeve").asString(), "The cards get it at once");
+        assertEquals("WAK", lobby("anna").get("you").get("affiliation").asString());
+        assertTrue(send("Bo", "UNLOCK_SLEEVE", Map.of("code", "OpenSesame")).get("message").asString().contains("already"));
+        assertEquals("INVALID_PAYLOAD", send("Bo", "SET_PROFILE", locked).get("code").asString());
+        assertEquals(Profiles.SLEEVES, lobby("Bo").get("sleeves").valueStream().map(name -> name.asString()).toList(), "Nobody else is told that it exists");
+        accepted("anna", "SET_PROFILE", Map.of("hidden", false, "sleeve", "fire"));
+        accepted("anna", "SET_PROFILE", locked);
+        assertEquals("INVALID_PAYLOAD", send("anna", "UNLOCK_SLEEVE", Map.of()).get("code").asString());
+    }
+
+    @Test
+    void nobodyCanTryAllTheCodes() {
+        players.sleeveCodes(List.of("tryllepapp=OpenSesame"));
+        for (int i = 0; i < 5; i++) assertTrue(send("anna", "UNLOCK_SLEEVE", Map.of("code", "guess" + i)).get("message").asString().contains("does not work"));
+        assertTrue(send("anna", "UNLOCK_SLEEVE", Map.of("code", "OpenSesame")).get("message").asString().contains("Wait"));
+        now = now.plusSeconds(601);
+        accepted("anna", "UNLOCK_SLEEVE", Map.of("code", "OpenSesame"));
     }
 
     @Test

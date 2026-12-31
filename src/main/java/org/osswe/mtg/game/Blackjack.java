@@ -11,11 +11,14 @@ import java.util.random.RandomGenerator;
  * A quick blackjack that replaces the physical flip of Chaos Orb and Falling Star. This is a house rule of this game, decided by the
  * project owner on 2026-12-21. It is not from the card or from any tournament rules.
  *
- * <p>Alone, the flipping player hits with 16 to 21. In "gentleman blackjack", which the flipping player may choose, they
- * must beat the opponent; a tie misses. More than 21 always loses. One deck of 52 cards is used for each flip.
+ * <p>Alone, the flipping player hits with 15 to 21 (the owner's decision on 2026-12-28; it was 16 before). In "gentleman blackjack", which the flipping player may choose, they
+ * need at least as much as the opponent; the owner decided on 2026-12-28 that a tie hits. More than 21 always loses. One deck of 52 cards is used for each flip.
  *
  * <p>Falling Star can be aimed at up to {@value #MOST_AIMS} creatures that are laid together, as the Swedish rules allow. Each creature after
- * the first makes it harder: 17 to 21 for two, up to exactly 21 for six. From two creatures, that number is needed against an opponent too.
+ * the first makes it harder: 16 to 21 for two, up to 20 or 21 for six. From two creatures, that number is needed against an opponent too.
+ *
+ * <p>The flipping player can also flip a real card on their own table and say whether it hit, if the opponent agrees; the owner decided this on
+ * 2026-12-30. No playing cards are drawn then, and nobody checks it: it is a matter of trust.
  *
  * @param card      the name of the card that is flipped
  * @param aims      the permanents that are hit if the flip succeeds, which are chosen before any cards are drawn
@@ -26,7 +29,7 @@ public record Blackjack(String card, PlayerId flipper, List<UUID> aims, boolean 
     public enum Result { PLAYING, HIT, MISS }
 
     public static final int MOST_AIMS = 6;
-    private static final int LOWEST_HIT_ALONE = 16;
+    private static final int LOWEST_HIT_ALONE = 15;
 
     public Blackjack {
         aims = List.copyOf(aims);
@@ -47,6 +50,9 @@ public record Blackjack(String card, PlayerId flipper, List<UUID> aims, boolean 
 
     /** Whether the flipper has enough, before the opponent has drawn any cards. */
     public boolean canHit() { return total(flipper) <= 21 && (gentleman && aims.size() < 2 || total(flipper) >= lowestHit()); }
+
+    /** Whether the opponent can still stop the flip, by getting more than the flipper without passing 21. */
+    public boolean canBeStopped() { return gentleman && canHit() && total(flipper) < 21; }
 
     /** Gives the player a card that has not been used in this round. */
     public Blackjack draw(PlayerId player, RandomGenerator random) {
@@ -74,11 +80,17 @@ public record Blackjack(String card, PlayerId flipper, List<UUID> aims, boolean 
         return ace && total <= 11 ? total + 10 : total;
     }
 
+    /** The flipper has flipped a real card, and says whether it hit. */
+    public Blackjack said(boolean hit) { return new Blackjack(card, flipper, aims, false, Map.of(), hit ? Result.HIT : Result.MISS); }
+
+    /** Whether the result is of a real card. In a blackjack somebody always has cards by then. */
+    public boolean wasReal() { return result != Result.PLAYING && hands.isEmpty(); }
+
     /** Settles the round when everybody has finished drawing. */
     public Blackjack finish() {
         int own = total(flipper);
         int other = hands.keySet().stream().filter(id -> !id.equals(flipper)).mapToInt(this::total).findFirst().orElse(0);
-        boolean hit = canHit() && (!gentleman || other > 21 || own > other);
+        boolean hit = canHit() && (!gentleman || other > 21 || own >= other);
         return new Blackjack(card, flipper, aims, gentleman, hands, hit ? Result.HIT : Result.MISS);
     }
 }

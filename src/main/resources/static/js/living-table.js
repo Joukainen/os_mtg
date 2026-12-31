@@ -104,6 +104,16 @@
     return light;
   }
 
+  /** Fires and lanterns: a light that breathes at each place, and a few sparks over it. */
+  function fires(places, sparks = 3) {
+    return places.flatMap(([x, y, width]) => {
+      const light = at(part("living-pearl lantern"), x, y, width);
+      light.style.animationDuration = `${between(2.2, 4.2)}s`;
+      light.style.animationDelay = `${-between(0, 4)}s`;
+      return [light, ...inTheAir("rising", sparks, [x - width / 8, x + width / 8], y - width / 8, [5, 9], ember)];
+    });
+  }
+
   /** Small things in the air. Each has its own beginning between these places, its own way and its own time. */
   function inTheAir(kind, count, [left, right], y, [quick, slow], paint) {
     return Array.from({ length: count }, (_, number) => {
@@ -145,6 +155,15 @@
     brush.fill();
     brush.fillStyle = "rgb(190 160 120 / .8)";
     brush.fillRect(-.6, -16, 1.2, 37);
+  }
+
+  function snowflake(brush) {
+    const soft = brush.createRadialGradient(24, 24, 0, 24, 24, 11);
+    soft.addColorStop(0, "rgb(244 248 255 / .95)");
+    soft.addColorStop(.4, "rgb(232 240 252 / .6)");
+    soft.addColorStop(1, "rgb(232 240 252 / 0)");
+    brush.fillStyle = soft;
+    brush.fillRect(0, 0, 48, 48);
   }
 
   function ember(brush) {
@@ -202,20 +221,49 @@
       const bank = document.createElement("div");
       bank.className = "living-mist";
       bank.append(mist("far", .2), mist("near", .17));
-      return [bank, glitter("living-glitter one"), glitter("living-glitter two"), glitter("living-glitter three")];
+      return [bank, glitter("living-glitter one"), glitter("living-glitter two"), glitter("living-glitter three"), ...fires([[425, 319, 90], [219, 629, 100], [1393, 312, 70], [1570, 285, 80], [1453, 737, 110]], 0)];
     },
-    "underground-sea": () => cave([1200, 120, 240, 566], [[125, 358, 60], [210, 446, 54], [1590, 440, 60], [1485, 516, 50]]),
+    "underground-sea": () => [...cave([1397, 340, 178, 610], []), at(part("living-pearl lantern"), 504, 380, 92), at(part("living-pearl lantern"), 255, 356, 78), ...fires([[90, 544, 120]], 0), bank("cavern", .1, "140 168 182")],
     // Feathers from the winged horse, and dust in the evening sun.
-    plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather)],
+    plateau: () => [bank("valley", .09, "240 196 150"), ...inTheAir("falling", 6, [120, 560], 130, [19, 30], feather), ...fires([[454, 527, 110], [1218, 527, 110], [216, 621, 140], [1455, 621, 140]])],
     // Mist between the elves, and red leaves from the trees.
-    taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf)],
-    scrubland: () => [bank("dust", .12, "206 186 160")],
-    // Fire inside the wreck, the last of the sun, and dust that blows over the desert.
-    badlands: () => [glow(1054, 272, 520, "#ff8a3a", 7.3), glow(620, 300, 330, "#ff5a1e", 3.7), bank("dust", .1, "196 140 96"), ...inTheAir("rising", 13, [540, 690], 320, [7, 13], ember)],
-    "volcanic-island": () => [glow(1130, 414, 400, "#ff5a1e", 3.1), glow(1060, 300, 280, "#ff7a33", 4.6), steam(1000, 394, 120, "sea", 9, "196 184 184"), steam(1120, 396, 110, "sea", 9, "196 184 184"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 5, [1050, 1200], 405, [6, 11], ember)],
+    taiga: () => [bank("forest", .1, "176 188 194"), ...inTheAir("falling", 11, [-40, 1500], -20, [14, 24], leaf), ...fires([[143, 550, 150], [1527, 550, 150]])],
+    tundra: () => [...inTheAir("falling", 14, [-60, 1560], -20, [15, 26], snowflake), ...fires([[485, 408, 130], [1188, 404, 130], [280, 512, 170], [1392, 512, 170]])],
+    scrubland: () => [bank("dust", .12, "206 186 160"), ...fires([[298, 535, 160], [1374, 535, 160], [642, 450, 170]])],
+    savannah: () => fires([[337, 423, 110], [1336, 423, 110]]),
+    // Fires beside the floor, the last of the sun, and dust that blows over the desert.
+    badlands: () => [glow(1054, 268, 520, "#ff8a3a", 7.3), bank("dust", .1, "196 140 96"), ...fires([[170, 610, 170], [418, 440, 120], [1449, 460, 190]], 4)],
+    // The forge, and the eyes of the one who guards the hall.
+    "grid-hall": () => [glow(267, 350, 420, "#ff8a3a", 4.1), glow(1391, 116, 80, "#ffb03a", 6.7), glow(952, 354, 150, "#ff8a3a", 5.3), ...fires([[267, 370, 230]], 7)],
+    // Smoke from the chimneys, mist between the trees, the lamps in the street, and eyes that open and close.
+    "factory-forest": () => [bank("park", .11, "170 186 198"), steam(430, 50, 95, "sea", 8, "58 58 66"), steam(343, 122, 55, "sea", 7, "66 66 74"), steam(826, 104, 50, "sea", 7, "70 70 78"), steam(637, 196, 42, "", 6, "206 210 216"),
+      glow(466, 390, 230, "#ff9a4a", 4.7), glow(647, 317, 70, "#ff8a3a", 3.3), glow(1460, 317, 80, "#ffb03a", 9.5), glow(1250, 308, 34, "#ff8a2e", 6.1), ...fires([[970, 258, 170], [1059, 339, 90]], 0)],
+    "volcanic-island": () => [glow(1509, 200, 330, "#ff5a1e", 3.1), glow(1509, 160, 200, "#ff7a33", 4.6), steam(1500, 150, 120, "sea", 9, "96 84 84"), steam(1230, 470, 120, "sea", 9, "206 212 214"), steam(90, 330, 120, "sea", 9, "206 202 200"), ...inTheAir("rising", 6, [1470, 1550], 180, [6, 11], ember), ...fires([[152, 597, 130], [1569, 654, 110]], 0)],
     // Lightning around the trident of the sea king, and water that falls.
-    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1258, 136, 130)), waterfall(1536, 236, 124, 200)]
+    "tropical-island": () => [...["one", "two", "three"].map(name => lightning(name, 1260, 180, 130)), waterfall(1512, 250, 50, 240), waterfall(1280, 250, 60, 190), ...fires([[199, 735, 150], [1475, 735, 150]])]
   };
+
+  /* ---- What is told about a table ---- */
+
+  // It is only read by those who open the Inspector, and nothing is heard before somebody asks for it.
+  const tales = {
+    "underground-sea": { title: "The stone woman", text: "Nobody knows who carved her, or if she was carved at all. When a ship glides past in the dark, she asks the same thing every time: have you seen Joukainen?", sound: "siren" }
+  };
+  const tale = Object.assign(document.createElement("details"), { id: "table-tale", hidden: true });
+  document.getElementById("card-detail").after(tale);
+  function tell(scene) {
+    const { title, text, sound } = tales[scene] || {};
+    tale.hidden = !title;
+    tale.open = false;
+    tale.replaceChildren();
+    if (!title) return;
+    const listen = Object.assign(document.createElement("button"), { type: "button", className: "decision-button secondary", textContent: "Listen" });
+    listen.addEventListener("click", () => {
+      if (window.sounds.on()) window.sounds.tale(sound);
+      else listen.textContent = "The sound is off";
+    });
+    tale.append(Object.assign(document.createElement("summary"), { textContent: title }), Object.assign(document.createElement("p"), { textContent: text }), listen);
+  }
 
   const table = document.createElement("div"), painting = document.createElement("div");
   table.id = "living-table";
@@ -228,6 +276,7 @@
     if (painting.dataset.scene === scene) return;
     painting.dataset.scene = scene;
     painting.replaceChildren(...(scenes[scene]?.() || []));
+    tell(scene);
   }
   new MutationObserver(show).observe(document.documentElement, { attributeFilter: ["data-table"] });
   show();

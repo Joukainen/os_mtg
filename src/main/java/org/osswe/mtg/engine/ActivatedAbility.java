@@ -21,6 +21,8 @@ import java.util.regex.Pattern;
  * is only one way to pay: {@code sac(<filter>)}, {@code exile(<filter>)}, {@code discard(<filter>)} and {@code grave(<filter>)}
  * for exiling a card from your graveyard, all with a count and {@code *} in front if it is not one. {@code discard(random)},
  * {@code discard(self)}, {@code exile(self)} and {@code remove(<number> <kind of counter>)} need none. The steps are as in {@link SpellAbility}.
+ * {@code tap(<filter>)} taps other permanents. {@code graves(<filter>)} exiles a card from any graveyard that has at least two such cards, and
+ * {@code same(<filter>)} another one from the graveyard of the card that was chosen before it. {@code hostcost} is the mana cost of what an Aura is on.
  * {@code hand(<filter>)}, for exiling a card from your hand, and {@code return(<filter>)}, for returning a permanent you control to
  * its owner's hand, are for the costs of spells; see {@link Casting}. There the count can also be {@code X}.
  *
@@ -31,11 +33,11 @@ import java.util.regex.Pattern;
  */
 record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap, boolean sacrifice, int life, List<Choice> choices,
                         String counters, boolean exileSelf, boolean discardSelf, boolean discardRandom, String condition, List<SpellAbility> steps) {
-    private static final String PREFIX = "activated:", CYCLING = "cycling:";
-    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|tap|sacrifice|life\\d+|(sac|exile|discard|grave|hand|return|remove)\\(([^)]*)\\))(_|$)");
+    private static final String PREFIX = "activated:", CYCLING = "cycling:", HOST_COST = "hostcost";
+    private static final Pattern PART = Pattern.compile("(\\d+|(?:\\{[0-9WUBRGCX]+})+|hostcost|tap|sacrifice|life\\d+|(sac|exile|discard|grave|graves|same|hand|return|remove|tap)\\(([^)]*)\\))(_|$)");
     private static final Map<String, ActivatedAbility> PARSED = new ConcurrentHashMap<>();
 
-    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard}, {@code grave}, {@code hand} or {@code return}. A negative count is any number, or {@link #X}. */
+    /** A part of the cost for which the player chooses cards. {@code how} is {@code sac}, {@code exile}, {@code discard}, {@code tap}, {@code grave}, {@code graves}, {@code same}, {@code hand} or {@code return}. A negative count is any number, or {@link #X}. */
     record Choice(String how, int count, String filter) {
         /** The count is the chosen value of X. */
         static final int X = Integer.MIN_VALUE;
@@ -70,6 +72,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
             String part = cost.group(1), argument = cost.group(3);
             if (part.matches("\\d+")) mana = "{" + part + "}";
             else if (part.startsWith("{")) mana = part;
+            else if (part.equals(HOST_COST)) continue;
             else if (part.equals("tap")) tap = true;
             else if (part.equals("sacrifice")) sacrifice = true;
             else if (part.startsWith("life")) life = Integer.parseInt(part.substring(4));
@@ -104,6 +107,9 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
     /** Whether the permanent becomes a creature for a while, like Mishra's Factory. */
     boolean makesCreature() { return steps.stream().anyMatch(step -> step.operation() == SpellAbility.Operation.BECOME_CREATURE); }
 
+    /** Whether the cost is the mana cost of the permanent that the source is attached to (Merseine). */
+    boolean costsLikeHost() { return key.startsWith(PREFIX + HOST_COST); }
+
     boolean has(String word) { return Arrays.asList(condition.split(",")).contains(word); }
 
     /** Whether a permanent decides X, so that the player does not choose it. */
@@ -117,7 +123,7 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
     String unmetCondition(GameState state, DerivedGameState derived, PlayerId actor, CardInstance permanent) {
         for (String one : condition.split(",")) {
             String unmet = switch (one) {
-                case "", "any_player", "opponents_only", "x_is_pins", "x_not_zero" -> null;
+                case "", "any_player", "opponents_only", "host_controller_only", "x_is_pins", "x_not_zero" -> null;
                 case "owner_only" -> permanent.ownerId().equals(actor) ? null : "Only its owner may activate this ability";
                 case "once", "twice" -> used(state, permanent) < (one.equals("once") ? 1 : 2) ? null
                         : "This ability cannot be activated again this turn";
@@ -180,7 +186,13 @@ record ActivatedAbility(String key, ManaCost manaCost, String mana, boolean tap,
         List<ActivatedAbility> alike = all(abilities).stream()
                 .filter(other -> other.mana.equals(mana) && other.tap == tap && other.makesMana() == makesMana()).toList();
         int index = Math.max(0, alike.indexOf(this));
-        String line = lines.get(Math.min(index, lines.size() - 1));
+        // The words of the key tell more than the order, if one line has more of them than every other.
+        List<String> words = Pattern.compile("[a-z]{3,}|[+-]\\d+/[+-]\\d+").matcher(key.substring(PREFIX.length())).results()
+                .map(java.util.regex.MatchResult::group).filter(word -> !List.of("until", "end", "turn").contains(word)).distinct().toList();
+        java.util.function.ToLongFunction<String> shared = one -> words.stream().filter(word -> one.toLowerCase(java.util.Locale.ROOT).contains(word)).count();
+        long most = lines.stream().mapToLong(shared).max().orElse(0);
+        List<String> best = lines.stream().filter(one -> shared.applyAsLong(one) == most).toList();
+        String line = best.size() == 1 ? best.getFirst() : lines.get(Math.min(index, lines.size() - 1));
         List<String> bullets = oracleText.lines().filter(one -> one.startsWith("•")).toList();
         return line.contains("Choose one") && index < bullets.size() ? line.substring(0, line.indexOf(": ") + 2) + bullets.get(index).substring(1).trim() : line;
     }

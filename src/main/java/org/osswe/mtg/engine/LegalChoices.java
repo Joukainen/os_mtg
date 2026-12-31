@@ -107,7 +107,7 @@ public final class LegalChoices {
         }
         for (UUID permanent : onBattlefield(state, actor)) {
             for (ActivatedAbility ability : ActivatedAbility.all(derived.characteristics(permanent).abilities())) {
-                if (SpellEngine.mayUse(derived, actor, permanent, ability)) ability(state, derived, player, permanent, ability, tapper).ifPresent(result::add);
+                if (SpellEngine.mayUse(state, derived, actor, permanent, ability)) ability(state, derived, player, permanent, ability, tapper).ifPresent(result::add);
             }
         }
         for (Scheduled.Fact fact : state.scheduled().facts()) {
@@ -172,7 +172,7 @@ public final class LegalChoices {
         PlayerState player = state.players().get(actor);
         Stream.concat(Stream.concat(player.hand().stream(), player.graveyard().stream()).flatMap(card -> costsOf(state, derived, actor, card)),
                         onBattlefield(state, actor).stream().flatMap(id -> ActivatedAbility.all(derived.characteristics(id).abilities()).stream()
-                                .filter(ability -> SpellEngine.mayUse(derived, actor, id, ability))
+                                .filter(ability -> SpellEngine.mayUse(state, derived, actor, id, ability))
                                 .flatMap(ability -> SpellEngine.abilityCosts(state, derived, actor, id, ability, 0).stream()))).distinct()
                 .forEach(cost -> pools.stream().filter(pool -> pool.suggestPayment(cost, 0).isPresent()).findFirst().ifPresent(useful::add));
         return useful.stream().anyMatch(pool -> {

@@ -466,6 +466,22 @@ class MoreCardsRulesTest extends CardRulesTest {
         assertEquals(8 + 6, done.players().get(t.one).manaPool().black());
     }
 
+    /** The clients let Atog bite when the artifact leaves, so it has to come with the ability or with the choice right after it. */
+    @Test
+    void theArtifactForAtogLeavesWithTheAbilityOrWithTheChoiceAfterIt() {
+        UUID atog = mine("Atog"), ankh = mine("Ankh of Mishra");
+        EngineResult only = sequencer.activateAbility(rich(main()), t.one, atog, null);
+        assertTrue(only.events().stream().anyMatch(event -> event.type() == EngineEvent.EventType.ABILITY_ACTIVATED && atog.equals(event.cardInstanceId())));
+        assertEquals(Zone.GRAVEYARD, zone(only.state(), ankh));
+
+        mine("Black Vise");
+        EngineResult several = sequencer.activateAbility(rich(main()), t.one, atog, null);
+        assertTrue(several.events().stream().anyMatch(event -> event.type() == EngineEvent.EventType.ABILITY_ACTIVATED && atog.equals(event.cardInstanceId())));
+        assertEquals(ChoiceKind.CHOOSE_COST, sequencer.pendingChoice(several.state()).orElseThrow().kind());
+        assertEquals(Zone.BATTLEFIELD, zone(several.state(), ankh));
+        assertEquals(Zone.GRAVEYARD, zone(choose(several.state(), ankh), ankh));
+    }
+
     @Test
     void gloomMakesWhiteSpellsCostMore() {
         theirs("Gloom");

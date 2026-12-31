@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/seats.css">
   <link rel="stylesheet" href="/css/sideboard.css">
   <link rel="stylesheet" href="/css/draft.css">
+  <link rel="stylesheet" href="/css/draft-table.css">
   <link rel="stylesheet" href="/css/blackjack.css">
   <link rel="stylesheet" href="/css/avatars.css">
   <link rel="stylesheet" href="/css/rulesets.css">
@@ -19,10 +20,16 @@
   <link rel="stylesheet" href="/css/living-table.css">
   <link rel="stylesheet" href="/css/near.css">
   <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/home-table.css">
   <link rel="stylesheet" href="/css/my-robot.css">
+  <link rel="stylesheet" href="/css/problems.css">
+  <link rel="stylesheet" href="/css/cube.css">
   <link rel="stylesheet" href="/css/dice.css">
+  <link rel="stylesheet" href="/css/life-dice.css">
+  <link rel="stylesheet" href="/css/ending.css">
   <script src="/js/deck-list.js" defer></script>
   <script src="/js/avatars.js" defer></script>
+  <script src="/js/sleeves.js" defer></script>
   <script src="/js/home.js" defer></script>
   <script src="/js/lobby.js" defer></script>
   <script src="/js/rulesets.js" defer></script>
@@ -32,22 +39,33 @@
   <script src="/js/receipts.js" defer></script>
   <script src="/js/painted.js" defer></script>
   <script src="/js/living-table.js" defer></script>
+  <script src="/js/living-cards.js" defer></script>
+  <script src="/js/turn-fire.js" defer></script>
   <script src="/js/seats.js" defer></script>
   <script src="/js/dice.js" defer></script>
+  <script src="/js/life-dice.js" defer></script>
   <script src="/js/battlefield.js" defer></script>
   <script src="/js/near.js" defer></script>
   <script src="/js/feel.js" defer></script>
   <script src="/js/sideboard.js" defer></script>
+  <script src="/js/ending.js" defer></script>
   <script src="/js/log.js" defer></script>
+  <script src="/js/boosters.js" defer></script>
   <script src="/js/draft.js" defer></script>
   <script src="/js/blackjack.js" defer></script>
   <script src="/js/card-menu.js" defer></script>
   <script src="/js/sound.js" defer></script>
   <script src="/js/music.js" defer></script>
+  <script src="/js/table-sounds.js" defer></script>
+  <script src="/js/alarm.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
+  <script src="/js/moxfield.js" defer></script>
+  <script src="/js/sent-decks.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
   <script src="/js/report.js" defer></script>
   <script src="/js/my-robot.js" defer></script>
+  <script src="/js/problems.js" defer></script>
+  <script src="/js/cube.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
@@ -55,22 +73,25 @@
       <div class="brand"><img class="brand-logo" src="/img/os-logo.png" alt=""><span class="brand-mark">OS</span><div><strong>Old School Table</strong><small>ALPHA — THE DARK</small></div></div>
       <nav class="home-nav" id="home-nav" aria-label="Start page">
         <button type="button" data-to="play" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M14 5h5v5M5 14v5h5"/></svg>Play</button>
-        <button type="button" data-to="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l9-2 3 14-9 2zM8 9l-5 2 5 11 5-2"/></svg>Decks</button>
+        <button type="button" data-to="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l9-2 3 14-9 2zM8 9l-5 2 5 11 5-2"/></svg>Decks<span class="waiting" id="decks-waiting" hidden></span></button>
         <button type="button" data-to="draft"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>Draft</button>
         <button type="button" data-to="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l9 10h5M3 17h4l2.6-2.9M13.4 9.9 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
         <button type="button" data-to="robot" id="robot-link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9 13v1.5M15 13v1.5"/><circle cx="12" cy="4" r="1"/></svg>My robot</button>
       </nav>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
-      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><button type="button" class="login-link text-button" id="shuffle-link" title="The numbers that lock the shuffle of this match" hidden>Shuffle</button><a class="login-link" href="/login">Login / switch player</a><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
+      <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><button type="button" class="login-link text-button" id="shuffle-link" title="The numbers that lock the shuffle of this match" hidden>Shuffle</button><a class="login-link" href="/login">Login / switch player</a><button type="button" class="icon-button" id="fullscreen-button" title="Full screen" aria-label="Full screen" hidden>⛶</button><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
     </header>
     <div class="connection-banner" id="connection-status" data-state="connecting">Connecting…</div>
     <div class="notice" id="notice" role="alert" hidden></div>
     <div class="challenges" id="challenges" role="status" hidden></div>
+    <ul class="tables-open" id="tables-open" aria-label="Open draft tables"></ul>
 
     <section class="lobby-panel" id="lobby">
       <section class="home-page play-page" data-page="play">
         <div class="home-column">
           <h1 id="play-title">Who do you want to play?</h1>
+          <p class="server-counts" id="server-counts" title="Only you see this" hidden></p>
+          <p class="server-counts" id="problems-line" hidden><button type="button" class="login-link text-button" id="problems-link" data-to="problems" title="Only you see this">Reports from players</button></p>
           <div id="play-match">
             <div class="match-panel" id="match-panel" hidden>
               <strong id="match-title"></strong>
@@ -115,7 +136,11 @@
       <section class="home-page decks-page" data-page="decks" hidden>
         <div class="home-column">
           <h1>Decks</h1>
+          <section id="sent-decks" aria-label="Decks from other players" hidden></section>
+          <div class="deck-kinds" id="deck-kinds"><button type="button" data-kind="constructed" aria-pressed="true">Constructed</button><button type="button" data-kind="limited" aria-pressed="false">Limited</button></div>
           <div id="deck-names"></div>
+          <p id="no-limited" hidden>You have no limited decks yet. When you have built your deck in a draft, press "Keep my deck".</p>
+          <div id="blocked-players" hidden></div>
         </div>
         <div class="home-column deck-editor">
           <div id="decks-match"></div>
@@ -127,11 +152,15 @@
           <small id="deck-status" role="status"></small>
           <div class="deck-actions">
             <button class="decision-button" id="save-deck">Save deck</button>
-            <button class="decision-button secondary" id="import-deck">Import a file</button>
+            <button class="decision-button secondary for-constructed" id="moxfield-open">From Moxfield</button>
+            <button class="decision-button secondary for-constructed" id="import-deck">Import a file</button>
             <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
+            <button class="decision-button secondary for-constructed" id="send-deck">Send to a player</button>
+            <button class="decision-button secondary" id="moxfield-copy">Copy for Moxfield</button>
             <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
           </div>
-          <small>One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
+          <small class="for-limited">Move lines between the deck and the sideboard to change what you play. You can use the cards you drafted and any basic lands, at least 40 cards.</small>
+          <small class="for-constructed">One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
         </div>
         <div class="home-column deck-mana" id="deck-mana" hidden></div>
       </section>
@@ -142,9 +171,19 @@
           <p id="draft-wait" hidden>You have agreed to play a match. Play it or cancel it first.</p>
           <div id="draft-choices">
             <section class="open-drafts" id="open-drafts" aria-label="Drafts">
+              <p class="draft-linked" id="draft-linked" role="status" hidden>The draft you were invited to has started, or the table is gone. You can open one yourself.</p>
               <ul id="draft-list"></ul>
-              <p class="say">A table for <select id="draft-size" aria-label="Seats"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select> with <select id="draft-packs" aria-label="Packs"><option value="standard">standard</option><option value="strong">strong</option></select> packs, <select id="draft-power" aria-label="Power"><option value="yes">with power</option><option value="no">without power</option></select>, and <select id="draft-best-of" aria-label="Length of the matches"><option value="1">one game</option><option value="3">best of three</option></select> in each round.</p>
-              <button class="decision-button" id="open-draft">Open a draft table</button>
+              <p class="say">A table for <select id="draft-size" aria-label="Seats"><option value="grid">2, as a Grid</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select> with <select id="draft-cube" aria-label="Cards"><option value="">all Old School cards</option></select><span id="draft-kind"> in <select id="draft-packs" aria-label="Packs"><option value="standard">standard</option><option value="strong">strong</option></select> packs, <select id="draft-power" aria-label="Power"><option value="yes">with power</option><option value="no">without power</option></select></span>, and <select id="draft-best-of" aria-label="Length of the matches"><option value="1">one game</option><option value="3">best of three</option></select> in each round.</p>
+              <div class="deck-actions"><button class="decision-button" id="open-draft">Open a draft table</button><button type="button" class="decision-button secondary" data-to="cube">Make a cube</button></div>
+              <fieldset class="draft-alarm">
+                <legend>Draft alarm</legend>
+                <label><input type="checkbox" id="alarm-invited"> Ring when I am invited, and when my draft starts</label>
+                <label><input type="checkbox" id="alarm-opened"> Ring when somebody opens a table</label>
+                <small id="alarm-note" role="status"></small>
+                <button type="button" class="login-link text-button" id="alarm-try" hidden>Hear it</button>
+              </fieldset>
+              <p class="grid-wins" id="grid-wins" hidden></p>
+              <p class="contest-link" id="contest-link" hidden><a href="/contest.html" target="_blank" rel="noopener">Join the contest</a>: win three Grids by January 24, and you are in the draw. The winner chooses which card gets a painting of its own.</p>
             </section>
           </div>
         </div>
@@ -152,7 +191,38 @@
           <h2>How it works</h2>
           <p>Three packs of 15, then a deck of 40 and matches between those who sit there.</p>
           <p>Standard packs have two rares and a land. Strong packs have four of the cards that good Old School decks are made of, and a strong land as long as there are any.</p>
+          <p>A Grid is for two: nine open cards, and you take a whole row or a whole column. Your opponent takes one of what is left, and then chooses first from nine new cards. There are 18 grids. You see what your opponent took the last three times, and have to remember the rest.</p>
+          <p>Build your deck while you draft: press a card you do not want, and it goes to the row at the bottom. Press it again to take it back.</p>
+          <p>A cube is your own choice of cards, one of each. It is only shuffled and dealt, and everybody at the table can see what is in it before the draft.</p>
           <p>Robots take the empty seats, build decks and play the matches, so you can also draft alone. Eight packs always go around the table: with fewer than eight seats, ghosts draft between you, and play no matches.</p>
+        </div>
+      </section>
+
+      <section class="home-page cube-page" data-page="cube" hidden>
+        <div class="home-column cube-choices">
+          <h1>Make a cube</h1>
+          <section><h2>How strong</h2><div class="cube-picks" id="cube-level"></div><small></small></section>
+          <section><h2>What kind</h2><div class="cube-picks" id="cube-style"></div><small></small></section>
+          <details id="cube-own"><summary>Make your own</summary><div class="cube-own">
+            <section><h2>Decks that should work</h2><div class="cube-picks" id="cube-themes"></div></section>
+            <section><h2>Strength</h2><input type="range" id="cube-strength" min="1" max="5" value="4" aria-label="Strength"><small id="cube-strength-text"></small></section>
+            <p class="say"><select id="cube-size" aria-label="Size"><option value="360">360 cards, one draft</option><option value="450">450 cards</option><option value="540">540 cards</option></select></p>
+          </div></details>
+          <div class="deck-actions"><button type="button" class="decision-button" id="cube-make">Make a new one</button><button type="button" class="decision-button secondary" id="cube-paste">Use a list</button></div>
+          <section><h2>Your cubes</h2><div id="cube-saved"></div></section>
+        </div>
+        <div class="home-column cube-cards">
+          <div class="cube-name"><input id="cube-name" maxlength="60" autocomplete="off" aria-label="Name of the cube" placeholder="Name of the cube"><button type="button" class="decision-button" id="cube-draft">Draft it</button><button type="button" class="decision-button secondary" id="cube-save">Save</button></div>
+          <p id="cube-about" role="status"></p>
+          <div class="deck-actions"><button type="button" class="decision-button secondary" id="cube-add">Add cards</button><button type="button" class="decision-button secondary" id="cube-copy">Copy the list</button><button type="button" class="decision-button secondary" id="cube-delete" hidden>Delete</button></div>
+          <div class="cube-facts">
+            <section><h2>Colors</h2><div id="cube-colors"></div></section>
+            <section><h2>What it costs</h2><div class="cube-curve" id="cube-curve"></div></section>
+            <section><h2>Decks in it</h2><div id="cube-decks"></div></section>
+            <section><h2>Pairs to look for</h2><ul class="cube-pairs" id="cube-pairs"></ul></section>
+          </div>
+          <div class="cube-piles" id="cube-piles"></div>
+          <small class="cube-foot">Press a card to take it out, or to keep it when you make a new one. How strong a card is, is only a guess.</small>
         </div>
       </section>
 
@@ -186,6 +256,10 @@
       <section class="home-page me-page" data-page="me" hidden>
         <div class="home-column">
           <div class="me-top"><span id="me-face"></span><div><h1 id="me-name"></h1><button type="button" class="decision-button secondary" id="choose-avatar">Choose your fighter</button></div></div>
+          <h2 id="sleeve-title">Your sleeves</h2>
+          <div id="sleeve-choice" role="group" aria-labelledby="sleeve-title"></div>
+          <p class="sleeve-code"><button type="button" class="login-link text-button" id="sleeve-code-open">I have a code</button></p>
+          <form class="sleeve-code" id="sleeve-code" hidden><input id="sleeve-code-text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Code for sleeves"><button class="decision-button secondary">Use code</button></form>
           <label class="me-line">Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
           <label class="me-line"><input type="checkbox" id="hide-me"> Hide me from the list of players</label>
           <p><button type="button" class="login-link text-button" id="receipts-link">Your receipts</button></p>
@@ -195,7 +269,9 @@
 
       <section class="home-page me-page" data-page="robot" id="robot-page" hidden></section>
 
-      <p class="home-foot"><a class="login-link" href="/security">Safety and your data</a><button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
+      <section class="home-page me-page" data-page="problems" id="problems-page" hidden></section>
+
+      <p class="home-foot"><a class="login-link" href="/faq">Questions and answers</a><a class="login-link" href="/security">Safety and your data</a><button type="button" class="login-link text-button" id="report-link">Report a problem</button></p>
     </section>
 
     <section class="game-view" id="game" hidden>
@@ -210,7 +286,7 @@
         <section class="middle-rail">
           <div class="status-grid"><div><small>TURN</small><strong id="turn-value">—</strong></div><div><small>STEP</small><strong id="step-value">—</strong></div><div><small>PHASE</small><strong id="phase-value">—</strong></div><div><small>WAITING FOR</small><strong id="priority-value">—</strong></div></div>
           <div class="stack-panel"><div class="panel-heading">STACK</div><div id="stack-list"><div class="stack-empty">The stack is empty</div></div></div>
-          <div class="stack-panel" id="blackjack-panel" hidden><div class="panel-heading">BLACKJACK FLIP</div><div id="blackjack-hands"></div></div>
+          <div class="stack-panel" id="blackjack-panel" hidden><div class="panel-heading">THE FLIP</div><div id="blackjack-hands"></div></div>
           <div class="stack-panel" id="shown-panel" hidden><div class="panel-heading">REVEALED AND EXILED</div><div id="shown-cards"></div></div>
           <section class="game-log" id="game-log" aria-label="What just happened" hidden><ol id="game-log-lines"></ol></section>
         </section>
@@ -223,7 +299,7 @@
         </section>
       </section>
       <section class="hand-dock"><div class="dock-heading"><div><span class="eyebrow">YOUR PRIVATE ZONE</span><h2>Hand</h2></div><span class="muted">Select a card to inspect</span></div><div class="hand-row" id="hand"></div></section>
-      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="undo-button" title="Z does the same" disabled>Undo</button><button class="decision-button secondary" id="auto-pass-button" aria-pressed="true">Auto-pass: ON</button><button class="decision-button secondary" id="stop-mode-button">Stops: Arena style</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
+      <section class="decision-dock"><div class="decision-heading"><span class="eyebrow">SERVER-PROVIDED LEGAL CHOICES</span><div class="game-controls"><span class="clock" id="clock"></span><button class="decision-button" id="claim-button" hidden>Claim win</button><button class="decision-button secondary" id="pass-button">Pass</button><button class="decision-button secondary" id="pass-turn-button">Pass turn</button><button class="decision-button secondary" id="undo-button" title="Z does the same" disabled>Undo</button><button class="decision-button secondary" id="auto-pass-button" aria-pressed="true">Auto-pass: ON</button><button class="decision-button secondary" id="stop-mode-button">Stops: Key moments</button><button class="decision-button secondary" id="concede-button">Concede</button></div></div><div id="decision-panel">Waiting for server…</div></section>
       <footer class="bottom-bar"><div class="event-line" id="event-line">Waiting for game events</div><button class="end-button" id="end-button" disabled>Pass priority</button></footer>
     </section>
     <section class="sideboarding" id="sideboarding" aria-labelledby="sideboard-title" hidden>
@@ -241,13 +317,19 @@
       </footer>
     </section>
     <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
-      <header><h2 id="draft-title"></h2><p id="draft-text"></p><span id="draft-time" role="timer"></span></header>
+      <header><div class="draft-scroll"><h2 id="draft-title"></h2><p id="draft-text"></p></div><button type="button" class="decision-button secondary" id="draft-see-cube" hidden>See the cards</button><span id="draft-time" role="timer"></span></header>
       <ol class="draft-seats" id="draft-seats" aria-label="The table"></ol>
+      <section class="draft-invite" id="draft-invite" aria-label="Invite players" hidden>
+        <p><strong>Invite your friends</strong> <span id="draft-nobody"></span></p>
+        <ul id="draft-free"></ul>
+        <p><button type="button" class="decision-button secondary" id="draft-copy">Copy a link to this table</button> <input id="draft-address" readonly aria-label="The link to this table" hidden> <small id="draft-copied" role="status">Whoever opens it comes straight here. They need an account.</small></p>
+      </section>
       <div class="draft-pack" id="draft-pack"></div>
       <div class="draft-picks" id="draft-picks"></div>
+      <div class="draft-picks theirs" id="draft-theirs" hidden></div>
       <div class="draft-rounds" id="draft-rounds"></div>
       <label class="draft-learning" id="draft-learning"><input type="checkbox" id="draft-learning-box"> <span>Let the robots learn from my draft <small>Off unless you choose it. When the draft is over, your picks, your deck and your result are kept without your name. You can change this until then. The others are not told.</small></span></label>
-      <footer><button type="button" class="decision-button secondary" id="draft-leave">Leave the draft</button><span id="draft-note" role="status"></span><button type="button" class="decision-button" id="draft-main"></button></footer>
+      <footer><button type="button" class="decision-button secondary" id="draft-leave">Leave the draft</button><button type="button" class="decision-button secondary" id="draft-keep" hidden>Keep my deck</button><button type="button" class="decision-button secondary" id="draft-own" hidden></button><span id="draft-note" role="status"></span><button type="button" class="decision-button" id="draft-main"></button></footer>
     </section>
   </main>
   <aside class="inspector" id="inspector" hidden aria-label="Card inspector"><div class="panel-heading"><span>CARD INSPECTOR</span><button class="icon-button" id="inspector-close" aria-label="Close inspector">×</button></div><div id="card-detail" class="card-detail"></div></aside>

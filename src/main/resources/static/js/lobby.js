@@ -40,7 +40,9 @@ function handleLobby(message) {
   if (document.activeElement !== $("affiliation")) $("affiliation").value = lobby.you.affiliation ?? "";
   $("hide-me").checked = lobby.hidden;
   showOwnAvatar(lobby.you);
+  window.sleeves.lobby(lobby);
   window.home.lobby(lobby);
+  window.alarm.lobby(lobby);
   state.lobby = lobby;
   window.ratings.showSearch();
   window.ratings.result();
@@ -50,19 +52,36 @@ function handleLobby(message) {
   window.draft.lobby(lobby);
 }
 
-function renderChallenges({ incoming }) {
-  $("challenges").hidden = !incoming.length;
-  $("challenges").replaceChildren(...incoming.map(player => {
+/** Somebody asks the player to sit down at a draft table. */
+function invitationRow({ from, table }) {
+  const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span"), about = document.createElement("small");
+  row.className = "challenge";
+  name.textContent = shownName(from);
+  about.textContent = window.draft.seatsOf(table);
+  text.append(markDeveloper(name, from), " invites you to a draft. ", about);
+  row.append(...avatarOf(from), text, lobbyButton("Sit down", () => lobbyCommand("JOIN_DRAFT", { draft: table.id })),
+    lobbyButton("Decline", () => lobbyCommand("DECLINE_DRAFT", { draft: table.id }), true));
+  return row;
+}
+
+function renderChallenges({ incoming, drafts, draftInvitations }) {
+  const invitations = draftInvitations.map(({ from, draft }) => ({ from, table: drafts.find(table => table.id === draft) })).filter(({ table }) => table);
+  // Only those who look at another page hear it.
+  if (document.hidden && state.lobby && draftInvitations.some(({ draft }) => !state.lobby.draftInvitations.some(known => known.draft === draft))) window.sounds?.call();
+  $("challenges").hidden = !incoming.length && !invitations.length;
+  $("challenges").replaceChildren(...invitations.map(invitationRow), ...incoming.map(player => {
     const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span");
-    row.className = "challenge";
+    row.className = `challenge${player.format === "SAME_DRAFT" ? " same-draft" : ""}`;
     name.textContent = shownName(player);
-    text.append(markDeveloper(name, player), ` challenges you to ${lengthText(player.bestOf)}${window.rulesets.byRules(player.ruleset)}`);
-    row.append(...avatarOf(player), text, lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name })),
+    const limited = player.format === "LIMITED", ready = !limited || limitedDecks.size;
+    text.append(markDeveloper(name, player), player.format === "SAME_DRAFT" ? " wants to play again, with the decks from your draft"
+      : ` challenges you to ${lengthText(player.bestOf)}${limited ? ` with decks from drafts.${ready ? "" : " You have kept none yet."}` : window.rulesets.byRules(player.ruleset)}`);
+    row.append(...avatarOf(player), text, ...ready ? [lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name }))] : [],
       lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true),
       ...player.ruleset === "SWEDISH" ? [] : [lobbyButton("See the rules", () => window.rulesets.explain(player.ruleset), true)]);
     return row;
   }));
-  state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : "";
+  state.lobbyTitle = incoming.length ? `${shownName(incoming[0])} challenges you` : invitations.length ? `${shownName(invitations[0].from)} invites you to a draft` : "";
   window.draft.showTitle();
 }
 
@@ -72,13 +91,13 @@ function renderPlayers({ players, outgoing }) {
     name.textContent = shownName(player);
     markDeveloper(name, player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${lengthText(outgoing.bestOf)}${window.rulesets.byRules(outgoing.ruleset)}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready to play" : "Ready to play");
+    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready" : "Ready to play");
     row.dataset.status = player.robot ? "ROBOT" : player.status;
     const words = document.createElement("span");
     words.append(name, status);
     row.append(window.home.faceOf(player), words);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
-    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ruleset: window.rulesets.chosen() })));
+    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ...limitedDeck() ? { limited: true } : { ruleset: window.rulesets.chosen() } })));
     return row;
   }));
   $("nobody-online").textContent = `Nobody else is online right now.${players.length ? " You can play against a robot." : ""}`;
@@ -87,14 +106,16 @@ function renderPlayers({ players, outgoing }) {
 
 function renderMatch(match) {
   $("match-panel").hidden = !match;
-  $("players-online").hidden = $("lobby-actions").hidden = $("length-choice").hidden = $("ruleset-choice").hidden = Boolean(match);
+  $("players-online").hidden = $("lobby-actions").hidden = $("length-choice").hidden = Boolean(match);
+  $("ruleset-choice").hidden = Boolean(match || limitedDeck());
   if (!match) return;
-  const name = shownName(match.opponent);
-  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
+  const name = shownName(match.opponent), limited = match.format === "LIMITED", fits = limited === Boolean(limitedDeck());
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${limited ? " with decks from drafts" : window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
   $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
     : match.ready ? `Your deck is ready. Waiting for ${name}…`
     : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";
-  $("match-ready").textContent = match.ready ? "Change to this deck" : "Play with this deck";
+  $("match-ready").textContent = !fits ? `Choose a ${limited ? "limited" : "constructed"} deck` : match.ready ? "Change to this deck" : "Play with this deck";
+  $("match-ready").disabled = !fits;
 }
 
 function saveProfile() {
@@ -102,6 +123,8 @@ function saveProfile() {
 }
 
 function initializeLobby() {
+  window.sleeves.initialize();
+  window.alarm.initialize();
   window.ratings.initialize();
   try { if (localStorage.getItem("best-of") === "3") $("best-of").value = "3"; } catch { }
   $("best-of").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
@@ -109,7 +132,7 @@ function initializeLobby() {
   $("choose-avatar").addEventListener("click", chooseAvatar);
   $("hide-me").addEventListener("change", saveProfile);
   $("match-ready").addEventListener("click", () => {
-    try { lobbyCommand("CHOOSE_DECK", deckPayload()); }
+    try { lobbyCommand("CHOOSE_DECK", limitedDeck() ? limitedPayload() : deckPayload()); }
     catch (error) { showError(error.message); }
   });
   $("match-leave").addEventListener("click", () => lobbyCommand("LEAVE_MATCH"));
