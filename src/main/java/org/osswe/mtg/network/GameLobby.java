@@ -350,7 +350,7 @@ public class GameLobby {
                 if (!match.started() || match.over()) continue;
                 GameRoom room = rooms.get(match.one());
                 if (!room.isOver()) continue;
-                table.ended(match, room.winner().orElse(null));
+                table.ended(match, room.winner().orElse(null), new DraftTable.Score(room.gamesWonBy(match.one()), room.gamesWonBy(match.two()), room.gamesDrawn()));
                 if (table.options().grid()) room.winner().filter(winner -> isPerson(winner) && match.opponentOf(winner).startsWith(Robots.GRID)).ifPresent(winner -> beatRobot(winner, table.id()));
             }
             for (DraftTable.Match match : table.matchesToStart()) {

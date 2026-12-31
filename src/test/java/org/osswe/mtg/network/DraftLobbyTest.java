@@ -572,7 +572,7 @@ class DraftLobbyTest {
             if (choice < 35) assertEquals(choice % 2 == 0 ? 3 : 2, drafts.get(turn).get("grid").get("recent").get(0).size());
             if (choice == 6) {
                 // The version before did not know how many cards were taken each time.
-                saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceAll(",\"sizes\":\\[[\\d,]*]", "").replace("\"draftFormat\":6", "\"draftFormat\":5").getBytes(StandardCharsets.UTF_8));
+                saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceAll(",\"sizes\":\\[[\\d,]*]", "").replace("\"draftFormat\":7", "\"draftFormat\":5").getBytes(StandardCharsets.UTF_8));
                 startServer();
                 assertEquals(0, drafts.get("anna").get("grid").get("recent").size());
                 assertEquals(other, drafts.get("anna").get("grid").get("turn").asString());
@@ -656,6 +656,10 @@ class DraftLobbyTest {
     @Test
     void aMatchOfThreeIsPlayedAgainAsAMatchOfThree() {
         draftForTwo(3);
+        JsonNode score = playing("Bo").get("matches").get(0).get("score");
+        assertEquals(2, score.get("one").asInt() + score.get("two").asInt());
+        assertEquals(0, score.get("drawn").asInt());
+        assertEquals(List.of(1.0, .33), List.of(playing("Bo").get("standings").get(0).get("games").asDouble(), playing("Bo").get("standings").get(1).get("games").asDouble()));
         accepted("anna", "PLAY_DRAFT_AGAIN", Map.of("player", "Bo"));
         accepted("Bo", "ACCEPT_CHALLENGE", Map.of("player", "anna"));
         accepted("Bo", "CONCEDE", null);
@@ -796,7 +800,7 @@ class DraftLobbyTest {
         Map<String, List<String>> packs = new HashMap<>();
         for (String player : List.of("anna", "Bo", "cilla")) packs.put(player, pack(player));
         // The former version did not know strong packs, or ask whether the robots may learn.
-        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace(",\"robot\":false}", "}").replace("\"draftFormat\":6", "\"draftFormat\":1").replace(",\"grid\":false}", "}").replace("\"strong\":false,", "")
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceFirst(",\"learning\":.*", "}}").replace(",\"robot\":false}", "}").replace("\"draftFormat\":7", "\"draftFormat\":1").replace(",\"grid\":false}", "}").replace("\"strong\":false,", "")
                 .getBytes(StandardCharsets.UTF_8));
         startServer();
         for (String player : List.of("anna", "Bo", "cilla")) assertEquals(packs.get(player), pack(player));
@@ -815,6 +819,12 @@ class DraftLobbyTest {
         assertEquals(2, playing("anna").get("round").asInt());
         // The winner, the one without an opponent, and the loser, who has none in the second round.
         for (int place = 0; place < 3; place++) assertEquals(3, playing("anna").get("standings").get(place).get("points").asInt());
+        String standings = playing("anna").get("standings").toString();
+        assertTrue(standings.contains("\"games\":1.0"));
+        // The version before did not keep how many games they won.
+        saved.replaceAll((id, blob) -> new String(blob, StandardCharsets.UTF_8).replaceAll(",\"score\":(null|\\{[^}]*})", "").replace("\"draftFormat\":7", "\"draftFormat\":6").getBytes(StandardCharsets.UTF_8));
+        startServer();
+        assertEquals(standings, playing("anna").get("standings").toString());
 
         // The server stopped after a match was over, but before the draft knew.
         startServer();

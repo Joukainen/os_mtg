@@ -321,9 +321,12 @@ eight, spread between the others. They take cards like robots, play no matches, 
   are those that were in the cube when the table was opened. They are only shuffled and dealt, without places for rares and lands.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
-  "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],
+  "winner": null, "score": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0,
+  "opponentsMatches": 0.33, "games": 1.0, "opponentsGames": 0.33}],
   "deck": {"Mountain": 9, ...}}`. `deck` is your own, and nobody else is told what is in it. `two` is null for a
-  player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
+  player without an opponent, which counts as a win. `score` is `{"one": 2, "two": 1, "drawn": 0}` when a match is over: the games that each of the two won.
+  The last three numbers of a standing are the tiebreakers, in that order, between 0.33 and 1: the match wins of the opponents, the own game wins and the game wins
+  of the opponents. Players who are the same in all of it share the place. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
 - The robot that belongs to a player at the table takes one of the empty seats if it is free, and plays its owner in the first round. It picks like the
   other robots, and is told nothing about what its owner takes.
 - With `strong`, a pack of 15 has four strong cards first, then three uncommons, seven commons and a land, which is a strong one as long as

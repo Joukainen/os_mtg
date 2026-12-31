@@ -327,6 +327,12 @@ final class GameRoom {
         return losers.size() != 1 ? Optional.empty() : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).map(Map.Entry::getKey).findFirst();
     }
 
+    /** How many games the player has won in the match, or the single game, when it is over. */
+    synchronized int gamesWonBy(String player) { return match != null ? match.winsOf(player) : winner().filter(player::equals).isPresent() ? 1 : 0; }
+
+    /** How many games nobody won, when the match is over. */
+    synchronized int gamesDrawn() { return match != null ? match.drawn() : winner().isEmpty() ? 1 : 0; }
+
     /** The match, if the next game of it can start now. */
     Optional<BestOfThree> readyForNextGame() { return isFinished() && match != null && match.isReady() ? Optional.of(match) : Optional.empty(); }
 

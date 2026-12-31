@@ -71,7 +71,7 @@ class DraftTableTest {
         assertEquals(1, table.currentRound().size());
         assertTrue(match.has("anna") && match.has("Bo"));
         table.started(match);
-        table.ended(table.currentRound().getFirst(), "Bo");
+        table.ended(table.currentRound().getFirst(), "Bo", new DraftTable.Score(0, 1, 0));
         assertEquals(DraftTable.Phase.OVER, table.phase());
         assertEquals(List.of("Bo", "anna"), table.standings().stream().map(DraftTable.Standing::player).toList());
     }

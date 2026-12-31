@@ -93,6 +93,12 @@ final class BestOfThree {
     /** Null until the match is over. */
     synchronized String winner() { return winner; }
 
+    /** How many games the player has won. */
+    synchronized int winsOf(String player) { return seats.get(player).wins(); }
+
+    /** How many games nobody won. Only when the match is over. */
+    synchronized int drawn() { return game - seats.values().stream().mapToInt(Seat::wins).sum(); }
+
     synchronized boolean isSideboarding() { return sideboardingSince != null; }
 
     /** @param gameWinner null for a draw */

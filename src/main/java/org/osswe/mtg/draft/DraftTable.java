@@ -36,7 +36,6 @@ public final class DraftTable {
     public static final Duration BUILDING = Duration.ofMinutes(10);
     /** How long a match waits for both players to say that they are ready. */
     public static final Duration BREAK = Duration.ofMinutes(1);
-    private static final int WIN = 3, DRAW = 1;
     /** No account can have a name with a space. */
     private static final String GHOST = "Ghost ";
 
@@ -73,13 +72,17 @@ public final class DraftTable {
      * @param two     null if the first one has no opponent and wins the round
      * @param started whether the match has begun
      * @param winner  null for a draw, and until it is over
+     * @param score   how many games each of them won; null until it is over
      */
-    public record Match(String one, String two, boolean started, boolean over, String winner) {
+    public record Match(String one, String two, boolean started, boolean over, String winner, Score score) {
         boolean has(String player) { return player.equals(one) || player.equals(two); }
 
         /** Null if there is none. */
         public String opponentOf(String player) { return player.equals(one) ? two : one; }
     }
+
+    /** The games of a match that is over, for the two players in the same order as in the match. */
+    public record Score(int one, int two, int drawn) {}
 
     /**
      * What is known about a player who drafts. It has their deck, so only parts of it may be sent to the others.
@@ -95,8 +98,12 @@ public final class DraftTable {
         private boolean needsNoTime() { return ready || left || robot; }
     }
 
-    /** @param place from 1; players with the same points share it */
-    public record Standing(int place, String player, int points, int wins, int draws, int losses) {}
+    /**
+     * The three shares are the official tiebreakers, in this order, see {@link Tiebreakers}. They are between 0 and 1.
+     *
+     * @param place from 1; players share it if they have the same points and the same tiebreakers
+     */
+    public record Standing(int place, String player, int points, int wins, int draws, int losses, double opponentsMatches, double games, double opponentsGames) {}
 
     /**
      * What a player took themselves. A pick that the server made because the time was up is not here.
@@ -199,7 +206,7 @@ public final class DraftTable {
         learning.putAll(saved.learning());
         for (List<Match> round : saved.rounds()) {
             rounds.add(new ArrayList<>(round.stream().map(match -> match.over() ? match
-                    : new Match(match.one(), match.two(), isPlayed.test(match), false, null)).toList()));
+                    : new Match(match.one(), match.two(), isPlayed.test(match), false, null, null)).toList()));
         }
     }
 
@@ -376,7 +383,7 @@ public final class DraftTable {
         if (phase == Phase.DRAFTING) cards().leave(player);
         if (phase == Phase.PLAYING) {
             List<Match> round = rounds.getLast();
-            round.replaceAll(match -> match.has(player) && !match.over() ? new Match(match.one(), match.two(), false, true, match.opponentOf(player)) : match);
+            round.replaceAll(match -> match.has(player) && !match.over() ? withoutPlaying(match, match.opponentOf(player)) : match);
         }
         goOn();
     }
@@ -394,15 +401,26 @@ public final class DraftTable {
     }
 
     public void started(Match started) {
-        rounds.getLast().replaceAll(match -> match.equals(started) ? new Match(match.one(), match.two(), true, false, null) : match);
+        rounds.getLast().replaceAll(match -> match.equals(started) ? new Match(match.one(), match.two(), true, false, null, null) : match);
         // If the match must be played again after a restart, both are asked again.
         entrants.replaceAll(entrant -> started.has(entrant.player()) ? entrant.with(entrant.deck(), false) : entrant);
         revision++;
     }
 
-    /** @param winner null for a draw */
-    public void ended(Match ended, String winner) {
-        rounds.getLast().replaceAll(match -> match.equals(ended) ? new Match(match.one(), match.two(), true, true, winner) : match);
+    /** A win without a game counts as if all the games that were needed had been won. */
+    private Match withoutPlaying(Match match, String winner) {
+        int needed = options.bestOf() / 2 + 1;
+        return new Match(match.one(), match.two(), false, true, winner, new Score(winner.equals(match.one()) ? needed : 0, winner.equals(match.two()) ? needed : 0, 0));
+    }
+
+    /**
+     * @param winner null for a draw
+     * @param score  what was played. The winner of a match that somebody gave up gets the games that were left to win it
+     */
+    public void ended(Match ended, String winner, Score score) {
+        int needed = options.bestOf() / 2 + 1;
+        Score full = new Score(ended.one().equals(winner) ? needed : score.one(), winner != null && winner.equals(ended.two()) ? needed : score.two(), score.drawn());
+        rounds.getLast().replaceAll(match -> match.equals(ended) ? new Match(match.one(), match.two(), true, true, winner, full) : match);
         revision++;
         goOn();
     }
@@ -465,7 +483,7 @@ public final class DraftTable {
         }
         pairs.addAll(Pairings.next(left, points, met));
         rounds.add(new ArrayList<>(pairs.stream()
-                .map(pair -> new Match(pair.one(), pair.two(), false, pair.two() == null, pair.two() == null ? pair.one() : null)).toList()));
+                .map(pair -> new Match(pair.one(), pair.two(), false, false, null, null)).map(match -> match.two() == null ? withoutPlaying(match, match.one()) : match).toList()));
         entrants.replaceAll(entrant -> entrant.with(entrant.deck(), false));
         begin(Phase.PLAYING);
     }
@@ -478,17 +496,7 @@ public final class DraftTable {
 
     /** The best first. A match that is not over does not count yet. */
     public List<Standing> standings() {
-        List<Standing> all = new ArrayList<>();
-        for (Entrant entrant : entrants) {
-            String player = entrant.player();
-            List<Match> played = rounds.stream().flatMap(List::stream).filter(match -> match.has(player) && match.over()).toList();
-            int wins = (int) played.stream().filter(match -> player.equals(match.winner())).count();
-            int draws = (int) played.stream().filter(match -> match.winner() == null).count();
-            all.add(new Standing(0, player, wins * WIN + draws * DRAW, wins, draws, played.size() - wins - draws));
-        }
-        all.sort(Comparator.comparingInt(Standing::points).reversed().thenComparing(Standing::player, String.CASE_INSENSITIVE_ORDER));
-        return all.stream().map(one -> new Standing(1 + (int) all.stream().filter(other -> other.points() > one.points()).count(),
-                one.player(), one.points(), one.wins(), one.draws(), one.losses())).toList();
+        return Tiebreakers.standings(entrants.stream().map(Entrant::player).toList(), rounds.stream().flatMap(List::stream).filter(Match::over).toList());
     }
 
     private void replace(Entrant changed) {
