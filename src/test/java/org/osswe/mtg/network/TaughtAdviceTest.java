@@ -44,7 +44,7 @@ class TaughtAdviceTest {
     }
 
     private static PlayerInfo player(UUID id, List<CardView> battlefield) {
-        return new PlayerInfo(id, "", null, null, null, 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, battlefield, List.of(), List.of(), List.of(), null);
+        return new PlayerInfo(id, "", null, null, null, Map.of(), 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, battlefield, List.of(), List.of(), List.of(), null);
     }
 
     private static GameView view(GameStep step, boolean mine, List<CardView> own, List<CardView> theirs, List<CardView> hand, DecisionView asked) {

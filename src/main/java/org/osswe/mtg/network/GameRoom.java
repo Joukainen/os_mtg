@@ -62,6 +62,8 @@ final class GameRoom {
     private GameState tookBack;
     /** What the players have chosen to show about themselves. */
     private final Map<PlayerId, Profiles.Profile> profiles = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The cards with a painting that belongs to the player, see {@link OwnCards}. */
+    private final Map<PlayerId, Map<String, String>> ownCards = new java.util.concurrent.ConcurrentHashMap<>();
     private List<EngineEvent> firstDeal = List.of();
     /** False while the players add their numbers to the shuffle. Until then, nobody sees the game. */
     private volatile boolean dealt;
@@ -368,7 +370,10 @@ final class GameRoom {
     }
 
     /** The players see it with the next change in the game. Like {@link #isFinished}, it does not wait for the room. */
-    void profile(String player, Profiles.Profile profile) { profiles.put(seats.get(player), profile); }
+    void profile(String player, Profiles.Profile profile, Map<String, String> own) {
+        profiles.put(seats.get(player), profile);
+        ownCards.put(seats.get(player), own);
+    }
 
     /** Remembers whether the player has a connection. The opponent is told, but nothing in the game changes. */
     synchronized void connected(String player, BooleanSupplier connected, BiConsumer<String, ClockView> publish) {
@@ -967,7 +972,7 @@ final class GameRoom {
     private PlayerInfo player(PlayerId id, DerivedGameState derived, PlayerId viewer) {
         PlayerState player = state.players().get(id);
         Profiles.Profile profile = profiles.getOrDefault(id, Profiles.Profile.NONE);
-        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), profile.sleeve(), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
+        return new PlayerInfo(id.value(), player.displayName(), profile.affiliation(), profile.avatar(), profile.sleeve(), ownCards.getOrDefault(id, Map.of()), player.lifeTotal(), player.poisonCounters(), player.manaPool(),
                 RulesSequencer.limitedMana(state, id),
                 player.hand().size(), player.library().size(), opening == null ? RulesSequencer.subgameMulligans(state, id) : opening.hands().get(id).mulligans(),
                 cards(player.battlefield(), derived, viewer), cards(player.graveyard(), derived, viewer), cards(player.exile(), derived, viewer),

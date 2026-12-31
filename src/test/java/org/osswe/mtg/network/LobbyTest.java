@@ -322,6 +322,7 @@ class LobbyTest {
 
     @Test
     void theAffiliationIsShownInTheListAndInTheGame() {
+        players.ownCards(new OwnCards(List.of("Anna=Preacher=demon"), edition -> new org.springframework.core.io.ByteArrayResource(new byte[1])));
         Map<String, Object> profile = new HashMap<>(Map.of("hidden", false, "affiliation", "WAK"));
         accepted("anna", "SET_PROFILE", profile);
         assertEquals("WAK", lobby("Bo").get("players").get(0).get("affiliation").asString());
@@ -356,6 +357,9 @@ class LobbyTest {
         assertTrue(players.get(0).get("avatar").isNull());
         assertEquals("lmc", players.get(1).get("sleeve").asString(), "The opponent sees them too");
         assertTrue(players.get(0).get("sleeve").isNull());
+        assertEquals("demon", players.get(1).get("ownCards").get("Preacher").asString(), "The opponent sees the painting that only anna has");
+        assertTrue(players.get(0).get("ownCards").isEmpty());
+        assertEquals("demon", latest.get("anna").get("GAME_UPDATE").get("payload").get("view").get("players").get(0).get("ownCards").get("Preacher").asString());
         assertEquals("anna", players.get(1).get("name").asString());
     }
 

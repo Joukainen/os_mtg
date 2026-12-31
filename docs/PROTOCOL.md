@@ -104,6 +104,8 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
   left out. In a game, `players` has the sleeves of both.
   A sleeve can belong to one player alone, the first who writes its code with `UNLOCK_SLEEVE`. The others do not find it in `sleeves`.
   Its picture is at `/api/locked-sleeves/<name>`, and that of the others at `/img/sleeves/<name>.webp`.
+- `ownCards` of each of the `players` in a game are the cards that look different when that player owns them, such as `{"Preacher": "demon"}`. It is only a look.
+  The painting is at `/api/own-cards/<edition>`, and `/api/own-cards` has your own, for cards outside a game. Most players have none.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
 

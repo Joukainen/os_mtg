@@ -183,6 +183,18 @@ function keepWavesGoing() {
   for (const waves of document.querySelectorAll(".waves")) for (const animation of waves.getAnimations({ subtree: true })) animation.startTime = 0;
 }
 
+/** The cards with a painting that only you have. The server says which, and in a game, also those of the opponent. */
+let yourCards = {};
+/** Which part of such a painting to show on a narrow card, where it is not the middle. */
+const ownPlaces = { demon: "4% 45%" };
+fetch("/api/own-cards").then(answer => answer.ok ? answer.json() : {}).then(cards => { yourCards = cards; }).catch(() => { });
+
+/** Which painting its owner alone has for this card, if any. */
+function ownEdition(card) {
+  const cards = card.ownerId ? state.view?.players.find(player => player.id === card.ownerId)?.ownCards : yourCards;
+  return cards && Object.hasOwn(cards, card.name) ? cards[card.name] : null;
+}
+
 window.painted = {
   namePlayers,
   fitWriting,
@@ -201,9 +213,9 @@ window.painted = {
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
     if (basics) element.style.setProperty("--art-size", "cover"); else element.style.removeProperty("--art-size");
-    const own = Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
+    const edition = ownEdition(card), own = edition ? [edition, ownPlaces[edition] || "50% 45%"] : Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
     if (own) {
-      element.style.setProperty("--art", `url("/img/cards/${own[0]}.jpg")`);
+      element.style.setProperty("--art", `url("${edition ? "/api/own-cards/" + edition : `/img/cards/${own[0]}.jpg`}")`);
       element.style.setProperty("--art-place", own[1]);
       element.style.setProperty("--art-size", "cover");
     }
