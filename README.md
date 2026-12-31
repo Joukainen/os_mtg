@@ -62,6 +62,8 @@ AI-assisted artwork · Old School Table
 
 ## Rights
 
-The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Magic: The Gathering, which belongs to Wizards of the Coast. This is an unofficial project by players, without any connection to them.
+The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Magic: The Gathering, which belongs to Wizards of the Coast. This is a project by players, without any connection to them.
+
+Old School Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
 The names, costs, types and rules texts of the cards come from [Scryfall](https://scryfall.com). The repository has no pictures of Magic cards.
