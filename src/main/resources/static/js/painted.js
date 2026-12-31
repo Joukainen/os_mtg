@@ -63,6 +63,7 @@ const paintedCards = {
   "Icy Manipulator": ["icy-manipulator", "50% 45%"],
   "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
+  "King Suleiman": ["king-suleiman", "50% 45%"],
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Mana Drain": ["mana-drain", "50% 45%"],
