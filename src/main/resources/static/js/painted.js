@@ -68,6 +68,7 @@ const paintedCards = {
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
   "Psionic Blast": ["psionic-blast", "50% 45%"],
   "Recall": ["recall", "50% 45%"],
+  "Red Elemental Blast": ["red-elemental-blast", "50% 45%"],
   "Regrowth": ["regrowth", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
   "Savannah Lions": ["savannah-lions", "50% 45%"],
