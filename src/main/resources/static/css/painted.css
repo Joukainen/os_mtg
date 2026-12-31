@@ -206,8 +206,7 @@
       & h3 { margin: 0; font: 600 22px var(--storybook); color: var(--bone); }
       & input { margin-left: auto; width: 170px; padding: 7px 10px; border: 1px solid #efe4cb44; border-radius: 4px; background: var(--ink); color: var(--bone); font-size: 14px; }
       & .strip { container-type: size; position: relative; margin: 0 28px; touch-action: none; cursor: pointer; }
-      & .game-card { --wide: min(150px, 30cqw, 58cqh * 5 / 7); position: absolute; top: calc(50cqh - var(--wide) * .62); width: var(--wide); min-width: 0; margin: 0; pointer-events: none; transform: none; transition: none; }
-      & .game-card.near { scale: 1.3; }
+      & .held { --wide: min(195px, 39cqw, 75cqh * 5 / 7); top: calc(50cqh - var(--wide) * .66); }
       & p { margin: 0; padding: 8px 20px 18px; text-align: center; font: 600 20px var(--storybook); }
       & .decision-button { width: auto; min-height: 0; margin: 0; padding: 7px 14px; font-size: 14px; }
       /* Laid aside, so that the table can be seen: only the way back is left. */
@@ -215,7 +214,7 @@
       &.aside :is(.strip, p, input) { display: none; }
       &.aside .spread-top { align-items: center; padding: 8px 10px 8px 18px; }
     }
-    &:has(#spread:not(.aside)) #effects .piled { opacity: 0; }
+    &:has(#spread:not(.aside)) #effects :is(.piled, #pile-caption, #pile-lines) { opacity: 0; }
 
     & .middle-rail { grid-area: side; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; margin: 0; padding: 14px 16px; border: 0; overflow: hidden auto; }
     & .turn-line { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 10px; font-size: 14px; color: var(--muted); }

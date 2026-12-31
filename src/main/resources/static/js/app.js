@@ -582,13 +582,24 @@ function setClock(clock, receivedAt = performance.now()) {
   renderClock();
 }
 
+/**
+ * Changes only the letters of a text. When a whole text is replaced, the browser works out the look of the whole page again,
+ * and that can be seen in everything that moves.
+ */
+function setText(element, text) {
+  const letters = element.firstChild;
+  if (element.childNodes.length === 1 && letters.nodeType === Node.TEXT_NODE) { if (letters.data !== text) letters.data = text; } else element.textContent = text;
+}
+
 /** Counts down from what the server sent last. The server alone decides whether a claim is accepted. */
 function renderClock() {
   const { clock, view } = state;
-  $("claim-button").hidden = true;
-  $("clock").textContent = "";
-  window.seats?.burn(null);
-  if (!clock || !view) return;
+  if (!clock || !view) {
+    $("claim-button").hidden = true;
+    setText($("clock"), "");
+    window.seats?.burn(null);
+    return;
+  }
   const passed = Math.floor((performance.now() - clock.receivedAt) / 1000);
   const yours = view.waitingFor === view.you, theirs = Boolean(view.waitingFor) && !yours;
   const time = seconds => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, "0")}`;
@@ -599,11 +610,11 @@ function renderClock() {
   if (view.waitingFor && clock.freeTime !== null) parts.unshift(free ? `Free time ${time(free)}` : yours ? "Using your saved time" : "Using the opponent's saved time");
   if (!clock.opponentConnected) parts.push(theirs && claimIn ? `Opponent is offline, you can claim the win in ${time(claimIn)}` : "Opponent is offline");
   if (yours && claimIn !== null && claimIn <= 60) parts.push(claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now");
-  $("clock").textContent = parts.join(" · ");
+  setText($("clock"), parts.join(" · "));
   // With little room the time is only shown when it matters now.
   $("clock").classList.toggle("urgent", Boolean(view.waitingFor) && clock.freeTime !== null && free <= 10 || !clock.opponentConnected || yours && claimIn !== null && claimIn <= 60);
   $("claim-button").hidden = !theirs || claimIn !== 0;
-  if (view.phase === "PLAYING") window.seats?.burn(claimIn);
+  window.seats?.burn(view.phase === "PLAYING" ? claimIn : null);
 }
 
 /** With auto-pass the server passes where you can do nothing. Without it you are asked every time you have priority. */

@@ -213,43 +213,53 @@ window.seats = (() => {
     exiled.replaceChildren(...out.slice(-2).map(pictureOf));
   }
 
-  const viewer = document.createElement("dialog"), viewerTitle = document.createElement("h2"), viewerText = document.createElement("p"), row = document.createElement("ol");
-  let looking = null;
+  const viewer = document.createElement("dialog"), viewerTitle = document.createElement("h2"), viewerText = document.createElement("p"), row = document.createElement("div"), read = document.createElement("p"), choices = document.createElement("div");
+  let looking = null, fan = null;
 
-  /** The cards of a pile that both players may look at, one below the other so that the name and the picture of each can be seen. The one that is pointed at or tapped is shown whole. It follows the game while it is open. */
+  /** The cards of a pile that both players may look at, held up as the same fan as a library that is searched, with the newest first. It follows the game while it is open. */
   function paintViewer() {
     if (!viewer.open || !state.view || !looking) return;
     const { index, zone } = looking, cards = [...state.view.players[index][zone] || []].reverse(), targets = state.pendingAction?.action?.targets || [];
-    viewerTitle.textContent = `${index ? `${nameOf("opponent")}'s` : "Your"} ${zone === "exile" ? "exiled cards" : zone}`;
-    viewerText.textContent = cards.some(card => targets.includes(card.id)) ? `${state.pendingAction.label}: choose a card`
-      : cards.length ? `${cards.length} card${cards.length === 1 ? "" : "s"}, the newest first` : "No cards";
+    const aimed = cards.some(card => targets.includes(card.id));
+    setText(viewerTitle, `${index ? `${nameOf("opponent")}'s` : "Your"} ${zone === "exile" ? "exiled cards" : zone}`);
+    setText(viewerText, aimed ? `${state.pendingAction.label}: choose a card` : cards.length ? `${cards.length} card${cards.length === 1 ? "" : "s"}, the newest first` : "No cards");
     const casts = targets.length || index || zone !== "graveyard" ? [] : castableFrom(cards).map(card => card.id);
     const key = JSON.stringify([index, zone, cards.map(card => card.id), targets, casts]);
     if (row.dataset.key === key) return;
     row.dataset.key = key;
-    row.replaceChildren(...cards.map(card => {
-      const item = document.createElement("li"), picture = pictureOf(card), target = targets.includes(card.id);
-      picture.tabIndex = 0;
-      picture.classList.toggle("target-available", target);
-      picture.classList.toggle("can", casts.includes(card.id));
-      if (target) picture.title = `Target ${card.name}`;
-      if (casts.includes(card.id)) addActionButton(item, castsOf(card.id)[0].text, () => {
-        viewer.close();
-        const [action] = castsOf(card.id), label = action && `Cast ${card.name}: ${action.text}`;
-        if (action?.targets?.length) chooseTarget(action, label); else if (action) finishAction(action, label, []);
-      }, "cast-from-here").title = `Cast ${card.name} from the graveyard`;
-      const press = () => {
-        if (target) { viewer.close(); submitTarget(card.id); return; }
-        const whole = item.classList.contains("whole");
-        row.querySelector(".whole")?.classList.remove("whole");
-        item.classList.toggle("whole", !whole);
-        if (!whole) item.scrollIntoView({ block: "nearest" });
-      };
-      picture.addEventListener("click", press);
-      picture.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(); } });
-      item.prepend(picture);
-      return item;
-    }));
+    row.replaceChildren();
+    read.replaceChildren();
+    choices.replaceChildren();
+    if (!cards.length) { fan = null; return; }
+    const can = card => targets.includes(card.id) || casts.includes(card.id);
+    const use = card => {
+      viewer.close();
+      if (targets.includes(card.id)) { submitTarget(card.id); return; }
+      const [action] = castsOf(card.id), label = action && `Cast ${card.name}: ${action.text}`;
+      if (action?.targets?.length) chooseTarget(action, label); else if (action) finishAction(action, label, []);
+    };
+    // As in a library, the first click picks a card, and the second takes it.
+    const show = at => {
+      const card = cards[at], name = document.createElement("strong"), about = [card.typeLine, card.power != null && `${card.power}/${card.toughness}`].filter(Boolean).join(" · ");
+      looking.card = card.id;
+      name.textContent = card.name;
+      read.replaceChildren(name, about, ...card.rulesText ? [document.createElement("br"), card.rulesText] : []);
+      choices.replaceChildren();
+      if (can(card)) addActionButton(choices, targets.includes(card.id) ? `Choose ${card.name}` : castsOf(card.id)[0].text, () => use(card));
+      looking.picked = null;
+      fan?.elements.forEach(element => element.classList.remove("selected"));
+    };
+    const press = at => {
+      if (!can(cards[at])) return;
+      if (looking.picked === cards[at].id) { use(cards[at]); return; }
+      looking.picked = cards[at].id;
+      fan.elements.forEach((element, other) => element.classList.toggle("selected", other === at));
+    };
+    const former = cards.findIndex(card => card.id === looking.card), first = cards.findIndex(can);
+    fan = window.painted.fan(cards, { focus: Math.max(0, former >= 0 ? former : aimed ? first : 0), label: "Leaf through the cards with the arrow keys", seen: show, press });
+    fan.elements.forEach((element, at) => { element.classList.toggle("target-available", targets.includes(cards[at].id)); element.classList.toggle("can", casts.includes(cards[at].id)); });
+    row.append(fan.strip);
+    fan.start();
   }
 
   function open(index, zone) {
@@ -257,7 +267,7 @@ window.seats = (() => {
     delete row.dataset.key;
     if (!viewer.open) viewer.showModal();
     paintViewer();
-    row.scrollTop = 0;
+    fan?.strip.focus({ preventScroll: true });
   }
 
   /** Opens the graveyard when a spell asks for one card, and it can only be found there. */
@@ -375,8 +385,13 @@ window.seats = (() => {
 
   viewer.id = "pile-viewer";
   viewer.setAttribute("aria-label", "The cards of a pile");
-  row.className = "pile-list";
-  viewer.append(viewerTitle, viewerText, row, button("Back to the game", "back", () => viewer.close()));
+  row.className = "pile-fan";
+  read.className = "pile-card";
+  choices.className = "pile-choices";
+  const ways = document.createElement("div");
+  ways.className = "pile-ways";
+  ways.append(choices, button("Back to the game", "back", () => viewer.close()));
+  viewer.append(viewerTitle, viewerText, row, read, ways);
   closeOutside(viewer);
   document.body.append(wheel, viewer);
 

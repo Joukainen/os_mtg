@@ -496,95 +496,163 @@ window.painted.actions = root => {
   root.append(fold);
 };
 
+/**
+ * Cards held up as a fan to leaf through. The cards near the pointer lie further apart, so that a whole library fits, and
+ * the one that is pointed at is large. They glide after the pointer, equally fast on every screen. All that changes while
+ * they move is where each card is, which is also what costs a phone the least.
+ * "seen" is told which card is the large one, and "press" which one is clicked.
+ */
+window.painted.fan = (cards, { focus = 0, label = "", seen = () => {}, press = () => {} }) => {
+  const strip = document.createElement("div"), last = cards.length - 1, glide = 55;
+  strip.className = "strip";
+  strip.tabIndex = 0;
+  strip.setAttribute("role", "slider");
+  strip.setAttribute("aria-label", label);
+  strip.setAttribute("aria-valuemin", 1);
+  strip.setAttribute("aria-valuemax", cards.length);
+  const held = cards.map(card => {
+    const holder = document.createElement("div"), element = drawnCard(card);
+    showCost(element, card);
+    holder.className = "held";
+    holder.append(element);
+    strip.append(holder);
+    const place = holder.animate([{ transform: "none" }, { transform: "none" }], { duration: 1000, fill: "both" });
+    place.pause();
+    return { holder, element, place };
+  });
+  let wanted = focus, now = focus, large = -1, edge = 0, room = 0, wide = 0, frame = 0, before = 0;
+
+  function lay() {
+    const at = last ? room * now / last : 0, top = Math.round(now);
+    held.forEach((one, index) => {
+      const away = index - now, close = Math.max(0, 1 - Math.abs(away)), near = close * close * (3 - 2 * close);
+      const x = away <= 0 ? at * (1 - (now ? (-away / now) ** .62 : 0)) : at + (room - at) * (away / (last - now)) ** .62, side = room ? x / room - .5 : 0;
+      const transform = `translate3d(${Math.round((edge + x) * 4) / 4}px, ${Math.round(side * side * wide * 2.48) / 4}px, 0) rotate(${(side * 22 * (1 - near)).toFixed(1)}deg) scale(${(.77 + .23 * near).toFixed(3)})`;
+      // A card that hardly moves is left alone.
+      if (one.transform !== transform) one.place.effect.setKeyframes([{ transform: one.transform = transform }, { transform }]);
+      // Only the few cards that change places with each other are given a new place in the pile.
+      const depth = index === top ? 2 * cards.length : index < top ? index : last - index;
+      if (one.depth !== depth) one.holder.style.zIndex = one.depth = depth;
+    });
+  }
+  function step(time) {
+    const passed = Math.min(64, Math.max(0, time - before)), left = wanted - now;
+    before = time;
+    now = motionOff() || Math.abs(left) < .004 ? wanted : wanted - left * Math.exp(-passed / glide);
+    lay();
+    frame = now === wanted || !strip.isConnected ? 0 : requestAnimationFrame(step);
+  }
+  function look(next) {
+    wanted = Math.min(last, Math.max(0, next));
+    const nearest = Math.round(wanted);
+    if (nearest !== large) {
+      large = nearest;
+      strip.setAttribute("aria-valuenow", nearest + 1);
+      strip.setAttribute("aria-valuetext", cards[nearest].name);
+      seen(nearest);
+    }
+    if (!frame && now !== wanted) { before = performance.now(); frame = requestAnimationFrame(step); }
+  }
+  function measure() {
+    wide = held[0].holder.offsetWidth;
+    // A few cards lie beside each other in the middle, and many fill the whole width.
+    const width = Math.min(strip.clientWidth, wide * (1 + last * .95));
+    edge = (strip.clientWidth - width) / 2;
+    room = width - wide;
+    lay();
+  }
+  const follow = event => {
+    if (!room) return;
+    const at = ((event.clientX - strip.getBoundingClientRect().left) / zoomOfPage() - edge - wide / 2) / room * last, whole = Math.round(at), beside = at - whole;
+    // The fan rests a little on every card, so that one is always easy to read.
+    look(whole + beside * Math.abs(2 * beside));
+  };
+  const settle = () => look(Math.round(wanted));
+  // The clicks that opened the fan must not choose a card that nobody has seen yet.
+  let openFrom = performance.now() + 700;
+  strip.addEventListener("pointermove", follow);
+  strip.addEventListener("pointerdown", event => { follow(event); strip.setPointerCapture?.(event.pointerId); });
+  for (const name of ["pointerup", "pointercancel", "pointerleave"]) strip.addEventListener(name, settle);
+  strip.addEventListener("click", () => { if (performance.now() >= openFrom) press(Math.round(wanted)); });
+  strip.addEventListener("keydown", event => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -5, PageDown: 5, Home: -cards.length, End: cards.length }[event.key];
+    if (step) look(Math.round(wanted) + step); else if (event.key === "Enter" || event.key === " ") press(Math.round(wanted)); else return;
+    event.preventDefault();
+  });
+  new ResizeObserver(() => requestAnimationFrame(() => { if (strip.isConnected) measure(); })).observe(strip);
+  return {
+    strip, look, elements: held.map(({ element }) => element),
+    /** Called when the fan is on the page. */
+    start() { measure(); look(focus); },
+    focus: () => Math.round(wanted),
+    /** The fan has just come back under the pointer. */
+    rest() { openFrom = performance.now() + 700; },
+    /** The first card whose name begins with this, or has it somewhere. */
+    find(text) {
+      const written = plainName(text), names = cards.map(card => plainName(card.name)), found = names.findIndex(name => name.startsWith(written));
+      const index = found >= 0 ? found : names.findIndex(name => name.includes(written));
+      if (written && index >= 0) look(index);
+    },
+  };
+};
+
 /** Where the player was in the fan of cards. */
 let leafing = {};
 
 /**
- * Cards that are not on the table, such as a library that is searched, are held up as a fan to leaf through. The cards
- * near the pointer lie further apart, so that a whole library fits. The first click picks a card, and the second takes it.
+ * Cards that are not on the table, such as a library that is searched, are held up as a fan. The first click picks a card, and the second takes it.
  * Only the player who chooses gets these cards from the server. A library lies as it is, with its top card to the left, and is shuffled afterwards.
  * The fan can be laid aside to look at the battlefield and the graveyards, and is as it was when it comes back.
  */
 window.painted.spread = (root, decision, choose) => {
   const known = new Map((decision.cards || []).map(card => [card.id, card])), cards = decision.options.map(id => known.get(id));
   if (!document.documentElement.dataset.table || cards.length < 2 || cards.includes(undefined)) return false;
-  const area = document.createElement("section"), strip = document.createElement("div"), caption = document.createElement("p"), find = document.createElement("input");
+  const area = document.createElement("section"), caption = document.createElement("p"), find = document.createElement("input");
   area.id = "spread";
   area.setAttribute("aria-label", choiceTitles[decision.kind] || "Choose a card");
-  strip.className = "strip";
-  strip.tabIndex = 0;
-  strip.setAttribute("role", "slider");
-  strip.setAttribute("aria-label", "Leaf through the cards with the arrow keys, and press Enter to pick one");
-  strip.setAttribute("aria-valuemin", 1);
-  strip.setAttribute("aria-valuemax", cards.length);
   find.placeholder = "Find a card";
   find.setAttribute("aria-label", "Find a card");
   caption.setAttribute("aria-live", "polite");
-  strip.append(...cards.map(card => { const element = drawnCard(card); showCost(element, card); return element; }));
   // The table can be drawn again while the player thinks, such as after a lost connection.
   const question = `${state.gameId} ${state.revision}`, former = leafing.question === question ? leafing : {};
-  let focus = former.focus ?? (cards.length - 1) / 2, picked = former.picked ?? null;
+  let picked = former.picked ?? null;
   const take = addActionButton(root, "", () => { if (picked !== null) { area.remove(); choose([cards[picked].id]); } });
   if (decision.minimum === 0) addActionButton(root, refusals[decision.kind] || "None", () => { area.remove(); choose([]); }, "secondary");
-
-  function lay() {
-    const width = strip.clientWidth, wide = strip.firstChild.offsetWidth, room = width - wide, last = cards.length - 1, at = room * focus / last, nearest = Math.round(focus);
-    [...strip.children].forEach((element, index) => {
-      const away = index - focus, x = away <= 0 ? at * (1 - (focus ? (-away / focus) ** .62 : 0)) : at + (room - at) * (away / (last - focus)) ** .62, side = room ? x / room - .5 : 0;
-      element.style.left = `${x}px`;
-      element.style.rotate = index === nearest ? "0deg" : `${side * 22}deg`;
-      element.style.translate = `0 ${side * side * wide * .8}px`;
-      element.style.zIndex = 100 - Math.round(Math.abs(away));
-      element.classList.toggle("near", index === nearest);
-      element.classList.toggle("selected", index === picked);
-    });
-    caption.textContent = `${cards[nearest].name} (${nearest + 1} of ${cards.length})`;
-    strip.setAttribute("aria-valuenow", nearest + 1);
-    strip.setAttribute("aria-valuetext", cards[nearest].name);
-    leafing = { question, focus, picked, aside: area.classList.contains("aside") };
-    take.disabled = picked === null;
-    take.textContent = picked === null ? "Pick a card first" : `Take ${cards[picked].name}`;
-  }
-  const look = next => { focus = Math.min(cards.length - 1, Math.max(0, next)); lay(); };
-  const pick = () => { const nearest = Math.round(focus); if (picked === nearest) take.click(); else { picked = nearest; lay(); } };
-  const follow = event => {
-    const box = strip.getBoundingClientRect(), half = strip.firstChild.offsetWidth * zoomOfPage() / 2;
-    look((event.clientX - box.left - half) / (box.width - 2 * half) * (cards.length - 1));
+  const remember = () => { leafing = { question, focus: fan.focus(), picked, aside: area.classList.contains("aside") }; };
+  const pick = index => {
+    if (picked === index) { take.click(); return; }
+    picked = index;
+    showPicked();
+    remember();
   };
-  strip.addEventListener("pointermove", follow);
-  strip.addEventListener("pointerdown", follow);
-  // The clicks that cast the spell must not choose a card that nobody has seen yet.
-  let openFrom = performance.now() + 700;
-  strip.addEventListener("click", () => { if (performance.now() >= openFrom) pick(); });
-  strip.addEventListener("keydown", event => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -5, PageDown: 5, Home: -cards.length, End: cards.length }[event.key];
-    if (step) look(Math.round(focus) + step); else if (event.key === "Enter" || event.key === " ") pick(); else return;
-    event.preventDefault();
+  const showPicked = () => {
+    fan.elements.forEach((element, index) => element.classList.toggle("selected", index === picked));
+    take.disabled = picked === null;
+    setText(take, picked === null ? "Pick a card first" : `Take ${cards[picked].name}`);
+  };
+  const fan = window.painted.fan(cards, {
+    focus: former.focus ?? Math.floor((cards.length - 1) / 2), label: "Leaf through the cards with the arrow keys, and press Enter to pick one", press: pick,
+    seen: index => { setText(caption, `${cards[index].name} (${index + 1} of ${cards.length})`); remember(); },
   });
-  find.addEventListener("input", () => {
-    const wanted = plainName(find.value), names = cards.map(card => plainName(card.name)), found = names.findIndex(name => name.startsWith(wanted));
-    const index = found >= 0 ? found : names.findIndex(name => name.includes(wanted));
-    if (wanted && index >= 0) look(index);
-  });
-  find.addEventListener("keydown", event => { if (event.key === "Enter") pick(); });
+  find.addEventListener("input", () => fan.find(find.value));
+  find.addEventListener("keydown", event => { if (event.key === "Enter") pick(fan.focus()); });
   const top = document.createElement("div");
   top.className = "spread-top";
   top.append(Object.assign(document.createElement("h3"), { textContent: choiceTitles[decision.kind] || "Choose a card" }));
   const aside = addActionButton(top, "See battlefield", () => {
     area.classList.toggle("aside");
     nameAside();
-    // The fan comes back under the pointer.
-    openFrom = performance.now() + 700;
-    lay();
+    fan.rest();
+    remember();
   }, "secondary");
   const nameAside = () => { aside.textContent = area.classList.contains("aside") ? "Back to the cards" : "See battlefield"; };
   area.classList.toggle("aside", Boolean(former.aside));
   nameAside();
   top.append(find);
-  area.append(top, strip, caption);
+  area.append(top, fan.strip, caption);
   $("game").append(area);
-  lay();
-  new ResizeObserver(() => requestAnimationFrame(() => { if (strip.isConnected) lay(); })).observe(strip);
+  fan.start();
+  showPicked();
   if (!motionOff() && !former.question) area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pace(160) });
   return true;
 };

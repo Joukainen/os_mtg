@@ -101,7 +101,7 @@
 }
 /* What lies on top of the stack, in words, as wide as the phone. */
 /* A question tells itself what it is about. */
-:root[data-pocket][data-table]:has(.game-view:not([data-choice="PRIORITY"], [data-choice=""])) #effects #pile-caption, :root[data-pocket][data-table]:has(#spread:not(.aside)) #effects :is(#pile-caption, #pile-lines) { opacity: 0; }
+:root[data-pocket][data-table]:has(.game-view:not([data-choice="PRIORITY"], [data-choice=""])) #effects #pile-caption { opacity: 0; }
 :root[data-pocket][data-table] #effects #pile-caption { left: 50vw !important; max-width: 92vw; box-sizing: border-box; white-space: normal; }
 /* What a card says and what it can do. */
 .card-menu.reading { width: min(300px, calc(100vw - 16px)); max-width: none; max-height: 62dvh; overflow-y: auto; gap: 7px; padding: 12px 14px; & strong { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font: 600 18px/1.2 var(--storybook); } & p { font-size: 14.5px; line-height: 1.35; white-space: pre-line; } & .kind { color: var(--muted, #c9bda3); font-size: 13px; } & .decision-button { min-height: 44px; font-size: 15px; } }

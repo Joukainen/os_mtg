@@ -219,26 +219,28 @@
   & .step[aria-pressed="true"]::after { border-color: transparent; background: var(--ember-light, #ffd98a); box-shadow: 0 0 9px 3px var(--glow, #f0702f); }
   & .whose { display: flex; gap: 10px; } & .quiet { padding: 6px 18px; border-color: transparent; font-size: 16px; } & .quiet[aria-pressed="true"] { border-color: #efe4cb99; }
 }
+/* Cards held up as a fan: a library that is searched, a graveyard, or what is exiled. Each card is moved as a finished picture. */
+.strip > .held {
+  position: absolute; left: 0; width: var(--wide); will-change: transform; pointer-events: none;
+  & > .game-card.game-card.game-card { width: 100%; min-width: 0; margin: 0; transform: none; translate: none; transition: none; pointer-events: none; }
+}
 #pile-viewer {
-  & .pile-list {
-    --wide: min(250px, 66vw, 46dvh); --tall: calc(var(--wide) * 1.4); flex: 0 1 auto; min-height: 0; width: calc(var(--wide) + 72px); margin: 0; padding: 10px 32px 20px; box-sizing: border-box; list-style: none;
-    overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #efe4cb77 transparent; text-align: left; text-shadow: none; outline: none;
-  }
-  /* So much of each card can be seen that the name and the picture are free. The last one is whole. */
-  & li { position: relative; height: calc(var(--tall) * .555); transition: height .16s ease; }
-  & li:last-child, & li.whole { height: auto; padding-bottom: 10px; }
-  /* A long text makes the card longer, so that all of it can be read. */
-  & .game-card { width: var(--wide); min-width: 0; height: auto; min-height: var(--tall); aspect-ratio: auto; cursor: pointer; }
-  & .card-art { flex: 0 0 calc(var(--wide) * .6); }
-  & .game-card:is(:hover, :focus-visible) { z-index: 2; }
-  & .card-rules { display: block; flex: 1 0 auto; padding-bottom: 9cqi; }
-  & .game-card.target-available { outline: 3px solid var(--ember, #d8602f); cursor: crosshair; }
-  /* On the picture, so that the card below does not hide it. */
-  & .cast-from-here { position: absolute; z-index: 3; left: 12px; top: calc(var(--tall) * .36); width: calc(var(--wide) - 24px); margin: 0; border-color: var(--ember, #d8602f); background: #1b120df2; color: #ffd98a; font-weight: 700; }
+  gap: 10px; overflow: hidden;
+  & .pile-fan { flex: 0 1 560px; min-height: 0; width: 100%; }
+  & .strip { container-type: size; position: relative; height: 100%; margin: 0 max(12px, 4vw); touch-action: none; cursor: pointer; text-align: left; text-shadow: none; outline: none; }
+  & .strip:focus-visible { outline: none; }
+  & .held { --wide: min(320px, 55cqw, 88cqh * 5 / 7); top: calc(50cqh - var(--wide) * .72); }
+  & .game-card.target-available, & .game-card.can { outline: 3px solid var(--ember, #d8602f); }
+  & .game-card.selected { outline: 5px solid var(--ember-light, #ffd98a); }
+  /* What the large card says. The space is kept, so that nothing jumps from one card to the next. */
+  & .pile-card { height: 7.6em; max-width: 620px; padding: 0 20px; box-sizing: border-box; overflow: hidden auto; font-size: 16px; line-height: 1.35; white-space: pre-line; & strong { display: block; color: var(--bone, #efe4cb); font: 600 21px/1.3 var(--storybook); } }
+  & .pile-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  & .pile-choices { display: contents; }
+  & .pile-choices .decision-button { margin: 0; padding: 10px 24px; border-color: var(--ember, #d8602f); border-radius: 99px; background: #1b120df2; color: #ffd98a; font: 600 17px var(--storybook); }
 }
 @media (max-width: 760px) and (orientation: portrait) { #step-wheel { & .wheel { --size: 60vw; } & .step { font-size: 17px; white-space: normal; } & .step.long { width: min-content; } } }
 @media (max-width: 760px) { #pile-viewer h2 { font-size: 32px; } }
-@media (prefers-reduced-motion: reduce) { .arc, #pile-viewer li { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .arc { transition: none; } }
 
 /* The player whose turn it is sits in the burning ring of the logo. Two of them lie on each other, and one turns slowly, so that the fire is alive.
    They are pictures that only turn and fade, which costs next to nothing. The flames on top of them are in js/turn-fire.js. The middle of the ring in the picture is 49.5% from the left and 55% from the top. */
