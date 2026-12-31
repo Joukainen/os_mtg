@@ -94,6 +94,7 @@ const paintedCards = {
   "Sinkhole": ["sinkhole", "50% 45%"],
   "Sol Ring": ["sol-ring", "50% 45%"],
   "Sol'kanar the Swamp King": ["solkanar", "50% 45%"],
+  "Spirit Link": ["spirit-link", "50% 45%"],
   "Stasis": ["stasis", "50% 45%"],
   "Stone Rain": ["stone-rain", "50% 45%"],
   "Strip Mine": ["strip-mine", "50% 45%"],
