@@ -165,6 +165,13 @@
   & ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 16px; }
   & li { padding: 7px 0; border-top: 1px solid #efe4cb26; }
 }
+/* Under the table, narrower than it, so that it does not make it wider. */
+.share-words {
+  display: flex; flex-wrap: wrap; gap: 3px 18px; width: 0; min-width: 100%; margin: 12px 0 0; color: #c9bda3; font-size: 14px;
+  & div { display: flex; gap: 6px; white-space: nowrap; }
+  & dt { color: #efe4cb; font-weight: 700; }
+  & dd { margin: 0; }
+}
 @media (max-width: 480px) { .draft-rounds table:has([data-share]) { font-size: 14px; & :is(th, td) { padding-right: 8px; } & td:not(:last-child), & th { white-space: nowrap; } & [data-share] { padding-right: 6px; font-size: 12.5px; } & button { min-width: 0; padding: 6px 8px; font-size: 13px; } } }
 /* The deck is shown under the standings, or beside them when there is room. */
 .draft:is([data-phase="PLAYING"], [data-phase="OVER"]) {

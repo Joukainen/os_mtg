@@ -733,7 +733,18 @@ window.draft = (() => {
     const now = document.createElement("section"), title = document.createElement("h3");
     title.textContent = `Matches in round ${playing.round}`;
     now.append(title, matches);
-    root.replaceChildren(table, ...playing.round ? [now] : []);
+    const standings = document.createElement("div");
+    standings.append(table);
+    if (equal) {
+      const words = Object.assign(document.createElement("dl"), { className: "share-words" });
+      for (const [short, , title] of shares) {
+        const pair = document.createElement("div");
+        pair.append(Object.assign(document.createElement("dt"), { textContent: short }), Object.assign(document.createElement("dd"), { textContent: title.toLowerCase() }));
+        words.append(pair);
+      }
+      standings.append(words);
+    }
+    root.replaceChildren(standings, ...playing.round ? [now] : []);
     if (view.open && view.phase === "OVER" && playing.round && onlyOther()?.name.startsWith(guard())) {
       const line = Object.assign(document.createElement("p"), { className: "grid-wins" });
       medals(line);
