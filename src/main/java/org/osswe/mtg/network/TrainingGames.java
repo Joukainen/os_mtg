@@ -128,7 +128,7 @@ class TrainingGames {
         String own = copy.path("players").path(0).path("name").asString("");
         for (int i = 0; i < copy.path("players").size(); i++) {
             ObjectNode seat = (ObjectNode) copy.get("players").get(i);
-            seat.put("name", called.get(i)).putNull("affiliation").putNull("avatar").putNull("sleeve");
+            seat.put("name", called.get(i)).putNull("affiliation").putNull("avatar").putNull("sleeve").putNull("ownCards");
         }
         if (copy.path("match") instanceof ObjectNode match && match.path("winner").isString()) match.put("winner", called.get(match.get("winner").asString().equals(own) ? 0 : 1));
         ObjectNode line = SavedGame.JSON.createObjectNode();

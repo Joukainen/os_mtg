@@ -104,6 +104,8 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
   left out. In a game, `players` has the sleeves of both.
   A sleeve can belong to one player alone, the first who writes its code with `UNLOCK_SLEEVE`. The others do not find it in `sleeves`.
   Its picture is at `/api/locked-sleeves/<name>`, and that of the others at `/img/sleeves/<name>.webp`.
+- `ownCards` of each of the `players` in a game are the cards that look different when that player owns them, such as `{"Preacher": "demon"}`. It is only a look.
+  The painting is at `/api/own-cards/<edition>`, and `/api/own-cards` has your own, for cards outside a game. Most players have none.
 - A hidden player is missing from the lists of the others and cannot be challenged, but can challenge others. The profile is kept.
 - `CREATE_GAME` and `JOIN_GAME` still work for a private game. They are refused while a match is being prepared.
 
@@ -319,9 +321,12 @@ eight, spread between the others. They take cards like robots, play no matches, 
   are those that were in the cube when the table was opened. They are only shuffled and dealt, without places for rares and lands.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
-  "winner": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0}],
+  "winner": null, "score": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0,
+  "opponentsMatches": 0.33, "games": 1.0, "opponentsGames": 0.33}],
   "deck": {"Mountain": 9, ...}}`. `deck` is your own, and nobody else is told what is in it. `two` is null for a
-  player without an opponent, which counts as a win. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
+  player without an opponent, which counts as a win. `score` is `{"one": 2, "two": 1, "drawn": 0}` when a match is over: the games that each of the two won.
+  The last three numbers of a standing are the tiebreakers, in that order, between 0.33 and 1: the match wins of the opponents, the own game wins and the game wins
+  of the opponents. Players who are the same in all of it share the place. A match starts as a `GAME_UPDATE` when both are ready or the time is up.
 - The robot that belongs to a player at the table takes one of the empty seats if it is free, and plays its owner in the first round. It picks like the
   other robots, and is told nothing about what its owner takes.
 - With `strong`, a pack of 15 has four strong cards first, then three uncommons, seven commons and a land, which is a strong one as long as
@@ -464,10 +469,10 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 - A game goes on after a restart of the server, but the login does not. If the connection cannot be opened, ask `GET /api/account`, and send
   the player to `/login` if `name` is null.
 - `POST /api/account/avatar` with `{"avatar": "dawnfist"}` does the same as `SET_PROFILE`, for the login page. It answers 204, or 400.
-- `GET /api/account/email` answers `{"needed": true}` if an account needs an email address on this server.
-- `POST /api/account/register` with `{"name": "...", "password": "...", "email": "..."}` answers 201 when the account is made. If an address is needed,
+- `GET /api/account/email` answers `{"offered": true}` if a player can give an email address on this server. Nobody has to.
+- `POST /api/account/register` with `{"name": "...", "password": "...", "email": "..."}` answers 201 when the account is made. `email` can be left out. With an address,
   it answers 202 instead and sends a code there. Then `POST /api/account/confirm` with `{"name": "...", "code": "..."}` makes the account and answers 201.
-  Errors have a `code` and a `message` for the player: 400 `INVALID_NAME`, `INVALID_PASSWORD` or `INVALID_EMAIL`, 403 `INVALID_CODE`, 409 `NAME_TAKEN` or
+  Errors have a `code` and a `message` for the player: 400 `INVALID_NAME`, `INVALID_PASSWORD` or `INVALID_EMAIL`, 403 `INVALID_CODE`, 409 `NAME_TAKEN`, `NAME_RESERVED` or
   `EMAIL_TAKEN`, 429 `TOO_MANY_MESSAGES`, and 503 `CLOSED` or `NOT_SENT`. An address that already has an account also gives 202; only its mail says so.
 - `POST /api/account/forgot` with `{"email": "..."}` sends the player name and a code for a new password. It answers 204 for every address, also without an account.
 - `POST /api/account/reset` with `{"name": "...", "code": "...", "password": "..."}` sets a new password with that code, or one from the owner of the server, and

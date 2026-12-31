@@ -23,7 +23,7 @@ Not done yet: watching the games of others, and chat. A game against a robot is 
 
 - **All of the code is here to read.** [SECURITY.md](SECURITY.md) tells what is checked automatically, and how to report a security hole.
 - **The server shuffles** with the secure random numbers of Java. It never sends a browser the opponent's hand or the order of a library, unless the rules let the player see them.
-- **An account needs an email address** on a server on the internet, but only a keyed hash of it is stored. Players can delete the account themselves. The page `/security` on the server lists everything that is kept.
+- **An account needs only a name and a password.** An email address is optional, for a lost password, and only a keyed hash of it is stored. Players can delete the account themselves. The page `/security` on the server lists everything that is kept.
 - **What cannot be proved:** nobody can see from the outside that a server runs exactly this code. You also have to trust those who run it.
 
 ## Try it on your own computer
@@ -62,6 +62,8 @@ AI-assisted artwork · Old School Table
 
 ## Rights
 
-The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Magic: The Gathering, which belongs to Wizards of the Coast. This is an unofficial project by players, without any connection to them.
+The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Magic: The Gathering, which belongs to Wizards of the Coast. This is a project by players, without any connection to them.
+
+Old School Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
 The names, costs, types and rules texts of the cards come from [Scryfall](https://scryfall.com). The repository has no pictures of Magic cards.

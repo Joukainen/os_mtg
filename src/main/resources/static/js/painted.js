@@ -19,33 +19,43 @@ const paintedBasics = {
 /** The other cards that have a painting of their own, in img/cards, and which part of it to show. */
 const paintedCards = {
   "Ancestral Recall": ["ancestral-recall", "50% 45%"],
+  "Animate Dead": ["animate-dead", "50% 45%"],
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
   "Atog": ["atog", "50% 45%"],
   "Balance": ["balance", "50% 45%"],
   "Ball Lightning": ["ball-lightning", "50% 45%"],
+  "Berserk": ["berserk", "50% 45%"],
+  "Birds of Paradise": ["birds-of-paradise", "50% 45%"],
   "Black Knight": ["black-knight", "50% 45%"],
   "Black Lotus": ["black-lotus", "50% 45%"],
   "Black Vise": ["black-vise", "50% 45%"],
+  "Blue Elemental Blast": ["blue-elemental-blast", "50% 45%"],
   "Boomerang": ["boomerang", "50% 45%"],
   "Braingeyser": ["braingeyser", "50% 45%"],
   "Breeding Pit": ["breeding-pit", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
+  "Circle of Protection: Red": ["circle-of-protection-red", "50% 45%"],
   "City in a Bottle": ["city-in-a-bottle", "50% 45%"],
   "City of Brass": ["city-of-brass", "50% 45%"],
+  "Clay Statue": ["clay-statue", "50% 45%"],
   "Copy Artifact": ["copy-artifact", "50% 45%"],
   "Counterspell": ["counterspell", "50% 45%"],
   "Dark Ritual": ["dark-ritual", "50% 45%"],
   "Demonic Tutor": ["demonic-tutor", "50% 45%"],
   "Disenchant": ["disenchant", "50% 45%"],
   "Divine Offering": ["divine-offering", "50% 45%"],
+  "Erhnam Djinn": ["erhnam-djinn", "50% 45%"],
   "Fireball": ["fireball", "50% 45%"],
   "Gloom": ["gloom", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
+  "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
+  "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Mana Drain": ["mana-drain", "50% 45%"],
+  "Mana Vault": ["mana-vault", "50% 45%"],
   "Maze of Ith": ["maze-of-ith", "50% 45%"],
   "Millstone": ["millstone", "50% 45%"],
   "Mind Twist": ["mind-twist", "50% 45%"],
@@ -57,11 +67,14 @@ const paintedCards = {
   "Mox Ruby": ["mox-ruby", "50% 45%"],
   "Mox Sapphire": ["mox-sapphire", "50% 45%"],
   "Paralyze": ["paralyze", "50% 45%"],
-  "Preacher": ["preacher", "35% 45%"],
+  "Preacher": ["preacher", "50% 45%"],
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
   "Psionic Blast": ["psionic-blast", "50% 45%"],
   "Recall": ["recall", "50% 45%"],
+  "Red Elemental Blast": ["red-elemental-blast", "50% 45%"],
+  "Regrowth": ["regrowth", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
+  "Sage of Lat-Nam": ["sage-of-lat-nam", "50% 45%"],
   "Savannah Lions": ["savannah-lions", "50% 45%"],
   "Serra Angel": ["serra-angel", "50% 45%"],
   "Shivan Dragon": ["shivan-dragon", "50% 45%"],
@@ -70,13 +83,15 @@ const paintedCards = {
   "Strip Mine": ["strip-mine", "50% 45%"],
   "Su-Chi": ["su-chi", "50% 45%"],
   "Swords to Plowshares": ["swords-to-plowshares", "50% 45%"],
+  "Sylvan Library": ["sylvan-library", "50% 45%"],
   "The Abyss": ["the-abyss", "50% 45%"],
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
   "White Knight": ["white-knight", "50% 45%"],
-  "Winter Orb": ["winter-orb", "50% 45%"]
+  "Winter Orb": ["winter-orb", "50% 45%"],
+  "Wrath of God": ["wrath-of-god", "50% 45%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
@@ -170,6 +185,18 @@ function keepWavesGoing() {
   for (const waves of document.querySelectorAll(".waves")) for (const animation of waves.getAnimations({ subtree: true })) animation.startTime = 0;
 }
 
+/** The cards with a painting that only you have. The server says which, and in a game, also those of the opponent. */
+let yourCards = {};
+/** Which part of such a painting to show on a narrow card, where it is not the middle. */
+const ownPlaces = { demon: "4% 45%" };
+fetch("/api/own-cards").then(answer => answer.ok ? answer.json() : {}).then(cards => { yourCards = cards; }).catch(() => { });
+
+/** Which painting its owner alone has for this card, if any. */
+function ownEdition(card) {
+  const cards = card.ownerId ? state.view?.players.find(player => player.id === card.ownerId)?.ownCards : yourCards;
+  return cards && Object.hasOwn(cards, card.name) ? cards[card.name] : null;
+}
+
 window.painted = {
   namePlayers,
   fitWriting,
@@ -188,9 +215,9 @@ window.painted = {
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
     if (basics) element.style.setProperty("--art-size", "cover"); else element.style.removeProperty("--art-size");
-    const own = Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
+    const edition = ownEdition(card), own = edition ? [edition, ownPlaces[edition] || "50% 45%"] : Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
     if (own) {
-      element.style.setProperty("--art", `url("/img/cards/${own[0]}.jpg")`);
+      element.style.setProperty("--art", `url("${edition ? "/api/own-cards/" + edition : `/img/cards/${own[0]}.jpg`}")`);
       element.style.setProperty("--art-place", own[1]);
       element.style.setProperty("--art-size", "cover");
     }

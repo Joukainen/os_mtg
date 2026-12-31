@@ -3,8 +3,8 @@
 const byId = id => document.getElementById(id);
 /** LOG_IN; CREATE and then CONFIRM with the code from the message; FORGOT, which sends a code; and RESET for a new password with a code. */
 let mode = "LOG_IN";
-/** Whether an account needs an email address on this server. */
-let needsEmail = false;
+/** Whether a player can give an email address on this server. Nobody has to. */
+let offersEmail = false;
 
 /** The game, or the draft table that the player followed a link to. */
 const invited = /^#draft=[0-9a-f-]{36}$/.test(location.hash);
@@ -20,8 +20,8 @@ function post(url, body, type) {
 
 async function showAccount() {
   const { name } = await (await fetch("/api/account", { cache: "no-store" })).json();
-  needsEmail = (await (await fetch("/api/account/email", { cache: "no-store" })).json()).needed;
-  byId("forgot").hidden = mode !== "LOG_IN" || !needsEmail;
+  offersEmail = (await (await fetch("/api/account/email", { cache: "no-store" })).json()).offered;
+  byId("forgot").hidden = mode !== "LOG_IN" || !offersEmail;
   byId("account-form").hidden = name !== null;
   byId("logged-in").hidden = name === null;
   byId("player").textContent = name ?? "";
@@ -42,12 +42,14 @@ function showForm(next, about = "") {
   const show = (field, shown, input) => { byId(field).hidden = !shown; byId(input).required = shown; };
   show("name-field", logIn || create || reset, "name");
   show("password-field", logIn || create || reset, "password");
-  show("email-field", create && needsEmail || forgot, "email");
+  show("email-field", create && offersEmail || forgot, "email");
+  byId("email").required = forgot;
+  byId("email-label").textContent = forgot ? "Email address" : "Email address (optional)";
   byId("email-hint").hidden = forgot;
   show("code-field", confirm || reset, "code");
   if (create || forgot) byId("code").value = "";
   byId("avatars").hidden = !create;
-  byId("forgot").hidden = !logIn || !needsEmail;
+  byId("forgot").hidden = !logIn || !offersEmail;
   byId("use-code").hidden = !logIn;
   byId("message").textContent = "";
 }
@@ -68,7 +70,7 @@ async function submit() {
     return "";
   }
   if (mode === "CREATE") {
-    const { problem, status } = await ask("/api/account/register", needsEmail ? { name, password, email } : { name, password });
+    const { problem, status } = await ask("/api/account/register", offersEmail && email ? { name, password, email } : { name, password });
     if (problem) return problem;
     if (status === 202) {
       showForm("CONFIRM", `We have sent a message to ${email}. Write the code from it here within half an hour. Look among the unwanted messages too.`);

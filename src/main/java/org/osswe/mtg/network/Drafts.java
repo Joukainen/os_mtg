@@ -39,7 +39,7 @@ final class Drafts {
     static final Duration ABSENT = Duration.ofMinutes(2);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
-    private static final int FORMAT = 6;
+    private static final int FORMAT = 7;
 
     private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
 
@@ -89,7 +89,16 @@ final class Drafts {
                 table.putNull("grid");
             }
             // Nobody knew how many cards were taken each time.
-            table.path("grid").path("seats").forEach(seat -> ((ObjectNode) seat).putArray("sizes"));
+            if (old.get("draftFormat").asInt() < 6) table.path("grid").path("seats").forEach(seat -> ((ObjectNode) seat).putArray("sizes"));
+            // Only the winner was kept. The loser is taken to have won no game.
+            int needed = table.get("options").get("bestOf").asInt() / 2 + 1;
+            table.get("rounds").forEach(round -> round.forEach(match -> {
+                ((ObjectNode) match).putNull("score");
+                if (!match.get("over").asBoolean()) return;
+                String winner = match.get("winner").asString(null);
+                ((ObjectNode) match).putObject("score").put("one", match.get("one").asString().equals(winner) ? needed : 0)
+                        .put("two", winner != null && !match.get("one").asString().equals(winner) ? needed : 0).put("drawn", winner == null ? 1 : 0);
+            }));
             old.put("draftFormat", FORMAT);
         }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));

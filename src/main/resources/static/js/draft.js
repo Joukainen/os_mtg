@@ -324,9 +324,13 @@ window.draft = (() => {
     }
   }
 
+  /** Only for a match of three that was played. */
+  const gamesOf = ({ started, score }) => view.bestOf > 1 && started && score ? ` ${Math.max(score.one, score.two)}–${Math.min(score.one, score.two)}` : "";
+
   function winners(standings) {
     const best = standings.filter(standing => standing.place === 1).map(standing => standing.player);
-    if (best.length === 1) return best[0] === you().name ? "You won it. Well played!" : `${best[0]} won it.`;
+    const close = standings.filter(standing => standing.points === standings[0].points).length > best.length ? " on tiebreakers" : "";
+    if (best.length === 1) return best[0] === you().name ? close ? `You won it${close}!` : "You won it. Well played!" : `${best[0]} won it${close}.`;
     return `${best.slice(0, -1).join(", ")} and ${best.at(-1)} share the first place.`;
   }
 
@@ -698,7 +702,15 @@ window.draft = (() => {
     const table = document.createElement("table"), matches = document.createElement("ul");
     table.createCaption().textContent = "Standings";
     const head = table.createTHead().insertRow();
-    for (const text of ["", "Player", "Points", "Won, drawn, lost"]) head.append(Object.assign(document.createElement("th"), { textContent: text, scope: "col" }));
+    // They only say something when players have the same points, and when there has been more than one round.
+    const equal = playing.standings.some((standing, i) => i && standing.points === playing.standings[i - 1].points) && (playing.round > 1 || view.phase === "OVER");
+    const shares = equal ? [["OMW", "opponentsMatches", "Opponents' match wins"], ["GW", "games", "Game wins"], ["OGW", "opponentsGames", "Opponents' game wins"]] : [];
+    for (const [text, title] of [[""], ["Player"], ["Points"], equal ? ["W–D–L", "Won, drawn, lost"] : ["Won, drawn, lost"], ...shares.map(([text, , title]) => [text, title])]) {
+      const cell = Object.assign(document.createElement("th"), { textContent: text, scope: "col", title: title || "" });
+      if (title) cell.setAttribute("aria-label", title);
+      if (shares.some(([share]) => share === text)) cell.dataset.share = "";
+      head.append(cell);
+    }
     // At a table for two there is one button below.
     const again = view.phase === "OVER" && playing.round && !onlyOther();
     const body = table.createTBody();
@@ -706,6 +718,7 @@ window.draft = (() => {
       const row = body.insertRow();
       row.classList.toggle("you", standing.player === you().name);
       for (const text of [standing.place, shown(standing.player), standing.points, `${standing.wins}–${standing.draws}–${standing.losses}`]) row.insertCell().textContent = text;
+      for (const [, key] of shares) Object.assign(row.insertCell(), { textContent: `${(standing[key] * 100).toFixed(1)}%` }).dataset.share = "";
       if (again) {
         const cell = row.insertCell();
         if (standing.player !== you().name) cell.append(Object.assign(lobbyButton(hasAsked(standing.player) ? "Waiting…" : "Play again", () => playAgain(standing.player), true), { disabled: hasAsked(standing.player) }));
@@ -713,14 +726,25 @@ window.draft = (() => {
     }
     matches.append(...playing.matches.map(match => {
       const item = document.createElement("li");
-      item.textContent = !match.two ? `${shown(match.one)} has no opponent` : match.over ? (match.winner ? `${shown(match.winner)} beat ${shown(match.winner === match.one ? match.two : match.one)}` : `${shown(match.one)} and ${shown(match.two)} drew`)
+      item.textContent = !match.two ? `${shown(match.one)} has no opponent` : match.over ? (match.winner ? `${shown(match.winner)} beat ${shown(match.winner === match.one ? match.two : match.one)}${gamesOf(match)}` : `${shown(match.one)} and ${shown(match.two)} drew`)
         : `${shown(match.one)} against ${shown(match.two)}${match.started ? ", playing" : ""}`;
       return item;
     }));
     const now = document.createElement("section"), title = document.createElement("h3");
     title.textContent = `Matches in round ${playing.round}`;
     now.append(title, matches);
-    root.replaceChildren(table, ...playing.round ? [now] : []);
+    const standings = document.createElement("div");
+    standings.append(table);
+    if (equal) {
+      const words = Object.assign(document.createElement("dl"), { className: "share-words" });
+      for (const [short, , title] of shares) {
+        const pair = document.createElement("div");
+        pair.append(Object.assign(document.createElement("dt"), { textContent: short }), Object.assign(document.createElement("dd"), { textContent: title.toLowerCase() }));
+        words.append(pair);
+      }
+      standings.append(words);
+    }
+    root.replaceChildren(standings, ...playing.round ? [now] : []);
     if (view.open && view.phase === "OVER" && playing.round && onlyOther()?.name.startsWith(guard())) {
       const line = Object.assign(document.createElement("p"), { className: "grid-wins" });
       medals(line);

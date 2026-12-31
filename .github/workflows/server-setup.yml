@@ -82,8 +82,8 @@ jobs:
           password=$(openssl rand -hex 12)
           account() { printf '{"name":"%s","password":"%s","email":"%s"}' "$1" "$password" "$2"; }
           $curl -o /dev/null $site/api/account
-          test "$($curl $site/api/account/email)" = '{"needed":true}'
-          # Nobody can make an account before messages can be sent.
+          test "$($curl $site/api/account/email)" = '{"offered":false}'
+          # No code can be sent before the owner has given an inbox.
           test "$(post -d "$(account First first@example.org)" $site/api/account/register)" = 503
           if printf 'not an inbox\n' | sudo osswe mail; then exit 1; fi
           printf 'ost@agentmail.example\npretend-key-0123456789\n' | sudo osswe mail
@@ -136,7 +136,6 @@ jobs:
           test "$(copies 'before-start-over-*')" = 1
           # The next steps make accounts without messages.
           sudo rm /etc/osswe-mail.env
-          echo 'OS_SWE_MAIL_REQUIRED=false' | sudo tee /etc/osswe-mail.env
           sudo systemctl restart osswe.service
           for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/actuator/health; then break; fi; sleep 1; done
       - name: Only Cloudflare may say who a visitor is, and the firewall can let in nobody else

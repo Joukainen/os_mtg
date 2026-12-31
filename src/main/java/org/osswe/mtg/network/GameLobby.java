@@ -68,6 +68,8 @@ public class GameLobby {
     private List<String> developers = List.of();
     /** Which rules each player can play by. */
     private CardAccess access;
+    /** The cards with a painting that belongs to one player. */
+    private OwnCards ownCards = OwnCards.NONE;
     /** The code of each sleeve that is locked. A sleeve without a code cannot be unlocked. */
     private Map<String, String> sleeveCodes = Map.of();
     /** When each player wrote a code that did not work, so that nobody can try them all. */
@@ -117,7 +119,8 @@ public class GameLobby {
               @Value("${os-swe.clock.start}") Duration start, @Value("${os-swe.clock.reward}") Duration reward, @Value("${os-swe.clock.most}") Duration most,
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
-              @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access) {
+              @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access,
+              OwnCards ownCards) {
         this(access.all(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
@@ -125,6 +128,7 @@ public class GameLobby {
         keepRecords(logs);
         this.gridWins = gridWins;
         access(access);
+        ownCards(ownCards);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -189,7 +193,7 @@ public class GameLobby {
             roomOf(player).ifPresent(this::count);
             results.remove(player);
             room.connected(player, () -> isOnline(player), (other, clock) -> { });
-            room.profile(player, profile(player));
+            room.profile(player, profile(player), ownCards.of(player));
             rooms.put(player, room);
             stopLooking(player);
         }
@@ -353,7 +357,7 @@ public class GameLobby {
                 if (!match.started() || match.over()) continue;
                 GameRoom room = rooms.get(match.one());
                 if (!room.isOver()) continue;
-                table.ended(match, room.winner().orElse(null));
+                table.ended(match, room.winner().orElse(null), new DraftTable.Score(room.gamesWonBy(match.one()), room.gamesWonBy(match.two()), room.gamesDrawn()));
                 if (table.options().grid()) room.winner().filter(winner -> isPerson(winner) && match.opponentOf(winner).startsWith(Robots.GRID)).ifPresent(winner -> beatRobot(winner, table.id()));
             }
             for (DraftTable.Match match : table.matchesToStart()) {
@@ -421,7 +425,7 @@ public class GameLobby {
     /** Call it before the robot is online. */
     synchronized void addRobot(String name) {
         robots.add(name);
-        roomOf(name).ifPresent(room -> room.profile(name, profile(name)));
+        roomOf(name).ifPresent(room -> room.profile(name, profile(name), ownCards.of(name)));
     }
 
     /** @param avatar       the picture of the robot, which its owner can use too; null if it has none of its own
@@ -635,7 +639,7 @@ public class GameLobby {
         Profile profile = new Profile(affiliation, avatar == null ? profile(player).avatar() : avatar, sleeve == null ? profile(player).sleeve() : sleeve, hidden);
         profiles.save(player, profile);
         known.put(player, profile);
-        roomOf(player).ifPresent(room -> room.profile(player, profile));
+        roomOf(player).ifPresent(room -> room.profile(player, profile, ownCards.of(player)));
     }
 
     /** Those that the player can choose among. */
@@ -663,6 +667,8 @@ public class GameLobby {
     private static boolean isSameCode(String right, String written) {
         return MessageDigest.isEqual(right.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8), written.strip().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
+
+    void ownCards(OwnCards ownCards) { this.ownCards = ownCards; }
 
     /** @param codes each as sleeve=code */
     void sleeveCodes(List<String> codes) {

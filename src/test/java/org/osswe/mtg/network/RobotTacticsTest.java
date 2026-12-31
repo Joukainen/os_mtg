@@ -48,8 +48,8 @@ class RobotTacticsTest {
     }
 
     private PlayerDecision decide(GameStep step, boolean myTurn, LegalAction action, PlayerDecision... done) {
-        PlayerInfo me = new PlayerInfo(ME, "", null, null, null, life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
-        PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
+        PlayerInfo me = new PlayerInfo(ME, "", null, null, null, Map.of(), life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
+        PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, Map.of(), 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
         GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, myTurn ? ME : THEM, step, ME, ME, null, List.of(me, them), hand, stack, attacks,
                 new DecisionView("PRIORITY", List.of(action), List.of(), 0, 0), null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
         return new RobotPlayer(view, new Random(1)).decide(List.of(), List.of(done));
@@ -185,8 +185,8 @@ class RobotTacticsTest {
     /** Whether it pays four to untap Mana Vault in its upkeep. */
     private boolean untapsTheVault() {
         List<UUID> lands = own.stream().filter(card -> card.typeLine().contains("Land")).map(CardView::id).toList();
-        PlayerInfo me = new PlayerInfo(ME, "", null, null, null, life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
-        PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
+        PlayerInfo me = new PlayerInfo(ME, "", null, null, null, Map.of(), life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
+        PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, Map.of(), 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
         DecisionView asked = new DecisionView("PAY_COST", List.of(), lands, List.of(), 0, 1, Map.of(), List.of(), Map.of(), "You may pay {4}. If you do, untap Mana Vault.", List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
         GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, ME, GameStep.UPKEEP, ME, ME, null, List.of(me, them), hand, stack, attacks, asked, null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
         return !new RobotPlayer(view, new Random(1)).decide(List.of(), List.of()).cards().isEmpty();

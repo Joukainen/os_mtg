@@ -51,14 +51,14 @@ The copies are on the same disk as the original, so also fetch them to another c
 | `sudo osswe matches` | Lists the records of the games from the last 90 days |
 | `sudo osswe match <game>` | Checks one record and shows everything that happened, with the receipt that both players have. The first part of the game id is enough |
 | `sudo osswe match-lines <game> > game.txt` | The exact text the fingerprints are made from, so that somebody else can check it |
-| `sudo osswe mail` | Asks for an inbox and a key at AgentMail, so that the server can send codes. Nobody can make an account before this is done |
+| `sudo osswe mail` | Asks for an inbox and a key at AgentMail, so that the server can send codes. Until this is done, players are not asked for an address |
 | `sudo osswe developer-code <name>` | Makes the code that is needed, together with the one from the email, to take a name in `OS_SWE_DEVELOPERS` |
 | `sudo osswe drive` | Asks for the address of a script in your Google Drive, and sends traces there. `drive-off` stops it |
 | `sudo osswe only-cloudflare on` | Lets the firewall take web visitors from Cloudflare only. `off` opens it for everybody again |
 | `sudo osswe start-over` | Removes all accounts, games, records and statistics, but not the problem reports. It asks first, and keeps one copy for 14 days |
 | `sudo osswe training-games > games.tar` | Packs the games that are kept for a training robot |
 
-Players choose a new password themselves with a code by email, so `new-password` is only for those who have lost their address too. Whoever has a code can take over the account. So be sure that you are talking to the player, and give
+Players choose a new password themselves with a code by email, so `new-password` is for those who gave no address, or have lost it. Whoever has a code can take over the account. So be sure that you are talking to the player, and give
 the code to nobody else. Only a hash of it is stored.
 
 A report shows both hands and libraries, so do not read one from a game you are playing yourself. Reports are deleted after 90 days, and with
@@ -83,10 +83,10 @@ wait until the old answers are forgotten before the name servers are changed. Cl
 
 ## Codes by email
 
-Players need an email address for an account, and one address has one account. The codes are sent with [AgentMail](https://docs.agentmail.to).
+Players can give an email address when they make an account, but nobody has to: the [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy) does not allow a fan site to require it. One address has one account. The codes are sent with [AgentMail](https://docs.agentmail.to).
 Make an inbox there and a key that can only send and delete messages in that inbox, and run `sudo osswe mail`. The key is in `/etc/osswe-mail.env`, which
 only root can read. The server stores a hash of the address, made with `games.key`, and deletes the message at AgentMail after 15 minutes, unless it is restarted
-before that. Without `games.key`, the addresses are not recognized any more. `OS_SWE_MAIL_REQUIRED=false` turns off the need for an address.
+before that. Without `games.key`, the addresses are not recognized any more.
 
 ## Traces in your Google Drive
 
@@ -172,7 +172,7 @@ They see only what a player in the same seat sees, and are not counted as player
 
 - Two accounts that play each other can move their ratings, also when they belong to the same person.
 - A reader of a copy of the database can try all codes from an email while they are valid, which is for 30 minutes.
-- Anyone with an email address can create an account, and somebody with many addresses can have many.
+- Anybody can create an account with a name and a password, and one person can have many.
 - Players can delete their own account on the login page. It stays in the copies from before that day until those are deleted, so putting back
   a copy also brings back accounts that were deleted.
 - A clan name is only what the player has written. Nobody checks who belongs to a clan.
