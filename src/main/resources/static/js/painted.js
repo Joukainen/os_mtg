@@ -47,6 +47,7 @@ const paintedCards = {
   "Dark Ritual": ["dark-ritual", "50% 45%"],
   "Demonic Tutor": ["demonic-tutor", "50% 45%"],
   "Disenchant": ["disenchant", "50% 45%"],
+  "Disrupting Scepter": ["disrupting-scepter", "50% 45%"],
   "Divine Offering": ["divine-offering", "50% 45%"],
   "Drain Life": ["drain-life", "50% 45%"],
   "Earthquake": ["earthquake", "50% 45%"],
