@@ -23,7 +23,7 @@ import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
 /**
- * Accounts that need an email address: one for each address, and it is confirmed with a code. The address itself is never stored, only a keyed
+ * Accounts with an email address, which no player has to give: one for each address, and it is confirmed with a code. The address itself is never stored, only a keyed
  * hash of it, which is enough to recognize it. So the owner cannot write to the players, and a copy of the database tells nobody's address.
  */
 public class EmailAccounts {
@@ -38,7 +38,6 @@ public class EmailAccounts {
     private final TransactionOperations together;
     private final AccountService accounts;
     private final Mail mail;
-    private final boolean required;
     private final SecretKeySpec key;
     private final Clock clock;
     private final Executor background;
@@ -50,15 +49,13 @@ public class EmailAccounts {
 
     /**
      * @param mail     null when nothing can be sent
-     * @param required whether nobody can make an account without an address. Otherwise it is only asked for when something can be sent
      * @param reserved names that can only be taken with a code from the server itself, since they are shown with the mark of the game
      */
-    public EmailAccounts(JdbcClient database, TransactionOperations together, AccountService accounts, Mail mail, boolean required, byte[] key, Clock clock, Executor background, List<String> reserved) {
+    public EmailAccounts(JdbcClient database, TransactionOperations together, AccountService accounts, Mail mail, byte[] key, Clock clock, Executor background, List<String> reserved) {
         this.database = database;
         this.together = together;
         this.accounts = accounts;
         this.mail = mail;
-        this.required = required;
         this.key = new SecretKeySpec(key, "HmacSHA256");
         this.clock = clock;
         this.background = background;
@@ -69,13 +66,20 @@ public class EmailAccounts {
         allMessages = new AttemptLimiter(200, Duration.ofHours(1), clock);
     }
 
-    public boolean needed() { return required || mail != null; }
+    /** Whether a player can give an address. Nobody has to, since the Fan Content Policy of Wizards does not allow a fan site to require it. */
+    public boolean offered() { return mail != null; }
 
-    /** Sends a code for a new account. Whether the address has one already is only told to whoever reads its mail. */
+    /** Makes an account without an address. If its password is lost, only the owner of the server can give it a new one. */
+    public String register(String name, String password) {
+        if (name != null && isReserved(name)) throw new InvalidAccount("NAME_RESERVED", "This name belongs to somebody who builds the game");
+        return accounts.register(name, password);
+    }
+
+    /** Sends a code for a new account with an address. Whether the address has one already is only told to whoever reads its mail. */
     public void begin(String name, String password, String address) {
         AccountService.Prepared account = accounts.prepare(name, password);
         String hash = hash(address);
-        if (mail == null) throw new InvalidAccount("CLOSED", "New accounts cannot be made right now");
+        if (mail == null) throw new InvalidAccount("CLOSED", "No codes can be sent right now. You can make the account without an address");
         if (!messages.allow(hash)) throw new InvalidAccount("TOO_MANY_MESSAGES", "This address has been sent several codes. Try again in an hour");
         if (!allMessages.allow("")) throw new InvalidAccount("NOT_SENT", "Very many ask for a code right now. Try again in an hour");
         Optional<String> owner = owner(hash);

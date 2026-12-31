@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Accounts that need an email address. Nothing is sent over the network: the messages end in a list, or in a server in this test. */
+/** Accounts with and without an email address. Nothing is sent over the network: the messages end in a list, or in a server in this test. */
 class EmailAccountsTest {
     private static final String PASSWORD = "correct horse battery";
 
@@ -58,7 +58,7 @@ class EmailAccountsTest {
     });
 
     private EmailAccounts emails(Mail mail) {
-        return new EmailAccounts(database, new TransactionTemplate(new DataSourceTransactionManager(source)), accounts, mail, true, new byte[32], clock, Runnable::run, List.of("Joukainen"));
+        return new EmailAccounts(database, new TransactionTemplate(new DataSourceTransactionManager(source)), accounts, mail, new byte[32], clock, Runnable::run, List.of("Joukainen"));
     }
 
     @BeforeEach
@@ -85,6 +85,21 @@ class EmailAccountsTest {
         accounts.requirePassword("Anna", PASSWORD);
         refused("INVALID_CODE", () -> emails.confirm("Anna", code));
         assertEquals(0, rows("signup"));
+    }
+
+    /** The Fan Content Policy does not allow a fan site to require an email address. */
+    @Test
+    void nobodyHasToGiveAnAddress() {
+        assertTrue(emails.offered());
+        assertEquals("Anna", emails.register(" Anna ", PASSWORD));
+        accounts.requirePassword("anna", PASSWORD);
+        assertTrue(sent.isEmpty());
+        assertEquals(0, rows("account_email"));
+        refused("NAME_TAKEN", () -> emails.register("ANNA", PASSWORD));
+        refused("NAME_TAKEN", () -> emails.begin("anna", PASSWORD, "stranger@example.org"));
+        refused("INVALID_NAME", () -> emails.register(null, PASSWORD));
+        refused("NAME_RESERVED", () -> emails.register(" jOUKAINEN", PASSWORD));
+        assertEquals(1, rows("account"));
     }
 
     @Test
@@ -155,9 +170,10 @@ class EmailAccountsTest {
     }
 
     @Test
-    void nobodyGetsAnAccountWhileNothingCanBeSent() {
+    void nobodyIsAskedForAnAddressWhileNothingCanBeSent() {
         EmailAccounts closed = emails(null);
-        assertTrue(closed.needed());
+        assertFalse(closed.offered());
+        assertEquals("Bo", closed.register("Bo", PASSWORD));
         refused("CLOSED", () -> closed.begin("Anna", PASSWORD, "anna@example.org"));
         refused("CLOSED", () -> closed.forgot("anna@example.org"));
     }

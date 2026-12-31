@@ -5,6 +5,7 @@ const whatsNew = {
   version: "2026-12-31 d",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["No email needed", "You can make an account with only a name and a password. If you give an email address too, you can choose a new password yourself if you lose yours."],
     ["Twelve paintings that know each other", "Balance, Braingeyser, City in a Bottle, City of Brass, Divine Offering, Fireball, Gloom, Maze of Ith, Psionic Blast, Recall, Su-Chi and Wheel of Fortune have paintings of their own. Some of them have met before. Put them beside each other, and look closely."],
     ["Choose your sleeves", "Click your picture at the top right, and choose the backs of your cards. Your opponent sees them too."],
     ["The hall has grown", "Robot Thegridprotector has got a bigger fire, and a whole factory behind him."],
@@ -62,7 +63,7 @@ const whatsNew = {
     ["Fallen Empires", "All 102 cards are here: Hymn to Tourach, the Thallids, Order of Leitbur and Order of the Ebon Hand, Goblin Grenade and High Tide. They are legal by the Atlantic, Eternal Central, Pacific and X-points rules, but not by the Swedish, and they are not in the drafts."],
     ["Decks from Moxfield", "\"From Moxfield\" on the Decks page opens your decks there, and takes the list when you paste it here. \"Copy for Moxfield\" goes the other way."],
     ["Send a deck to a player", "\"Send to a player\" on the Decks page gives a copy of your deck to somebody, with a few words from you. The other player looks at it, and keeps it or throws it away. You can also block a player who sends you what you do not want."],
-    ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account. An account now needs an email address, one for each player. You get a code there, and you can choose a new password yourself if you lose it. The server keeps only a fingerprint of the address."],
+    ["Everybody starts anew", "All accounts, decks and ratings from the first test are gone, and everybody makes a new account."],
     ["A receipt for every match", "The server writes down everything that happens in a match, and both players get the same fingerprint of it when it is over: \"Your receipt\". If somebody is accused of cheating, nobody can change the record without it being seen. Your receipts are on your own page."],
     ["Safer for everybody", "We have looked for ways to break or cheat this server, and closed the ones that mattered most. It is harder to use it up for the others, a slow connection no longer delays the opponent, and a creature under Illusionary Mask cannot be recognised by anything your browser gets. The check of the shuffle also notices a deck you did not choose and a game that is left out."],
     ["The whole mat", "The start page is seen from further away: the whole playmat lies on a table under a lamp, with a deck, a hand, a sideboard and dice on it. The words are smaller too."],

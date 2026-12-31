@@ -20,17 +20,15 @@ public class AccountController {
         @Override public String toString() { return "Forgotten[]"; }
     }
 
-    /** @param email only when the server needs one */
+    /** @param email null or blank for an account without an address */
     record Registration(String name, String password, String email) {
         /** Keeps the password out of logs. */
         @Override public String toString() { return "Registration[name=" + name + "]"; }
     }
 
-    private final AccountService accounts;
     private final EmailAccounts emails;
 
-    public AccountController(AccountService accounts, EmailAccounts emails) {
-        this.accounts = accounts;
+    public AccountController(EmailAccounts emails) {
         this.emails = emails;
     }
 
@@ -52,15 +50,15 @@ public class AccountController {
         return Collections.singletonMap("name", player == null ? null : player.getName());
     }
 
-    /** Whether an account needs an email address on this server. */
+    /** Whether a player can give an email address on this server. */
     @GetMapping("/api/account/email")
     @ResponseBody
-    Map<String, Boolean> email() { return Map.of("needed", emails.needed()); }
+    Map<String, Boolean> email() { return Map.of("offered", emails.offered()); }
 
     /** 201 when the account is made, and 202 when it waits for the code that was sent. */
     @PostMapping(AttemptFilter.REGISTER)
     ResponseEntity<Map<String, String>> register(@RequestBody Registration registration) {
-        if (!emails.needed()) return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("name", accounts.register(registration.name(), registration.password())));
+        if (registration.email() == null || registration.email().isBlank()) return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("name", emails.register(registration.name(), registration.password())));
         emails.begin(registration.name(), registration.password(), registration.email());
         return ResponseEntity.accepted().body(Map.of("name", registration.name().strip()));
     }
@@ -79,7 +77,7 @@ public class AccountController {
     @ExceptionHandler
     ResponseEntity<Map<String, String>> invalid(AccountService.InvalidAccount invalid) {
         HttpStatus status = switch (invalid.code()) {
-            case "NAME_TAKEN", "EMAIL_TAKEN" -> HttpStatus.CONFLICT;
+            case "NAME_TAKEN", "NAME_RESERVED", "EMAIL_TAKEN" -> HttpStatus.CONFLICT;
             case "INVALID_CODE" -> HttpStatus.FORBIDDEN;
             case "TOO_MANY_MESSAGES" -> HttpStatus.TOO_MANY_REQUESTS;
             case "CLOSED", "NOT_SENT" -> HttpStatus.SERVICE_UNAVAILABLE;
