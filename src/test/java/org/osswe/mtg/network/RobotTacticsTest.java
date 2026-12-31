@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.osswe.mtg.card.Ruleset;
 import org.osswe.mtg.game.ManaPool;
 import org.osswe.mtg.game.GameStep;
+import org.osswe.mtg.game.StackObjectKind;
 import org.osswe.mtg.engine.LegalChoices.ActionKind;
 import org.osswe.mtg.engine.LegalChoices.LegalAction;
 import org.osswe.mtg.network.GameView.*;
@@ -21,6 +22,7 @@ class RobotTacticsTest {
 
     private final List<CardView> own = new ArrayList<>(), theirs = new ArrayList<>(), hand = new ArrayList<>(), graveyard = new ArrayList<>();
     private final List<AttackView> attacks = new ArrayList<>();
+    private final List<StackView> stack = new ArrayList<>();
     private int library = 40, life = 20;
 
     private static CardView card(String name, String type, String text, UUID owner, String power, String toughness, boolean tapped) {
@@ -48,7 +50,7 @@ class RobotTacticsTest {
     private PlayerDecision decide(GameStep step, boolean myTurn, LegalAction action, PlayerDecision... done) {
         PlayerInfo me = new PlayerInfo(ME, "", null, null, null, life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
         PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
-        GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, myTurn ? ME : THEM, step, ME, ME, null, List.of(me, them), hand, List.of(), attacks,
+        GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, myTurn ? ME : THEM, step, ME, ME, null, List.of(me, them), hand, stack, attacks,
                 new DecisionView("PRIORITY", List.of(action), List.of(), 0, 0), null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
         return new RobotPlayer(view, new Random(1)).decide(List.of(), List.of(done));
     }
@@ -186,7 +188,7 @@ class RobotTacticsTest {
         PlayerInfo me = new PlayerInfo(ME, "", null, null, null, life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
         PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
         DecisionView asked = new DecisionView("PAY_COST", List.of(), lands, List.of(), 0, 1, Map.of(), List.of(), Map.of(), "You may pay {4}. If you do, untap Mana Vault.", List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
-        GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, ME, GameStep.UPKEEP, ME, ME, null, List.of(me, them), hand, List.of(), attacks, asked, null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
+        GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, ME, GameStep.UPKEEP, ME, ME, null, List.of(me, them), hand, stack, attacks, asked, null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
         return !new RobotPlayer(view, new Random(1)).decide(List.of(), List.of()).cards().isEmpty();
     }
 
@@ -246,5 +248,23 @@ class RobotTacticsTest {
         PlayerDecision first = decide(GameStep.DECLARE_BLOCKERS, false, action(ActionKind.USE_ABILITY, skeleton, BONES));
         assertEquals(Action.USE_ABILITY, first.action());
         assertFalse(uses(GameStep.DECLARE_BLOCKERS, false, skeleton, first));
+    }
+
+    /** With Stifle, it would only save the creature of the opponent. */
+    @Test
+    void itLetsTheOpponentLoseTheirOwnDreadnought() {
+        CardView stifle = card("Stifle", "Instant", "Counter target activated or triggered ability. (Mana abilities can't be targeted.)", ME, null, null, false);
+        hand.add(stifle);
+        lands("Island", 1);
+        assertEquals(Action.CAST, answerTo(stifle, card("Goblin Ringleader", "Creature — Goblin", "When this creature enters, reveal the top four cards of your library.", THEM, "2", "2", false)).action());
+        assertEquals(Action.PASS, answerTo(stifle, card("Phyrexian Dreadnought", "Artifact Creature — Dreadnought",
+                "Trample\nWhen this creature enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.", THEM, "12", "12", false)).action());
+    }
+
+    private PlayerDecision answerTo(CardView answer, CardView source) {
+        StackView trigger = new StackView(UUID.randomUUID(), StackObjectKind.TRIGGERED_ABILITY, THEM, source, List.of(), 0);
+        stack.clear();
+        stack.add(trigger);
+        return decide(GameStep.PRECOMBAT_MAIN, false, new LegalAction(ActionKind.CAST, answer.id(), List.of(trigger.id()), null, null, false, 1, null, null, 1, List.of(), 0, null));
     }
 }

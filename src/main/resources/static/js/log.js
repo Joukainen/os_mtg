@@ -28,6 +28,9 @@ window.gameLog = (() => {
     const isPlayer = id => view.players.some(player => player.id === id);
     const nameOf = id => cards.get(id)?.name || "a card", nameAtStart = id => cards.get(id)?.name || "A card", what = id => isPlayer(id) ? who(id, false) : nameOf(id);
     const aimedAt = event => event.targetId && event.targetId !== event.cardId ? ` on ${what(event.targetId)}` : "";
+    /** What was countered: a spell, or only an ability of this card. */
+    const isAbility = id => { const lay = (previous?.stack || []).filter(item => item.card?.id === id); return lay.length > 0 && lay.every(item => /ABILITY/.test(item.kind)); };
+    const isOut = id => view.players.some(player => (player.battlefield || []).some(card => card.id === id));
     /** Why a card was lost: what has just resolved, if it was one thing alone. City in a Bottle, for one, does it without anybody having played anything. */
     const causes = [...new Set(events.filter(event => /^(SPELL|ABILITY)_RESOLVED$/.test(event.type)).map(event => event.cardId))];
     const because = lost => causes.length === 1 && cards.get(causes[0])?.name && !lost.some(event => event.cardId === causes[0]) && !events.some(event => event.type === "DAMAGE_DEALT" && event.cardId !== causes[0]) ? ` because of ${nameOf(causes[0])}` : "";
@@ -45,7 +48,7 @@ window.gameLog = (() => {
       const { type, playerId, cardId } = event;
       if (type === "LAND_PLAYED") add(`${who(playerId)} played ${nameOf(cardId)}`, playerId);
       else if (type === "SPELL_CAST") add(`${who(playerId)} cast ${copiedBy(cards.get(cardId) || {}) || nameOf(cardId)}${aimedAt(event)}`, playerId);
-      else if (type === "SPELL_COUNTERED") add(`${nameAtStart(cardId)} was countered`, playerId);
+      else if (type === "SPELL_COUNTERED") add(`${isAbility(cardId) || isOut(cardId) ? `The ability of ${nameOf(cardId)}` : nameAtStart(cardId)} was countered`, playerId);
       else if (type === "SPELL_DID_NOT_RESOLVE") add(`${nameAtStart(cardId)} did not resolve`, playerId);
       else if (type === "ABILITY_ACTIVATED") add(`${who(playerId)} used ${nameOf(cardId)}${aimedAt(event)}`, playerId);
       else if (type === "COIN_FLIPPED") add(`${who(playerId)} ${event.amount ? "won" : "lost"} a coin flip`, playerId);

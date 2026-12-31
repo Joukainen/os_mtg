@@ -577,7 +577,9 @@ final class RobotPlayer {
             return hit.filter(action.targets()::contains).findFirst().map(id -> move.targets(List.of(id)).decision());
         }
         if (counters && view.stack().stream().anyMatch(object -> action.targets().contains(object.id()))) {
+            // The opponent's own trigger that is about to cost them a Phyrexian Dreadnought is best left alone.
             return view.stack().stream().filter(object -> action.targets().contains(object.id()) && !object.controllerId().equals(view.you()))
+                    .filter(object -> object.kind() != StackObjectKind.TRIGGERED_ABILITY || object.card() == null || !isTooExpensive(object.card()))
                     .reduce((first, last) -> last).filter(object -> !isAnswered(object)).map(object -> move.targets(List.of(object.id())).x(action.maximumX()).decision());
         }
         int most = action.maximumX() == null ? 0 : action.maximumX();
