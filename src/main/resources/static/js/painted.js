@@ -52,6 +52,7 @@ const paintedCards = {
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
+  "Icy Manipulator": ["icy-manipulator", "50% 45%"],
   "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
