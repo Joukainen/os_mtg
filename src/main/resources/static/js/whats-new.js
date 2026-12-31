@@ -2,7 +2,7 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2026-12-31 c",
+  version: "2026-12-31 d",
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Twelve paintings that know each other", "Balance, Braingeyser, City in a Bottle, City of Brass, Divine Offering, Fireball, Gloom, Maze of Ith, Psionic Blast, Recall, Su-Chi and Wheel of Fortune have paintings of their own. Some of them have met before. Put them beside each other, and look closely."],
