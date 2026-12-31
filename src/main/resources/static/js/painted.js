@@ -86,7 +86,8 @@ const paintedCards = {
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
   "White Knight": ["white-knight", "50% 45%"],
-  "Winter Orb": ["winter-orb", "50% 45%"]
+  "Winter Orb": ["winter-orb", "50% 45%"],
+  "Wrath of God": ["wrath-of-god", "50% 45%"]
 };
 const paintedColors = { W: ["savannah", "tundra"], U: ["tropical-island", "tundra"], B: ["bayou"], R: ["badlands"], G: ["bayou", "savannah", "tropical-island"], "": ["tundra", "badlands", "savannah"] };
 const paintedPlaces = ["0% 10%", "18% 22%", "36% 8%", "54% 20%", "70% 12%", "86% 24%", "100% 14%", "100% 90%", "0% 88%"];
