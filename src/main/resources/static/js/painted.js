@@ -77,6 +77,7 @@ const paintedCards = {
   "Sage of Lat-Nam": ["sage-of-lat-nam", "50% 45%"],
   "Savannah Lions": ["savannah-lions", "50% 45%"],
   "Serra Angel": ["serra-angel", "50% 45%"],
+  "Shatter": ["shatter", "50% 45%"],
   "Shivan Dragon": ["shivan-dragon", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
   "Sol Ring": ["sol-ring", "50% 45%"],
