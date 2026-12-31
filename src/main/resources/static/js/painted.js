@@ -39,6 +39,7 @@ const paintedCards = {
   "City in a Bottle": ["city-in-a-bottle", "50% 45%"],
   "City of Brass": ["city-of-brass", "50% 45%"],
   "Clay Statue": ["clay-statue", "50% 45%"],
+  "Control Magic": ["control-magic", "50% 45%"],
   "Copy Artifact": ["copy-artifact", "50% 45%"],
   "Counterspell": ["counterspell", "50% 45%"],
   "Dark Ritual": ["dark-ritual", "50% 45%"],
