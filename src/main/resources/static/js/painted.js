@@ -89,6 +89,7 @@ const paintedCards = {
   "Shivan Dragon": ["shivan-dragon", "50% 45%"],
   "Sinkhole": ["sinkhole", "50% 45%"],
   "Sol Ring": ["sol-ring", "50% 45%"],
+  "Stasis": ["stasis", "50% 45%"],
   "Strip Mine": ["strip-mine", "50% 45%"],
   "Su-Chi": ["su-chi", "50% 45%"],
   "Swords to Plowshares": ["swords-to-plowshares", "50% 45%"],
