@@ -49,6 +49,7 @@ const paintedCards = {
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Mana Drain": ["mana-drain", "50% 45%"],
+  "Mana Vault": ["mana-vault", "50% 45%"],
   "Maze of Ith": ["maze-of-ith", "50% 45%"],
   "Millstone": ["millstone", "50% 45%"],
   "Mind Twist": ["mind-twist", "50% 45%"],
