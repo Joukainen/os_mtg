@@ -56,6 +56,7 @@ const paintedCards = {
   "Fireball": ["fireball", "50% 45%"],
   "Flying Men": ["flying-men", "50% 45%"],
   "Gloom": ["gloom", "50% 45%"],
+  "Guardian Beast": ["guardian-beast", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
