@@ -34,6 +34,7 @@ const paintedCards = {
   "Braingeyser": ["braingeyser", "50% 45%"],
   "Breeding Pit": ["breeding-pit", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
+  "Circle of Protection: Red": ["circle-of-protection-red", "50% 45%"],
   "City in a Bottle": ["city-in-a-bottle", "50% 45%"],
   "City of Brass": ["city-of-brass", "50% 45%"],
   "Clay Statue": ["clay-statue", "50% 45%"],
