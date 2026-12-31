@@ -99,6 +99,7 @@ const paintedCards = {
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
   "White Knight": ["white-knight", "50% 45%"],
+  "Will-o'-the-Wisp": ["will-o-the-wisp", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"],
   "Wrath of God": ["wrath-of-god", "50% 45%"]
 };
