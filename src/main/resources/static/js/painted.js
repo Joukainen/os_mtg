@@ -45,6 +45,7 @@ const paintedCards = {
   "Disenchant": ["disenchant", "50% 45%"],
   "Divine Offering": ["divine-offering", "50% 45%"],
   "Erhnam Djinn": ["erhnam-djinn", "50% 45%"],
+  "Fellwar Stone": ["fellwar-stone", "50% 45%"],
   "Fireball": ["fireball", "50% 45%"],
   "Gloom": ["gloom", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
