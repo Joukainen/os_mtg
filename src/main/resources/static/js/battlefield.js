@@ -289,6 +289,45 @@ window.battlefield = (() => {
     });
   }
 
+  /** How each side was divided into rows last on a phone, so that nothing moves to another row for a small gain. */
+  const divided = {};
+
+  /**
+   * One side on a phone held upright. The lands lie nearest their player and the creatures in front. What else there is lies beside the creatures, or in a row
+   * of its own, whichever makes the cards largest. Equal lands share a pile, and in a full row the cards lie a little over each other. Only when the lands
+   * alone would make every card much smaller do they take two rows.
+   */
+  function layPocket({ lands, mana, artifacts, enchantments, creatures }, side, asked, height, from, to, most) {
+    const LEAST = 8, room = to - from, things = [artifacts, enchantments], piles = pilesOf(lands), half = Math.ceil(piles.length / 2), grounds = [piles.slice(0, half).flat(), piles.slice(half).flat()];
+    const isGround = groups => groups[0]?.zone === "lands";
+    const ways = { two: [[artifacts, creatures, enchantments, mana], [lands]], three: [[creatures], [...things, mana], [lands]], shared: [[creatures], things, [lands, mana]], low: [[artifacts, creatures, enchantments], [lands, mana]],
+      ...piles.length > 5 && { deep: [[artifacts, creatures, enchantments, mana], ...grounds.map(ground => [ground])] } };
+    /** The parts of a row at this step, in widths of a card. */
+    const partsOf = (row, step) => row.filter(groups => groups.length).map(groups => !isGround(groups) ? block(groups, step)
+      : pilesOf(groups).map(pile => block(pile, Math.min(pile.filter(({ card }) => asked.has(card.id)).length > 1 ? .5 : .2, 1.1 / Math.max(1, pile.length - 1)), HALF_TURN * Math.min(1, step)))).flat();
+    const lengthOf = parts => sum(parts.map(part => part.width));
+    const plan = rows => {
+      const used = rows.filter(row => row.some(groups => groups.length)), high = Math.min(most, 104, (height - 2 * EDGE - LEAST * Math.max(0, used.length - 1)) / Math.max(1, used.length) / TALL);
+      let best = null;
+      for (let step = 1.06; step > .3; step -= .06) {
+        const parts = used.map(row => partsOf(row, step)), size = Math.min(high, ...parts.map(row => (room - LEAST * (row.length - 1)) / Math.max(1, lengthOf(row)))), worth = size * (.25 + .75 * Math.min(1, step));
+        if (!best || worth > best.worth + .01) best = { parts, size, worth };
+      }
+      return { ...best, used };
+    };
+    const plans = Object.entries(ways).map(([name, rows]) => { const made = plan(rows); return { name, ...made, worth: made.worth * (name === "deep" ? .8 : 1) }; }), widest = plans.reduce((one, two) => two.worth > one.worth ? two : one), former = plans.find(({ name }) => name === divided[side]);
+    const chosen = former && former.worth > widest.worth * .9 ? former : widest, { parts, size, used } = chosen, count = parts.length;
+    divided[side] = chosen.name;
+    // One row of lands lies nearest the player. Any others begin at the front, and share the rest of the height.
+    const air = count > 1 ? (height - 2 * EDGE - size * TALL) / (count - 1) : 0;
+    return { size, placed: parts.flatMap((row, index) => {
+      const gap = Math.min(16, row.length > 1 ? (room - lengthOf(row) * size) / (row.length - 1) : 0), length = lengthOf(row) * size + gap * (row.length - 1);
+      const down = count === 1 && used[index].some(isGround) ? height - EDGE - size * TALL : EDGE + index * air;
+      let x = from + Math.max(0, room - length) / 2;
+      return row.map(part => { const placed = { ...part, x, down }; x += part.width * size + gap; return placed; });
+    }) };
+  }
+
   /** What the pile says when you point at it. */
   function countOf(pile) {
     const untapped = pile.filter(({ card }) => !card.tapped).length, { name } = pile[0].card;
@@ -354,6 +393,14 @@ window.battlefield = (() => {
         return places.get(group.element);
       };
       riders.forEach(follow);
+    } else if (window.near?.isPocket()) {
+      const table = layPocket({ lands, mana, artifacts, enchantments, creatures }, side, asked, height, column, width - column, most);
+      largest = Math.min(most, table.size * 1.2);
+      for (const { cells, groups: pile, x, down, width: units } of table.placed) {
+        const { size } = table, start = own ? x : width - x - units * size, top = own ? down : height - down - size * TALL;
+        for (const { element, at } of cells) place(element, size, start + at * size, top);
+        if (pile[0].zone === "lands") count(pile, start + units * size / 2, top + size * TALL * .88);
+      }
     } else {
       const back = layLands(pilesOf(lands), asked, wide, column, width - column).placed, front = layFront({ enchantments, creatures, artifacts, mana }, wide, column, width - column).placed;
       for (const [row, blocks] of [["back", back], ["front", front]]) for (const { cells, groups: pile, x, width: units, size } of blocks) {

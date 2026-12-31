@@ -643,6 +643,12 @@ window.painted.hold = message => {
     window.painted.forget();
     return false;
   }
+  // Whoever gives up is done with this game, and does not wait for the dice or for anything else that moves.
+  if (message.payload.view.phase === "FINISHED" && state.conceded === state.gameId) {
+    message.payload.events = [...waiting.updates.flatMap(update => update.payload.events || []), ...message.payload.events || []];
+    window.painted.forget();
+    return false;
+  }
   message.receivedAt = performance.now();
   // Whoever has acted has seen what was there, so the answer to it never waits for an earlier movement to end.
   if (message.commandId && message.commandId !== waiting.answered && !waiting.updates.length) waiting.until = 0;

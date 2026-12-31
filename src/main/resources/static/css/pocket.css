@@ -1,0 +1,107 @@
+/* The painted table on a phone held upright. js/near.js decides when. The cards get nearly the whole height: what you can do is one row of
+   buttons, and a tap on a card tells what it says and what it can do. */
+:root[data-pocket][data-table] .app-shell:has(#game:not([hidden])) {
+  --hand: clamp(92px, 15dvh, 128px); --news: 38px;
+  & .topbar { display: none; }
+  & .game-view:not([data-opening]) {
+    position: relative;
+    grid-template: "opponent" 42px "their-cards" minmax(0, 1fr) "steps" 0 "my-cards" minmax(0, 1fr) "me" 42px "hand" var(--hand) "side" var(--news) "choices" 66px / minmax(0, 1fr);
+    &::before { display: none; }
+  }
+
+  /* The two bars: who it is, the life, and the piles. */
+  & .player-bar { align-items: center; gap: 9px; height: 42px; padding: 0 8px; box-sizing: border-box; }
+  & .player-bar h2 { max-width: 30vw; font-size: 15px; }
+  & .player-stats .life small { display: none; }
+  & .player-stats .life b { font-size: 25px; }
+  & .player-stats { gap: 8px; }
+  & .piles { --pile: 28px; margin-left: auto; gap: 7px; }
+  & .piles .exiled:not([hidden]) { display: block; position: relative; width: var(--pile); height: calc(var(--pile) * 1.3); opacity: .85; }
+  & .piles .exiled .game-card { position: absolute; inset: 0; width: 100%; min-width: 0; height: 100%; rotate: 9deg; background: linear-gradient(100deg, var(--frame-a) 35%, var(--frame-b) 65%), var(--ink); & > :not(.card-art) { display: none; } & .card-art { position: absolute; inset: 2px; margin: 0; } }
+  & #opponent-fan { --back: 26px; --step: min(11px, 66px / var(--room)); min-width: 70px; margin: -3px 0; }
+
+  /* A card on the table is its name and its picture. The kind of card is only written when something else stands there too. */
+  & #opponent-board, & #own-board { padding: 0 6px; }
+  & .card-row .game-card {
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    & .card-name { flex: none; padding: 2px 3px 1px; font-size: calc(max(8.8px, 12cqi) * var(--name-size, 1)); line-height: 1.05; white-space: normal; text-overflow: clip; overflow: hidden; max-height: calc(2.1em + 3px); }
+    & .card-art { flex: 1 1 auto; margin: 0 3px 3px; }
+    & .card-stats { right: 1px; bottom: 1px; padding: 0 4px; font-size: max(13px, 19cqi); }
+    &:not(.noted) .card-type { display: none; }
+    & .card-type { padding: 0 3px 2px; font-size: 9px; }
+  }
+  & .hand-row .game-card { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; & .card-type { display: none; } & .card-art { margin-bottom: 4cqi; } }
+  & .hand-row { padding: 9px 4px 0; }
+  & .pile-count:not(.shown), & .pile-count { padding: 0 6px; font-size: 0; &::before { content: "×" attr(data-count); font-size: 13px; } }
+
+  /* What can be used, or chosen, shines. */
+  & .hand-row .game-card.can { box-shadow: 0 0 0 2px #ffd98a, 0 0 14px #e08a3a; }
+  & [data-choice="PRIORITY"] .hand-row .game-card:not(.can) { filter: brightness(.72); }
+  & .card-row .game-card.can:not(.target-available, .selected, .will-tap) { box-shadow: 0 0 0 2px #8cc4b9, 0 0 12px #8cc4b9aa; }
+  & .game-view:not([data-choice="PRIORITY"]) .game-card.can:not(.selected) { box-shadow: 0 0 0 2px var(--ember), 0 0 16px #f0702faa; }
+
+  /* Whose turn it is and what happened last, in two short lines. What can be done now without a card stands beside it. */
+  & .decision-dock, & .decision-heading { display: contents; }
+  & .middle-rail { grid-area: side; place-self: end stretch; z-index: 3; max-height: none; min-height: var(--news); box-sizing: border-box; padding: 3px 10px; gap: 1px; overflow: visible; background: #17110ee0; }
+  & .turn-line { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; white-space: nowrap; }
+  & #turn-whose { font-size: 15px; }
+  & #turn-waiting { display: none; }
+  & #shown-panel.only-exiled, & #shown-panel .panel-heading, & #blackjack-panel { display: none; }
+  & #shown-panel .stack-item { padding: 3px 8px; }
+  & .game-log { position: relative; margin: 0; padding: 0; border: 0; font-size: 12px; line-height: 1.25; }
+  & .game-view:not([data-log]) .game-log { & li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } & li:nth-child(n + 2) { display: none; } & #log-button { position: absolute; inset: 0; width: 100%; opacity: 0; } }
+  & #log-button { display: block; padding: 6px 0 0; border: 0; background: none; color: var(--bone); font: 600 14px var(--plain-text); text-align: left; text-decoration: underline; }
+  & .game-view[data-log] .game-log { position: fixed; z-index: 9; inset: 50px 8px auto; max-height: 60dvh; padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 10px; background: #17110ef7; box-shadow: 0 12px 34px #000c; font-size: 14px; line-height: 1.35; & ol { max-height: none; min-height: 0; flex: 1; align-content: start; } }
+
+  & #decision-panel { z-index: 4; box-sizing: border-box; font-size: 13.5px; }
+  & #decision-panel[data-rest] {
+    grid-area: side; place-self: center end; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; width: auto; max-width: 66%; padding: 0 8px 0 0; overflow: auto hidden; scrollbar-width: none;
+    & h3, & .same-as-main, & .undo-mana, & .one-land, & [data-near], & details:not(:has(.decision-button:not([data-near]))) { display: none; }
+    & p { margin: 0; }
+    & .decision-button { flex: none; width: auto; min-height: 32px; margin: 0; padding: 4px 12px; border-radius: 99px; border-color: #efe4cb66; background: #17110ef0; font-size: 13px; white-space: nowrap; }
+    /* What is worth knowing just now takes the place of whose turn it is. */
+    &:has(p) { place-self: end stretch; max-width: none; min-height: var(--news); padding: 4px 10px; background: #10302bfa; overflow: visible; color: #dff7f1; line-height: 1.25; & p { flex: 1; } }
+    &:has(.decision-button.lead) { place-self: end stretch; max-width: none; flex-wrap: wrap; padding: 8px 10px; background: #17110ef5; }
+  }
+  & #decision-panel.waiting { display: none; }
+  /* What the game asks lies over the hand, or over your lands when it is about the hand, so that the cards it is about can be tapped. */
+  & #decision-panel:not([data-rest]) {
+    grid-area: my-cards-start / my-cards-start / side-end / my-cards-end; place-self: end stretch; max-height: calc(var(--hand) + var(--news) + 42px); margin: 0 6px 4px; padding: 9px 12px; gap: 6px; overflow: hidden auto;
+    border-radius: 12px; background: #17110ef5; box-shadow: 0 0 0 1.5px #e0b04f99, 0 10px 30px #000c; line-height: 1.3;
+    & h3 { font-size: 16px; line-height: 1.2; } & p { margin: 0; }
+    & .decision-button { margin: 0; min-height: 36px; padding: 6px 14px; border-radius: 99px; font-size: 14px; }
+    & .same-as-main { display: none; }
+    & [data-near]:not([aria-pressed="true"]) { display: none; }
+  }
+  & .game-view:not([data-choice="PRIORITY"]):has(.hand-row .game-card:is(.can, .target-available, .selected)) #decision-panel:not([data-rest], .paying) { grid-row-end: me-end; max-height: 40dvh; }
+  /* Cards to leaf through lie over the table, and the question about them below. */
+  & #spread { grid-row-end: me-end; }
+  & .game-view:has(#spread:not(.aside)) #decision-panel { z-index: 7; }
+
+  /* One row of buttons: the large one, and three small. The rest comes above them with More, over the hand, so that nothing else moves. */
+  & .game-controls { grid-area: choices; align-self: end; position: relative; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) 56px 50px 50px; gap: 6px; padding: 7px 8px 9px; background: #17110ef7; }
+  & .game-controls > button { grid-area: auto; min-width: 0; min-height: 50px; margin: 0; padding: 3px; border-radius: 12px; font-size: 12.5px; line-height: 1.15; }
+  & #pass-button { grid-column: auto; order: 1; max-height: 50px; padding: 3px 10px; border-radius: 99px; font: 600 17.5px/1.08 var(--storybook); }
+  & #pass-turn-button { order: 2; } & #undo-button { order: 3; }
+  & #more-button { display: block; order: 4; border: 1px solid #efe4cb3d; background: #efe4cb1a; color: var(--bone); font-family: inherit; }
+  & #claim-button:not([hidden]) { order: 0; grid-column: 1 / -1; }
+  & .clock { display: none; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: calc(var(--news) + 1px); padding: 2px 10px; background: #17110ed9; font-size: 11.5px; text-align: center; }
+  & .clock.urgent { display: block; }
+  & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button, #tidy-button) { display: none; }
+  & .game-view[data-more] {
+    & .clock { display: block; order: -2; position: static; grid-column: 1 / -1; margin: 0; background: none; }
+    & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button) { display: block; order: -1; min-height: 44px; padding: 4px 8px; font-size: 13.5px; }
+    & .game-controls { grid-template-columns: repeat(12, 1fr); }
+    & #pass-button { grid-column: span 6; } & #pass-turn-button, & #undo-button, & #more-button { grid-column: span 2; }
+    & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button) { grid-column: span 4; }
+  }
+  /* With More, what is otherwise at the top of the page comes too. It lies over the table, so that nothing moves. */
+  :root[data-menu] & .topbar { display: flex; position: fixed; z-index: 11; top: 0; left: 0; right: 0; background: #17110ef7; }
+  & :is(.connection-banner, .notice, .challenges) { top: 46px; }
+}
+/* What lies on top of the stack, in words, as wide as the phone. */
+/* A question tells itself what it is about. */
+:root[data-pocket][data-table]:has(.game-view:not([data-choice="PRIORITY"], [data-choice=""])) #effects #pile-caption, :root[data-pocket][data-table]:has(#spread:not(.aside)) #effects :is(#pile-caption, #pile-lines) { opacity: 0; }
+:root[data-pocket][data-table] #effects #pile-caption { left: 50vw !important; max-width: 92vw; box-sizing: border-box; white-space: normal; }
+/* What a card says and what it can do. */
+.card-menu.reading { width: min(300px, calc(100vw - 16px)); max-width: none; max-height: 62dvh; overflow-y: auto; gap: 7px; padding: 12px 14px; & strong { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font: 600 18px/1.2 var(--storybook); } & p { font-size: 14.5px; line-height: 1.35; white-space: pre-line; } & .kind { color: var(--muted, #c9bda3); font-size: 13px; } & .decision-button { min-height: 44px; font-size: 15px; } }

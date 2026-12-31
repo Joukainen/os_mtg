@@ -232,7 +232,7 @@ window.feel = (() => {
     const { awake, wakes } = couldBlock(decision, state.view), early = free && !state.pendingAction && [...awake, ...wakes].some(card => card.id === id);
     if (blocks || attacks || early) pull = { id, source, early, blocks: early ? state.view.attacks.map(attack => attack.attackerId) : blocks, startX: event.clientX, startY: event.clientY };
     // Any other card but a land is picked up and laid somewhere else on the player's own side. That never uses it.
-    else if (window.near?.isOn() && !held && !state.pendingAction?.action && !window.battlefield.isFixed(source.dataset.on || id)) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
+    else if (window.near?.isOn() && !window.near.isPocket() && !held && !state.pendingAction?.action && !window.battlefield.isFixed(source.dataset.on || id)) drag = { id: source.dataset.on || id, source: state.cards.get(source.dataset.on) || source, startX: event.clientX, startY: event.clientY, legal: [], onMat: true };
   });
 
   function dropArrow(event) {
@@ -313,6 +313,26 @@ window.feel = (() => {
     // Half of all cards have more text than there is room for in the hand, so they are read like all others.
     read(source, card);
   });
+  // A finger that rests on a card reads it. The card stays until the next touch.
+  let resting = null;
+  const stopResting = () => { clearTimeout(resting); resting = null; };
+  $("game").addEventListener("pointerdown", event => {
+    stopResting();
+    const source = event.pointerType === "touch" && painted() && event.target.closest(".card-row .game-card, .hand-row .game-card"), card = source && findVisibleCard(source.dataset.cardId);
+    if (!card) return;
+    const from = { x: event.clientX, y: event.clientY };
+    pointer = from;
+    resting = setTimeout(() => {
+      resting = null;
+      if (Math.hypot(pointer.x - from.x, pointer.y - from.y) > 8 || drag?.ghost || pull?.moved) return;
+      drag = pull = null;
+      noClickUntil = Infinity;
+      window.cardMenu.close();
+      showReader(source, card);
+    }, 450);
+  });
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { stopResting(); if (noClickUntil === Infinity) noClickUntil = performance.now() + 350; }, true);
+
   function read(source, card) {
     if (reading?.source === source && source) return;
     hideReader();
@@ -320,7 +340,8 @@ window.feel = (() => {
     const wait = performance.now() - readUntil < 250 ? readNextAfter : state.pendingAction?.action ? 700 : readAfter;
     readTimer = setTimeout(() => showReader(source, card), wait);
   }
-  $("game").addEventListener("pointerleave", hideReader);
+  // A finger that is lifted leaves the table too, but what it opened stays until the next touch.
+  $("game").addEventListener("pointerleave", event => { if (event.pointerType !== "touch") hideReader(); });
   addEventListener("pointerdown", hideReader, true);
 
   /* ---- One button that moves the game on ---- */

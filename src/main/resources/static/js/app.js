@@ -467,6 +467,7 @@ function renderCards(root, cards, zone, previousElements) {
       if (state.pendingAction) { state.choseCardAt = event.timeStamp; chooseCardForAction(card.id); return; }
       state.pile = null;
       // Without the panel, the card itself is read by pointing at it, and the inspector only follows when it is open.
+      if (window.near?.isPocket()) { window.cardMenu.open(card); return; }
       if (!window.near?.isOn() || !$("inspector").hidden) inspectCard(card, zone);
       showActionsOf(card);
     };
@@ -485,6 +486,7 @@ function renderCards(root, cards, zone, previousElements) {
       }
     } else if (stats) stats.remove();
     element.classList.toggle("a-copy", Boolean(copiedBy(card)));
+    element.classList.toggle("noted", Object.keys(card.counters || {}).length > 0 || card.damage > 0);
     window.painted?.card(element, card);
     showCost(element, card, root.id === "hand");
     return element;
@@ -598,6 +600,8 @@ function renderClock() {
   if (!clock.opponentConnected) parts.push(theirs && claimIn ? `Opponent is offline, you can claim the win in ${time(claimIn)}` : "Opponent is offline");
   if (yours && claimIn !== null && claimIn <= 60) parts.push(claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now");
   $("clock").textContent = parts.join(" · ");
+  // With little room the time is only shown when it matters now.
+  $("clock").classList.toggle("urgent", Boolean(view.waitingFor) && clock.freeTime !== null && free <= 10 || !clock.opponentConnected || yours && claimIn !== null && claimIn <= 60);
   $("claim-button").hidden = !theirs || claimIn !== 0;
   if (view.phase === "PLAYING") window.seats?.burn(claimIn);
 }
@@ -820,7 +824,7 @@ function renderDecision(decision, view) {
         const [name, ...others] = new Set(together.map(card => card.name));
         addActionButton(root, `Attack with ${together.length} ${others.length ? "lands" : `× ${name}`}`, () => attackWithCard(together[0], true, together.map(card => card.id)), "secondary wake");
       }
-      if (ready) addActionButton(root, `Attack with ${together.length > 1 ? "only one" : ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake");
+      if (ready) addActionButton(root, `Attack with ${together.length > 1 ? "only one" : ready.name}`, () => attackWithCard(findVisibleCard(ready.id), true), "secondary wake one-land");
       else if (wakes[0]?.summoningSick) addHint(root, `${wakes[0].name} came this turn, and can attack from your next turn.`);
     }
     const wakesToBlock = couldBlock(decision, view).wakes[0];
@@ -1834,7 +1838,7 @@ function decide(payload) {
   if (!state.view || !state.gameId || window.painted?.busy() || state.sentFor === state.revision) return;
   clearError();
   state.sentPayload = payload;
-  if (!window.near?.isOn()) $("inspector").hidden = true;
+  if (!window.near?.isOn() || window.near.isPocket()) $("inspector").hidden = true;
   if (send("DECIDE", { gameId: state.gameId, expectedRevision: state.revision, payload })) state.sentFor = state.revision;
 }
 
@@ -1868,7 +1872,7 @@ async function initialize() {
   $("inspector-close").addEventListener("click", () => { $("inspector").hidden = true; });
   // In a small window it lies over the table and the buttons, so a tap anywhere puts it away. The tap then does what it was for.
   document.addEventListener("click", event => {
-    if (!window.near?.isOn() && !event.target.closest?.("#inspector-toggle, #inspector button")) $("inspector").hidden = true;
+    if ((!window.near?.isOn() || window.near.isPocket()) && !event.target.closest?.("#inspector-toggle, #inspector button")) $("inspector").hidden = true;
   }, true);
   $("end-button").addEventListener("click", () => decide({ action: "PASS" }));
   $("pass-button").addEventListener("click", () => { if (!window.feel?.press()) decide({ action: "PASS" }); });
@@ -1887,7 +1891,7 @@ async function initialize() {
   });
   $("concede-button").addEventListener("click", async () => {
     const gameId = state.gameId;
-    if (gameId && await ask(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : state.view?.match ? "Concede this game? The match goes on." : "Concede this game?", "Concede")) send("CONCEDE", { gameId });
+    if (gameId && await ask(state.view?.subgame ? "Concede this Shahrazad subgame? The game around it goes on." : state.view?.match ? "Concede this game? The match goes on." : "Concede this game?", "Concede")) { state.conceded = gameId; send("CONCEDE", { gameId }); }
   });
   $("claim-button").addEventListener("click", async () => {
     const gameId = state.gameId;
