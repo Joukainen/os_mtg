@@ -6,6 +6,7 @@ const whatsNew = {
   /** A few words in bold, and a short paragraph. */
   items: [
     ["Try it without an account", "Do you have a friend who wonders what this is? On the login page they can now play a game against a robot at once, without making an account."],
+    ["Robots and Mana Vault", "A robot with two of them tapped one to untap the other. Now it leaves the second one alone."],
     ["Six more paintings", "Icy Manipulator, Control Magic, Blood Moon, Triskelion, Shatter and Fellwar Stone. Gloom has a new one too."],
     ["The paintings have their full colors", "Many of the pictures on the cards were a little pale. Now they look as they were painted."],
     ["Where the cards come from", "The questions page tells where the texts and the pictures of the cards come from, and what to do if something here is yours."],

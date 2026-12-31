@@ -210,7 +210,8 @@ final class RobotPlayer {
         // Colorless mana first, and what hurts or is used up only when nothing else is left.
         return asked.options().stream().min(Comparator.comparingInt((UUID id) -> {
             CardView source = known.get(id);
-            return source == null || hurtsWhileTapped(source) ? 0 : lower(source).contains("damage to you") ? 20 : isLand(source) ? 1 + colorsOf(source).size() : 1;
+            // The tapped one stands for the mana that is there already. To tap another would only move the damage to that one.
+            return source == null || hurtsWhileTapped(source) && source.tapped() ? 0 : hurtsWhileTapped(source) ? 30 : lower(source).contains("damage to you") ? 20 : isLand(source) ? 1 + colorsOf(source).size() : 1;
         })).map(List::of).orElse(List.of());
     }
 

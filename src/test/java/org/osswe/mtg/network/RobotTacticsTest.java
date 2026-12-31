@@ -183,13 +183,30 @@ class RobotTacticsTest {
     }
 
     /** Whether it pays four to untap Mana Vault in its upkeep. */
-    private boolean untapsTheVault() {
-        List<UUID> lands = own.stream().filter(card -> card.typeLine().contains("Land")).map(CardView::id).toList();
+    private boolean untapsTheVault() { return !paysForTheVaultWith().isEmpty(); }
+
+    private List<UUID> paysForTheVaultWith() {
+        List<UUID> sources = own.stream().filter(card -> !card.tapped()).map(CardView::id).toList();
         PlayerInfo me = new PlayerInfo(ME, "", null, null, null, Map.of(), life, 0, ManaPool.empty(), List.of(), hand.size(), library, 0, own, graveyard, List.of(), List.of(), null);
         PlayerInfo them = new PlayerInfo(THEM, "", null, null, null, Map.of(), 20, 0, ManaPool.empty(), List.of(), 3, 40, 0, theirs, List.of(), List.of(), List.of(), null);
-        DecisionView asked = new DecisionView("PAY_COST", List.of(), lands, List.of(), 0, 1, Map.of(), List.of(), Map.of(), "You may pay {4}. If you do, untap Mana Vault.", List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
+        DecisionView asked = new DecisionView("PAY_COST", List.of(), sources, List.of(), 0, 1, Map.of(), List.of(), Map.of(), "You may pay {4}. If you do, untap Mana Vault.", List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
         GameView view = new GameView(UUID.randomUUID(), 1, ME, GameView.Phase.PLAYING, 5, ME, GameStep.UPKEEP, ME, ME, null, List.of(me, them), hand, stack, attacks, asked, null, null, 0, null, Ruleset.SWEDISH, null, null, null, null);
-        return !new RobotPlayer(view, new Random(1)).decide(List.of(), List.of()).cards().isEmpty();
+        return new RobotPlayer(view, new Random(1)).decide(List.of(), List.of()).cards();
+    }
+
+    /** That would only move the damage from one to the other, and cost a land. */
+    @Test
+    void itDoesNotTapOneManaVaultToUntapAnother() {
+        String text = "{T}: Add {C}{C}{C}. At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.";
+        own.add(card("Mana Vault", "Artifact", text, ME, null, null, true));
+        CardView untapped = card("Mana Vault", "Artifact", text, ME, null, null, false);
+        own.add(untapped);
+        lands("Swamp", 3);
+        assertFalse(untapsTheVault(), "Three lands are not enough");
+        lands("Swamp", 1);
+        List<UUID> paid = paysForTheVaultWith();
+        assertEquals(1, paid.size());
+        assertFalse(paid.contains(untapped.id()));
     }
 
     @Test
