@@ -112,6 +112,7 @@ const paintedCards = {
   "Tormod's Crypt": ["tormods-crypt", "50% 45%"],
   "Triskelion": ["triskelion", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
+  "Walking Dead": ["walking-dead", "50% 45%"],
   "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
   "White Knight": ["white-knight", "50% 45%"],
   "Will-o'-the-Wisp": ["will-o-the-wisp", "50% 45%"],
