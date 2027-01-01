@@ -75,6 +75,7 @@ const paintedCards = {
   "Kird Ape": ["kird-ape", "49% 45%"],
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
+  "Mahamoti Djinn": ["mahamoti-djinn", "52% 45%"],
   "Mana Drain": ["mana-drain", "50% 45%"],
   "Mana Vault": ["mana-vault", "50% 45%"],
   "Maze of Ith": ["maze-of-ith", "50% 45%"],
