@@ -65,6 +65,7 @@ const paintedCards = {
   "Gate to Phyrexia": ["gate-to-phyrexia", "50% 45%"],
   "Giant Growth": ["giant-growth", "18% 45%"],
   "Gloom": ["gloom", "50% 45%"],
+  "Goblin King": ["goblin-king", "46% 45%"],
   "Guardian Beast": ["guardian-beast", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
