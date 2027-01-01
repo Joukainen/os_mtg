@@ -1,5 +1,6 @@
 /*
- * The sounds of the game. They are made here from tones and noise, so there are no recordings and nobody else's rights.
+ * The sounds of the game. They are made here from tones and noise, so there are no recordings and nobody else's rights. Only the voice that tells of a
+ * challenge is a file, and it is made by a program too.
  * The same thing always sounds the same, so that a player learns to know it without looking.
  */
 window.sounds = (() => {
@@ -105,16 +106,6 @@ window.sounds = (() => {
     yourTurn(audio, out, start) {
       const hall = room(audio, out, .8, .2);
       [392, 523].forEach((pitch, i) => tone(audio, hall, "triangle", pitch, pitch * .995, .13, start + i * .12, .008, start + .38 + i * .16));
-    },
-    /** Three knocks on a heavy wooden door: somebody is outside and wants to play. */
-    knock(audio, out, start) {
-      const hall = room(audio, out, 1.1, .3);
-      [[0, .8], [.21, .9], [.42, 1]].forEach(([later, loud]) => {
-        const at = start + later;
-        tone(audio, hall, "sine", 175, 92, .95 * loud, at, .003, at + .2);
-        tone(audio, hall, "triangle", 410, 285, .42 * loud, at, .002, at + .085);
-        rush(audio, hall, 900, 2300, .5 * loud, at, .002, at + .035);
-      });
     },
     /** One lower note: it is the opponent's. */
     theirTurn(audio, out, start) { tone(audio, room(audio, out, .8, .2), "triangle", 262, 259, .11, start, .01, start + .42); },
@@ -233,5 +224,22 @@ window.sounds = (() => {
   /** Something else than a game needs the player. */
   const call = () => play("yourTurn");
 
-  return { hear, call, knock: () => play("knock"), tale: name => play(name), trample: (wait, later) => play("trample", later, wait), swoosh: (cards, mine) => play("swoosh", { cards, mine }), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
+  let voice = null;
+  /** A voice says that somebody challenges the player. It follows the volume of the other sounds. */
+  async function challenge() {
+    if (!volume || context?.state !== "running") return;
+    try {
+      voice ??= fetch("/sound/challenge.mp3").then(async response => {
+        if (!response.ok) throw new Error("No voice");
+        return context.decodeAudioData(await response.arrayBuffer());
+      });
+      const source = context.createBufferSource(), loudness = context.createGain();
+      source.buffer = await voice;
+      loudness.gain.value = (volume / 100) ** 2;
+      source.connect(loudness).connect(context.destination);
+      source.start();
+    } catch { voice = null; call(); }
+  }
+
+  return { hear, call, challenge, tale: name => play(name), trample: (wait, later) => play("trample", later, wait), swoosh: (cards, mine) => play("swoosh", { cards, mine }), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
 })();
