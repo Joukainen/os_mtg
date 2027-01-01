@@ -67,6 +67,7 @@ const paintedCards = {
   "Gloom": ["gloom", "50% 45%"],
   "Goblin King": ["goblin-king", "46% 45%"],
   "Guardian Beast": ["guardian-beast", "50% 45%"],
+  "Hellfire": ["hellfire", "50% 50%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
   "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
