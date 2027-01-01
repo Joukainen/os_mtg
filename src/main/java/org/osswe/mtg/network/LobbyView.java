@@ -36,8 +36,8 @@ record LobbyView(Player you, boolean hidden, String sleeve, List<String> sleeves
     /** @param needed how many it takes to have beaten {@code robot} */
     record GridWins(int won, int needed, String robot) {}
 
-    /** WITH_ROBOT: the player plays a robot, and can be challenged. */
-    enum Status { FREE, PLAYING, WITH_ROBOT, DRAFTING }
+    /** WITH_ROBOT: the player plays a robot, and can be challenged. DRAFTING_WITH_ROBOTS: the same, and the draft waits. */
+    enum Status { FREE, PLAYING, WITH_ROBOT, DRAFTING, DRAFTING_WITH_ROBOTS }
 
     /** @param affiliation the clan or team the player has written; null if there is none. Nobody has checked it.
      *  @param avatar one of {@link Profiles#AVATARS} or {@link Profiles#OF_ROBOTS}, or null

@@ -684,6 +684,89 @@ class DraftLobbyTest {
         assertNotEquals(before, games.get("anna").get("gameId").asString());
     }
 
+    private String statusOf(String player, String seenBy) {
+        return StreamSupport.stream(lobbies.get(seenBy).get("players").spliterator(), false).filter(other -> other.get("name").asString().equals(player)).findFirst().orElseThrow().get("status").asString();
+    }
+
+    /** They agree to one game, with sixty lands each, and it begins. */
+    private void meet(String player, String challenger) {
+        accepted(challenger, "CHALLENGE", Map.of("player", player));
+        accepted(player, "ACCEPT_CHALLENGE", Map.of("player", challenger));
+        for (String each : List.of(player, challenger)) accepted(each, "CHOOSE_DECK", Map.of("deck", Map.of("Plains", 60), "sideboard", Map.of()));
+        assertTrue(isInGame(player));
+    }
+
+    @Test
+    void aDraftWithRobotsWaitsWhileThePlayerMeetsAPerson() {
+        open(4, 1, "anna");
+        refused("ILLEGAL_ACTION", "Bo", "CHALLENGE", Map.of("player", "nobody"));
+        accepted("anna", "START_DRAFT", null);
+        accepted("anna", "PICK", Map.of("card", pack("anna").getFirst()));
+        waitFor(Duration.ofSeconds(1));
+        assertEquals("DRAFTING_WITH_ROBOTS", statusOf("anna", "Bo"));
+        List<String> cards = pack("anna"), picks = texts(drafts.get("anna").get("picking").get("picks"));
+        long left = drafts.get("anna").get("picking").get("millisLeft").asLong();
+        assertFalse(cards.isEmpty());
+        meet("anna", "Bo");
+        assertEquals("PLAYING", statusOf("anna", "Bo"));
+        assertTrue(drafts.get("anna").get("waits").asBoolean());
+        // Longer than every time limit of the draft.
+        for (int i = 0; i < 20; i++) waitFor(Duration.ofSeconds(8));
+        assertEquals(cards, pack("anna"));
+        assertEquals(picks, texts(drafts.get("anna").get("picking").get("picks")));
+        accepted("Bo", "CONCEDE", null);
+        waitFor(Duration.ofSeconds(9));
+        assertTrue(drafts.get("anna").get("waits").asBoolean(), "She has a moment to find her way back");
+        waitFor(Duration.ofSeconds(1));
+        assertFalse(drafts.get("anna").get("waits").asBoolean());
+        assertEquals(cards, pack("anna"));
+        assertTrue(Math.abs(left - drafts.get("anna").get("picking").get("millisLeft").asLong()) <= 1000, "She has as much time as when she left");
+        draftAll("anna");
+        buildAll("anna");
+    }
+
+    @Test
+    void noMatchInTheDraftBeginsWhileThePlayerMeetsAPerson() {
+        open(2, 1, "anna");
+        accepted("anna", "START_DRAFT", null);
+        draftAll("anna");
+        // She builds her deck, and the ten minutes for it stand still.
+        meet("anna", "Bo");
+        String game = games.get("anna").get("gameId").asString();
+        for (int i = 0; i < 10; i++) waitFor(Duration.ofMinutes(2));
+        assertEquals("BUILDING", phase("anna"));
+        accepted("anna", "BUILD_DECK", Map.of("deck", deck("anna", "Plains").get("deck"), "ready", true));
+        for (int i = 0; i < 10; i++) waitFor(Duration.ofMinutes(2));
+        assertEquals(game, lobby.roomOf("anna").orElseThrow().gameId().toString());
+        for (int i = 0; i < 20 && !lobby.roomOf("anna").orElseThrow().isOver(); i++) waitFor(Duration.ofMinutes(2));
+        if (!lobby.roomOf("anna").orElseThrow().isOver()) accepted("anna", "CONCEDE", null);
+        for (int i = 0; i < 4; i++) waitFor(Duration.ofSeconds(40));
+        assertTrue(isInGame("anna"), "Now the match in the draft begins");
+        assertTrue(opponent("anna").startsWith("Robot"));
+        assertEquals("DRAFTING", statusOf("anna", "Bo"));
+        refused("ILLEGAL_ACTION", "Bo", "CHALLENGE", Map.of("player", "anna"));
+    }
+
+    @Test
+    void nobodyIsDrawnAwayFromADraftWithOtherPeople() {
+        open(3, 1, "anna", "Bo");
+        assertEquals("DRAFTING", statusOf("anna", "cilla"));
+        refused("ILLEGAL_ACTION", "cilla", "CHALLENGE", Map.of("player", "anna"));
+        accepted("anna", "START_DRAFT", null);
+        assertEquals("DRAFTING", statusOf("anna", "cilla"));
+        refused("ILLEGAL_ACTION", "cilla", "CHALLENGE", Map.of("player", "anna"));
+        // The one who is left sits there with robots.
+        accepted("Bo", "LEAVE_DRAFT", null);
+        assertEquals("DRAFTING_WITH_ROBOTS", statusOf("anna", "cilla"));
+        accepted("cilla", "CHALLENGE", Map.of("player", "anna"));
+        accepted("anna", "ACCEPT_CHALLENGE", Map.of("player", "cilla"));
+        // They change their minds, and the draft goes on.
+        accepted("cilla", "LEAVE_MATCH", null);
+        waitFor(Duration.ofSeconds(11));
+        assertEquals("DRAFTING_WITH_ROBOTS", statusOf("anna", "cilla"));
+        draftAll("anna");
+    }
+
     /** Drafts open cards alone until the match has begun, and returns the name of the robot. */
     private String meetTheRobot(String player) {
         accepted(player, "OPEN_DRAFT", Map.of("seats", 2, "withPower", true, "open", true));

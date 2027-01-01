@@ -108,7 +108,7 @@
   & .match-kind .decision-button { margin: 0; }
   & :is(.match-kind, .players-online li, .open-drafts li) strong { display: block; font: 600 18px/1.25 var(--storybook); overflow-wrap: anywhere; }
   & .players-online li .avatar { margin-left: 4px; }
-  & li:is([data-status="FREE"], [data-status="WITH_ROBOT"]) { --rim: #8cc4b9; } & li:is([data-status="PLAYING"], [data-status="DRAFTING"]) { --rim: #f0702f; }
+  & li:is([data-status="FREE"], [data-status="WITH_ROBOT"], [data-status="DRAFTING_WITH_ROBOTS"]) { --rim: #8cc4b9; } & li:is([data-status="PLAYING"], [data-status="DRAFTING"]) { --rim: #f0702f; }
   & .players-online small { color: var(--soft); }
   & #nobody-online { display: block; margin-top: 12px; }
   & #nobody-online[hidden] { display: none; }

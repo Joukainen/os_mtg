@@ -39,6 +39,8 @@ final class Drafts {
     static final Duration ABSENT = Duration.ofMinutes(2);
     /** How long the result can be seen. */
     static final Duration SHOWN = Duration.ofMinutes(30);
+    /** How long a draft still waits when the player has finished the game against a person, so that they can find their way back. */
+    static final Duration BACK = Duration.ofSeconds(10);
     private static final int FORMAT = 7;
 
     private record SavedDraft(int draftFormat, DraftTable.Saved table) {}
@@ -52,6 +54,10 @@ final class Drafts {
     /** The change that was saved last. */
     private final Map<UUID, Long> saved = new HashMap<>();
     private final Map<UUID, Instant> over = new HashMap<>();
+    /** The time at each table. */
+    private final Map<UUID, DraftClock> clocks = new HashMap<>();
+    /** When somebody at the table played outside the draft last. */
+    private final Map<UUID, Instant> playedOutside = new HashMap<>();
     /** Since when the players at the tables have been without a connection. */
     private final Map<String, Instant> away = new HashMap<>();
     /** The robots that belong to somebody, by name, with their owners. */
@@ -102,15 +108,19 @@ final class Drafts {
             old.put("draftFormat", FORMAT);
         }
         if (read.get("draftFormat").asInt() != FORMAT) throw new IllegalArgumentException("Unknown format " + read.get("draftFormat"));
-        DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), time, robotOwners);
+        DraftClock clock = new DraftClock(time);
+        DraftTable table = new DraftTable(catalog, SavedGame.JSON.treeToValue(read, SavedDraft.class).table(), isPlayed, new SecureRandom(), clock, robotOwners);
         tables.put(table.id(), table);
+        clocks.put(table.id(), clock);
         table.players().forEach(player -> connectionChanged(player, false));
     }
 
     void open(String player, DraftTable.Options options) {
         leaveOld(player);
-        DraftTable table = new DraftTable(catalog, options, settings, player, new SecureRandom(), time, robotOwners);
+        DraftClock clock = new DraftClock(time);
+        DraftTable table = new DraftTable(catalog, options, settings, player, new SecureRandom(), clock, robotOwners);
         tables.put(table.id(), table);
+        clocks.put(table.id(), clock);
         learnFrom(player, table);
     }
 
@@ -171,6 +181,31 @@ final class Drafts {
         return tables.values().stream().anyMatch(table -> table.phase() != Phase.OVER && (table.players().contains(player) || table.robots().contains(player)));
     }
 
+    /** Whether the player drafts, or has matches left, and nobody but robots waits for them. */
+    boolean isAmongRobots(String player) {
+        return tableOf(player).filter(table -> table.phase() != Phase.OPEN && table.phase() != Phase.OVER && table.players().size() == 1).isPresent();
+    }
+
+    /**
+     * Lets the table wait while its only player plays a person, and a moment afterwards. Call it often.
+     *
+     * @return whether it waits now
+     */
+    boolean waits(DraftTable table, boolean playsOutside) {
+        Instant now = time.instant();
+        if (playsOutside) playedOutside.put(table.id(), now);
+        boolean waits = playedOutside.containsKey(table.id()) && now.isBefore(playedOutside.get(table.id()).plus(BACK));
+        if (waits) {
+            clocks.get(table.id()).stop();
+        } else {
+            clocks.get(table.id()).go();
+            playedOutside.remove(table.id());
+        }
+        return waits;
+    }
+
+    boolean isWaiting(DraftTable table) { return clocks.get(table.id()).isStopped(); }
+
     Collection<DraftTable> all() { return List.copyOf(tables.values()); }
 
     List<DraftTable> openTables() { return tables.values().stream().filter(table -> table.phase() == Phase.OPEN).toList(); }
@@ -198,6 +233,8 @@ final class Drafts {
             if (table.phase() != Phase.OVER && !table.players().isEmpty()) continue;
             tables.remove(table.id());
             over.remove(table.id());
+            clocks.remove(table.id());
+            playedOutside.remove(table.id());
             keep(table.id(), () -> store.delete(table.id()));
             saved.remove(table.id());
         }

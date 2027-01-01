@@ -138,7 +138,7 @@
       --large: 1.5; width: max-content; min-width: min(90vw, 400px); box-sizing: border-box; padding: 16px 24px 18px; border: 0; border-radius: 24px; background: #17110ef5; box-shadow: 0 0 46px #f0702fa6, 0 8px 30px #000c;
       animation: asks-for-a-game 9s both;
       &:hover { animation-play-state: paused; }
-      & .calling { margin: 0 0 12px; text-align: center; font: 600 16px/1.35 var(--storybook); & b { display: block; color: #f6cf74; font-size: 30px; line-height: 1.15; } & small { display: block; margin-top: 4px; font: 13px/1.4 var(--plain-text); opacity: .85; } }
+      & .calling { margin: 0 0 12px; text-align: center; font: 600 16px/1.35 var(--storybook); & b { display: block; color: #f6cf74; font-size: 30px; line-height: 1.15; } & small { display: block; margin-top: 4px; font: 13px/1.4 var(--plain-text); text-wrap: balance; opacity: .85; } }
       & .challenge { justify-content: center; } & .challenge strong { flex: 1 0 100%; text-align: center; font: 600 15px/1.35 var(--storybook); } & .avatar { display: none; }
       & .decision-button { padding: 9px 22px; } & .decision-button:not(.secondary) { background: var(--ember); border-color: var(--ember); color: #1a0d07; font-weight: 700; }
     }

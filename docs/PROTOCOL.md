@@ -92,9 +92,10 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
   that is lower than the last, but start again after connecting.
-- `players` are the others who are online and not hidden, `FREE`, `PLAYING`, `WITH_ROBOT` or `DRAFTING`.
+- `players` are the others who are online and not hidden, `FREE`, `PLAYING`, `WITH_ROBOT`, `DRAFTING` or `DRAFTING_WITH_ROBOTS`.
   Somebody who is `WITH_ROBOT` plays a robot outside a draft, and can be challenged like one who is `FREE`. If they accept, that game stops without a winner,
-  and the server has no game with its id any more. With `"robot": true` the server plays. Robots are last, those that
+  and the server has no game with its id any more. Somebody who is `DRAFTING_WITH_ROBOTS` sits at a draft table without other people and is not in the middle of a
+  match there. They can be challenged too, and if they accept, the draft waits until they have played. With `"robot": true` the server plays. Robots are last, those that
   belong to somebody before the numbered ones, take every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
 - `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
 - `draftInvitations` are the tables in `drafts` where somebody has asked you to sit down, the oldest first. `invitedToDraft` are the names
@@ -329,7 +330,7 @@ eight, spread between the others. They take cards like robots, play no matches, 
  "players": [{"name": "anna", "affiliation": null, "avatar": null, "robot": false, "ghost": false, "connected": true, "packs": 1, "picked": 3, "ready": false}, ...],
  "picking": {"pack": 1, "packs": 3, "packSize": 15, "toRight": false, "cards": ["Fireball", ...], "picks": ["Shatter", ...],
              "millisLeft": 41000, "millisFull": 46000, "hurried": false},
- "building": null, "playing": null, "learning": false, "cube": null}
+ "building": null, "playing": null, "learning": false, "cube": null, "waits": false}
 ```
 
 - `phase` is `OPEN`, `DRAFTING`, `BUILDING`, `PLAYING` or `OVER`. While the table is open, `players` stand in the order they sat down. After
@@ -342,6 +343,7 @@ eight, spread between the others. They take cards like robots, play no matches, 
   or you leave it, the server keeps your picks with the cards you could choose from, your deck and your result. It has no names, and the others are not told.
 - `cube` is `{"name": "Old friends", "size": 360, "cards": [...]}` when somebody has made what is drafted. `cards` is null after the draft has started. The cards
   are those that were in the cube when the table was opened. They are only shuffled and dealt, without places for rares and lands.
+- `waits` is true while the time at the table stands still, because you play a person outside the draft, and for ten seconds afterwards.
 - `building` is `{"drafted": [...], "deck": {...}, "ready": false, "minimum": 40, "secondsLeft": 600}`.
 - `playing` is `{"round": 1, "rounds": 3, "secondsLeft": 60, "matches": [{"one": "anna", "two": "Bo", "started": false, "over": false,
   "winner": null, "score": null}], "standings": [{"place": 1, "player": "anna", "points": 3, "wins": 1, "draws": 0, "losses": 0,

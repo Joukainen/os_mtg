@@ -173,7 +173,7 @@ body { min-height: 100%; }
 .challenges { max-width: 850px; margin: 10px auto; }
 .whats-new { margin-bottom: 20px; }
 .challenge + .challenge { margin-top: 8px; }
-.app-shell:not(:has(#game:not([hidden]))) .challenges .calling { display: none; }
+.app-shell:not(:has(#game:not([hidden]))) .challenges:not(.on-draft) .calling { display: none; }
 .challenge strong { flex: 1 1 160px; }
 .whats-new h2 { margin: 0; font: 500 20px Georgia, serif; }
 .whats-new h2 small { color: var(--muted); font-size: 11px; }

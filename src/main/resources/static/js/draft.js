@@ -26,7 +26,10 @@ window.draft = (() => {
   const you = () => view.players[0];
   const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   const kindOf = table => (table.open ? "Grid: " : "") + (table.cube ? `The cube "${table.cube.name ?? table.cube}"` : `${table.strong ? "Strong" : "Standard"} ${table.open ? "cards" : "packs"} ${table.withPower ? "with" : "without"} power`);
-  const inGame = () => !$("game").hidden;
+  /** A game on the table, or one that the player chooses a deck for, comes before the draft. */
+  const inGame = () => !$("game").hidden || Boolean(state.lobby?.match);
+  /** How long ago the news came, for the times in them. They stand still while the draft waits. */
+  const since = () => view.waits ? 0 : performance.now() - at;
 
   /* ---- The open tables ---- */
 
@@ -194,6 +197,8 @@ window.draft = (() => {
   /** Whether the player has something to lose by going away. */
   const isGoingOn = () => Boolean(view) && (["DRAFTING", "BUILDING"].includes(view.phase)
     || view.phase === "PLAYING" && (view.playing.round < view.playing.rounds || waitsForMatch()));
+  /** Whether nobody but robots waits for the player, so that the draft can wait too. */
+  const isAmongRobots = () => isGoingOn() && view.players.slice(1).every(seat => seat.robot);
   const waitsForMatch = () => Boolean(view.playing?.matches.some(match => !match.started && !match.over && [match.one, match.two].includes(you().name)));
 
   /** Whether something new needs the player. A new pack is only heard by those who look at another page. */
@@ -207,7 +212,7 @@ window.draft = (() => {
   /** The name of the tab tells players who look at another page what the draft waits for. */
   function showTitle() {
     let title = state.lobbyTitle || window.alarm?.title() || "Old School Table";
-    const passed = performance.now() - at, seconds = left => Math.max(0, Math.ceil((left - passed) / 1000));
+    const passed = view ? since() : 0, seconds = left => Math.max(0, Math.ceil((left - passed) / 1000));
     if (view && !inGame()) {
       if (view.picking?.millisLeft != null) title = `${seconds(view.picking.millisLeft)} s to pick a card`;
       else if (view.grid?.turn === you().name) title = `${seconds(view.grid.millisLeft)} s to choose`;
@@ -754,13 +759,13 @@ window.draft = (() => {
 
   function drawTime() {
     if (!view || $("draft").hidden) return;
-    const passed = performance.now() - at, { picking, playing, phase, grid } = view, turn = picking || grid, time = $("draft-time");
+    const passed = since(), { picking, playing, phase, grid } = view, turn = picking || grid, time = $("draft-time");
     const waits = waitsForMatch();
     const left = turn?.millisLeft != null ? turn.millisLeft - passed : phase === "PLAYING" && waits ? playing.secondsLeft * 1000 - passed : null;
     time.hidden = left === null || Boolean(sent) || moving;
     if (left === null) return;
     const seconds = Math.max(0, Math.ceil(left / 1000));
-    time.textContent = turn ? `${seconds} s` : `Starts in ${seconds} s`;
+    time.textContent = view.waits ? "Goes on in a moment" : turn ? `${seconds} s` : `Starts in ${seconds} s`;
     time.style.setProperty("--left", turn ? Math.max(0, left / turn.millisFull) : 0);
     time.classList.toggle("soon", turn ? seconds <= 8 : false);
     // The chosen card is better than what a robot would have taken.
@@ -918,9 +923,9 @@ window.draft = (() => {
     addEventListener("keyup", event => { if (event.key === " " && !panel.hidden && document.activeElement?.closest("#draft") && !document.activeElement.closest("#draft-invite")) event.preventDefault(); });
     $("draft-copy").addEventListener("click", copyLink);
     addEventListener("hashchange", () => { if (state.lobby) lobby(state.lobby); });
-    new ResizeObserver(() => { if (view?.picking || view?.grid) fit(); }).observe(pack);
+    new ResizeObserver(() => { if (!panel.hidden && (view?.picking || view?.grid)) fit(); }).observe(pack);
     setInterval(() => { drawTime(); showTitle(); }, 100);
   }
 
-  return { lobby, seatsOf, nameOfTable, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn };
+  return { lobby, seatsOf, nameOfTable, received, refresh, refused, initialize, showTitle, connected: () => { number = -1; }, isActive: () => Boolean(view), isGoingOn, isAmongRobots };
 })();

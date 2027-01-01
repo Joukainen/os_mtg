@@ -31,9 +31,10 @@ import java.util.function.Predicate;
  * @param cube     what is drafted if somebody has made it; otherwise null
  * @param open     whether it is a draft of open cards for two
  * @param learning whether you let the robots learn from your draft; the others are not told
+ * @param waits    whether the time stands still, because you play a person outside the draft
  */
 record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolean withPower, boolean strong, int bestOf, List<Seat> players,
-                 Picking picking, Building building, Playing playing, boolean learning, ShownCube cube, boolean open, Grid grid) {
+                 Picking picking, Building building, Playing playing, boolean learning, ShownCube cube, boolean open, Grid grid, boolean waits) {
     /** @param cards by name, before the draft starts, so that nobody knows more about the cube than the others; null afterwards */
     record ShownCube(String name, int size, List<String> cards) {}
 
@@ -95,7 +96,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
      */
     record Playing(int round, int rounds, long secondsLeft, List<DraftTable.Match> matches, List<DraftTable.Standing> standings, Map<String, Integer> deck) {}
 
-    static DraftView of(DraftTable table, String player, Function<String, Player> shown, Predicate<String> online) {
+    static DraftView of(DraftTable table, String player, Function<String, Player> shown, Predicate<String> online, boolean waits) {
         DraftTable.Phase phase = table.phase();
         DraftTable.Options options = table.options();
         List<Seat> seats = new ArrayList<>();
@@ -132,7 +133,7 @@ record DraftView(UUID id, DraftTable.Phase phase, String host, int seats, boolea
         }
         DraftTable.OwnCube cube = options.cube();
         return new DraftView(table.id(), phase, table.host(), options.seats(), options.withPower(), options.strong(), options.bestOf(), seats, picking, building, playing, table.learning(player).allowed(),
-                cube == null ? null : new ShownCube(cube.name(), cube.cards().size(), phase == DraftTable.Phase.OPEN ? cube.cards() : null), options.grid(), grid);
+                cube == null ? null : new ShownCube(cube.name(), cube.cards().size(), phase == DraftTable.Phase.OPEN ? cube.cards() : null), options.grid(), grid, waits);
     }
 
     private static Seat seat(Entrant entrant, int packs, int picked, Function<String, Player> shown, Predicate<String> online) {

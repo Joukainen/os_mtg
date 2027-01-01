@@ -248,6 +248,16 @@
   & input { flex: 1 1 260px; min-width: 0; padding: 7px 10px; border: 1px solid #efe4cb44; border-radius: 4px; background: #0006; color: var(--bone); font: 14px var(--plain-text); user-select: text; }
 }
 /* Somebody asks for a new draft while the result of the last one is on the table. */
+/* Somebody asks for a game in the middle of a draft with robots. It comes as it does on the table: in the middle, and then to the top. */
+.app-shell:not(:has(#game:not([hidden]))) .challenges.on-draft.on-draft {
+  --large: 1.5; position: fixed; top: 48px; left: 50%; translate: -50% 0; z-index: 30; width: max-content; min-width: min(90vw, 400px); max-width: min(90vw, 520px); box-sizing: border-box; margin: 0; padding: 16px 24px 18px;
+  border: 0; border-radius: 24px; background: #17110ef5; box-shadow: 0 0 46px #f0702fa6, 0 8px 30px #000c; animation: asks-for-a-game 9s both;
+  &:hover { animation-play-state: paused; }
+  & .calling { margin: 0 0 12px; text-align: center; font: 600 16px/1.35 var(--storybook); & b { display: block; color: #f6cf74; font-size: 30px; line-height: 1.15; } & small { display: block; margin-top: 4px; font: 13px/1.4 var(--plain-text); text-wrap: balance; opacity: .85; } }
+  & .challenge { justify-content: center; } & .challenge strong { flex: 1 0 100%; text-align: center; font: 600 15px/1.35 var(--storybook); } & .avatar { display: none; }
+  & .decision-button { padding: 9px 22px; } & .decision-button:not(.secondary) { background: var(--ember); border-color: var(--ember); color: #1a0d07; font-weight: 700; }
+  @media (max-width: 767px) { --large: 1; width: 92vw; max-width: 92vw; }
+}
 .app-shell:has(#draft[data-phase="OVER"]:not([hidden])) .challenges { position: fixed; inset: 12px 12px auto; z-index: 9; width: fit-content; margin: 0 auto; & .same-draft { display: none; } &:not(:has(.challenge:not(.same-draft))) { display: none; } }
 /* What a card costs. It lies on the picture, under the name. */
 .mana-cost { display: flex; flex-wrap: wrap; justify-content: end; gap: 2px; max-width: 88%;
