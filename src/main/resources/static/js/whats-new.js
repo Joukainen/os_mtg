@@ -5,7 +5,7 @@ const whatsNew = {
   version: "2027-01-01 e",
   /** A few words in bold, and a short paragraph. */
   items: [
-    ["Twelve more paintings", "Alabaster Potion, Basalt Monolith, Channel, Flash Counter, Gate to Phyrexia, Khabál Ghoul, King Suleiman, Power Artifact, Priest of Yawgmoth, Spirit Link, Walking Dead and Yawgmoth Demon. One of them has mislaid something on his way to work."],
+    ["Twelve more paintings", "Alabaster Potion, Basalt Monolith, Channel, Flash Counter, Gate to Phyrexia, Khabál Ghoul, King Suleiman, Power Artifact, Priest of Yawgmoth, Spirit Link, Walking Dead and Yawgmoth Demon. One of them has been put together from more than one man."],
     ["Somebody wants to play you", "When a player challenges you, a voice tells you, so that you can do something else while you wait. It is the voice of Joukainen, who started Old School Table. It follows the sound volume you have chosen."],
     ["Tap to add", "The basic lands say what they do now, in the words of the oldest cards."],
     ["Tap your Mox in time", "If Relic Barrier or Icy Manipulator was aimed at your Mox, the game could go on before you got to tap it for mana, when you had nothing to play. Now it waits for you."],
