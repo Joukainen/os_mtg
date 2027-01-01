@@ -241,4 +241,52 @@ class MishrasFactoryTest extends CardRulesTest {
         assertThrows(GameRuleViolation.class, () -> cast(land, t.one, bolt, factory));
         assertEquals(Zone.GRAVEYARD, zone(resolve(cast(animate(land, t.one, factory), t.one, bolt, factory)), factory));
     }
+
+    /**
+     * A turn from a real match, 1 January 2027. The mana made in response to Strip Mine and Disenchant wakes both Factories,
+     * and the one that Swords to Plowshares takes makes the other one bigger first.
+     */
+    @Test
+    void theFactoryThatIsExiledHelpsTheOtherOneFirst() {
+        UUID suchi = mine("Su-Chi"), strip = mine("Strip Mine"), disenchant = hand(t.one, "Disenchant"), swords = hand(t.one, "Swords to Plowshares");
+        UUID doomed = theirs("Mishra's Factory"), last = theirs("Mishra's Factory"), badlands = theirs("Badlands"), ruby = theirs("Mox Ruby");
+        GameState state = dry(passUntil(nextTurn(nextTurn(main())), GameStep.PRECOMBAT_MAIN));
+
+        state = pass(sequencer.activateAbility(state, t.one, strip, "activated:tap_sacrifice::destroy::land", List.of(badlands), 0, List.of()).state());
+        state = resolve(sequencer.tapForMana(state, t.two, List.of(new Tap(badlands, "R"))).state());
+        state = pass(castIn(pools(state, ManaPool.of("WC"), t.one), t.one, disenchant, ruby, 0));
+        state = resolve(sequencer.tapForMana(state, t.two, List.of(new Tap(ruby, "R"))).state());
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.GRAVEYARD), List.of(zone(state, badlands), zone(state, ruby)));
+        assertEquals(ManaPool.of("RR"), state.players().get(t.two).manaPool(), "The mana is still there in the same main phase");
+
+        state = resolve(sequencer.activateAbility(pass(state), t.two, doomed, ANIMATE, List.of(), 0, List.of()).state());
+        state = pass(castIn(pools(state, ManaPool.of("W"), t.one), t.one, swords, doomed, 0));
+        state = resolveTop(sequencer.activateAbility(state, t.two, last, ANIMATE, List.of(), 0, List.of()).state());
+        while (!state.priority().playerWithPriority().orElseThrow().equals(t.two)) state = pass(state);
+        state = resolveTop(sequencer.activateAbility(state, t.two, doomed, PUMP, List.of(last), 0, List.of()).state());
+        assertSize(state, last, 3, 3);
+        state = resolve(state);
+        assertEquals(Zone.EXILE, zone(state, doomed));
+        assertSize(state, last, 3, 3);
+        assertEquals(22, life(state, t.two), "Two life for its power");
+
+        // First the block, then {T}: a tapped creature cannot block, but one that already blocks still deals its damage.
+        GameState attack = attacked(state, suchi);
+        GameState traded = blocks(untilBlocks(attack), Map.of(last, suchi));
+        while (!traded.priority().playerWithPriority().orElseThrow().equals(t.two)) traded = pass(traded);
+        traded = passUntil(pump(traded, t.two, last, last), GameStep.POSTCOMBAT_MAIN);
+        assertEquals(List.of(Zone.GRAVEYARD, Zone.GRAVEYARD, 22), List.of(zone(traded, suchi), zone(traded, last), life(traded, t.two)));
+
+        GameState tooEarly = untilBlocksOrMain(pump(attack, t.two, last, last));
+        assertSize(tooEarly, last, 4, 4);
+        tooEarly = passUntil(tooEarly, GameStep.POSTCOMBAT_MAIN);
+        assertEquals(List.of(Zone.BATTLEFIELD, Zone.BATTLEFIELD, 18), List.of(zone(tooEarly, suchi), zone(tooEarly, last), life(tooEarly, t.two)));
+    }
+
+    /** Nobody is asked about blockers when no creature could block. */
+    private GameState untilBlocksOrMain(GameState state) {
+        GameState next = state;
+        while (next.step() == GameStep.DECLARE_ATTACKERS) next = pass(next);
+        return next;
+    }
 }
