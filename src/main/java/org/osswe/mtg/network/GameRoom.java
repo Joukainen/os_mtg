@@ -315,17 +315,20 @@ final class GameRoom {
     Set<String> players() { return seats.keySet(); }
 
     /** Does not wait for the room, since the lobby asks about all rooms. */
-    boolean isFinished() { return state.status() != GameStatus.ACTIVE; }
+    boolean isFinished() { return stopped || state.status() != GameStatus.ACTIVE; }
 
     /** Whether the players are free to play somebody else. In a match, that is after the last game. */
-    boolean isOver() { return isFinished() && (match == null || match.isOver()); }
+    boolean isOver() { return stopped || isFinished() && (match == null || match.isOver()); }
 
     /** Who won the match, or the single game. Empty for a draw, and while it is not over. */
     synchronized Optional<String> winner() {
-        if (!isOver()) return Optional.empty();
+        if (!isOver() || stopped) return Optional.empty();
         if (match != null) return Optional.of(match.winner());
         return losers.size() != 1 ? Optional.empty() : seats.entrySet().stream().filter(seat -> !losers.contains(seat.getValue().value())).map(Map.Entry::getKey).findFirst();
     }
+
+    /** Whether the game ended without a result, see {@link #stop}. */
+    private volatile boolean stopped;
 
     /** How many games the player has won in the match, or the single game, when it is over. */
     synchronized int gamesWonBy(String player) { return match != null ? match.winsOf(player) : winner().filter(player::equals).isPresent() ? 1 : 0; }
@@ -355,6 +358,7 @@ final class GameRoom {
 
     /** Sends the first hands. Like every change, it is published while the room is locked, so updates keep their order. */
     synchronized void begin(BiConsumer<String, Update> publish) {
+        if (stopped) return;
         requireDealt();
         keepShuffles();
         if (log != null && log.isEmpty()) logTable("BEGAN");
@@ -457,6 +461,15 @@ final class GameRoom {
         if (isFinished()) throw new GameRuleViolation("The game is finished");
         log(player, "CONCEDED", entry -> { });
         saveAndPublish(publish, () -> lose(seats.get(player)));
+    }
+
+    /** Ends a game against a robot without a winner, because the player goes on to play a person. */
+    synchronized void stop(String player) {
+        if (isOver()) return;
+        logged(player, "LEFT_TO_PLAY_A_PERSON", entry -> { });
+        stopped = true;
+        if (dealt) closeLog();
+        forget(gameId);
     }
 
     private void lose(PlayerId player) {

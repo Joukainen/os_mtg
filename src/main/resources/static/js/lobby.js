@@ -78,17 +78,32 @@ function tellOfChallenge(incoming) {
   if (!fresh.length) return;
   fresh.forEach(({ name }) => challengers.heard.set(name, performance.now()));
   window.sounds?.challenge();
+  // One more comes to the middle of the table too, when the first has moved to the top of it.
+  for (const movement of $("challenges").getAnimations()) { movement.currentTime = 0; movement.play(); }
   challengers.again.splice(0).forEach(clearTimeout);
   challengers.again = [20_000, 60_000].map(later => setTimeout(() => { if (document.hidden || !document.hasFocus()) window.sounds?.challenge(); }, later));
 }
 
-function renderChallenges({ incoming, drafts, draftInvitations }) {
+/** Whether the player is in the middle of a match with a robot. */
+function meetsRobot(players) {
+  return Boolean(state.view) && !window.match.isOver(state.view) && state.view.players.some(({ name }) => players.some(player => player.robot && player.name === name));
+}
+
+function renderChallenges({ incoming, drafts, draftInvitations, players }) {
   const invitations = draftInvitations.map(({ from, draft }) => ({ from, table: drafts.find(table => table.id === draft) })).filter(({ table }) => table);
   // Only those who look at another page hear it.
   if (document.hidden && state.lobby && draftInvitations.some(({ draft }) => !state.lobby.draftInvitations.some(known => known.draft === draft))) window.sounds?.call();
   tellOfChallenge(incoming);
   $("challenges").hidden = !incoming.length && !invitations.length;
-  $("challenges").replaceChildren(...invitations.map(invitationRow), ...incoming.map(player => {
+  // In the middle of the table, large, for those who have turned the sound off.
+  const calling = document.createElement("p"), call = document.createElement("b"), about = document.createElement("small");
+  calling.className = "calling";
+  call.textContent = "Challenge!";
+  about.textContent = "If you accept, your game against the robot stops. Nobody loses it.";
+  calling.append(call, incoming.length > 1 ? "Humans are challenging you in the lobby" : "A human is challenging you in the lobby", about);
+  const onTable = incoming.length && meetsRobot(players);
+  $("challenges").classList.toggle("on-table", Boolean(onTable));
+  $("challenges").replaceChildren(...onTable ? [calling] : [], ...invitations.map(invitationRow), ...incoming.map(player => {
     const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span");
     row.className = `challenge${player.format === "SAME_DRAFT" ? " same-draft" : ""}`;
     name.textContent = shownName(player);
@@ -110,13 +125,13 @@ function renderPlayers({ players, outgoing }) {
     name.textContent = shownName(player);
     markDeveloper(name, player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready" : "Ready to play");
+    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", WITH_ROBOT: "Playing a robot", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready" : "Ready to play");
     row.dataset.status = player.robot ? "ROBOT" : player.status;
     const words = document.createElement("span");
     words.append(name, status);
     row.append(window.home.faceOf(player), words);
     if (asked) row.append(lobbyButton("Withdraw", () => lobbyCommand("WITHDRAW_CHALLENGE"), true));
-    else if (player.status === "FREE") row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ...limitedDeck() ? { limited: true } : { ruleset: window.rulesets.chosen() } })));
+    else if (["FREE", "WITH_ROBOT"].includes(player.status)) row.append(lobbyButton("Challenge", () => lobbyCommand("CHALLENGE", { player: player.name, bestOf: chosenBestOf(), ...limitedDeck() ? { limited: true } : { ruleset: window.rulesets.chosen() } })));
     return row;
   }));
   $("nobody-online").textContent = `Nobody else is online right now.${players.length ? " You can play against a robot." : ""}`;

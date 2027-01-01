@@ -132,6 +132,16 @@
     /* Messages lie above the table, so that nothing on it moves. */
     & :is(.connection-banner, .notice, .challenges) { position: fixed; top: 48px; left: 50%; translate: -50% 0; z-index: 10; margin: 0; max-width: min(90vw, 520px); background: #17110ef2; }
     & .notice { background: #6b2a17; color: var(--bone); }
+    /* Somebody asks for a game in the middle of this one. It comes in the middle of the table, and moves to the top of it after a while. A click that
+       was on its way to the table does not answer, and it waits while the mouse is over it. */
+    & .challenges.on-table {
+      --large: 1.5; width: max-content; min-width: min(90vw, 400px); box-sizing: border-box; padding: 16px 24px 18px; border: 0; border-radius: 24px; background: #17110ef5; box-shadow: 0 0 46px #f0702fa6, 0 8px 30px #000c;
+      animation: asks-for-a-game 9s both;
+      &:hover { animation-play-state: paused; }
+      & .calling { margin: 0 0 12px; text-align: center; font: 600 16px/1.35 var(--storybook); & b { display: block; color: #f6cf74; font-size: 30px; line-height: 1.15; } & small { display: block; margin-top: 4px; font: 13px/1.4 var(--plain-text); opacity: .85; } }
+      & .challenge { justify-content: center; } & .challenge strong { flex: 1 0 100%; text-align: center; font: 600 15px/1.35 var(--storybook); } & .avatar { display: none; }
+      & .decision-button { padding: 9px 22px; } & .decision-button:not(.secondary) { background: var(--ember); border-color: var(--ember); color: #1a0d07; font-weight: 700; }
+    }
     & .topbar { flex: 0 0 42px; height: 42px; padding: 0 12px; background: #17110ed9; }
     & .connection-banner[data-state="online"], & .zone-label, & .status-grid, & .bottom-bar, & .dock-heading, & .decision-heading > .eyebrow, & .player-bar .eyebrow, & .mana-row .eyebrow, & .mana.none { display: none; }
 
@@ -414,4 +424,11 @@
   .waves g:nth-of-type(2) { animation-delay: .28s !important; }
   .waves g:nth-of-type(3) { animation-delay: .56s !important; }
   .waves g:nth-of-type(4) { animation-delay: .84s !important; }
+}
+@keyframes asks-for-a-game {
+  0% { top: 46%; translate: -50% -50%; scale: calc(var(--large) * .8); opacity: 0; pointer-events: none; }
+  4% { top: 46%; translate: -50% -50%; scale: var(--large); opacity: 1; pointer-events: none; }
+  9% { pointer-events: auto; }
+  92% { top: 46%; translate: -50% -50%; scale: var(--large); }
+  100% { top: 48px; translate: -50% 0; scale: 1; }
 }

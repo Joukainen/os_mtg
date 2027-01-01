@@ -98,6 +98,7 @@
   /* With More, what is otherwise at the top of the page comes too. It lies over the table, so that nothing moves. */
   :root[data-menu] & .topbar { display: flex; position: fixed; z-index: 11; top: 0; left: 0; right: 0; background: #17110ef7; }
   & :is(.connection-banner, .notice, .challenges) { top: 46px; }
+  & .challenges.on-table.on-table.on-table { --large: 1; width: 92vw; max-width: 92vw; }
 }
 /* What lies on top of the stack, in words, as wide as the phone. */
 /* A question tells itself what it is about. */

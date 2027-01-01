@@ -206,7 +206,8 @@ public class GameLobby {
             room.connected(player, () -> isOnline(player), (other, clock) -> { });
             room.profile(player, profile(player), ownCards.of(player));
             rooms.put(player, room);
-            stopLooking(player);
+            if (isPerson(player) && room.players().stream().anyMatch(GameLobby::isRobot)) stopAsking(player);
+            else stopLooking(player);
         }
         record(room);
     }
@@ -287,6 +288,13 @@ public class GameLobby {
     private void stopLooking(String player) {
         invitations.remove(player);
         challenges.forget(player);
+        matchmaker.stop(player);
+    }
+
+    /** A player who meets a robot can still be challenged by a person. */
+    private void stopAsking(String player) {
+        invitations.remove(player);
+        challenges.forgetFrom(player);
         matchmaker.stop(player);
     }
 
@@ -512,7 +520,7 @@ public class GameLobby {
         if (player.equals(opponent)) throw new GameRuleViolation("You cannot challenge yourself");
         // The same answer in every case, so that nobody can find out whether a hidden player is online.
         boolean visible = online.contains(opponent) && !Guest.isGuest(opponent) && (!profile(opponent).hidden() || challenges.incoming(player).contains(opponent));
-        if (!visible || isBusy(opponent)) throw new GameRuleViolation("This player is not free to play now");
+        if (!visible || isBusy(opponent) && !playsOnlyRobot(opponent)) throw new GameRuleViolation("This player is not free to play now");
         if (terms.format() == Terms.Format.LIMITED && isRobot(opponent)) throw new GameRuleViolation("A robot has no limited decks of its own. Draft with it, and play again when the draft is over");
         DeckList.requireOpen(cardsOf(player), terms.ruleset());
         if (!cardsOf(opponent).rulesets().contains(terms.ruleset())) throw new GameRuleViolation(opponent + " cannot play by the " + terms.ruleset().title() + " rules here yet");
@@ -562,15 +570,21 @@ public class GameLobby {
 
     synchronized void withdrawChallenge(String player) { challenges.withdraw(player); }
 
-    /** Returns the game if it starts at once, because the decks are known. */
+    /** Returns the game if it starts at once, because the decks are known. A game the player has against a robot stops, and nobody has lost it. */
     synchronized Optional<GameRoom> accept(String player, String challenger) {
-        requireFree(player);
         challenges.removeOld();
+        boolean leavesRobot = playsOnlyRobot(player);
+        if (!leavesRobot) requireFree(player);
         if (challenges.incoming(player).contains(challenger) && challenges.terms(challenger, player).format() == Terms.Format.SAME_DRAFT && drafts.finishedBy(player, challenger).isEmpty()) {
             challenges.decline(challenger, player);
             throw new GameRuleViolation("You no longer sit at the same draft table. Challenge each other from the start page instead");
         }
         challenges.accept(challenger, player);
+        if (leavesRobot) {
+            GameRoom room = rooms.get(player);
+            room.stop(player);
+            rooms.values().removeIf(room::equals);
+        }
         withdrawInvitations(player);
         return withDraftedDecks(player);
     }
@@ -793,7 +807,7 @@ public class GameLobby {
         if (Guest.isGuest(player)) return guestView(player);
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !Guest.isGuest(other) && !profile(other).hidden())
                 .sorted(Comparator.comparing((String name) -> robots.contains(name)).thenComparing(name -> !ownRobots.containsValue(name)).thenComparing(name -> name, String.CASE_INSENSITIVE_ORDER))
-                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), rank(other), drafts.isBusy(other) ? Status.DRAFTING : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
+                .map(other -> new OnlinePlayer(other, profile(other).affiliation(), profile(other).avatar(), rank(other), drafts.isBusy(other) ? Status.DRAFTING : playsOnlyRobot(other) ? Status.WITH_ROBOT : isBusy(other) ? Status.PLAYING : Status.FREE, robots.contains(other))).toList();
         LobbyView.Match match = challenges.matchOf(player).map(agreed -> {
             String opponent = agreed.opponentOf(player);
             return new LobbyView.Match(shown(opponent), agreed.terms().bestOf(), agreed.terms().ruleset(), agreed.terms().format(), online.contains(opponent), agreed.decks().containsKey(player), agreed.decks().containsKey(opponent));
@@ -851,6 +865,12 @@ public class GameLobby {
     }
 
     private boolean isBusy(String player) { return isPlaying(player) || challenges.matchOf(player).isPresent() || drafts.isBusy(player); }
+
+    /** Whether the player meets a robot, so that a person may ask them for a game. A match in a draft is not left for another one. */
+    private boolean playsOnlyRobot(String player) {
+        return isPerson(player) && isPlaying(player) && rooms.get(player).players().stream().anyMatch(GameLobby::isRobot) && challenges.matchOf(player).isEmpty() && !drafts.isBusy(player)
+                && drafts.all().stream().flatMap(table -> table.currentRound().stream()).noneMatch(match -> match.started() && !match.over() && (match.one().equals(player) || match.two().equals(player)));
+    }
 
     private void requireFree(String player) {
         if (isPlaying(player)) throw new GameRuleViolation(rooms.get(player).isFinished() ? "Your match is not over yet" : "You are already in a game");

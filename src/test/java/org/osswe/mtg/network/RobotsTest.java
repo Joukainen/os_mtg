@@ -275,6 +275,73 @@ class RobotsTest {
         assertFalse(start(1, Ruleset.SWEDISH, DECKS.getFirst()).isFinished());
     }
 
+    private JsonNode lobbyOf(String player) { return latest.get(player).get("LOBBY").get("payload"); }
+
+    private Optional<ServerMessage> bo(String type, Object payload) {
+        return dispatcher.dispatch("Bo", new ClientCommand(type, UUID.randomUUID(), null, null, payload == null ? null : json.valueToTree(payload)), this::push);
+    }
+
+    private String annasStatus() {
+        return lobbyOf("Bo").get("players").valueStream().filter(player -> player.get("name").asString().equals("anna")).findFirst().orElseThrow().get("status").asString();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 3})
+    void somebodyWhoPlaysARobotIsAskedToPlayAPersonAndLosesNothing(int bestOf) {
+        startServer(1);
+        connect("Bo", true);
+        GameRoom withRobot = start(bestOf, Ruleset.SWEDISH, DECKS.getFirst());
+        dispatcher.tellNews(this::push);
+        assertEquals("WITH_ROBOT", annasStatus());
+        assertEquals(Optional.empty(), bo("CHALLENGE", Map.of("player", "anna")));
+        assertEquals("Bo", lobbyOf("anna").get("incoming").get(0).get("name").asString());
+        assertFalse(withRobot.isFinished(), "The game goes on while she thinks about it");
+        assertSame(withRobot, lobby.roomOf("anna").orElseThrow());
+        assertTrue(saved.containsKey(withRobot.gameId()));
+
+        assertEquals(Optional.empty(), send("ACCEPT_CHALLENGE", null, null, Map.of("player", "Bo")));
+        assertTrue(withRobot.isOver());
+        assertEquals(Optional.empty(), withRobot.winner());
+        assertEquals(Optional.empty(), lobby.roomOf("anna"));
+        assertEquals("Bo", lobbyOf("anna").get("match").get("opponent").get("name").asString());
+        // A decision that was on its way changes nothing, and a restart does not bring the game back.
+        assertThrows(org.osswe.mtg.engine.GameRuleViolation.class, () -> withRobot.decide(ROBOT, 0, null, (player, update) -> fail("Nobody sees it")));
+        assertFalse(saved.containsKey(withRobot.gameId()));
+
+        Object deck = Map.of("deck", DECKS.getFirst().main(), "sideboard", DECKS.getFirst().sideboard());
+        assertEquals(Optional.empty(), send("CHOOSE_DECK", null, null, deck));
+        assertEquals(Optional.empty(), bo("CHOOSE_DECK", deck));
+        assertEquals(Set.of("anna", "Bo"), lobby.roomOf("anna").orElseThrow().players());
+        assertEquals("PLAYING", annasStatus());
+        assertEquals("FREE", online().valueStream().filter(player -> player.get("robot").asBoolean()).findFirst().orElseThrow().get("status").asString());
+    }
+
+    @Test
+    void theGameAgainstTheRobotGoesOnForSomebodyWhoDeclines() {
+        startServer(1);
+        connect("Bo", true);
+        GameRoom withRobot = start(1, Ruleset.SWEDISH, DECKS.getFirst());
+        assertEquals(Optional.empty(), bo("CHALLENGE", Map.of("player", "anna")));
+        assertEquals(Optional.empty(), send("DECLINE_CHALLENGE", null, null, Map.of("player", "Bo")));
+        assertEquals("ILLEGAL_ACTION", send("ACCEPT_CHALLENGE", null, null, Map.of("player", "Bo")).orElseThrow().code());
+        assertSame(withRobot, lobby.roomOf("anna").orElseThrow());
+        playOn(withRobot);
+        // The robot itself cannot be drawn away from her.
+        start(1, Ruleset.SWEDISH, DECKS.getFirst());
+        assertEquals("ILLEGAL_ACTION", bo("CHALLENGE", Map.of("player", ROBOT)).orElseThrow().code());
+    }
+
+    @Test
+    void nobodyIsDrawnAwayFromAMatchInADraft() {
+        startServer(1);
+        connect("Bo", true);
+        draftAlone(2, 1);
+        assertEquals(Optional.empty(), send("READY_FOR_MATCH", null, null, null));
+        dispatcher.tellNews(this::push);
+        assertEquals("DRAFTING", annasStatus());
+        assertEquals("ILLEGAL_ACTION", bo("CHALLENGE", Map.of("player", "anna")).orElseThrow().code());
+    }
+
     @Test
     void aRobotGoesOnAfterARestartAndDoesNotWaitForeverForSomebodyWhoLeaves() {
         startServer(1);

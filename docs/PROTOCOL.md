@@ -92,7 +92,9 @@ come at once. After somebody has done more than 20 things in 10 seconds, the oth
 
 - It is sent when something in it is different, and after `SYNC`. `revision` is a number that only belongs to this message: ignore one
   that is lower than the last, but start again after connecting.
-- `players` are the others who are online and not hidden, `FREE`, `PLAYING` or `DRAFTING`. With `"robot": true` the server plays. Robots are last, those that
+- `players` are the others who are online and not hidden, `FREE`, `PLAYING`, `WITH_ROBOT` or `DRAFTING`.
+  Somebody who is `WITH_ROBOT` plays a robot outside a draft, and can be challenged like one who is `FREE`. If they accept, that game stops without a winner,
+  and the server has no game with its id any more. With `"robot": true` the server plays. Robots are last, those that
   belong to somebody before the numbered ones, take every challenge at once, and are used exactly like other players. Their names have a space, which no account can have.
 - `drafts` are the open tables, and `draft` is the `id` of the table where you sit. See "Draft".
 - `draftInvitations` are the tables in `drafts` where somebody has asked you to sit down, the oldest first. `invitedToDraft` are the names
@@ -263,6 +265,7 @@ left out or added. The entries have the hidden cards of both players, so the ser
 
 - `BEGAN` has the players, the names of all cards by id, each hand, and each library from the top. `GOES_ON_AFTER_RESTART` and `RECORD_BEGINS` tell the same in the middle of a game.
 - `DECIDED` is what a player chose, `REFUSED` is a choice the rules did not allow, and `CONCEDED`, `CLAIMED_WIN_ON_TIME`, `SETTINGS`, `CONNECTED` and `DISCONNECTED` are what they say.
+  `LEFT_TO_PLAY_A_PERSON` is a game against a robot that stopped because the player accepted a challenge.
 - `HAPPENED` and `SERVER_ACTED_FOR` have the events, the cards that moved and the new life totals.
 - `ENDED` is the last one, with who lost, and everything that decides the shuffles.
 

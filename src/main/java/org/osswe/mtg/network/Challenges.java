@@ -101,6 +101,9 @@ final class Challenges {
     /** Removes all challenges to and from a player who starts to play or leaves. */
     void forget(String player) { open.keySet().removeIf(challenge -> challenge.from().equals(player) || challenge.to().equals(player)); }
 
+    /** Removes the challenge from a player who starts to play a robot. Those to the player still stand. */
+    void forgetFrom(String player) { open.keySet().removeIf(challenge -> challenge.from().equals(player)); }
+
     void removeOld() {
         Instant now = time.instant();
         ended.values().removeIf(end -> !now.isBefore(end.plus(QUIET)));
