@@ -26,7 +26,7 @@ const paintedCards = {
   "Atog": ["atog", "50% 45%"],
   "Balance": ["balance", "50% 45%"],
   "Ball Lightning": ["ball-lightning", "50% 45%"],
-  "Basalt Monolith": ["basalt-monolith", "50% 45%"],
+  "Basalt Monolith": ["basalt-monolith", "6% 45%"],
   "Berserk": ["berserk", "50% 45%"],
   "Birds of Paradise": ["birds-of-paradise", "50% 45%"],
   "Black Knight": ["black-knight", "50% 45%"],
@@ -85,7 +85,7 @@ const paintedCards = {
   "Mox Ruby": ["mox-ruby", "50% 45%"],
   "Mox Sapphire": ["mox-sapphire", "50% 45%"],
   "Paralyze": ["paralyze", "50% 45%"],
-  "Power Artifact": ["power-artifact", "50% 45%"],
+  "Power Artifact": ["power-artifact", "0% 45%"],
   "Preacher": ["preacher", "50% 45%"],
   "Priest of Yawgmoth": ["priest-of-yawgmoth", "50% 45%"],
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
@@ -229,6 +229,24 @@ function ownEdition(card) {
   return cards && Object.hasOwn(cards, card.name) ? cards[card.name] : null;
 }
 
+/** Cards whose painting changes when a certain card lies on them: the inventor on Basalt Monolith is in despair until he gets his Power Artifact. */
+const happyWith = { "Basalt Monolith": "Power Artifact" };
+function isHappy(card) {
+  const wish = Object.hasOwn(happyWith, card.name) && happyWith[card.name];
+  return Boolean(wish) && Boolean(state.view?.players.some(player => player.battlefield.some(other => other.attachedTo === card.id && other.name === wish)));
+}
+
+/** The painting of the card with the name before fades away over the new one. */
+function fadeArt(element, before) {
+  const art = element.querySelector(".card-art");
+  if (!art || !element.isConnected || motionOff()) return;
+  const [file, place] = paintedCards[before];
+  const old = document.createElement("span");
+  old.style.cssText = `position:absolute;inset:0;background:url("/img/cards/${file}.jpg") ${place} / cover`;
+  art.append(old);
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: "ease-in-out", fill: "forwards" }).finished.catch(() => { }).finally(() => old.remove());
+}
+
 window.painted = {
   namePlayers,
   fitWriting,
@@ -247,12 +265,16 @@ window.painted = {
     element.style.setProperty("--art", `url("/img/battlefields/${painting}-small.jpg")`);
     element.style.setProperty("--art-place", place);
     if (basics) element.style.setProperty("--art-size", "cover"); else element.style.removeProperty("--art-size");
-    const edition = ownEdition(card), own = edition ? [edition, ownPlaces[edition] || "50% 45%"] : Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
+    const happy = isHappy(card), edition = ownEdition(card), own = happy ? paintedCards[happyWith[card.name]] : edition ? [edition, ownPlaces[edition] || "50% 45%"] : Object.hasOwn(paintedCards, card.name) && paintedCards[card.name];
     if (own) {
-      element.style.setProperty("--art", `url("${edition ? "/api/own-cards/" + edition : `/img/cards/${own[0]}.jpg`}")`);
+      element.style.setProperty("--art", `url("${edition && !happy ? "/api/own-cards/" + edition : `/img/cards/${own[0]}.jpg`}")`);
       element.style.setProperty("--art-place", own[1]);
       element.style.setProperty("--art-size", "cover");
     }
+    if (Object.hasOwn(happyWith, card.name)) {
+      if (element.dataset.happy !== undefined && element.dataset.happy !== String(happy)) fadeArt(element, happy ? card.name : happyWith[card.name]);
+      element.dataset.happy = happy;
+    } else delete element.dataset.happy;
     // A long name is written a little smaller, so that all of it can be read.
     element.style.setProperty("--name-size", Math.max(.72, Math.min(1, 14.5 / card.name.length)).toFixed(2));
     // The painting shows what the card is, so it needs no sign for its type.
