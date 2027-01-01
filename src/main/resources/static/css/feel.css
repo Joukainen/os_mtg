@@ -25,6 +25,8 @@
 
   /* A card that is large enough to read. */
   & #reader { position: fixed; width: 236px; min-width: 0; height: auto; min-height: 330px; aspect-ratio: auto; z-index: 70; box-shadow: 0 0 0 2px var(--brass), 0 18px 44px #000d; }
+  /* A printed card keeps its own shape, however long its text is now. */
+  & #reader[data-scan] { height: 329px; min-height: 0; overflow: hidden; }
   & #reader .card-art { height: 118px; flex: 0 0 118px; }
   & #reader .card-type { white-space: normal; font-size: 14px; }
   & #reader.game-card .card-rules { display: block; flex: 1 0 auto; height: auto; max-height: none; overflow: visible; -webkit-line-clamp: none; font-size: 15px; line-height: 1.3; padding-bottom: 26px; }
