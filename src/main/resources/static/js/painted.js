@@ -134,6 +134,7 @@ const paintedCards = {
   "Swords to Plowshares": ["swords-to-plowshares", "50% 45%"],
   "Sylvan Library": ["sylvan-library", "50% 45%"],
   "Terror": ["terror", "50% 45%"],
+  "Tetravus": ["tetravus", "52% 50%"],
   "The Abyss": ["the-abyss", "50% 45%"],
   "The Rack": ["the-rack", "28% 45%"],
   "Time Vault": ["time-vault", "50% 45%"],
