@@ -54,6 +54,20 @@ class ManaLoopTest extends CardRulesTest {
     }
 
     @Test
+    void theThousandManaCanBecomeAThousandLifeWithAlabasterPotion() {
+        UUID monolith = mine("Basalt Monolith"), potion = hand(t.one, "Alabaster Potion");
+        List<UUID> plains = List.of(mine("Plains"), mine("Plains"));
+        GameState state = enchanted(monolith);
+        ManaLoop loop = sequencer.manaLoop(state, t.one, monolith).orElseThrow();
+        state = sequencer.repeat(loop, state, sequencer.pass(sequencer.beginRound(loop, state, t.one).state(), t.two).state(), t.one, 499);
+        for (UUID land : plains) state = sequencer.activateManaAbility(state, t.one, land, new ManaAbility("W", false)).state();
+        String life = state.cardDefinitions().get(state.cardInstances().get(potion).cardDefinitionId()).abilities().stream().filter(key -> key.contains("life")).findFirst().orElseThrow();
+        state = resolve(sequencer.castSpell(state, t.one, potion, life, List.of(t.one.value()), 1000, List.of()).state());
+        assertEquals(1020, state.players().get(t.one).lifeTotal());
+        assertEquals(0, state.players().get(t.one).manaPool().total());
+    }
+
+    @Test
     void playingEveryRoundGivesTheSame() {
         UUID monolith = mine("Basalt Monolith");
         GameState start = enchanted(monolith), state = start;
