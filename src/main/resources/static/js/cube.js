@@ -465,5 +465,8 @@ window.cube = (() => {
   $("cube-piles").addEventListener("pointerover", hover);
   $("cube-piles").addEventListener("pointerleave", () => window.feel?.read(null, null));
 
-  return { entered, look };
+  /** How strong the cube maker holds a card to be, for other pages that show the best ones first. */
+  const strengths = async () => { await load(); return new Map([...cards].map(([name, card]) => [name, card.power])); };
+
+  return { entered, look, strengths };
 })();

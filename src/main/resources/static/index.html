@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/css/my-robot.css">
   <link rel="stylesheet" href="/css/problems.css">
   <link rel="stylesheet" href="/css/cube.css">
+  <link rel="stylesheet" href="/css/deck-builder.css">
   <link rel="stylesheet" href="/css/dice.css">
   <link rel="stylesheet" href="/css/life-dice.css">
   <link rel="stylesheet" href="/css/ending.css">
@@ -61,6 +62,7 @@
   <script src="/js/table-sounds.js" defer></script>
   <script src="/js/alarm.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
+  <script src="/js/deck-builder.js" defer></script>
   <script src="/js/moxfield.js" defer></script>
   <script src="/js/sent-decks.js" defer></script>
   <script src="/js/whats-new.js" defer></script>
@@ -154,6 +156,7 @@
           <h1>Decks</h1>
           <section id="sent-decks" aria-label="Decks from other players" hidden></section>
           <div class="deck-kinds" id="deck-kinds"><button type="button" data-kind="constructed" aria-pressed="true">Constructed</button><button type="button" data-kind="limited" aria-pressed="false">Limited</button></div>
+          <button type="button" class="decision-button secondary for-constructed" id="deck-new">New deck</button>
           <div id="deck-names"></div>
           <p id="no-limited" hidden>You have no limited decks yet. When you have built your deck in a draft, press "Keep my deck".</p>
           <div id="blocked-players" hidden></div>
@@ -164,10 +167,17 @@
             <select id="saved-decks" aria-label="Saved decks" hidden><option value="">Loading saved decks…</option></select>
             <input id="deck-name" maxlength="60" autocomplete="off" placeholder="Name of the deck" aria-label="Name of the deck">
           </div>
+          <div class="deck-tools">
+            <div class="deck-kinds" id="deck-view"><button type="button" data-view="cards" aria-pressed="true">Cards</button><button type="button" data-view="list" aria-pressed="false">List</button></div>
+            <button type="button" class="decision-button" id="deck-add-open">Add cards</button>
+            <button type="button" class="decision-button secondary" id="deck-undo" disabled>Undo</button>
+          </div>
+          <div class="deck-about"><small id="deck-status" role="status"></small><div class="cube-curve" id="deck-curve" aria-label="How much the cards cost" hidden></div></div>
+          <div id="deck-cards"></div>
           <textarea id="deck-list" spellcheck="false" rows="14" aria-label="Deck list"></textarea>
-          <small id="deck-status" role="status"></small>
           <div class="deck-actions">
             <button class="decision-button" id="save-deck">Save deck</button>
+            <small id="deck-unsaved" hidden>Not saved yet</small>
             <button class="decision-button secondary for-constructed" id="moxfield-open">From Moxfield</button>
             <button class="decision-button secondary for-constructed" id="import-deck">Import a file</button>
             <button class="decision-button secondary" id="delete-deck" disabled>Delete</button>
@@ -175,10 +185,19 @@
             <button class="decision-button secondary" id="moxfield-copy">Copy for Moxfield</button>
             <input id="deck-file" type="file" accept=".txt,.dec,text/plain" hidden>
           </div>
-          <small class="for-limited">Move lines between the deck and the sideboard to change what you play. You can use the cards you drafted and any basic lands, at least 40 cards.</small>
-          <small class="for-constructed">One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
+          <small class="for-limited for-list">Move lines between the deck and the sideboard to change what you play. You can use the cards you drafted and any basic lands, at least 40 cards.</small>
+          <small class="for-constructed for-list">One card on each line, such as 4 Lightning Bolt, and at least 60 cards. Write the sideboard after a line with "Sideboard". It has up to 15 cards, which you can use between the games of a match.</small>
         </div>
         <div class="home-column deck-mana" id="deck-mana" hidden></div>
+        <section class="home-column deck-add" id="deck-add" aria-label="Add cards">
+          <div class="deck-add-head"><h2>Add cards</h2><button type="button" class="decision-button" id="deck-add-close">Done</button></div>
+          <input type="search" id="deck-search" autocomplete="off" placeholder="Name or rules text" aria-label="Name or rules text">
+          <div id="deck-colors"></div>
+          <div class="deck-filters"><select id="deck-type" aria-label="Type"></select><select id="deck-cost" aria-label="Mana cost"></select></div>
+          <div class="deck-filters for-constructed"><small id="deck-found" role="status"></small><div class="deck-kinds" id="deck-into"><button type="button" data-into="main" aria-pressed="true">To the deck</button><button type="button" data-into="sideboard" aria-pressed="false">To the sideboard</button></div></div>
+          <div id="deck-hits"></div>
+          <button type="button" class="decision-button secondary" id="deck-more" hidden>Show more</button>
+        </section>
       </section>
 
       <section class="home-page draft-page" data-page="draft" hidden>

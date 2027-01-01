@@ -90,12 +90,15 @@ window.home = (() => {
       }));
       return limited ? [list] : [title, list];
     }));
+    window.deckBuilder?.saved();
   }
 
   function pick(id) {
     if (!id) return decks();
     $("saved-decks").value = id;
     $("saved-decks").dispatchEvent(new Event("change"));
+    // On a phone the deck lies below the names of the decks.
+    if (!document.querySelector(".decks-page").hidden && matchMedia("(max-width: 900px)").matches) document.querySelector(".deck-editor").scrollIntoView({ behavior: motionOff() ? "auto" : "smooth" });
   }
 
   for (const button of document.querySelectorAll("#deck-kinds button")) button.addEventListener("click", async () => {

@@ -5,7 +5,9 @@ const whatsNew = {
   version: "2027-01-01 f",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Build your deck with the cards", "The Decks page shows your deck as cards now. Press plus or minus, move a card to the sideboard, and search among all the cards of the game by name, text, color, type and cost. The list is still there, under List."],
     ["A human wants to play you", "You can be challenged while you play a robot now. It says so in the middle of the table, also when your sound is off. If you accept, the game against the robot stops, and nobody has lost it. A draft with robots waits for you, and goes on when you are back. In the list of players you see who plays or drafts with robots, so that you can challenge them."],
+    ["Mishra's Workshop", "It has a painting of its own. Somebody works late."],
     ["Twelve more paintings", "Alabaster Potion, Basalt Monolith, Channel, Flash Counter, Gate to Phyrexia, Khabál Ghoul, King Suleiman, Power Artifact, Priest of Yawgmoth, Spirit Link, Walking Dead and Yawgmoth Demon. One of them has been put together from more than one man."],
     ["Somebody wants to play you", "When a player challenges you, a voice tells you, so that you can do something else while you wait. It is the voice of Joukainen, who started Old School Table. It follows the sound volume you have chosen."],
     ["Tap to add", "The basic lands say what they do now, in the words of the oldest cards."],

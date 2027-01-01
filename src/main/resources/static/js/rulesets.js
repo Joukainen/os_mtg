@@ -41,8 +41,13 @@ window.rulesets = (() => {
     if (elsewhere.length) notes.push(`${elsewhere.join(", ")} can only be played by the Premodern rules.`);
     if (fallen.length) notes.push(`${fallen.join(", ")} ${fallen.length === 1 ? "is" : "are"} from Fallen Empires, which the Swedish rules do not allow.`);
     if (ruleset.maximumPoints) notes.push(`Costs ${points} of ${ruleset.maximumPoints} points.`);
-    return { ok: !tooMany.length && !banned.length && !elsewhere.length && !fallen.length && points <= ruleset.maximumPoints, text: notes.join(" ") };
+    const many = Object.keys(copies).filter(name => copies[name] > 4 && !/\bBasic\b/.test(state.catalog.get(name)?.typeLine || "") && !(name === "Plague Rats" && ruleset.id === "PACIFIC"));
+    if (many.length) notes.push(`At most four ${many.join(", four ")}.`);
+    return { ok: !many.length && !tooMany.length && !banned.length && !elsewhere.length && !fallen.length && points <= ruleset.maximumPoints, text: notes.join(" "), wrong: [...many, ...tooMany, ...banned, ...elsewhere, ...fallen] };
   }
+
+  /** The cards that the chosen rules do not allow as they are in the deck, and those there can only be one of. */
+  const marks = (main, sideboard) => ({ wrong: new Set(aboutDeck(main, sideboard).wrong), restricted: new Set(find(current())?.restricted) });
 
   /** What to add to the name of a deck that cannot be played by the rules that are chosen. */
   const deckNote = deck => !deck.rulesets || deck.rulesets.includes(current()) ? "" : ` (not ${titleOf(current())})`;
@@ -229,5 +234,5 @@ window.rulesets = (() => {
     if (state.lobby) { renderChallenges(state.lobby); renderPlayers(state.lobby); renderMatch(state.lobby.match); }
   }
 
-  return { initialize, chosen, titleOf, byRules, aboutDeck, deckNote, playableBy, explain, burning, showAtTable, agreed: showChoice };
+  return { initialize, chosen, now: () => find(current()), marks, titleOf, byRules, aboutDeck, deckNote, playableBy, explain, burning, showAtTable, agreed: showChoice };
 })();

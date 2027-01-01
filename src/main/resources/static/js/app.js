@@ -213,6 +213,7 @@ function updateDeckField() {
   $("deck-status").textContent = $("play-deck-note").textContent = status;
   // While a card is only half written, the colors of the list as it was stay.
   if (read) window.match?.showMana($("deck-mana"), read);
+  window.deckBuilder?.draw();
 }
 
 function deckPayload() {
@@ -1891,6 +1892,7 @@ async function initialize() {
   initializeLobby();
   window.rulesets.initialize().catch(error => showError(error.message));
   window.match.initialize();
+  window.deckBuilder.initialize();
   window.shuffle.initialize();
   window.draft.initialize();
   $("inspector-toggle").addEventListener("click", () => {
