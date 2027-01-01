@@ -1,6 +1,6 @@
 /*
  * The sounds of the game. They are made here from tones and noise, so there are no recordings and nobody else's rights. Only the voice that tells of a
- * challenge is a file, and it is made by a program too.
+ * challenge is a recording: it is the owner, Joukainen, who has said yes to it.
  * The same thing always sounds the same, so that a player learns to know it without looking.
  */
 window.sounds = (() => {
