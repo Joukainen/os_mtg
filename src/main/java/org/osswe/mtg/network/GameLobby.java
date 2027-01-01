@@ -126,6 +126,8 @@ public class GameLobby {
     private Seasons seasons;
     /** Null when there are no leagues. */
     private Leagues leagues;
+    /** Null when nobody can choose it. */
+    private OriginalArt originalArt;
 
     @Autowired
     GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
@@ -134,7 +136,7 @@ public class GameLobby {
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
               @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access,
-              OwnCards ownCards, @Value("${os-swe.guests}") int guests, Seasons seasons, Leagues leagues) {
+              OwnCards ownCards, @Value("${os-swe.guests}") int guests, Seasons seasons, Leagues leagues, OriginalArt originalArt) {
         this(access.all(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
@@ -146,6 +148,7 @@ public class GameLobby {
         guests(guests);
         seasons(seasons);
         leagues(leagues);
+        this.originalArt = originalArt;
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -863,10 +866,10 @@ public class GameLobby {
     private LobbyView guestView(String guest) {
         LobbyView.YourRating none = new LobbyView.YourRating(Rating.NEW.rating(), 0, 0, 0, Rating.PLACEMENT, null);
         return new LobbyView(shown(guest), false, null, Profiles.SLEEVES, List.of(), List.of(), null, null, List.of(), null, List.of(), List.of(), developers,
-                new LobbyView.Ratings(none, none), null, new LobbyView.Looking(0, 0), null, null, null, null, new LobbyView.GridWins(0, GridWins.NEEDED, Robots.GRID), true, List.of());
+                new LobbyView.Ratings(none, none), null, new LobbyView.Looking(0, 0), null, null, null, null, new LobbyView.GridWins(0, GridWins.NEEDED, Robots.GRID), true, List.of(), false);
     }
 
-    private LobbyView viewOf(String player) {
+    LobbyView viewOf(String player) {
         if (Guest.isGuest(player)) return guestView(player);
         List<OnlinePlayer> others = online.stream().filter(other -> !other.equals(player) && !Guest.isGuest(other) && !profile(other).hidden())
                 .sorted(Comparator.comparing((String name) -> robots.contains(name)).thenComparing(name -> !ownRobots.containsValue(name)).thenComparing(name -> name, String.CASE_INSENSITIVE_ORDER))
@@ -886,7 +889,7 @@ public class GameLobby {
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
                 new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL, cardsOf(player).rulesets()), matchmaker.others(player, Rating.Kind.RANKED, cardsOf(player).rulesets())), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),
-                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID), false, seasons == null ? List.of() : seasons.champions());
+                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID), false, seasons == null ? List.of() : seasons.champions(), originalArt != null && originalArt.isOn());
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {

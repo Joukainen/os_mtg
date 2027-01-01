@@ -217,3 +217,9 @@ CREATE TABLE IF NOT EXISTS league_state (
     stage      VARCHAR(10) NOT NULL,
     winner_key VARCHAR(40)
 );
+
+-- What the owner of the server has turned on (1) or off (0) for everybody.
+CREATE TABLE IF NOT EXISTS owner_choice (
+    name   VARCHAR(40) PRIMARY KEY,
+    chosen INTEGER     NOT NULL
+);

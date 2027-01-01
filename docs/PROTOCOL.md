@@ -27,6 +27,7 @@ This is version 1. Say which version your client follows when it connects: `/ws/
 | `JOIN_GAME` | `gameId` and a deck payload without `bestOf`, which the other player has chosen. `ruleset` must be the one of the game, so that nobody plays by other rules than they expect | `GAME_UPDATE` to both players |
 | `SYNC` | `gameId` of the game that is shown, if any | `LOBBY`, `DRAFT` if you are in one, and then `GAME_SNAPSHOT`, `GAME_CREATED` (still waiting for an opponent) or `NO_GAME`. A game that is over, with no match that goes on, is only sent when its `gameId` is given |
 | `CHALLENGE`, `ACCEPT_CHALLENGE`, `DECLINE_CHALLENGE` | `payload: {"player": "Bo"}`; `CHALLENGE` can also have `bestOf` and `ruleset`. See "Players online" | `LOBBY` to everybody who sees a difference |
+| `CHALLENGE_IN_LEAGUE` | `payload: {"player": "Bo"}`. See "The league" | the same |
 | `WITHDRAW_CHALLENGE`, `LEAVE_MATCH` | | the same |
 | `FIND_MATCH`, `STOP_SEARCH` | `FIND_MATCH` has a deck payload and `kind`, `CASUAL` or `RANKED`. Ranked is always `"bestOf": 3` and `SWEDISH`. See "Ratings" | the same, and `GAME_UPDATE` to both players when an opponent is found |
 | `CHOOSE_DECK` | a deck payload without `bestOf` and `ruleset`. The deck must follow the rules that were agreed | the same, and `GAME_UPDATE` to both players when both have chosen |
@@ -153,6 +154,27 @@ Each player has one rating for casual matches and one for ranked. Both are Elo r
   when you disconnect, start to play or sit down at a draft table. `looking` is how many others are looking.
 - `result` is what your last match did to your rating, until you play again. `gameId` is the last game of that match. `newRank` tells that
   the rank is higher than before. It can come before or after the `GAME_UPDATE` that ends the game.
+
+### The league
+
+There is a new league every month in Swedish time. First everybody meets everybody in a group, and then the best play a cup.
+
+- `GET /api/league` answers 204 when there is none: `{"next": {"month": "2027-03", "start", "signedUp", "waiting": ["Anna"], "fewest"}, "note",
+  "current", "champions": [{"month", "name"}]}`. `current` is the league that goes on or else the last one, and null before the first:
+  `{"month", "start", "groupsEnd", "end", "stage", "group", "groups", "rounds", "winner", "yours"}`. `stage` is `GROUPS`, `CUP` or `OVER`.
+  A name is null for somebody who has deleted the account.
+- `yours` are the matches you still have to play: `{"opponent", "note", "before", "playing", "time", "suggestedByYou", "agreed", "answerBefore"}`.
+- `POST /api/league` with `{"note": "Evenings"}` signs up for the next one, `PUT` changes the note, and `DELETE` withdraws before it starts.
+- `POST /api/league/time` with `{"opponent": "Bo", "time": "2027-02-05T19:00:00Z"}` suggests when to play, and says yes if it is the time the
+  opponent has suggested. Whoever suggested one in time, before `answerBefore`, and never got an answer wins without a match.
+- `CHALLENGE_IN_LEAGUE` asks an opponent in `yours` to play now. It is a challenge with the `format` `LEAGUE`: best of three by the Swedish
+  rules, and it counts as a ranked match.
+
+### Original cards
+
+`originalArt` in the lobby says whether players may choose the pictures of the printed cards now. A client must stop showing them as soon as it is
+false. `/data/original-cards.json` has the first printings of each card: the id at Scryfall, the number in the address, the artist and the set. Show
+the whole card with the name of the artist, and get the picture from Scryfall.
 
 ## Saved decks
 

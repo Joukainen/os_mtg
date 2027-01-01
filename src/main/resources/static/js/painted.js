@@ -282,6 +282,9 @@ window.painted = {
   /** Whether a card has whole paintings of its own, as the basic lands have. */
   hasPainting: name => Object.hasOwn(paintedBasics, name),
 
+  /** Which of its pictures this card has in this game. */
+  version: basicVersion,
+
   /** Called each time a card is drawn, since a card can change type, such as Mishra's Factory. */
   card(element, card) {
     const type = card.typeLine || cardData(card).typeLine || "", [first, last] = paintedFrame(card, type);
@@ -307,10 +310,12 @@ window.painted = {
     element.style.setProperty("--name-size", Math.max(.72, Math.min(1, 14.5 / card.name.length)).toFixed(2));
     // The painting shows what the card is, so it needs no sign for its type.
     element.toggleAttribute("data-painted", Boolean(own));
-    window.livingCards.card(element, card.name);
     // A copy is still the card that was played, with a note on it that says what it is now, as on a real table.
     // So does a card that has changed its form, such as a land that is a creature now.
     const itself = document.documentElement.dataset.table && copiedBy(card), note = itself ? card.name : changedForm(card);
+    const original = window.originalArt.card(element, itself || card.name, card);
+    // A printed card lies still.
+    window.livingCards.card(element, original ? "" : card.name);
     if (itself) write(element.querySelector(".card-name"), itself);
     if (note) element.dataset.note = note; else delete element.dataset.note;
     showWaves(element, card);

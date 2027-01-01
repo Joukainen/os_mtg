@@ -42,6 +42,13 @@ public class SecurityConfiguration {
      */
     static final String CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
             + "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    /** The only page with cards on it. While players may choose the pictures of the printed cards, it may also get pictures from where they are. */
+    private static final Set<String> PAGE_WITH_CARDS = Set.of("/", "/index.html");
+
+    static String contentPolicy(String path, boolean originalArt) {
+        return originalArt && PAGE_WITH_CARDS.contains(path) ? CONTENT_POLICY.replace("img-src 'self' data:", "img-src 'self' data: " + OriginalArt.SOURCE) : CONTENT_POLICY;
+    }
+
     /**
      * Nobody on the way may change a page. Cloudflare put a script that counts visitors into the pages for everybody outside Europe. No browser
      * ran it, because of the policy above, but the pages were no longer the same as in the open code.
@@ -60,7 +67,7 @@ public class SecurityConfiguration {
     HttpSessionEventPublisher sessionEvents() { return new HttpSessionEventPublisher(); }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions, OriginalArt originalArt) throws Exception {
         AttemptFilter attempts = new AttemptFilter(Clock.systemUTC());
         MediaTypeRequestMatcher page = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
         page.setIgnoredMediaTypes(Set.of(MediaType.ALL));
@@ -75,7 +82,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/decks", "/api/decks/shared", "/api/decks/limited", "/api/decks/sent", "/api/decks/rulesets", "/api/own-cards", "/api/playmats", "/api/rating-rules").authenticated()
                         .requestMatchers("/api/**").access(AuthorizationManagers.allOf(AuthenticatedAuthorizationManager.authenticated(), AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole(Guest.ROLE))))
                         .anyRequest().authenticated())
-                .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
+                .headers(headers -> headers.addHeaderWriter((request, response) -> response.setHeader("Content-Security-Policy", contentPolicy(request.getServletPath(), originalArt.isOn())))
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
                         .addHeaderWriter((request, response) -> {
                             if (response.getContentType() != null && response.getContentType().startsWith(MediaType.TEXT_HTML_VALUE)) response.setHeader("Cache-Control", UNCHANGED);

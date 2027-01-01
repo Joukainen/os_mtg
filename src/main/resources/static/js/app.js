@@ -358,6 +358,7 @@ function inspectCard(card, zone) {
   location.className = "detail-meta";
   location.textContent = zone;
   detail.append(title, meta, text, location);
+  window.originalArt.inspect(detail, card.name, card);
   if (pile) addActionButton(detail, `Back to ${pile.title}`, () => showPile(pile.title, pile.cardsIn), "secondary");
   openInspector();
 }
