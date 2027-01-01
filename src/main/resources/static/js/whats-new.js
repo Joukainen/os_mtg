@@ -2,9 +2,13 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-01 d",
+  version: "2027-01-01 e",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Twelve more paintings", "Alabaster Potion, Basalt Monolith, Channel, Flash Counter, Gate to Phyrexia, Khabál Ghoul, King Suleiman, Power Artifact, Priest of Yawgmoth, Spirit Link, Walking Dead and Yawgmoth Demon. One of them has mislaid something on his way to work."],
+    ["Somebody wants to play you", "When a player challenges you, a voice tells you, so that you can do something else while you wait. It is the voice of Joukainen, who started Old School Table. It follows the sound volume you have chosen."],
+    ["Tap to add", "The basic lands say what they do now, in the words of the oldest cards."],
+    ["Tap your Mox in time", "If Relic Barrier or Icy Manipulator was aimed at your Mox, the game could go on before you got to tap it for mana, when you had nothing to play. Now it waits for you."],
     ["Fourteen more paintings", "Armageddon, Chain Lightning, Disrupting Scepter, Drain Life, Earthquake, Flying Men, Guardian Beast, Serendib Efreet, Sol'kanar the Swamp King, Stasis, Stone Rain, Terror, Tormod's Crypt and Will-o'-the-Wisp. Some of the people in them turn up more than once, and one of them has had a very bad night."],
     ["Plateau is quiet", "The wind on Plateau was too loud. Now it only comes and goes, and there is a hawk far away."],
     ["A better table on your phone", "Hold the phone upright, and the cards on the table are much larger, with one row of buttons below. Tap a card to see what it says and what it can do, or rest your finger on it to see it large. The other buttons are under More."],
