@@ -78,6 +78,7 @@ const paintedCards = {
   "Millstone": ["millstone", "50% 45%"],
   "Mind Twist": ["mind-twist", "50% 45%"],
   "Mishra's Factory": ["mishras-factory", "50% 45%"],
+  "Mishra's Workshop": ["mishras-workshop", "38% 35%"],
   "Moat": ["moat", "50% 45%"],
   "Mox Emerald": ["mox-emerald", "50% 45%"],
   "Mox Jet": ["mox-jet", "50% 45%"],
