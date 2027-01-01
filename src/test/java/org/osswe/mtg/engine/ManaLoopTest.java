@@ -36,6 +36,23 @@ class ManaLoopTest extends CardRulesTest {
         assertTrue(all.revision() > once.revision());
     }
 
+    /** Four lands are enough on the turn after the monolith: two blue for Power Artifact, and a red for Fireball. */
+    @Test
+    void theThousandManaCanGoIntoOneFireball() {
+        UUID monolith = mine("Basalt Monolith"), sea = mine("Volcanic Island"), island = mine("Island"), mountain = mine("Mountain");
+        UUID power = hand(t.one, "Power Artifact"), fireball = hand(t.one, "Fireball");
+        GameState state = pools(main(), ManaPool.empty(), null);
+        for (UUID land : List.of(sea, island)) state = sequencer.activateManaAbility(state, t.one, land, new ManaAbility("U", false)).state();
+        state = resolve(castIn(state, t.one, power, monolith, 0));
+        ManaLoop loop = sequencer.manaLoop(state, t.one, monolith).orElseThrow();
+        state = sequencer.repeat(loop, state, sequencer.pass(sequencer.beginRound(loop, state, t.one).state(), t.two).state(), t.one, 499);
+        state = sequencer.activateManaAbility(state, t.one, mountain, new ManaAbility("R", false)).state();
+        state = resolve(castIn(state, t.one, fireball, t.two.value(), 1000));
+        assertEquals(-980, state.players().get(t.two).lifeTotal());
+        assertEquals(20, state.players().get(t.one).lifeTotal());
+        assertEquals(GameStatus.COMPLETED, state.status());
+    }
+
     @Test
     void playingEveryRoundGivesTheSame() {
         UUID monolith = mine("Basalt Monolith");
