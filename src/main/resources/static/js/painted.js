@@ -97,6 +97,7 @@ const paintedCards = {
   "Red Elemental Blast": ["red-elemental-blast", "50% 45%"],
   "Regrowth": ["regrowth", "50% 45%"],
   "Relic Barrier": ["relic-barrier", "50% 45%"],
+  "Royal Assassin": ["royal-assassin", "6% 45%"],
   "Sage of Lat-Nam": ["sage-of-lat-nam", "50% 45%"],
   "Savannah Lions": ["savannah-lions", "50% 45%"],
   "Sengir Vampire": ["sengir-vampire", "50% 45%"],
