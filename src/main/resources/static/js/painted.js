@@ -73,6 +73,7 @@ const paintedCards = {
   "Khabál Ghoul": ["khabal-ghoul", "50% 45%"],
   "King Suleiman": ["king-suleiman", "50% 45%"],
   "Kird Ape": ["kird-ape", "49% 45%"],
+  "Land Tax": ["land-tax", "46% 45%"],
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Mahamoti Djinn": ["mahamoti-djinn", "52% 45%"],
