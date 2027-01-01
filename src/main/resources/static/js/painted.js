@@ -113,6 +113,7 @@ const paintedCards = {
   "Sylvan Library": ["sylvan-library", "50% 45%"],
   "Terror": ["terror", "50% 45%"],
   "The Abyss": ["the-abyss", "50% 45%"],
+  "Time Vault": ["time-vault", "50% 45%"],
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
   "Tormod's Crypt": ["tormods-crypt", "50% 45%"],
