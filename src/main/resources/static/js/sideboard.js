@@ -596,7 +596,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, drawRing, percentages, manaFrom, manaValue,
+    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, drawRing, percentages, manaFrom, manaValue, worthAsLand,
     /** A card of a draft with the number of copies, as in the columns. */
     tileOf: (name, copies) => tileFor(new Map(), name, copies, "picks"),
     /** Whether the player can start something else, because the match or the single game is over. */

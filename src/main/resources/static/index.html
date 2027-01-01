@@ -63,6 +63,7 @@
   <script src="/js/alarm.js" defer></script>
   <script src="/js/saved-decks.js" defer></script>
   <script src="/js/deck-mana.js" defer></script>
+  <script src="/js/deck-tips.js" defer></script>
   <script src="/js/deck-builder.js" defer></script>
   <script src="/js/moxfield.js" defer></script>
   <script src="/js/sent-decks.js" defer></script>
@@ -170,7 +171,8 @@
             <button type="button" class="login-link text-button" id="deck-undo" hidden>Undo</button>
             <button class="decision-button" id="save-deck">Save deck</button>
           </div>
-          <p class="deck-about"><label class="for-constructed">By <select id="deck-ruleset" aria-label="Rules"></select> rules.</label> <span id="deck-status" role="status"></span> <span id="deck-unsaved" hidden>Not saved yet.</span></p>
+          <p class="deck-about"><label class="for-constructed">By <select id="deck-ruleset" aria-label="Rules"></select> rules.</label> <span id="deck-status" role="status"></span> <span id="deck-unsaved" hidden>Not saved yet.</span> <button type="button" id="deck-tips-open" aria-expanded="false" aria-controls="deck-tips" hidden>Tips</button></p>
+          <div id="deck-tips" hidden></div>
           <div class="deck-search for-constructed" id="deck-find">
             <input type="search" id="deck-search" autocomplete="off" placeholder="Add a card: its name, or red instant" aria-label="Add a card" aria-controls="deck-hits">
             <div id="deck-colors" role="group" aria-label="Show one color"><button type="button" class="mana-W" data-pick="W" title="White"></button><button type="button" class="mana-U" data-pick="U" title="Blue"></button><button type="button" class="mana-B" data-pick="B" title="Black"></button><button type="button" class="mana-R" data-pick="R" title="Red"></button><button type="button" class="mana-G" data-pick="G" title="Green"></button><button type="button" class="mana-C" data-pick="C" title="Colorless"></button></div>

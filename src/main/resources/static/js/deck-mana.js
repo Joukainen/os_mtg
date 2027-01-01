@@ -119,6 +119,27 @@ window.deckMana = (() => {
     return result;
   }
 
+  const chances = new Map();
+
+  /** For each colored spell: its colors, and how often they are all there on the first turn it can be cast. With two colors it is the rarer one that counts. */
+  function casts(copies) {
+    const all = Object.entries(copies), cards = all.reduce((sum, [, number]) => sum + number, 0), sums = new Map(), makers = Object.fromEntries(Object.keys(COLORS).map(color => [color, new Set(all.filter(([name]) => makes(name, color)).map(([name]) => name))]));
+    const sum = (turn, color = "") => {
+      const key = color + turn;
+      if (!sums.has(key)) sums.set(key, all.reduce((total, [name, number]) => total + (!color || makers[color].has(name) ? worth(name, turn) * number : 0), 0));
+      return sums.get(key);
+    };
+    const on = (lands, sources, turn, signs) => { const key = [cards, lands, sources, turn, signs].join(); if (!chances.has(key)) chances.set(key, chance(cards, lands, sources, turn, signs)); return chances.get(key); };
+    return all.filter(([name]) => !isLand(name)).flatMap(([name, number]) => {
+      const cost = costOf(name), colors = Object.entries(cost.colors);
+      if (!colors.length) return [];
+      return [{ name, copies: number, colors: colors.map(([color]) => color), turn: Math.min(7, cost.all), chance: Math.min(...colors.map(([color, signs]) => {
+        const turn = Math.max(signs, Math.min(7, cost.all)), lands = Math.min(cards, Math.round(sum(turn))), have = Math.min(lands, sum(turn, color)), low = Math.floor(have), part = have - low;
+        return on(lands, low, turn, signs) * (1 - part) + (part ? on(lands, low + 1, turn, signs) * part : 0);
+      })) }];
+    });
+  }
+
   /* ---- The color of a card, and which color is chosen ---- */
 
   const NAMES = { ...COLORS, C: "Colorless" };
@@ -252,5 +273,5 @@ window.deckMana = (() => {
     root.replaceChildren(first, hands);
   }
 
-  return { draw, choose, colorsIn, countColors, chance, needed, exactly, colorsOf };
+  return { draw, choose, casts, colorsIn, countColors, chance, needed, exactly, colorsOf };
 })();

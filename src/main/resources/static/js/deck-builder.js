@@ -79,6 +79,13 @@ window.deckBuilder = (() => {
     if (landed && !motionOff()) landed.animate([{ background: "#e0b04f66" }, { background: "#e0b04f00" }], { duration: 600, easing: "ease-out" });
   }
 
+  /** Several changes in the deck at once, such as other lands. One press on Undo takes all of them back. */
+  function apply(changes) {
+    const deck = read();
+    for (const [name, number] of Object.entries(changes)) put(deck.main, name, number);
+    write(deck);
+  }
+
   function undo() {
     if (!earlier.length) return;
     field.value = written = earlier.pop();
@@ -162,6 +169,7 @@ window.deckBuilder = (() => {
     [...$("deck-cards").querySelectorAll("h3 b")].forEach((total, index) => setText(total, String(kinds[index].total)));
     showNumbers(deck, marks);
     drawHits(deck);
+    window.deckTips.draw(deck);
     if (!large || !deck.main[large] && !deck.sideboard[large] && $("deck-hits").hidden) show(kinds[0]?.names[0]);
   }
 
@@ -338,6 +346,7 @@ window.deckBuilder = (() => {
     page.querySelector(".deck-tabs").addEventListener("click", event => { if (event.target.dataset.tab) showTab(event.target.dataset.tab); });
     $("deck-colors").addEventListener("click", event => { if (event.target.dataset.pick) { window.deckMana.choose(event.target.dataset.pick); if (wanted().words) search(); } });
     showTab("cards");
+    window.deckTips.initialize();
     $("deck-search").addEventListener("input", search);
     $("deck-search").addEventListener("focus", () => { if (wanted().words) search(); });
     $("deck-search").addEventListener("keydown", keyInSearch);
@@ -352,5 +361,5 @@ window.deckBuilder = (() => {
     window.cube.strengths().then(known => { strengths = known; }, () => { });
   }
 
-  return { initialize, draw, saved, choose };
+  return { initialize, draw, saved, choose, apply, room, isLimited: () => Boolean(limitedDeck()) };
 })();
