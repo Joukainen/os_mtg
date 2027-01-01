@@ -38,6 +38,7 @@ const paintedCards = {
   "Boomerang": ["boomerang", "50% 45%"],
   "Braingeyser": ["braingeyser", "50% 45%"],
   "Breeding Pit": ["breeding-pit", "50% 45%"],
+  "Candelabra of Tawnos": ["candelabra-of-tawnos", "33% 50%"],
   "Chain Lightning": ["chain-lightning", "50% 45%"],
   "Channel": ["channel", "50% 45%"],
   "Chaos Orb": ["chaos-orb", "50% 45%"],
