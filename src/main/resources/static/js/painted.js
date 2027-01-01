@@ -67,6 +67,7 @@ const paintedCards = {
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
   "Icy Manipulator": ["icy-manipulator", "50% 45%"],
   "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
+  "Juggernaut": ["juggernaut", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
   "Khabál Ghoul": ["khabal-ghoul", "50% 45%"],
   "King Suleiman": ["king-suleiman", "50% 45%"],
