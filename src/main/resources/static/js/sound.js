@@ -106,6 +106,16 @@ window.sounds = (() => {
       const hall = room(audio, out, .8, .2);
       [392, 523].forEach((pitch, i) => tone(audio, hall, "triangle", pitch, pitch * .995, .13, start + i * .12, .008, start + .38 + i * .16));
     },
+    /** Three knocks on a heavy wooden door: somebody is outside and wants to play. */
+    knock(audio, out, start) {
+      const hall = room(audio, out, 1.1, .3);
+      [[0, .8], [.21, .9], [.42, 1]].forEach(([later, loud]) => {
+        const at = start + later;
+        tone(audio, hall, "sine", 175, 92, .95 * loud, at, .003, at + .2);
+        tone(audio, hall, "triangle", 410, 285, .42 * loud, at, .002, at + .085);
+        rush(audio, hall, 900, 2300, .5 * loud, at, .002, at + .035);
+      });
+    },
     /** One lower note: it is the opponent's. */
     theirTurn(audio, out, start) { tone(audio, room(audio, out, .8, .2), "triangle", 262, 259, .11, start, .01, start + .42); },
     /** A breath of air and three clear bells going up. */
@@ -223,5 +233,5 @@ window.sounds = (() => {
   /** Something else than a game needs the player. */
   const call = () => play("yourTurn");
 
-  return { hear, call, tale: name => play(name), trample: (wait, later) => play("trample", later, wait), swoosh: (cards, mine) => play("swoosh", { cards, mine }), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
+  return { hear, call, knock: () => play("knock"), tale: name => play(name), trample: (wait, later) => play("trample", later, wait), swoosh: (cards, mine) => play("swoosh", { cards, mine }), dice: () => play("dice"), flip: () => play("flip"), lands: hit => play(hit ? "orbHits" : "orbMisses"), make, isLegendary, cardOnStack, on: () => volume > 0, turnOn: () => { if (!volume) change(before); } };
 })();

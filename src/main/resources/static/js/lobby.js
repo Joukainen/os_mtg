@@ -65,10 +65,28 @@ function invitationRow({ from, table }) {
   return row;
 }
 
+const knocks = { asking: new Set(), heard: new Map(), again: [] };
+
+/**
+ * A knock on the door when somebody challenges the player. Whoever looks at another page hears it twice more while the challenge stands, because it
+ * only lasts for two minutes. The same player is heard at most once a minute.
+ */
+function knock(incoming) {
+  const fresh = incoming.filter(({ name }) => !knocks.asking.has(name) && performance.now() - (knocks.heard.get(name) ?? -Infinity) > 60_000);
+  knocks.asking = new Set(incoming.map(({ name }) => name));
+  if (!incoming.length) knocks.again.splice(0).forEach(clearTimeout);
+  if (!fresh.length) return;
+  fresh.forEach(({ name }) => knocks.heard.set(name, performance.now()));
+  window.sounds?.knock();
+  knocks.again.splice(0).forEach(clearTimeout);
+  knocks.again = [20_000, 60_000].map(later => setTimeout(() => { if (document.hidden || !document.hasFocus()) window.sounds?.knock(); }, later));
+}
+
 function renderChallenges({ incoming, drafts, draftInvitations }) {
   const invitations = draftInvitations.map(({ from, draft }) => ({ from, table: drafts.find(table => table.id === draft) })).filter(({ table }) => table);
   // Only those who look at another page hear it.
   if (document.hidden && state.lobby && draftInvitations.some(({ draft }) => !state.lobby.draftInvitations.some(known => known.draft === draft))) window.sounds?.call();
+  knock(incoming);
   $("challenges").hidden = !incoming.length && !invitations.length;
   $("challenges").replaceChildren(...invitations.map(invitationRow), ...incoming.map(player => {
     const row = document.createElement("div"), text = document.createElement("strong"), name = document.createElement("span");
