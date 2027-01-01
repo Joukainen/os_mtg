@@ -270,6 +270,22 @@ function cardData(card) {
   return state.catalog.get(card.name) || card;
 }
 
+/** The color of a land without any text, such as a basic land: its text box says "Tap to add" and this mana, as on the oldest cards. Otherwise nothing. */
+function landSign(card) {
+  const data = cardData(card), type = card.typeLine || data.typeLine || "";
+  if (card.rulesText || data.oracleText || !/\bLand\b/.test(type)) return "";
+  const signs = Object.entries({ Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" }).filter(([name]) => type.includes(name)).map(([, sign]) => sign);
+  return signs.length === 1 ? signs[0] : "";
+}
+
+/** Puts that sign in the text box of a card, or takes it away when the land has become something else. */
+function showLandSign(rules, card) {
+  const sign = landSign(card);
+  if ((rules.dataset.gives || "") === sign) return;
+  if (sign) rules.dataset.gives = sign;
+  else delete rules.dataset.gives;
+}
+
 function makeCard(card, zone) {
   const button = document.createElement("button");
   button.type = "button";
@@ -291,6 +307,7 @@ function makeCard(card, zone) {
   const rules = document.createElement("span");
   rules.className = "card-rules";
   rules.textContent = card.rulesText || data.oracleText || "";
+  showLandSign(rules, card);
   button.append(name, art, type, rules);
   if (card.power != null && card.toughness != null) {
     const stats = document.createElement("span");
@@ -335,7 +352,7 @@ function inspectCard(card, zone) {
   meta.className = "detail-meta";
   meta.textContent = [card.typeLine || "", ...cardNotes(card)].join(" · ");
   const text = document.createElement("p");
-  text.textContent = card.rulesText || cardData(card).oracleText || "No rules text.";
+  text.textContent = card.rulesText || cardData(card).oracleText || (landSign(card) ? `Tap to add {${landSign(card)}}.` : "No rules text.");
   const location = document.createElement("div");
   location.className = "detail-meta";
   location.textContent = zone;
@@ -475,6 +492,7 @@ function renderCards(root, cards, zone, previousElements) {
     write(element.querySelector(".card-name"), document.documentElement.dataset.table && copiedBy(card) || card.name);
     write(element.querySelector(".card-type"), [card.typeLine || "", ...cardNotes(card)].join(" · "));
     write(element.querySelector(".card-rules"), card.rulesText || cardData(card).oracleText || "");
+    showLandSign(element.querySelector(".card-rules"), card);
     const stats = element.querySelector(".card-stats");
     if (card.power != null && card.toughness != null) {
       if (stats) write(stats, `${card.power}/${card.toughness}`);
