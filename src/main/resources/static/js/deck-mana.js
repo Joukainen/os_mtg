@@ -24,11 +24,11 @@ window.deckMana = (() => {
   const keeps = { 7: lands => lands >= 2 && lands <= 5, 6: lands => lands >= 2 && lands <= 4, 5: lands => lands >= 2 && lands <= 4, 4: () => true };
 
   /**
-   * How often the colors are right for a card that costs {@code turn} mana, {@code signs} of them of one color, on that turn and without the first draw, when there are
-   * lands enough. This is the method of Frank Karsten (tcgplayer.com, How Many Sources Do You Need to Consistently Cast Your Spells? A 2022 Update), with the
+   * How often the colors are right for a card that costs {@code cost} mana, {@code signs} of them of one color, on a turn and without the first draw, when there are
+   * lands enough. Without a cost it is cast on the first turn it can be. This is the method of Frank Karsten (tcgplayer.com, How Many Sources Do You Need to Consistently Cast Your Spells? A 2022 Update), with the
    * hands he keeps and what he puts on the bottom. He let a computer play the hands; here the chances are added up, so the same deck always gets the same answer.
    */
-  function chance(cards, lands, sources, turn, signs) {
+  function chance(cards, lands, sources, turn, signs, cost = turn) {
     let enough = 0, right = 0, still = 1;
     for (const size of [7, 6, 5, 4]) {
       let again = 0;
@@ -38,7 +38,7 @@ window.deckMana = (() => {
         const spells = 7 - good - other, landsAway = 7 - size - spellsToBottom[size](spells), wrongAway = Math.min(other, landsAway), goodLeft = good - (landsAway - wrongAway), kept = goodLeft + other - wrongAway;
         if (!keeps[size](kept)) { again += dealt; continue; }
         for (let a = 0; a < turn; a++) for (let b = 0; a + b < turn; b++) {
-          if (kept + a + b < turn) continue;
+          if (kept + a + b < cost) continue;
           const drawn = still * dealt * exactlyTwo(cards - 7, sources - good, lands - sources - other, turn - 1, a, b);
           enough += drawn;
           if (goodLeft + a >= signs) right += drawn;
@@ -105,8 +105,15 @@ window.deckMana = (() => {
         if (!hardest || need - have > hardest.need - hardest.have || need - have === hardest.need - hardest.have && need > hardest.need) hardest = { color, name, turn, signs, lands, have, need };
       }
       if (!hardest) continue;
-      const { turn, signs, lands, have } = hardest, low = Math.floor(have), part = have - low;
-      hardest.chance = chance(cards, lands, low, turn, signs) * (1 - part) + (part ? chance(cards, lands, low + 1, turn, signs) * part : 0);
+      const { turn: first, signs } = hardest;
+      // A part of a source counts as that part of the way to one more.
+      const on = turn => {
+        const lands = Math.min(cards, Math.round(sum(turn))), have = Math.min(lands, sum(turn, color)), low = Math.floor(have), part = have - low;
+        return chance(cards, lands, low, turn, signs, first) * (1 - part) + (part ? chance(cards, lands, low + 1, turn, signs, first) * part : 0);
+      };
+      hardest.later = first < 4 ? 4 : first + 2;
+      hardest.chance = on(first);
+      hardest.laterChance = on(hardest.later);
       result.push(hardest);
     }
     return result;
@@ -153,12 +160,7 @@ window.deckMana = (() => {
 
   const short = number => Number.isInteger(number) ? String(number) : number.toFixed(2).replace(/0$/, "");
 
-  /** Whether there are sources enough: yes, one or two too few, or more than that. */
-  const stateOf = ({ have, need }) => have >= need ? "enough" : need - have <= 2 ? "close" : "missing";
-
-  const explain = ({ color, name, turn, have, need, chance: part }) => `${COLORS[color]}: ${short(have)} sources, and ${name} asks for ${need}. ${have >= need ? "That is enough." : `${short(need - have)} too few.`} On turn ${turn} you have the colors for it in ${percent(part)} of the games where you have the lands. The goal is ${percent(goalFor(turn))}.`;
-
-  function drawRing(root, copies, cards, sources) {
+  function drawRing(root, copies, cards) {
     const numbers = countColors(copies), share = window.match.percentages(numbers, cards);
     if (!root.childElementCount) {
       const head = element("header"), clear = element("button", "show-all", "Show all"), both = element("div", "ring-both");
@@ -180,24 +182,20 @@ window.deckMana = (() => {
       const row = element("button", `mana-${color}`);
       row.type = "button";
       row.dataset.pick = color;
-      const source = sources.find(one => one.color === color), cardsOf = `${short(numbers[color])} card${numbers[color] === 1 ? "" : "s"}`, many = element("span", "many", source ? `${short(source.have)}/${source.need}` : short(numbers[color]));
-      row.title = source ? `${cardsOf}. ${explain(source)}` : cardsOf;
-      if (source) many.append(element("i", `state ${stateOf(source)}`));
-      row.append(element("i", "dot"), element("span", "", NAMES[color]), many, element("strong", "", `${share[color]}%`));
+      row.append(element("i", "dot"), element("span", "", NAMES[color]), element("span", "many", short(numbers[color])), element("strong", "", `${share[color]}%`));
       return row;
     }));
     if (chosen && !numbers[chosen]) choose(null); else showChosen();
   }
 
+  /** For each color the card that asks the most of it, and how often its colors are there on the first turn it can be cast and some turns later. */
   function sourceRows(sources) {
     const box = element("div", "sources");
-    for (const source of sources) {
-      const { color, name, turn, have, need, chance: part } = source, row = element("div", `source mana-${color}`), bar = element("span", "bar"), filled = element("span");
-      filled.style.width = `${Math.min(100, have * 100 / Math.max(1, need))}%`;
-      bar.append(filled);
-      row.append(element("i", "dot"), element("strong", "", COLORS[color]), element("span", "have", `${short(have)} of ${need}`), bar, element("small", "", `${name} on turn ${turn}: ${percent(part)}`));
-      row.classList.add(stateOf(source));
-      row.title = explain(source);
+    for (const { color, name, turn, later, have, need, chance: first, laterChance } of sources) {
+      const row = element("div", `source mana-${color}`), bar = element("span", "bar"), part = (width, className) => { const made = element("span", className); made.style.width = percent(width); return made; };
+      bar.append(part(laterChance, "later"), part(first, ""));
+      row.append(element("i", "dot"), element("strong", "", COLORS[color]), element("span", "have", `${short(have)} sources`), bar, element("small", "", `${name}: ${percent(first)} on turn ${turn}, ${percent(laterChance)} on turn ${later}`));
+      row.title = `Frank Karsten recommends ${need} sources for ${name} on turn ${turn}. That gives about ${percent(goalFor(turn))}.`;
       box.append(row);
     }
     return box;
@@ -240,15 +238,15 @@ window.deckMana = (() => {
     root.hidden = cards < 7 || !spells;
     $("deck-ring").hidden = !cards;
     needs = new Set(all.flatMap(([name]) => Object.keys(costOf(name).colors)));
-    if (root.hidden) { drawn = ""; if (cards) drawRing($("deck-ring"), copies, cards, []); return; }
+    if (root.hidden) { drawn = ""; if (cards) drawRing($("deck-ring"), copies, cards); return; }
     const key = JSON.stringify([all, state.catalog.size]);
     if (key === drawn && root.childElementCount) return;
     drawn = key;
     const sources = colorsOf(copies);
-    drawRing($("deck-ring"), copies, cards, sources);
+    drawRing($("deck-ring"), copies, cards);
     const first = element("section", "mana-part"), hands = element("section", "mana-part"), rows = sourceRows(sources), spending = all.filter(([name]) => !isLand(name));
     const average = spending.reduce((sum, [name, number]) => sum + window.match.manaValue(cardOf(name).manaCost) * number, 0) / spells;
-    first.append(element("h3", "", "Sources of each color"), rows.childElementCount ? rows : element("p", "", "No colored costs."), element("small", "", "How many you need follows Frank Karsten's method."));
+    first.append(element("h3", "", "Your colors in time"), rows.childElementCount ? rows : element("p", "", "No colored costs."), element("small", "", "How often you have the colors when you have the lands, by Frank Karsten's method. Each color shows the card that asks the most of it."));
     first.append(...curve(spending, average));
     hands.append(element("h3", "", "Lands in the opening hand"), handTable(cards, lands), element("small", "", `${lands} lands in ${cards} cards.`));
     root.replaceChildren(first, hands);

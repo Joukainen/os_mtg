@@ -63,8 +63,8 @@
   & .sources { display: grid; gap: 11px; }
   & .source {
     display: grid; grid-template-columns: 13px auto 1fr; align-items: center; gap: 3px 8px;
-    & .have { color: var(--bone); text-align: right; } &.close .have { color: #f6c65b; } &.missing .have { color: #f09a78; }
-    & .bar { grid-column: 2 / -1; height: 5px; border-radius: 3px; background: #efe4cb24; overflow: hidden; & span { display: block; height: 100%; border-radius: 3px; background: var(--edge); } }
+    & .have { color: var(--soft); text-align: right; }
+    & .bar { grid-column: 2 / -1; height: 5px; border-radius: 3px; background: #efe4cb24; overflow: hidden; display: grid; & span { grid-area: 1 / 1; height: 100%; border-radius: 3px; background: var(--edge); } & .later { opacity: .42; } }
     & small { grid-column: 2 / -1; margin: 0; }
   }
   & .deck-curve {
@@ -79,7 +79,7 @@
     & .show-all { padding: 1px 8px; border: 1px solid #7c6f5b; border-radius: 5px; background: none; color: #f6cf74; font: inherit; font-size: 13px; cursor: pointer; &:hover { background: #e0b04f2b; } &[hidden] { display: none; } }
     & .ring-both { display: grid; grid-template-columns: 98px minmax(0, 1fr); align-items: center; gap: 8px; }
     & .color-share { & svg { max-width: none; margin: 0; } & g { cursor: pointer; } }
-    & .ring-list { display: grid; gap: 1px; & button { display: flex; align-items: center; gap: 5px; width: 100%; padding: 3px 4px; white-space: nowrap; border: 1px solid #0000; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; &:hover { background: #e6dec81c; } &[aria-pressed="true"] { border-color: #e0b04f99; background: #e6dec824; } } & .state { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; &.enough { background: #6fb07e; } &.close { background: #d9a945; } &.missing { background: #cf5546; } } & .many { margin-left: auto; color: var(--soft); font-size: 13px; } & strong { min-width: 31px; text-align: right; } }
+    & .ring-list { display: grid; gap: 1px; & button { display: flex; align-items: center; gap: 5px; width: 100%; padding: 3px 4px; white-space: nowrap; border: 1px solid #0000; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; &:hover { background: #e6dec81c; } &[aria-pressed="true"] { border-color: #e0b04f99; background: #e6dec824; } } & .many { margin-left: auto; color: var(--soft); font-size: 13px; } & strong { min-width: 31px; text-align: right; } }
   }
   & .mana-hands {
     width: 100%; border-collapse: separate; border-spacing: 2px; text-align: center;
