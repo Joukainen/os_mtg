@@ -170,7 +170,8 @@ They see only what a player in the same seat sees, and are not counted as player
 
 ## Not solved yet
 
-- Two accounts that play each other can move their ratings, also when they belong to the same person.
+- Two accounts that play each other can move their ratings, also when they belong to the same person. A place in a season takes matches against
+  eight different players, which makes it harder and not impossible. Look at the matches before you give anybody a prize.
 - A reader of a copy of the database can try all codes from an email while they are valid, which is for 30 minutes.
 - Anybody can create an account with a name and a password, and one person can have many.
 - Players can delete their own account on the login page. It stays in the copies from before that day until those are deleted, so putting back

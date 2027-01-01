@@ -128,6 +128,28 @@ CREATE TABLE IF NOT EXISTS grid_win (
     PRIMARY KEY (owner_key, draft_id)
 );
 
+-- The ranked matches of each season. winner is 1 or 2, and 0 for a draw. The time is in seconds since 1970, also below.
+CREATE TABLE IF NOT EXISTS season_match (
+    id        VARCHAR(36) PRIMARY KEY,
+    season    INTEGER     NOT NULL,
+    one_key   VARCHAR(40) NOT NULL,
+    two_key   VARCHAR(40) NOT NULL,
+    winner    INTEGER     NOT NULL,
+    played_at BIGINT      NOT NULL
+);
+
+-- The seasons that are over, and the best players in each.
+CREATE TABLE IF NOT EXISTS season_end (
+    season   INTEGER PRIMARY KEY,
+    ended_at BIGINT  NOT NULL
+);
+CREATE TABLE IF NOT EXISTS season_place (
+    season    INTEGER     NOT NULL,
+    place     INTEGER     NOT NULL,
+    owner_key VARCHAR(40) NOT NULL,
+    PRIMARY KEY (season, place)
+);
+
 -- Decks that a player has sent to another, until the other keeps it or throws it away. The time is in seconds since 1970.
 CREATE TABLE IF NOT EXISTS sent_deck (
     id        VARCHAR(36)  PRIMARY KEY,

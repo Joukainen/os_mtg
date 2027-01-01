@@ -38,11 +38,13 @@ window.ratings = (() => {
     return flames;
   }
 
-  /** Puts the rank in front of the name in this element. */
+  /** Puts the rank in front of the name in this element, and a badge behind it for the first three of the last season. */
   function mark(element, player) {
-    const rank = player && (player.rank ?? state.ranks?.get(player.name));
-    if (rankNames[rank]) { element.dataset.rank = rank; element.title = rankNames[rank]; }
-    else if (element.dataset.rank) { delete element.dataset.rank; element.removeAttribute("title"); }
+    const rank = player && (player.rank ?? state.ranks?.get(player.name)), place = player ? (state.champions ?? []).indexOf(player.name) + 1 : 0;
+    const marked = element.dataset.rank || element.dataset.place, title = [rankNames[rank], place && `Number ${place} in the last season`].filter(Boolean).join(". ");
+    if (rankNames[rank]) element.dataset.rank = rank; else delete element.dataset.rank;
+    if (place) element.dataset.place = place; else delete element.dataset.place;
+    if (title) element.title = title; else if (marked) element.removeAttribute("title");
   }
 
   function describe({ rating, wins, losses, draws, placement, rank }, kind) {

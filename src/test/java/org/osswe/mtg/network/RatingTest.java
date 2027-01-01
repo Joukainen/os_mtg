@@ -203,6 +203,25 @@ class RatingTest {
     }
 
     @Test
+    void onlyRankedMatchesCountInTheSeason() {
+        var source = new org.springframework.jdbc.datasource.SingleConnectionDataSource("jdbc:sqlite::memory:", true);
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(new org.springframework.core.io.ClassPathResource("schema.sql")).execute(source);
+        Seasons seasons = new Seasons(org.springframework.jdbc.core.simple.JdbcClient.create(source), new Season(1, Instant.EPOCH, Instant.EPOCH.plus(Duration.ofDays(90)), 100));
+        lobby.seasons(seasons);
+        playOneGame("anna", "Bo");
+        assertEquals(0, seasons.view("anna", now).orElseThrow().you().matches());
+        look("anna", "RANKED");
+        look("Bo", "RANKED");
+        accepted("anna", "CONCEDE", null);
+        assertEquals(0, seasons.view("anna", now).orElseThrow().you().matches(), "The match goes on");
+        accepted("anna", "LEAVE_MATCH", null);
+        assertEquals(new Seasons.You(1, 1), seasons.view("anna", now).orElseThrow().you());
+        assertEquals(new Seasons.You(1, 1), seasons.view("Bo", now).orElseThrow().you());
+        assertEquals(List.of(), json.convertValue(view("cilla").get("champions"), List.class).stream().filter(Objects::nonNull).toList());
+        source.destroy();
+    }
+
+    @Test
     void leavingARankedMatchLosesIt() {
         look("anna", "RANKED");
         look("Bo", "RANKED");

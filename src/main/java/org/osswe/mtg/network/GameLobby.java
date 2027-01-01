@@ -122,6 +122,8 @@ public class GameLobby {
     private final GameClock.Limits limits;
     /** Null to keep no records of the games. */
     private MatchLogs logs;
+    /** Null when nobody counts the matches of a season. */
+    private Seasons seasons;
 
     @Autowired
     GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
@@ -130,7 +132,7 @@ public class GameLobby {
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
               @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access,
-              OwnCards ownCards, @Value("${os-swe.guests}") int guests) {
+              OwnCards ownCards, @Value("${os-swe.guests}") int guests, Seasons seasons) {
         this(access.all(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
@@ -140,6 +142,7 @@ public class GameLobby {
         access(access);
         ownCards(ownCards);
         guests(guests);
+        seasons(seasons);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -650,6 +653,8 @@ public class GameLobby {
         Rating.Rank rankOne = rank(one), rankTwo = rank(two);
         double score = winner == null ? 0.5 : winner.equals(one) ? 1 : 0;
         Rating oneAfter = oneBefore.after(score, twoBefore), twoAfter = twoBefore.after(1 - score, oneBefore);
+        // A season that is over must not be decided by this match.
+        if (kind == Rating.Kind.RANKED) season(season -> season.endIfOver(time.instant()));
         try {
             ratings.save(kind, one, oneAfter, two, twoAfter);
         } catch (RuntimeException failure) {
@@ -658,9 +663,22 @@ public class GameLobby {
         }
         knownRatings.get(one).put(kind, oneAfter);
         knownRatings.get(two).put(kind, twoAfter);
-        if (kind == Rating.Kind.RANKED) best = Set.copyOf(ratings.best());
+        if (kind == Rating.Kind.RANKED) {
+            best = Set.copyOf(ratings.best());
+            season(season -> season.played(one, two, winner, time.instant()));
+        }
         results.put(one, result(room, kind, one, oneBefore, oneAfter, rankOne));
         results.put(two, result(room, kind, two, twoBefore, twoAfter, rankTwo));
+    }
+
+    /** A fault here must never stop a match from ending. */
+    private void season(java.util.function.Consumer<Seasons> does) {
+        if (seasons == null) return;
+        try {
+            does.accept(seasons);
+        } catch (RuntimeException failure) {
+            LOG.error("The season could not be counted", failure);
+        }
     }
 
     private LobbyView.Result result(GameRoom room, Rating.Kind kind, String player, Rating before, Rating after, Rating.Rank rankBefore) {
@@ -792,6 +810,7 @@ public class GameLobby {
         knownGridWins.remove(player);
         results.remove(player);
         best = Set.copyOf(ratings.best());
+        season(Seasons::forget);
     }
 
     private DraftView draftView(DraftTable table, String player) { return DraftView.of(table, player, this::shown, this::isOnline); }
@@ -800,7 +819,7 @@ public class GameLobby {
     private LobbyView guestView(String guest) {
         LobbyView.YourRating none = new LobbyView.YourRating(Rating.NEW.rating(), 0, 0, 0, Rating.PLACEMENT, null);
         return new LobbyView(shown(guest), false, null, Profiles.SLEEVES, List.of(), List.of(), null, null, List.of(), null, List.of(), List.of(), developers,
-                new LobbyView.Ratings(none, none), null, new LobbyView.Looking(0, 0), null, null, null, null, new LobbyView.GridWins(0, GridWins.NEEDED, Robots.GRID), true);
+                new LobbyView.Ratings(none, none), null, new LobbyView.Looking(0, 0), null, null, null, null, new LobbyView.GridWins(0, GridWins.NEEDED, Robots.GRID), true, List.of());
     }
 
     private LobbyView viewOf(String player) {
@@ -823,7 +842,7 @@ public class GameLobby {
                 new LobbyView.Ratings(yourRating(player, Rating.Kind.CASUAL), yourRating(player, Rating.Kind.RANKED)),
                 matchmaker.of(player).map(search -> new LobbyView.Search(search.kind(), search.terms().bestOf(), search.terms().ruleset())).orElse(null),
                 new LobbyView.Looking(matchmaker.others(player, Rating.Kind.CASUAL, cardsOf(player).rulesets()), matchmaker.others(player, Rating.Kind.RANKED, cardsOf(player).rulesets())), stake(player), results.get(player), ownRobots.get(AccountService.key(player)), counts(player),
-                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID), false);
+                new LobbyView.GridWins(knownGridWins.computeIfAbsent(player, any -> gridWins.of(player).size()), GridWins.NEEDED, Robots.GRID), false, seasons == null ? List.of() : seasons.champions());
     }
 
     private LobbyView.Challenge challenge(String shown, String from, String to) {
@@ -845,6 +864,8 @@ public class GameLobby {
 
     /** The cards a player can choose among. A game is played with all of them. The robots only play what somebody has challenged them to. */
     private CardCatalog cardsOf(String player) { return isRobot(player) ? catalog : access.of(player); }
+
+    void seasons(Seasons seasons) { this.seasons = seasons; }
 
     void developers(List<String> names) { developers = List.copyOf(names); }
 

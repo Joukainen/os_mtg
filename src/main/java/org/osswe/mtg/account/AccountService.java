@@ -16,6 +16,7 @@ import java.text.Normalizer;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Player accounts. Only a salted hash of each password is stored. */
@@ -145,6 +146,11 @@ public class AccountService implements UserDetailsService {
         database.sql("DELETE FROM sleeve WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM unlocked_sleeve WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM rating WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM season_place WHERE owner_key = ?").param(key(name)).update();
+        // The matches still count for those who played them, but not with this name. No player can have a name with this sign.
+        String nobody = "#" + UUID.randomUUID();
+        database.sql("UPDATE season_match SET one_key = ? WHERE one_key = ?").params(nobody, key(name)).update();
+        database.sql("UPDATE season_match SET two_key = ? WHERE two_key = ?").params(nobody, key(name)).update();
         database.sql("DELETE FROM profile WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM account WHERE name_key = ?").param(key(name)).update();
     }

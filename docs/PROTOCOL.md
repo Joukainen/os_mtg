@@ -139,6 +139,13 @@ Each player has one rating for casual matches and one for ranked. Both are Elo r
 - `ratings` are your own. The others only see your `rank`. During a match, `stake` lets both players work out about how far apart they are.
 - `stake` is what the match you are playing is worth, `{"kind", "win", "draw", "loss"}`: how much your rating moves, negative when it goes
   down. It is null when the match does not count, and when you are not playing.
+- `champions` are the first three of the last season, the best first, also when they are offline. An element is null when that player has
+  deleted the account. Show a badge behind their names.
+- `GET /api/season` tells how the season goes, and answers 204 when there is none: `{"number", "start", "end", "players", "playersNeeded",
+  "matches", "placeMatches", "placeOpponents", "badges", "ended", "you": {"matches", "opponents"}, "top": [{"place", "name"}]}`. `players` is
+  how many have played at least `matches` ranked matches in the season. At `end` the ten best are written down, if `players` has reached
+  `playersNeeded`; if not, when it does. `ended` is null until then, and `top` can still change. A place takes `placeMatches` ranked matches
+  against `placeOpponents` different players. The ratings are not set back, and nobody is told the rating of another.
 - `GET /api/rating-rules` has the numbers above, the lowest rating of each rank, and examples of what a win and a loss are worth.
 - `search` is what you are looking for, `{"kind", "bestOf", "ruleset"}`, and null when you are not. Two players who look for the same are
   put together at once if their ratings are at most 200 apart, and otherwise when one of them has waited for 30 seconds. The search ends

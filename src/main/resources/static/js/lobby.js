@@ -29,7 +29,9 @@ function handleLobby(message) {
   lobbyNumber = message.revision;
   const lobby = message.payload;
   state.developers = lobby.developers;
+  state.champions = lobby.champions;
   window.ratings.lobby(lobby);
+  window.season.lobby(lobby);
   window.guest.lobby(lobby);
   if (state.view) ["own-name", "opponent-name"].forEach((name, index) => markDeveloper($(name), state.view.players[index]));
   // The game that is agreed takes the place of a finished game or an open game code.
@@ -160,6 +162,7 @@ function initializeLobby() {
   window.sleeves.initialize();
   window.alarm.initialize();
   window.ratings.initialize();
+  window.season.initialize();
   try { if (localStorage.getItem("best-of") === "3") $("best-of").value = "3"; } catch { }
   $("best-of").addEventListener("change", () => { try { localStorage.setItem("best-of", chosenBestOf()); } catch { } });
   $("affiliation").addEventListener("change", saveProfile);

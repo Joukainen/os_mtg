@@ -42,3 +42,21 @@
 .rating-help li span { display: grid; line-height: 1.35; }
 .rating-help li small { color: var(--muted); font-size: 14px; }
 @media (max-width: 480px) { .question.rating-help { padding: 18px; } .rating-help ul { gap: 10px; } .rating-help li { gap: 8px; } .rating-help .rank-picture { width: 38px; height: 42px; } .rating-help li strong { font-size: 14px; } }
+
+/* The first three of the last season have a badge behind their name, after the mark of those who build the game. */
+[data-place="1"] { --place: url("/img/season-1.svg"); } [data-place="2"] { --place: url("/img/season-2.svg"); } [data-place="3"] { --place: url("/img/season-3.svg"); }
+[data-place]::after { content: ""; display: inline-block; width: 1.5em; height: 1.5em; min-width: 20px; min-height: 20px; margin: -.3em 0 -.3em .3em; vertical-align: middle; background: var(--place) center / contain no-repeat; }
+.developer[data-place]::after { width: 3.2em; min-width: 43px; background: url("/img/os-badge.png") left / auto 100% no-repeat, var(--place) right / auto 100% no-repeat; }
+.rating-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.rating-links [hidden] { display: none; }
+.season progress { display: block; width: 100%; height: 10px; margin: 0 0 6px; border: 0; border-radius: 5px; overflow: hidden; background: #ffffff1c; accent-color: var(--brass); }
+.season progress::-webkit-progress-bar { background: #ffffff1c; }
+.season progress::-webkit-progress-value { background: var(--brass); }
+.season progress::-moz-progress-bar { background: var(--brass); }
+.season ol { display: grid; grid-auto-flow: column; grid-template: repeat(5, auto) / 1fr 1fr; gap: 6px 24px; margin: 8px 0 14px; padding-left: 1.8em; font-size: 16px; }
+.season ol li { display: list-item; overflow-wrap: anywhere; }
+.season ol li span { display: inline; }
+.season ol .you { color: var(--gold); font-weight: 600; }
+.season ul.plain { display: block; margin: 0 0 10px; padding-left: 1.3em; list-style: disc; font-size: 15px; line-height: 1.5; }
+.season ul.plain li { display: list-item; margin-bottom: 4px; }
+@media (max-width: 480px) { .season ol { grid-auto-flow: row; grid-template: none / 1fr; } }
