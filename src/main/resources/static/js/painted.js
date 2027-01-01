@@ -84,6 +84,7 @@ const paintedCards = {
   "Mox Ruby": ["mox-ruby", "50% 45%"],
   "Mox Sapphire": ["mox-sapphire", "50% 45%"],
   "Paralyze": ["paralyze", "50% 45%"],
+  "Power Artifact": ["power-artifact", "50% 45%"],
   "Preacher": ["preacher", "50% 45%"],
   "Priest of Yawgmoth": ["priest-of-yawgmoth", "50% 45%"],
   "Prodigal Sorcerer": ["prodigal-sorcerer", "50% 45%"],
