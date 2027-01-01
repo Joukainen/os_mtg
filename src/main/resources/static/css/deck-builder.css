@@ -109,7 +109,7 @@
   }
   /* With less room the names stand in two columns, so that they can be read. */
   @media (min-width: 901px) and (max-width: 1519px) { & #deck-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); & .deck-main { columns: 1; } & .deck-main:only-child { columns: 2; } } }
-  @media (min-width: 1200px) and (max-width: 1399px) { & .home-page.decks-page[data-kind][data-view] { grid-template-columns: minmax(0, 205px) minmax(0, 1fr) minmax(0, 270px); gap: 22px; } }
+  @media (min-width: 1200px) and (max-width: 1399px) { & .home-page.decks-page[data-kind][data-view] { grid-template-columns: minmax(0, 240px) minmax(0, 1fr) minmax(0, 260px); gap: 22px; } }
   @media (max-width: 900px) {
     & #deck-cards { grid-template-columns: minmax(0, 1fr); & .deck-main { columns: 1; } }
     & .deck-mana { grid-template-columns: minmax(0, 1fr); padding-top: 4px; border: 0; }
