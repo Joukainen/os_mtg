@@ -26,6 +26,7 @@ const paintedCards = {
   "Atog": ["atog", "50% 45%"],
   "Balance": ["balance", "50% 45%"],
   "Ball Lightning": ["ball-lightning", "50% 45%"],
+  "Basalt Monolith": ["basalt-monolith", "50% 45%"],
   "Berserk": ["berserk", "50% 45%"],
   "Birds of Paradise": ["birds-of-paradise", "50% 45%"],
   "Black Knight": ["black-knight", "50% 45%"],
