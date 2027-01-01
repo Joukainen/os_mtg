@@ -18,6 +18,10 @@ window.match = (() => {
   const kinds = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Land"];
   const manaValue = cost => [...(cost || "").matchAll(/\{([^}]+)\}/g)].reduce((sum, [, symbol]) => sum + (symbol === "X" ? 0 : Number(symbol) || (symbol === "0" ? 0 : 1)), 0);
 
+  const hasX = name => /\{X\}/.test(state.catalog.get(name)?.manaCost || "");
+  /** What a card is likely to be cast for. X is nothing on the card, but nobody plays Fireball for one mana. Here it is three. */
+  const likelyCost = name => { const cost = state.catalog.get(name)?.manaCost || ""; return manaValue(cost) + 3 * (cost.match(/\{X\}/g) || []).length; };
+
   /** Where the drafted cards that are not in the deck lie: basic lands first, then color by color, as when they were picked. */
   function colorPlace(name) {
     const { colors = [], typeLine = "" } = state.catalog.get(name) || {};
@@ -30,7 +34,7 @@ window.match = (() => {
   function inOrder(names, byColor = false) {
     const key = name => {
       const card = state.catalog.get(name) || {}, land = /\bLand\b/.test(card.typeLine) && !/\bCreature\b/.test(card.typeLine);
-      return [byColor ? colorPlace(name) : land ? 1 : 0, manaValue(card.manaCost), kinds.findIndex(kind => new RegExp(`\\b${kind}\\b`).test(card.typeLine)), name];
+      return [byColor ? colorPlace(name) : land ? 1 : 0, likelyCost(name), kinds.findIndex(kind => new RegExp(`\\b${kind}\\b`).test(card.typeLine)), name];
     };
     return names.map(name => [key(name), name]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].localeCompare(b[3])).map(([, name]) => name);
   }
@@ -83,6 +87,46 @@ window.match = (() => {
     if (!same && planned) edited(); else draw();
   }
 
+  const pool = ({ main, sideboard }) => { const all = { ...main }; for (const [name, copies] of Object.entries(sideboard)) all[name] = (all[name] || 0) + copies; return all; };
+  const isSame = (one, other) => Object.keys(one).length === Object.keys(other).length && Object.entries(one).every(([name, copies]) => other[name] === copies);
+  const isPart = (some, all) => Object.entries(some).every(([name, copies]) => copies <= (all[name] || 0));
+
+  /** What the player can change to with one press: the deck as it was saved, and the plans that were saved with it. The match does not say which saved deck it is, so it is the one with exactly these cards. A copy of a deck can have them too. */
+  function plansHere() {
+    const here = pool(cards), plans = [];
+    const offer = (name, deck, main) => { if (!plans.some(other => isSame(other.main, main))) plans.push({ name: plans.some(other => other.name === name) ? `${name}, ${deck.name}` : name, main }); };
+    for (const deck of savedDecks.values()) {
+      if (!deck.plans.length || !isSame(pool(deck), here)) continue;
+      offer(deck.name, deck, deck.main);
+      for (const plan of deck.plans) {
+        if (!isPart(plan.in, deck.sideboard) || !isPart(plan.out, deck.main)) continue;
+        const main = pool({ main: deck.main, sideboard: plan.in });
+        for (const [name, copies] of Object.entries(plan.out)) if (!(main[name] -= copies)) delete main[name];
+        offer(plan.name, deck, main);
+      }
+    }
+    return plans.length > 1 ? plans : [];
+  }
+
+  function usePlan(main) {
+    const rest = pool(cards);
+    for (const [name, copies] of Object.entries(main)) if (!(rest[name] -= copies)) delete rest[name];
+    cards = { main: { ...main }, sideboard: rest };
+    edited();
+  }
+
+  function drawPlans(limited) {
+    const root = $("sideboard-plans"), plans = limited ? [] : plansHere();
+    root.hidden = !plans.length;
+    root.replaceChildren(...plans.map(({ name, main }) => {
+      const button = element("button", "", name);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(isSame(main, cards.main)));
+      button.addEventListener("click", () => usePlan(main));
+      return button;
+    }));
+  }
+
   /** Called when the table has been drawn. */
   function drawn(view, live) {
     if (building) build(null);
@@ -110,6 +154,7 @@ window.match = (() => {
     $("sideboard-score").textContent = building ? "" : score(match);
     $("sideboarding").classList.toggle("limited", limited);
     $("sideboard-table").hidden = $("sideboard-leave").hidden = Boolean(building);
+    drawPlans(limited);
     for (const [id, pile] of [["sideboard-main", "main"], ["sideboard-side", "sideboard"]]) drawPile($(id), pile, limited);
     const main = count(cards.main), rest = count(cards.sideboard);
     $("sideboard-main-count").textContent = `Deck, ${main} cards`;
@@ -596,7 +641,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, drawRing, percentages, manaFrom, manaValue, worthAsLand,
+    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, drawRing, percentages, manaFrom, manaValue, likelyCost, hasX, worthAsLand,
     /** A card of a draft with the number of copies, as in the columns. */
     tileOf: (name, copies) => tileFor(new Map(), name, copies, "picks"),
     /** Whether the player can start something else, because the match or the single game is over. */

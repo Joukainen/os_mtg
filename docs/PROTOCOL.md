@@ -164,6 +164,7 @@ These are ordinary requests with the login, not messages on the WebSocket. A `PO
 | `GET /api/decks/shared` | the decks that every player can use, as `{"id": ..., "name": ..., "creator": "...", "main": {...}, "sideboard": {...}}`. `creator` can be null |
 | `GET /api/decks/rulesets` | see "Rulesets" |
 | `POST /api/decks` with `{"name": "Burn", "main": {"Mountain": 20, ...}, "sideboard": {"Shatter": 3}}` | the saved deck; it replaces the player's deck with the same name |
+| `POST /api/decks/<id>/plans` with `[{"name": "Against blue", "in": {"Red Elemental Blast": 4}, "out": {"Lightning Bolt": 4}}]` | the saved deck, which has these `plans` instead of those it had. They are for the owner only and are never a part of a match: a client uses them to fill in `SIDEBOARD` |
 | `DELETE /api/decks/<id>` | 204, or 404 if the player has no such deck |
 
 - A deck is `{"id": ..., "name": ..., "main": {...}, "sideboard": {...}, "problem": null}`. `problem` says why it cannot be played yet, such as too few cards.

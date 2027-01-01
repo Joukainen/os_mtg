@@ -134,6 +134,7 @@ public class AccountService implements UserDetailsService {
     @Transactional
     public void delete(String name) {
         database.sql("DELETE FROM deck WHERE owner_key = ?").param(key(name)).update();
+        database.sql("DELETE FROM deck_plan WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM limited_deck WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM grid_win WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM cube WHERE owner_key = ?").param(key(name)).update();

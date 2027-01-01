@@ -33,12 +33,14 @@ class DeckLibraryTest {
     @Autowired @Qualifier("springSecurityFilterChain") private Filter security;
     @Autowired private JdbcClient database;
     @Autowired private DeckLibrary library;
+    @Autowired private org.osswe.mtg.account.AccountService accounts;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
         database.sql("DELETE FROM deck").update();
+        database.sql("DELETE FROM deck_plan").update();
     }
 
     private MockHttpServletResponse send(String player, MockHttpServletRequestBuilder request) throws Exception {
@@ -71,6 +73,61 @@ class DeckLibraryTest {
 
         assertEquals(204, send("Anna", delete("/api/decks/" + saved.get("id").asString())).getStatus());
         assertTrue(decks("Anna").isEmpty());
+    }
+
+    private MockHttpServletResponse plan(String player, String deck, Object plans) throws Exception {
+        return send(player, post("/api/decks/" + deck + "/plans").contentType("application/json").content(JsonMapper.shared().writeValueAsString(plans)));
+    }
+
+    @Test
+    void aPlanIsKeptWithTheDeckUntilTheDeckIsDeleted() throws Exception {
+        Map<String, Integer> side = Map.of("Red Elemental Blast", 4, "Shatter", 3);
+        String id = body(save("Anna", "Burn", MAIN, side)).get("id").asString();
+        assertTrue(decks("Anna").get(0).get("plans").isEmpty());
+        Map<String, Object> blue = Map.of("name", " Against blue ", "in", Map.of("Red Elemental Blast", 4), "out", Map.of("Lightning Bolt", 4));
+
+        JsonNode planned = body(plan("Anna", id, java.util.List.of(blue)));
+        assertEquals("Against blue", planned.get("plans").get(0).get("name").asString());
+        assertEquals(planned, decks("Anna").get(0));
+        // The deck can be changed and saved again without losing it, also when the plan does not fit any more.
+        JsonNode changed = body(save("Anna", "Burn", MAIN, Map.of("Shatter", 3)));
+        assertEquals(planned.get("plans"), changed.get("plans"));
+        Map<String, Object> artifacts = Map.of("name", "Artifacts", "in", Map.of("Shatter", 2), "out", Map.of("Mountain", 2));
+        assertEquals(2, body(plan("Anna", id, java.util.List.of(JsonMapper.shared().convertValue(planned.get("plans").get(0), Map.class), artifacts))).get("plans").size());
+
+        assertEquals(404, plan("Bert", id, java.util.List.of()).getStatus());
+        assertEquals(2, decks("Anna").get(0).get("plans").size());
+        send("Bert", delete("/api/decks/" + id));
+        assertEquals(2, decks("Anna").get(0).get("plans").size());
+        send("Anna", delete("/api/decks/" + id));
+        assertEquals(0, database.sql("SELECT COUNT(*) FROM deck_plan").query(Integer.class).single());
+    }
+
+    @Test
+    void thePlansAreDeletedWithTheAccount() throws Exception {
+        for (String name : java.util.List.of("Anna", "Bert")) {
+            String id = body(save(name, "Burn", MAIN, Map.of("Shatter", 3))).get("id").asString();
+            plan(name, id, java.util.List.of(Map.of("name", "Artifacts", "in", Map.of("Shatter", 2), "out", Map.of("Mountain", 2))));
+        }
+        accounts.delete("Anna");
+        assertEquals(1, database.sql("SELECT COUNT(*) FROM deck_plan").query(Integer.class).single());
+        assertEquals(1, decks("Bert").get(0).get("plans").size());
+    }
+
+    @Test
+    void aPlanThatCannotBeUsedIsRefused() throws Exception {
+        String id = body(save("Anna", "Burn", MAIN, Map.of("Shatter", 3))).get("id").asString();
+        Map<String, Integer> two = Map.of("Shatter", 2), bolts = Map.of("Lightning Bolt", 2);
+        Map<String, Object> good = Map.of("name", "Same", "in", two, "out", bolts);
+        for (Object wrong : java.util.List.of(
+                java.util.List.of(Map.of("name", "", "in", two, "out", bolts)), java.util.List.of(Map.of("name", "a".repeat(61), "in", two, "out", bolts)),
+                java.util.List.of(Map.of("name", "Too many in", "in", Map.of("Shatter", 4), "out", Map.of("Mountain", 4))), java.util.List.of(Map.of("name", "Too many out", "in", two, "out", Map.of("Lightning Bolt", 5))),
+                java.util.List.of(Map.of("name", "Uneven", "in", two, "out", Map.of("Mountain", 1))), java.util.List.of(Map.of("name", "Empty", "in", Map.of(), "out", Map.of())),
+                java.util.List.of(Map.of("name", "Unknown", "in", Map.of("No Such Card", 1), "out", Map.of("Mountain", 1))), java.util.List.of(Map.of("name", "Negative", "in", Map.of("Shatter", -1), "out", Map.of("Mountain", -1))),
+                java.util.List.of(good, Map.of("name", "SAME", "in", two, "out", bolts)), java.util.Collections.nCopies(11, good))) {
+            assertEquals(400, plan("Anna", id, wrong).getStatus(), wrong.toString());
+        }
+        assertTrue(decks("Anna").get(0).get("plans").isEmpty());
     }
 
     @Test

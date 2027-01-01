@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS deck (
     UNIQUE (owner_key, name_key)
 );
 
+-- What a player changes between the games of a match, for each saved deck: a JSON list with a name, the cards that come in, and the cards that go out.
+CREATE TABLE IF NOT EXISTS deck_plan (
+    deck_id   VARCHAR(36) PRIMARY KEY,
+    owner_key VARCHAR(40) NOT NULL,
+    plans     TEXT        NOT NULL
+);
+
 -- Cubes that players have made. The cards are a JSON list of names, one of each.
 CREATE TABLE IF NOT EXISTS cube (
     id        VARCHAR(36)  PRIMARY KEY,

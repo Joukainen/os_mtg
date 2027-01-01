@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -29,14 +30,24 @@ import java.util.stream.Collectors;
 public class DeckLibrary {
     static final int MAXIMUM_NAME_LENGTH = 60;
     static final int MAXIMUM_DECKS = 200;
+    static final int MAXIMUM_PLANS = 10;
 
     /**
      * @param main      the number of copies by card name
      * @param sideboard the same for the sideboard; may be empty
      * @param rulesets  the rules it can be played by
      * @param problem   why the deck cannot be played by any rules; null if it can
+     * @param plans     what the owner changes between the games of a match. Only the owner sees them
      */
-    public record SavedDeck(UUID id, String name, Map<String, Integer> main, Map<String, Integer> sideboard, List<Ruleset> rulesets, String problem) {}
+    public record SavedDeck(UUID id, String name, Map<String, Integer> main, Map<String, Integer> sideboard, List<Ruleset> rulesets, String problem, List<Plan> plans) {}
+
+    /**
+     * Cards that are changed between two games. A plan can be older than the deck, and then it may not fit it any more.
+     *
+     * @param in  the number of copies by card name that come from the sideboard
+     * @param out as many cards that go there
+     */
+    public record Plan(String name, Map<String, Integer> in, Map<String, Integer> out) {}
 
     /** A deck that every player can use. The creator is null if it is not known. */
     public record SharedDeck(UUID id, String name, String creator, Map<String, Integer> main, Map<String, Integer> sideboard, List<Ruleset> rulesets) {}
@@ -92,10 +103,10 @@ public class DeckLibrary {
 
     public List<SavedDeck> decksOf(String player) {
         CardCatalog catalog = access.of(player);
-        return database.sql("SELECT id, name, main, sideboard FROM deck WHERE owner_key = ? ORDER BY name_key").param(AccountService.key(player))
+        return database.sql("SELECT id, name, main, sideboard, plans FROM deck LEFT JOIN deck_plan ON deck_id = id WHERE deck.owner_key = ? ORDER BY name_key").param(AccountService.key(player))
                 .query((row, number) -> {
                     Map<String, Integer> main = cards(row.getString("main")), sideboard = cards(row.getString("sideboard"));
-                    return new SavedDeck(UUID.fromString(row.getString("id")), row.getString("name"), main, sideboard, rulesets(catalog, main, sideboard), problem(catalog, main, sideboard));
+                    return new SavedDeck(UUID.fromString(row.getString("id")), row.getString("name"), main, sideboard, rulesets(catalog, main, sideboard), problem(catalog, main, sideboard), plans(row.getString("plans")));
                 }).list();
     }
 
@@ -106,10 +117,7 @@ public class DeckLibrary {
      * @throws IllegalArgumentException with a message for the player
      */
     public SavedDeck save(String player, String name, Map<String, Integer> main, Map<String, Integer> sideboard) {
-        String shown = name == null ? "" : Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
-        if (shown.isEmpty() || shown.length() > MAXIMUM_NAME_LENGTH || shown.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("Give the deck a name with at most " + MAXIMUM_NAME_LENGTH + " characters");
-        }
+        String shown = named(name, "deck");
         CardCatalog catalog = access.of(player);
         Map<String, Integer> cards = checked(catalog, main), side = checked(catalog, sideboard);
         if (cards.isEmpty() && side.isEmpty()) throw new IllegalArgumentException("The deck has no cards");
@@ -128,11 +136,64 @@ public class DeckLibrary {
                 .update();
         if (saved == 0) throw new IllegalArgumentException("You can save at most " + MAXIMUM_DECKS + " decks");
         UUID id = UUID.fromString(database.sql("SELECT id FROM deck WHERE owner_key = ? AND name_key = ?").params(owner, key).query(String.class).single());
-        return new SavedDeck(id, shown, cards, side, rulesets(catalog, cards, side), null);
+        return new SavedDeck(id, shown, cards, side, rulesets(catalog, cards, side), null, plansOf(id));
+    }
+
+    /**
+     * Keeps these plans for a deck instead of those it had.
+     *
+     * @return the deck with them; empty if the player has no such deck
+     * @throws IllegalArgumentException with a message for the player
+     */
+    public Optional<SavedDeck> plan(String player, UUID id, List<Plan> plans) {
+        Optional<SavedDeck> deck = decksOf(player).stream().filter(saved -> saved.id().equals(id)).findFirst();
+        if (deck.isEmpty()) return deck;
+        if (plans == null || plans.size() > MAXIMUM_PLANS) throw new IllegalArgumentException("A deck can have at most " + MAXIMUM_PLANS + " plans");
+        CardCatalog catalog = access.of(player);
+        List<Plan> known = deck.get().plans(), kept = new ArrayList<>();
+        for (Plan plan : plans) {
+            // One that was saved before is kept as it is, also when the deck has been changed since.
+            if (known.contains(plan)) { kept.add(plan); continue; }
+            if (plan == null) throw new IllegalArgumentException("The plan is missing");
+            Plan checked = new Plan(named(plan.name(), "plan"), checked(catalog, plan.in()), checked(catalog, plan.out()));
+            if (!isPart(checked.in(), deck.get().sideboard())) throw new IllegalArgumentException("The sideboard does not have all the cards that come in");
+            if (!isPart(checked.out(), deck.get().main())) throw new IllegalArgumentException("The deck does not have all the cards that go out");
+            int in = size(checked.in()), out = size(checked.out());
+            if (in == 0 || in != out) throw new IllegalArgumentException("As many cards must go out as come in");
+            kept.add(checked);
+        }
+        if (kept.stream().map(plan -> AccountService.key(plan.name())).distinct().count() < kept.size()) throw new IllegalArgumentException("Two plans have the same name");
+        database.sql("""
+                        INSERT INTO deck_plan (deck_id, owner_key, plans) SELECT id, owner_key, :plans FROM deck WHERE id = :id AND owner_key = :owner
+                        ON CONFLICT (deck_id) DO UPDATE SET plans = excluded.plans""")
+                .param("plans", json.writeValueAsString(kept)).param("id", id.toString()).param("owner", AccountService.key(player)).update();
+        return decksOf(player).stream().filter(saved -> saved.id().equals(id)).findFirst();
+    }
+
+    private static boolean isPart(Map<String, Integer> cards, Map<String, Integer> all) {
+        return cards.entrySet().stream().allMatch(card -> card.getValue() <= all.getOrDefault(card.getKey(), 0));
+    }
+
+    private static int size(Map<String, Integer> cards) { return cards.values().stream().mapToInt(Integer::intValue).sum(); }
+
+    private List<Plan> plansOf(UUID id) {
+        return database.sql("SELECT plans FROM deck_plan WHERE deck_id = ?").param(id.toString()).query(String.class).optional().map(this::plans).orElse(List.of());
+    }
+
+    private List<Plan> plans(String text) { return text == null ? List.of() : json.readValue(text, new TypeReference<List<Plan>>() {}); }
+
+    /** The name as it is shown, or a refusal that says what it is for. */
+    private static String named(String name, String what) {
+        String shown = name == null ? "" : Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
+        if (shown.isEmpty() || shown.length() > MAXIMUM_NAME_LENGTH || shown.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Give the " + what + " a name with at most " + MAXIMUM_NAME_LENGTH + " characters");
+        }
+        return shown;
     }
 
     /** Returns false if the player has no such deck. */
     public boolean delete(String player, UUID id) {
+        database.sql("DELETE FROM deck_plan WHERE deck_id = ? AND owner_key = ?").params(id.toString(), AccountService.key(player)).update();
         return database.sql("DELETE FROM deck WHERE id = ? AND owner_key = ?").params(id.toString(), AccountService.key(player)).update() > 0;
     }
 

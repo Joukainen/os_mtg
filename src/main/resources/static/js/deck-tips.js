@@ -122,7 +122,7 @@ window.deckTips = (() => {
   /* ---- Turning into another deck after the first game ---- */
 
   /** Which plan is looked at, and what the player has changed in it. Without changes `out` is null and worked out. */
-  let plan = { of: null, name: "", in: {}, out: null };
+  let plan = { of: null, name: "", in: {}, out: null }, note = "";
 
   /** The cards in the sideboard that could be another deck: the creatures, and the cards that belong together with them or with each other. Answers to single cards are left out. */
   function plansIn(sideboard) {
@@ -155,21 +155,67 @@ window.deckTips = (() => {
 
   /** The plan as it stands, with no more of a card than the deck has now. */
   function planFor({ main, sideboard }) {
-    const plans = plansIn(sideboard), named = plans.map(cards => some(Object.keys(cards), 3)), of = Object.keys(sideboard).sort().join();
-    if (plan.of !== of) plan = { of, name: named[0] || "", in: { ...plans[0] }, out: null };
+    const plans = plansIn(sideboard), named = plans.map(cards => some(Object.keys(cards), 3)), own = savedDecks.get($("saved-decks").value), saved = own?.plans || [], of = `${own?.id} ${Object.keys(sideboard).sort().join()}`;
+    if (plan.of !== of) plan = saved.length ? { of, name: saved[0].name, in: { ...saved[0].in }, out: { ...saved[0].out } } : { of, name: named[0] || "", in: { ...plans[0] }, out: null };
     const within = (cards, most) => Object.fromEntries(Object.entries(cards).map(([name, number]) => [name, Math.min(number, most[name] || 0)]).filter(([, number]) => number));
     const incoming = within(plan.in, sideboard), suggested = goingOut(main, incoming), out = plan.out ? within(plan.out, main) : suggested.out;
-    return { plans, named, incoming, out, against: suggested.against, after: added(added(main, out, -1), incoming) };
+    return { own, saved, plans, named, incoming, out, against: suggested.against, after: added(added(main, out, -1), incoming) };
+  }
+
+  const fits = (cards, all) => Object.entries(cards).every(([name, number]) => number <= (all[name] || 0));
+
+  /** The name of the plan, and keeping it with the deck. Between the games of a match it is one press away, see sideboard.js. */
+  function keepForm(deck, { own, saved, incoming, out, kept }) {
+    const form = element("form", "tip-keep"), name = element("input"), button = element("button", "", own && $("deck-list").value === knownList ? "Save this plan" : "Save the deck and this plan"), same = Object.keys(incoming).length && count(incoming) === count(out);
+    name.maxLength = 60;
+    name.value = plan.name;
+    name.required = true;
+    name.setAttribute("aria-label", "Name of the plan");
+    name.placeholder = "Name of the plan";
+    button.disabled = !same;
+    form.append(name, button);
+    const store = async plans => { const answer = await deckRequest("POST", `/${$("saved-decks").value}/plans`, plans); savedDecks.set(answer.id, answer); return answer; };
+    form.addEventListener("submit", guarded(async () => {
+      const chosen = { name: name.value.trim(), in: incoming, out }, text = $("deck-list").value;
+      if (!own || text !== knownList) await saveDeck();
+      const deckNow = savedDecks.get($("saved-decks").value);
+      // The player can say no to replacing another deck.
+      if (!deckNow || knownList !== text) return;
+      const others = deckNow.plans.filter(other => other.name.toLowerCase() !== chosen.name.toLowerCase());
+      await store([...others, chosen]);
+      plan = { of: `${deckNow.id} ${Object.keys(deck.sideboard).sort().join()}`, name: chosen.name, in: { ...incoming }, out: { ...out } };
+      note = "Saved. You find it between the games of a match.";
+      show();
+    }));
+    form.addEventListener("submit", event => event.preventDefault());
+    if (kept) {
+      const remove = element("button", "", "Delete the plan");
+      remove.type = "button";
+      remove.addEventListener("click", guarded(async () => {
+        if (!await ask(`Delete the plan "${kept.name}"?`, "Delete")) return;
+        await store(saved.filter(other => other !== kept));
+        plan = { of: null, name: "", in: {}, out: null };
+        show();
+      }));
+      form.append(remove);
+    }
+    if (note) form.append(element("small", "", note));
+    note = "";
+    return form;
   }
 
   /** The two lists that the player can change. */
-  function planBox(deck, { plans, named, incoming, out }) {
+  function planBox(deck, { own, saved, plans, named, incoming, out }) {
     const box = element("div", "tip-plan"), again = () => show();
-    if (plans.length > 1) {
+    // The player's own plans first, and then those that are found here.
+    const offered = [...saved.map(({ name, in: into, out: from }) => ({ name, in: into, out: from })), ...plans.map((cards, index) => ({ name: named[index], in: cards, out: null })).filter(({ name }) => !saved.some(other => other.name === name))];
+    if (offered.length > 1 || saved.length) {
       const choices = element("div", "tip-plans");
-      choices.append(...plans.map((cards, index) => { const button = element("button", "", named[index]); button.type = "button"; button.setAttribute("aria-pressed", String(named[index] === plan.name)); button.addEventListener("click", () => { plan = { of: plan.of, name: named[index], in: { ...cards }, out: null }; again(); }); return button; }));
+      choices.append(...offered.map(({ name, in: into, out: from }) => { const button = element("button", "", name); button.type = "button"; button.setAttribute("aria-pressed", String(name === plan.name)); button.addEventListener("click", () => { plan = { of: plan.of, name, in: { ...into }, out: from && { ...from } }; again(); }); return button; }));
       box.append(choices);
     }
+    const kept = saved.find(({ name }) => name === plan.name);
+    if (kept && (!fits(kept.in, deck.sideboard) || !fits(kept.out, deck.main))) box.append(element("p", "tip-warning", "The deck has changed since this plan was saved. Look at it and save it again."));
     const line = (name, number, most, change) => {
       const row = element("div", "tip-card");
       const press = (sign, step) => { const button = element("button", "", sign); button.type = "button"; button.disabled = number + step < 0 || number + step > most; button.setAttribute("aria-label", `${step > 0 ? "One more" : "One fewer"} ${name}`); button.addEventListener("click", () => { change(name, number + step); again(); }); return button; };
@@ -186,7 +232,7 @@ window.deckTips = (() => {
     if (plan.out) { const suggest = element("button", "tip-other", "Suggest what goes out"); suggest.type = "button"; suggest.addEventListener("click", () => { plan.out = null; again(); }); from.append(suggest); }
     const lists = element("div", "tip-lists");
     lists.append(into, from);
-    box.append(lists);
+    box.append(lists, keepForm(deck, { own, saved, incoming, out, kept }));
     return box;
   }
 
@@ -227,7 +273,7 @@ window.deckTips = (() => {
       if (window.deckBuilder.isLimited() || count(sideboard) < 3) return null;
       const size = count(plansIn(sideboard)[0] || {}), creatures = Object.keys(main).reduce((sum, name) => sum + (isCreature(name) ? main[name] : 0), 0);
       // A few creatures more are another deck only for one that hardly had any.
-      return { weight: size >= 6 || size && creatures <= 4 ? 62 + Math.min(12, size) * 2.5 : 15, ask: "How do I turn into another deck after game one?", answer: deck => {
+      return { weight: savedDecks.get($("saved-decks").value)?.plans.length ? 130 : size >= 6 || size && creatures <= 4 ? 62 + Math.min(12, size) * 2.5 : 15, ask: "How do I turn into another deck after game one?", answer: deck => {
         const now = planFor(deck), { incoming, out, after, against } = now, missing = count(incoming) - count(out), number = (cards, test) => Object.entries(cards).reduce((sum, [name, copies]) => sum + (test(name) ? copies : 0), 0);
         const lines = ["Choose what comes in. What goes out is a suggestion: first the cards that work against the new ones, then those that are hardest to cast. You know better what the deck can do without."];
         if (!count(incoming)) return { lines, node: planBox(deck, now) };
@@ -275,11 +321,11 @@ window.deckTips = (() => {
     },
 
     speed({ main }) {
-      const cards = count(main), entries = Object.entries(main), lands = entries.reduce((sum, [name, number]) => sum + (isLand(name) ? number : 0), 0), dear = entries.filter(([name]) => costOf(name) >= 4), many = dear.reduce((sum, [, number]) => sum + number, 0);
-      const quick = entries.filter(([name]) => !isLand(name) && costOf(name) <= 2).reduce((sum, [, number]) => sum + number, 0);
+      const cards = count(main), entries = Object.entries(main), lands = entries.reduce((sum, [name, number]) => sum + (isLand(name) ? number : 0), 0), dear = entries.filter(([name]) => window.match.likelyCost(name) >= 4), many = dear.reduce((sum, [, number]) => sum + number, 0);
+      const quick = entries.filter(([name]) => !isLand(name) && window.match.likelyCost(name) <= 2).reduce((sum, [, number]) => sum + number, 0);
       if (cards - lands < 10) return null;
       return { weight: 16 + many / cards * 130, ask: "Is my deck too slow?", answer: () => ({
-        lines: [`${quick} of your cards cost two or less, and ${many} cost four or more${many ? `: ${some(dear.sort((a, b) => costOf(b[0]) - costOf(a[0])).map(([name]) => name), 5)}` : ""}.`, "X counts as nothing here, and the mana from artifacts is not counted."],
+        lines: [`${quick} of your cards cost two or less, and ${many} cost four or more${many ? `: ${some(dear.sort((a, b) => window.match.likelyCost(b[0]) - window.match.likelyCost(a[0])).map(([name]) => name), 5)}` : ""}.`, "X counts as three here, and the mana from artifacts is not counted."],
         table: [["When you begin", "Chance"], ["Something for two or less in the first hand", percent(atLeast(cards, quick, 7))], ["Two or more that cost four, in the first hand", percent(atLeast(cards, many, 7, 2))], ["Four lands on turn four", percent(atLeast(cards, lands, 10, 4))]] }) };
     },
 

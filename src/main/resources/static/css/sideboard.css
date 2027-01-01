@@ -7,6 +7,10 @@
   & h2 { margin: 0; font: 600 26px var(--storybook); }
   & h3 { margin: 0 0 8px; font: 600 16px var(--storybook); }
   & header p { margin: 0; color: #c9bda3; font-size: 15px; }
+  & #sideboard-plans {
+    order: 1; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; &[hidden] { display: none; }
+    & button { max-width: 100%; padding: 8px 16px; overflow: hidden; border: 1px solid #7c6f5b; border-radius: 8px; background: #241a14; color: var(--bone); font: 15px var(--plain-text); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; &:hover { border-color: #e0b04f; } &[aria-pressed="true"] { border-color: #e0b04f; background: #6a3415; } }
+  }
   & #sideboard-time { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
   & #sideboard-time.soon { color: #f0906a; font-weight: 700; }
   & footer { grid-area: foot; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; padding-top: 12px; }
@@ -45,6 +49,7 @@
 @media (max-width: 760px) {
   .sideboarding { grid-template: "head" auto "main" minmax(0, 1.5fr) "side" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 8px; padding: 10px; }
   .sideboarding h2 { font-size: 20px; }
+  .sideboarding #sideboard-plans { flex-wrap: nowrap; overflow-x: auto; & button { flex: none; max-width: 70vw; padding: 10px 14px; } }
   .sideboard-cards { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 12px 10px; }
   .sideboarding #sideboard-ready { flex: 1 1 100%; margin: 0; }
 }

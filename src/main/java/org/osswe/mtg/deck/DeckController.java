@@ -60,6 +60,12 @@ public class DeckController {
         return decks.save(player.getName(), deck.name(), deck.main(), deck.sideboard());
     }
 
+    /** Keeps what the player changes between the games of a match with this deck, instead of what was kept before. */
+    @PostMapping("/{id}/plans")
+    ResponseEntity<SavedDeck> plan(Principal player, @PathVariable UUID id, @RequestBody List<DeckLibrary.Plan> plans) {
+        return ResponseEntity.of(decks.plan(player.getName(), id, plans));
+    }
+
     @DeleteMapping("/{id}")
     ResponseEntity<Void> delete(Principal player, @PathVariable UUID id) {
         return ResponseEntity.status(decks.delete(player.getName(), id) ? HttpStatus.NO_CONTENT : HttpStatus.NOT_FOUND).build();

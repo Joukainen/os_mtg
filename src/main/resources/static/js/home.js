@@ -67,6 +67,7 @@ window.home = (() => {
     page.classList.toggle("none", limited && !limitedDecks.size);
     for (const button of $("deck-kinds").children) button.setAttribute("aria-pressed", String((button.dataset.kind === "limited") === limited));
     $("no-limited").hidden = !limited || limitedDecks.size > 0;
+    $("duplicate-deck").disabled = Boolean(limitedDeck());
     $("delete-deck").disabled = !savedDecks.has(chosen) && !limitedDeck();
     $("ruleset-choice").hidden = Boolean(state.lobby?.match || limitedDeck());
     $("ruleset-text").hidden = $("ruleset-help").hidden = Boolean(limitedDeck());

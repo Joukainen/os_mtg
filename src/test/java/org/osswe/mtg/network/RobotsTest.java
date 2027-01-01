@@ -641,8 +641,8 @@ class RobotsTest {
     @Test
     void theOwnRobotCanPlayTheDecksItsOwnerHasSaved(@TempDir Path folder) throws IOException {
         SharedDeck red = DECKS.stream().filter(deck -> !deck.name().equals("Grixis Tempo Flying") && deck.rulesets().contains(Ruleset.SWEDISH)).findFirst().orElseThrow();
-        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "My own", red.main(), red.sideboard(), red.rulesets(), null));
-        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Not ready", Map.of("Forest", 3), Map.of(), List.of(), "Too few cards"));
+        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "My own", red.main(), red.sideboard(), red.rulesets(), null, List.of()));
+        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Not ready", Map.of("Forest", 3), Map.of(), List.of(), "Too few cards", List.of()));
         OwnRobot robot = annasRobot(folder);
         startServerWith(robot);
         assertEquals("[\"My own\"]", school("MY_ROBOT", Map.of("looking", false)).get("savedDecks").toString());
@@ -660,7 +660,7 @@ class RobotsTest {
         assertEquals("My own", lastDeckOf(robot, room));
         Map<String, Integer> winter = new HashMap<>(robot.decks().getFirst().deck().main());
         winter.put("Badlands", 1);
-        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Winter", winter, Map.of(), List.of(Ruleset.SWEDISH), null));
+        savedDecks.add(new org.osswe.mtg.deck.DeckLibrary.SavedDeck(UUID.randomUUID(), "Winter", winter, Map.of(), List.of(Ruleset.SWEDISH), null, List.of()));
         assertEquals("Winter", school("ROBOT_DECK", Map.of("deck", "Winter")).get("deck").asString());
         dispatcher.tellNews(this::push);
         do {

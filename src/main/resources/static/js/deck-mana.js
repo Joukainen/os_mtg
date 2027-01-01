@@ -222,15 +222,15 @@ window.deckMana = (() => {
     return box;
   }
 
-  /** How many cards there are of each cost, without the lands. X counts as nothing here, as on the card. */
+  /** How many cards there are of each cost, without the lands. X counts as three. */
   function curve(spells, average) {
     const costs = Array(8).fill(0), box = element("div", "deck-curve");
-    for (const [name, number] of spells) costs[Math.min(7, window.match.manaValue(cardOf(name).manaCost))] += number;
+    for (const [name, number] of spells) costs[Math.min(7, window.match.likelyCost(name))] += number;
     const most = Math.max(...costs);
     box.setAttribute("role", "img");
     box.setAttribute("aria-label", `Costs: ${costs.map((number, cost) => `${number} of ${cost === 7 ? "7 or more" : cost}`).join(", ")}`);
     box.append(...costs.map((number, cost) => { const column = element("div"), bar = element("i"); bar.style.height = `${Math.round(number * 58 / most)}px`; column.append(element("b", "", number ? String(number) : ""), bar, element("span", "", cost === 7 ? "7+" : String(cost))); return column; }));
-    return [element("h3", "", "Costs"), box, element("small", "", `The average is ${average.toFixed(1)}.`)];
+    return [element("h3", "", "Costs"), box, element("small", "", `The average is ${average.toFixed(1)}${spells.some(([name]) => window.match.hasX(name)) ? ", with three for each X" : ""}.`)];
   }
 
   /** How many lands there are in a hand of seven, six and five cards, and how often two to four of them can be kept. */
@@ -266,7 +266,7 @@ window.deckMana = (() => {
     const sources = colorsOf(copies);
     drawRing($("deck-ring"), copies, cards);
     const first = element("section", "mana-part"), hands = element("section", "mana-part"), rows = sourceRows(sources), spending = all.filter(([name]) => !isLand(name));
-    const average = spending.reduce((sum, [name, number]) => sum + window.match.manaValue(cardOf(name).manaCost) * number, 0) / spells;
+    const average = spending.reduce((sum, [name, number]) => sum + window.match.likelyCost(name) * number, 0) / spells;
     first.append(element("h3", "", "Your colors in time"), rows.childElementCount ? rows : element("p", "", "No colored costs."), element("small", "", "How often you have the colors when you have the lands, by Frank Karsten's method. Each color shows the card that asks the most of it."));
     first.append(...curve(spending, average));
     hands.append(element("h3", "", "Lands in the opening hand"), handTable(cards, lands), element("small", "", `${lands} lands in ${cards} cards.`));

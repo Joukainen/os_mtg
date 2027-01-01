@@ -143,6 +143,23 @@ async function saveDeck() {
   $("deck-status").textContent = saved.problem ? `Saved, but it cannot be played yet. ${saved.problem}.` : `Saved.${window.rulesets.playableBy(saved)}`;
 }
 
+/** Saves the list as it stands as a deck of its own, with the plans, and goes on with that. The deck it came from stays as it was saved. */
+async function duplicateDeck() {
+  const from = findDeck($("saved-decks").value), text = $("deck-list").value, { main, sideboard } = readDeck(text, state.catalog.keys()), taken = new Set([...savedDecks.values()].map(deck => deck.name.toLowerCase()));
+  const base = ($("deck-name").value.trim() || "My deck").replace(/ copy( \d+)?$/i, "").slice(0, 50);
+  let name = `${base} copy`;
+  for (let number = 2; taken.has(name.toLowerCase()); number++) name = `${base} copy ${number}`;
+  const saved = await deckRequest("POST", "", { name, main, sideboard }), plans = from?.plans || [];
+  // A plan that does not fit the list any more stays behind.
+  const fits = (cards, all) => Object.entries(cards).every(([card, copies]) => copies <= (all[card] || 0)), usable = plans.filter(plan => fits(plan.in, sideboard) && fits(plan.out, main));
+  if (usable.length) await deckRequest("POST", `/${saved.id}/plans`, usable);
+  await refreshDecks(saved.id);
+  showDeck(savedDecks.get(saved.id));
+  $("deck-status").textContent = `This is the copy, "${name}". The other deck is as you saved it.`;
+  $("deck-name").focus();
+  $("deck-name").select();
+}
+
 async function deleteDeck() {
   const deck = savedDecks.get($("saved-decks").value) ?? limitedDeck();
   if (!deck || !await ask(`Delete the saved deck "${deck.name}"? This cannot be undone.`, "Delete")) return;
@@ -176,6 +193,7 @@ const guarded = action => async () => {
 
 $("saved-decks").addEventListener("change", guarded(chooseDeck));
 $("save-deck").addEventListener("click", guarded(saveDeck));
+$("duplicate-deck").addEventListener("click", guarded(duplicateDeck));
 $("delete-deck").addEventListener("click", guarded(deleteDeck));
 $("import-deck").addEventListener("click", () => $("deck-file").click());
 $("deck-file").addEventListener("change", guarded(importDeck));

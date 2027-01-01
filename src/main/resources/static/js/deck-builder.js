@@ -25,7 +25,8 @@ window.deckBuilder = (() => {
   const costOf = name => [...(cardOf(name).manaCost || "").matchAll(/\{([^}]+)\}/g)].reduce((sum, [, sign]) => sum + (sign === "X" ? 0 : /^\d+$/.test(sign) ? Number(sign) : 1), 0);
   const groupOf = name => GROUPS.find(([, type]) => type.test(typeOf(name) || "?"))[0];
   const count = cards => Object.values(cards).reduce((sum, number) => sum + number, 0);
-  const byCost = (a, b) => costOf(a) - costOf(b) || a.localeCompare(b);
+  /** The cheapest first, and those with X in the cost last. */
+  const byCost = (a, b) => window.match.hasX(a) - window.match.hasX(b) || (window.match.hasX(a) ? 0 : costOf(a) - costOf(b)) || a.localeCompare(b);
 
   function read() {
     const unknown = [], { main, sideboard } = readDeck(field.value, state.catalog.keys(), false, unknown);
