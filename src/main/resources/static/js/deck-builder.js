@@ -50,7 +50,7 @@ window.deckBuilder = (() => {
 
   /** Whether the chosen rules know the card at all. */
   function allowed(card, ruleset) {
-    return !(ruleset?.banned || []).includes(card.name) && !(card.onlyPremodern && ruleset?.id !== "PREMODERN") && !(card.fallenEmpires && (ruleset?.id || "SWEDISH") === "SWEDISH");
+    return !(card.abilities || []).includes("only_for_ante") && !(ruleset?.banned || []).includes(card.name) && !(card.onlyPremodern && ruleset?.id !== "PREMODERN") && !(card.fallenEmpires && (ruleset?.id || "SWEDISH") === "SWEDISH");
   }
 
   /** How many more of a card there is room for by the chosen rules, with the sideboard counted in. */

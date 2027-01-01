@@ -33,17 +33,18 @@ window.rulesets = (() => {
     if (!ruleset) return { ok: true, text: "" };
     const copies = { ...main };
     for (const [name, count] of Object.entries(sideboard)) copies[name] = (copies[name] || 0) + count;
-    const banned = (ruleset.banned || []).filter(name => copies[name]), elsewhere = Object.keys(copies).filter(name => state.catalog.get(name)?.onlyPremodern && ruleset.id !== "PREMODERN"),
+    const ante = Object.keys(copies).filter(name => state.catalog.get(name)?.abilities?.includes("only_for_ante")), banned = (ruleset.banned || []).filter(name => copies[name] && !ante.includes(name)), elsewhere = Object.keys(copies).filter(name => state.catalog.get(name)?.onlyPremodern && ruleset.id !== "PREMODERN"),
       fallen = ruleset.id === "SWEDISH" ? Object.keys(copies).filter(name => state.catalog.get(name)?.fallenEmpires) : [];
     const tooMany = ruleset.restricted.filter(name => copies[name] > 1), points = pointsOf(ruleset, copies), notes = [];
     if (tooMany.length) notes.push(`Only one ${tooMany.join(", one ")} by the ${ruleset.title} rules.`);
+    if (ante.length) notes.push(`${ante.join(", ")} can only be played for ante.`);
     if (banned.length) notes.push(`${banned.join(", ")} ${banned.length === 1 ? "is" : "are"} banned by the ${ruleset.title} rules.`);
     if (elsewhere.length) notes.push(`${elsewhere.join(", ")} can only be played by the Premodern rules.`);
     if (fallen.length) notes.push(`${fallen.join(", ")} ${fallen.length === 1 ? "is" : "are"} from Fallen Empires, which the Swedish rules do not allow.`);
     if (ruleset.maximumPoints) notes.push(`Costs ${points} of ${ruleset.maximumPoints} points.`);
     const many = Object.keys(copies).filter(name => copies[name] > 4 && !/\bBasic\b/.test(state.catalog.get(name)?.typeLine || "") && !(name === "Plague Rats" && ruleset.id === "PACIFIC"));
     if (many.length) notes.push(`At most four ${many.join(", four ")}.`);
-    return { ok: !many.length && !tooMany.length && !banned.length && !elsewhere.length && !fallen.length && points <= ruleset.maximumPoints, text: notes.join(" "), wrong: [...many, ...tooMany, ...banned, ...elsewhere, ...fallen] };
+    return { ok: !ante.length && !many.length && !tooMany.length && !banned.length && !elsewhere.length && !fallen.length && points <= ruleset.maximumPoints, text: notes.join(" "), wrong: [...ante, ...many, ...tooMany, ...banned, ...elsewhere, ...fallen] };
   }
 
   /** The cards that the chosen rules do not allow as they are in the deck, and those there can only be one of. */
