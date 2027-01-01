@@ -383,48 +383,48 @@ window.match = (() => {
     if (without.length) label.append(`, ${total(without)} without mana`);
   }
 
-  /** The pie and the sources of a deck that is not on the table, such as the list on the page with decks. */
-  function showMana(root, copies) {
-    if (!root.children.length) root.append(element("h2", "", "Colors and mana"), element("div", "color-share"), element("div", "mana-base"), element("p", "mana-total average"));
-    const spells = Object.entries(copies).filter(([name]) => !isLand(name)), many = spells.reduce((sum, [, number]) => sum + number, 0);
-    root.hidden = !many;
-    if (!many) return;
-    drawShare(root.querySelector(".color-share"), copies);
-    drawManaBase(root.querySelector(".mana-base"), copies);
-    const all = spells.reduce((sum, [name, number]) => sum + manaValue(state.catalog.get(name)?.manaCost) * number, 0);
-    root.querySelector(".average").textContent = `Average cost without lands: ${(all / many).toFixed(1)}.`;
-  }
+  /** A ring of the colored mana symbols in the costs, which is what the lands must pay for. */
+  const drawShare = (root, copies) => drawRing(root, symbolsIn(copies), "mana symbol");
 
-  /** A pie of the colored mana symbols in the costs, which is what the lands must pay for. */
-  function drawShare(root, copies) {
-    const symbols = symbolsIn(copies);
+  /** A ring with a part for each color. The middle says how many colors there are, or what is pointed at or chosen. */
+  function drawRing(root, symbols, word) {
     const all = Object.values(symbols).reduce((sum, number) => sum + number, 0), key = Object.values(symbols).join(" ");
     root.hidden = !all;
     if (!all || root.dataset.key === key) return;
     root.dataset.key = key;
-    const share = percentages(symbols, all), at = (part, radius) => [Math.sin(part * 2 * Math.PI) * radius, -Math.cos(part * 2 * Math.PI) * radius].map(number => number.toFixed(2));
+    const names = { ...colors, C: "Colorless" };
+    const OUTER = 50, INNER = 29, share = percentages(symbols, all), at = (part, radius) => [Math.sin(part * 2 * Math.PI) * radius, -Math.cos(part * 2 * Math.PI) * radius].map(number => number.toFixed(2));
     const shape = (tag, attributes, text) => {
       const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
       for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
       if (text) made.textContent = text;
       return made;
     };
-    const present = Object.keys(colors).filter(color => symbols[color]), pie = shape("svg", { viewBox: "-52 -52 104 104", role: "img" });
-    const about = color => `${colors[color]} ${share[color]}%, ${symbols[color]} mana symbol${symbols[color] === 1 ? "" : "s"}`;
+    const present = Object.keys(names).filter(color => symbols[color]), many = present.filter(color => color !== "C").length, pie = shape("svg", { viewBox: "-54 -54 108 108", role: "img" });
+    const about = color => `${names[color]} ${share[color]}%, ${symbols[color]} ${word}${symbols[color] === 1 ? "" : "s"}`;
     pie.setAttribute("aria-label", `Colors: ${present.map(about).join("; ")}`);
     let from = 0;
     const labels = [];
     for (const color of present) {
-      const part = symbols[color] / all, middle = from + part / 2, slice = shape("g", {});
-      slice.append(shape("title", {}, about(color)), part === 1 ? shape("circle", { r: 50, class: `mana-${color}` })
-        : shape("path", { class: `mana-${color}`, d: `M0 0L${at(from, 50)}A50 50 0 ${part > .5 ? 1 : 0} 1 ${at(from + part, 50)}Z` }));
+      const part = symbols[color] / all, to = from + part, large = part > .5 ? 1 : 0, middle = (OUTER + INNER) / 2, slice = shape("g", { class: `mana-${color}`, "data-color": color });
+      slice.append(shape("title", {}, about(color)), part === 1 ? shape("circle", { r: middle, class: "whole", "stroke-width": OUTER - INNER })
+        : shape("path", { d: `M${at(from, OUTER)}A${OUTER} ${OUTER} 0 ${large} 1 ${at(to, OUTER)}L${at(to, INNER)}A${INNER} ${INNER} 0 ${large} 0 ${at(from, INNER)}Z` }));
       pie.append(slice);
-      const [x, y] = part === 1 ? [0, 0] : at(middle, part < .12 ? 40 : 31);
-      // A slice this thin has no room for a number. It is in the list below.
-      if (part >= .04) labels.push(shape("text", { x, y, "font-size": part < .07 ? 8 : part < .12 ? 11 : 15 }, `${share[color]}%`));
-      from += part;
+      const [x, y] = part === 1 ? [0, -middle] : at(from + part / 2, middle);
+      // A slice this thin has no room for a number. It is said in the middle.
+      if (part >= .07) labels.push(shape("text", { x, y, class: `on-${color}`, "font-size": part < .1 ? 8 : 10.5 }, `${share[color]}%`));
+      from = to;
     }
-    pie.append(...labels);
+    const number = shape("text", { class: "middle", y: -4, "font-size": 17 }), below = shape("text", { class: "middle word", y: 11, "font-size": 8 });
+    pie.append(...labels, number, below);
+    root.pointAt = color => {
+      for (const slice of pie.querySelectorAll("g")) slice.classList.toggle("dim", Boolean(color) && slice.dataset.color !== color);
+      number.textContent = color && symbols[color] ? `${share[color]}%` : String(many);
+      below.textContent = color && symbols[color] ? names[color] : many === 1 ? "color" : "colors";
+    };
+    root.pointAt(null);
+    pie.addEventListener("pointerover", event => root.pointAt(event.target.closest("g")?.dataset.color));
+    pie.addEventListener("pointerleave", () => root.pointAt(null));
     root.replaceChildren(pie);
   }
 
@@ -596,7 +596,7 @@ window.match = (() => {
 
   return {
     received, drawn, build, showResult, result, initialize,
-    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, showMana,
+    cardOf, costOf, countOf, inOrder, layCurve, bringIntoView, drawRing, percentages, manaFrom, manaValue,
     /** A card of a draft with the number of copies, as in the columns. */
     tileOf: (name, copies) => tileFor(new Map(), name, copies, "picks"),
     /** Whether the player can start something else, because the match or the single game is over. */

@@ -120,12 +120,15 @@
   }
   .sideboarding.limited .sideboard-cards.curve:not(.many-lands) .curve-side .stack.lands { height: calc(var(--land-strips, 0) * 22px + 84px); }
 }
-/* The colors are those of the mana signs, always in the same order. The gaps are the color of what lies behind. */
+/* Deep colors, always in the same order, each with a lighter edge. */
 .color-share {
-  & svg { display: block; width: 100%; max-width: min(150px, 16dvh); margin: 0 auto 6px; }
-  & :is(path, circle) { stroke: #1b1411; stroke-width: 2; }
-  & text { fill: #17110e; font-family: var(--plain-text); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-  & .mana-W { fill: #f6eecb; } & .mana-U { fill: #a9d3ef; } & .mana-B { fill: #a99fb0; } & .mana-R { fill: #ef9d7e; } & .mana-G { fill: #9ccb95; }
+  & svg { display: block; width: 100%; max-width: min(150px, 16dvh); margin: 0 auto 6px; overflow: visible; filter: drop-shadow(0 2px 3px #0008); }
+  & path { stroke-width: 1; stroke-linejoin: round; }
+  & g { transition: opacity .14s ease; &.dim { opacity: .4; } }
+  & .mana-W { fill: #dfd8c5; stroke: #f2ecd9; } & .mana-U { fill: #3d6b8c; stroke: #6396ba; } & .mana-B { fill: #2c292d; stroke: #6b645b; } & .mana-R { fill: #8f3b32; stroke: #be5b50; } & .mana-G { fill: #3b6e4c; stroke: #5b946e; } & .mana-C { fill: #8a857c; stroke: #b5afa4; }
+  & .whole { fill: none; } & .mana-W .whole { stroke: #dfd8c5; } & .mana-U .whole { stroke: #3d6b8c; } & .mana-B .whole { stroke: #2c292d; } & .mana-R .whole { stroke: #8f3b32; } & .mana-G .whole { stroke: #3b6e4c; } & .mana-C .whole { stroke: #8a857c; }
+  & text { fill: #f4ecd8; stroke: none; font-family: var(--plain-text); font-weight: 700; font-variant-numeric: lining-nums; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  & :is(.on-W, .on-C) { fill: #2a2118; } & .middle { fill: #e6dec8; } & .word { fill: #b9ae9a; font-weight: 400; }
 }
 /* What the lands of the deck make, below what the costs need. */
 .mana-base {

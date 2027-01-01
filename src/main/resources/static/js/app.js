@@ -212,7 +212,7 @@ function updateDeckField() {
   } catch (error) { status = error.message; }
   $("deck-status").textContent = $("play-deck-note").textContent = status;
   // While a card is only half written, the colors of the list as it was stay.
-  if (read) window.match?.showMana($("deck-mana"), read);
+  if (read) window.deckMana?.draw($("deck-mana"), read);
   window.deckBuilder?.draw();
 }
 
