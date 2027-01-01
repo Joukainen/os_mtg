@@ -143,6 +143,30 @@ public final class LegalChoices {
                 || action.ability() != null && action.ability().contains(UniqueEffects.PHASE_OUT_ARTIFACT) && action.targets().contains(top.sourceCardInstanceId()));
     }
 
+    /**
+     * Whether what is on top of the stack is about something the player can still tap for mana, as when Relic Barrier targets a Mox. They may want
+     * the mana before it is too late, also if there is nothing to spend it on yet. Hurkyl's Recall and Mana Short target the player instead.
+     */
+    boolean canSaveMana(GameState state, PlayerId actor) {
+        DerivedGameState derived = sequencer.project(state);
+        StackObject top = state.stack().getLast();
+        List<UUID> targets = top.targets().stream().map(StackObject.TargetReference::targetId).toList();
+        boolean allArtifacts = false, allLands = false;
+        if (targets.contains(actor.value())) {
+            for (SpellAbility step : Effects.steps(state, top)) {
+                if (step.operation() != SpellAbility.Operation.RETURN_TO_HAND && step.operation() != SpellAbility.Operation.TAP_ALL) continue;
+                allArtifacts |= step.filter().contains("artifact");
+                allLands |= step.filter().contains("land");
+            }
+        }
+        for (UUID permanent : onBattlefield(state, actor)) {
+            DerivedCharacteristics card = derived.characteristics(permanent);
+            if (!targets.contains(permanent) && !(allArtifacts && card.cardTypes().contains("Artifact")) && !(allLands && card.isLand())) continue;
+            if (spells.manaAbilities(state, derived, permanent).stream().anyMatch(ability -> isLegal(() -> spells.activateManaAbility(state, derived, actor, permanent, ability)))) return true;
+        }
+        return false;
+    }
+
     /** Whether the player has something that is no creature yet, such as Mishra's Factory, and could make it one and attack with it this turn. */
     boolean canMakeAttacker(GameState state, PlayerId actor) {
         if (!actor.equals(state.activePlayerId())) return false;

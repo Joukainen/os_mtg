@@ -45,6 +45,43 @@ class AutoPassTest extends CardRulesTest {
         assertEquals(opponents, asked(turn, t.two, StopMode.EVERY_PHASE));
     }
 
+    /** The opponent does something in the player's main phase, and then the player has priority with an empty mana pool. */
+    private GameState answering(GameState state) {
+        GameState next = empty(state, t.one);
+        return next.priority().playerWithPriority().filter(t.one::equals).isPresent() ? next : pass(next);
+    }
+
+    @Test
+    void youMayTapAMoxBeforeTheOpponentsRelicBarrierDoes() {
+        UUID mox = mine("Mox Jet"), vise = mine("Black Vise"), tome = mine("Jayemdae Tome"), barrier = theirs("Relic Barrier");
+        for (int i = 0; i < 4; i++) mine("Island");
+        GameState main = main();
+        GameState reading = main;
+        for (UUID land : main.players().get(t.one).battlefield()) {
+            if (main.cardDefinitions().get(main.cardInstances().get(land).cardDefinitionId()).isLand()) reading = Zones.withCard(reading, reading.cardInstances().get(land).withTapped(true));
+        }
+        reading = pass(use(reading, t.one, tome, null));
+
+        GameState onMox = answering(sequencer.activateAbility(rich(reading), t.two, barrier, mox).state());
+        GameState onVise = answering(sequencer.activateAbility(rich(reading), t.two, barrier, vise).state());
+        for (StopMode mode : StopMode.values()) {
+            assertTrue(isAsked(onMox, t.one, mode), "The mana would be lost without a word");
+            assertFalse(isAsked(onVise, t.one, mode), "Black Vise makes no mana");
+        }
+        GameState tapped = Zones.withCard(onMox, onMox.cardInstances().get(mox).withTapped(true));
+        assertFalse(isAsked(tapped, t.one), "There is nothing left to save");
+    }
+
+    @Test
+    void youMayTapEverythingBeforeHurkylsRecallAndManaShort() {
+        UUID mox = mine("Mox Jet"), recall = hand(t.two, "Hurkyl's Recall"), drain = hand(t.two, "Mana Short");
+        GameState main = pass(main());
+        GameState recalled = answering(cast(main, t.two, recall, t.one.value()));
+        assertTrue(isAsked(recalled, t.one));
+        assertFalse(isAsked(Zones.withCard(recalled, recalled.cardInstances().get(mox).withTapped(true)), t.one));
+        assertFalse(isAsked(answering(cast(main, t.two, drain, t.one.value())), t.one), "Mana Short only taps lands, and there are none");
+    }
+
     @Test
     void inTheArenaStyleYouAreAskedWhereArenaStops() {
         everyoneHasABolt();

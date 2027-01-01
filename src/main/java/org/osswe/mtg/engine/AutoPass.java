@@ -22,7 +22,8 @@ public final class AutoPass {
     public boolean passes(GameState state, PlayerId player, PlayerStopPreferences stops, StopMode mode, boolean hasActed) {
         if (!state.stack().isEmpty()) {
             // Your own spell or ability resolves unless you hold priority to respond to it, or it would cost you something that you can save.
-            return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() && !choices.canAnswerOwnSacrifice(state, player) : !choices.canActUsefully(state, player);
+            return topIsControlledBy(state, player) ? !stops.holdPriorityAfterAction() && !choices.canAnswerOwnSacrifice(state, player)
+                    : !choices.canActUsefully(state, player) && !choices.canSaveMana(state, player);
         }
         boolean ownTurn = player.equals(state.activePlayerId());
         if (stops.wantsStop(ownTurn, state.step())) return false;
