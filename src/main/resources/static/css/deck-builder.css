@@ -20,6 +20,9 @@
     & table { border-collapse: collapse; margin: 4px 0 10px; & :is(th, td) { padding: 3px 18px 3px 0; text-align: left; font-weight: 400; } & tr:first-child th { color: var(--soft); } & tr + tr > * { border-top: 1px solid #ffffff14; } & td { font-weight: 700; } }
     & form { display: flex; gap: 8px; margin: 12px 0 0; max-width: 68ch; & input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid #7c6f5b; border-radius: 8px; background: #0d0c0b; color: var(--bone); font: inherit; } & button { padding: 8px 18px; color: #f6cf74; } }
     & .tip-keep { flex-wrap: wrap; align-items: center; margin: 0 0 14px; & input { flex: 1 1 200px; } }
+    & .tip-wide { max-width: none; & table, & .tip-source { max-width: 68ch; } }
+    & .tip-swot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; & section { padding: 10px 14px 12px; border: 1px solid #ffffff1f; border-radius: 10px; background: #241a1499; } & h4 { margin: 0 0 6px; color: #e8bb62; } & li + li { margin-top: 6px; } }
+    & .tip-source { margin-top: 12px; color: var(--soft); font-size: 13px; & a { color: #f6cf74; } }
     & .tip-warning { color: #f0906a; }
     & .tip-plans { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; & button { padding: 6px 12px; &[aria-pressed="true"] { border-color: #e0b04f; background: #4a2a14; } } }
     & .tip-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin-bottom: 12px; & select { width: 100%; margin-top: 8px; padding: 6px; border: 1px solid #7c6f5b; border-radius: 8px; background: #241a14; color: var(--bone); font: inherit; } }
@@ -134,7 +137,7 @@
     & .deck-line { min-height: 42px; gap: 8px; padding-left: 2px; & .deck-line-name { font-size: 17px; white-space: normal; } }
     & .deck-steps { & b { min-width: 24px; font-size: 18px; } & button { width: 38px; height: 40px; font-size: 21px; } }
     & .deck-line > .deck-over { display: block; margin-left: 0; height: 40px; padding: 0 5px; color: var(--soft); font-size: 13px; } & .deck-line:is(:hover, :focus-within):not(.deck-hit) > .mana-cost { display: inline-flex; }
-    & #deck-tips :is(.tip-questions, .tip-lists) { grid-template-columns: minmax(0, 1fr); } & #deck-tips .tip-card { grid-template-columns: minmax(0, 1fr) 44px 24px 44px; min-height: 44px; & button { height: 44px; } } & #deck-tips-open { padding: 6px 16px; }
+    & #deck-tips :is(.tip-questions, .tip-lists, .tip-swot) { grid-template-columns: minmax(0, 1fr); } & #deck-tips .tip-card { grid-template-columns: minmax(0, 1fr) 44px 24px 44px; min-height: 44px; & button { height: 44px; } } & #deck-tips-open { padding: 6px 16px; }
     & .deck-search { flex-wrap: wrap; gap: 10px; & > input { flex: 1 0 100%; } } & #deck-colors { gap: 14px; & button { width: 32px; height: 32px; } }
     & #deck-hits { max-height: 48dvh; } & #deck-ring { & .ring-both { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; } & .ring-list button { min-height: 34px; } }
   }

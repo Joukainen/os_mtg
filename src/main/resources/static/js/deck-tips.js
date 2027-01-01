@@ -422,7 +422,7 @@ window.deckTips = (() => {
     return table;
   }
 
-  function layAnswer({ ask, lines, node, table, more, act }) {
+  function layAnswer({ ask, lines, node, table, more, act, last }) {
     const box = element("div", "tip-answer");
     box.append(element("h3", "", ask), ...lines.map(text => element("p", "", text)));
     if (node) box.append(node);
@@ -434,6 +434,7 @@ window.deckTips = (() => {
       list.append(...lines.map(text => element("li", "", text)));
       box.append(element("h4", "", title), list);
     }
+    if (last) { box.classList.add("tip-wide"); box.append(last); }
     return box;
   }
 
@@ -451,7 +452,7 @@ window.deckTips = (() => {
     top.replaceChildren(choices, ...(pages > 1 ? [other] : []));
     // What was asked about can be solved by the last change.
     answer.replaceChildren(...(written ? [layAnswer(answerWritten(written, deck))] : question ? [layAnswer({ ask: question.ask, ...question.answer(deck) })] : chosen ? [element("p", "tip-answer", "That is taken care of now.")] : []),
-      element("small", "tip-about", "Worked out from your list, the rules you chose and the text of the cards. It does not know what your opponents play."));
+      element("small", "tip-about", "Worked out from your list, the rules you chose and the text of the cards."));
   }
 
   /** Called each time the list has changed. */
@@ -462,5 +463,8 @@ window.deckTips = (() => {
     $("deck-tips-ask").addEventListener("submit", event => { event.preventDefault(); written = $("deck-tips-ask").elements.question.value.trim(); chosen = null; show(); });
   }
 
-  return { initialize, draw, questionsFor, betterLands, planFor, answerWritten, CLASHES, TOGETHER };
+  /** One more question, from another file, with the words that lead to it. */
+  function add(id, make, words) { QUESTIONS[id] = make; WORDS.unshift([id, words]); }
+
+  return { initialize, draw, questionsFor, betterLands, planFor, answerWritten, add, CLASHES, TOGETHER, tools: { cardOf, textOf, typeOf, isLand, isCreature, isArtifact, flies, becomesCreature, count, percent, listed, some, atLeast, clashesIn, togetherIn, element, tableOf } };
 })();
