@@ -87,6 +87,9 @@ os-swe:
     start: ${OS_SWE_SEASON_START:}
     end: ${OS_SWE_SEASON_END:}
     players: ${OS_SWE_SEASON_PLAYERS:100}
+  # The month of the first league, like 2027-02. There is a new one every month after that. Without a month there is none, and nobody sees anything of it.
+  league:
+    first: ${OS_SWE_LEAGUE:}
   websocket:
     allowed-origins: ${OS_SWE_ALLOWED_ORIGINS:http://localhost:8080,http://127.0.0.1:8080}
 

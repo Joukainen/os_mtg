@@ -16,7 +16,9 @@ record Terms(int bestOf, Ruleset ruleset, Format format) {
         /** Any decks from drafts that the players have kept. */
         LIMITED,
         /** The decks of the draft they have just finished together, so there is nothing to choose. */
-        SAME_DRAFT
+        SAME_DRAFT,
+        /** A match in the league, which counts for the rank. The two cannot choose each other themselves, see {@link Leagues}. */
+        LEAGUE
     }
 
     Terms(int bestOf, Ruleset ruleset) { this(bestOf, ruleset, Format.CONSTRUCTED); }

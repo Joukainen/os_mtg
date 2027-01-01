@@ -18,7 +18,7 @@ import java.util.Map;
  * <p>The rules do not say what happens when all of this is the same, or what the opponents of a player without any have won. Here the players
  * then share the place, and the share is the lowest one.
  */
-final class Tiebreakers {
+public final class Tiebreakers {
     static final int WIN = 3, DRAW = 1;
     /** No share counts as less, so that a weak opponent does not cost too much. */
     static final double LOWEST = 0.33;
@@ -35,7 +35,7 @@ final class Tiebreakers {
     private Tiebreakers() {}
 
     /** @param matches those that are over */
-    static List<Standing> standings(List<String> players, List<Match> matches) {
+    public static List<Standing> standings(List<String> players, List<Match> matches) {
         Map<String, Record> records = new HashMap<>();
         players.forEach(player -> records.put(player, record(player, matches.stream().filter(match -> match.has(player)).toList())));
         List<Standing> all = new ArrayList<>();

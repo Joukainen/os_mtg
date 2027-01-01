@@ -124,6 +124,8 @@ public class GameLobby {
     private MatchLogs logs;
     /** Null when nobody counts the matches of a season. */
     private Seasons seasons;
+    /** Null when there are no leagues. */
+    private Leagues leagues;
 
     @Autowired
     GameLobby(GameStore store, Profiles profiles, Ratings ratings, @Value("${os-swe.clock.away}") Duration away, @Value("${os-swe.clock.free}") Duration free,
@@ -132,7 +134,7 @@ public class GameLobby {
               @Value("${os-swe.draft.packs}") int packs, @Value("${os-swe.draft.pack-size}") int packSize,
               @Value("${os-swe.draft.pick}") Duration pick, @Value("${os-swe.draft.per-card}") Duration perCard, TrainingGames training,
               @Value("${os-swe.developers}") List<String> developers, @Value("${os-swe.sleeve-codes}") List<String> sleeveCodes, MatchLogs logs, GridWins gridWins, CardAccess access,
-              OwnCards ownCards, @Value("${os-swe.guests}") int guests, Seasons seasons) {
+              OwnCards ownCards, @Value("${os-swe.guests}") int guests, Seasons seasons, Leagues leagues) {
         this(access.all(), store, profiles, InstantSource.system(), new GameClock.Limits(away, free, turn, start, reward, most),
                 new Draft.Settings(packs, packSize, pick, perCard), training, ratings);
         developers(developers);
@@ -143,6 +145,7 @@ public class GameLobby {
         ownCards(ownCards);
         guests(guests);
         seasons(seasons);
+        leagues(leagues);
     }
 
     GameLobby(CardCatalog catalog, GameStore store, Profiles profiles, InstantSource time, GameClock.Limits limits) {
@@ -259,6 +262,7 @@ public class GameLobby {
     private GameRoom start(UUID gameId, Rating.Kind kind, int bestOf, String one, DeckList deckOne, String two, DeckList deckTwo) {
         drafts.leaveOld(one);
         drafts.leaveOld(two);
+        league(league -> league.begins(one, two, false));
         return begin(gameId, kind, bestOf, one, deckOne, two, deckTwo);
     }
 
@@ -533,6 +537,16 @@ public class GameLobby {
         withdrawInvitations(player);
     }
 
+    /** Asks for a match in the league. The terms are the same for everybody. */
+    synchronized void challengeInLeague(String player, String opponent) {
+        requireLeagueMatch(player, opponent);
+        challenge(player, opponent, new Terms(3, Ruleset.SWEDISH, Terms.Format.LEAGUE));
+    }
+
+    private void requireLeagueMatch(String player, String opponent) {
+        if (leagues == null || !leagues.canPlay(player, opponent, time.instant())) throw new GameRuleViolation("You have no match to play against " + opponent + " in the league now");
+    }
+
     /**
      * Asks somebody from a draft that is over for another match with the same decks. The match starts when both have asked, or the other accepts.
      * A robot is always ready.
@@ -632,9 +646,23 @@ public class GameLobby {
     }
 
     private Optional<GameRoom> choose(String player, DeckList deck) {
+        Challenges.Match agreed = challenges.matchOf(player).orElse(null);
+        boolean inLeague = agreed != null && agreed.terms().format() == Terms.Format.LEAGUE;
+        if (inLeague) {
+            try {
+                requireLeagueMatch(agreed.one(), agreed.two());
+            } catch (GameRuleViolation late) {
+                challenges.leave(player);
+                throw late;
+            }
+        }
         // What a deck from a draft can do depends on the packs, so those matches do not count for the rating.
-        return challenges.choose(player, deck).map(match -> start(UUID.randomUUID(), match.terms().format() == Terms.Format.LIMITED ? null : Rating.Kind.CASUAL, match.terms().bestOf(),
-                match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two())));
+        return challenges.choose(player, deck).map(match -> {
+            GameRoom room = start(UUID.randomUUID(), inLeague ? Rating.Kind.RANKED : match.terms().format() == Terms.Format.LIMITED ? null : Rating.Kind.CASUAL, match.terms().bestOf(),
+                    match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two()));
+            if (inLeague) league(league -> league.begins(match.one(), match.two(), true));
+            return room;
+        });
     }
 
     /** Looks for somebody to play with. The game starts by itself, see {@link #startNextGames}. */
@@ -654,6 +682,7 @@ public class GameLobby {
         room.countsFor(null);
         List<String> players = List.copyOf(room.players());
         String one = players.getFirst(), two = players.getLast(), winner = room.winner().orElse(null);
+        if (kind == Rating.Kind.RANKED) league(league -> league.played(one, two, winner, room.gamesWonBy(one), room.gamesWonBy(two), room.gamesDrawn(), time.instant()));
         Rating oneBefore = rating(one, kind), twoBefore = rating(two, kind);
         Rating.Rank rankOne = rank(one), rankTwo = rank(two);
         double score = winner == null ? 0.5 : winner.equals(one) ? 1 : 0;
@@ -683,6 +712,16 @@ public class GameLobby {
             does.accept(seasons);
         } catch (RuntimeException failure) {
             LOG.error("The season could not be counted", failure);
+        }
+    }
+
+    /** The same for the league. */
+    private void league(java.util.function.Consumer<Leagues> does) {
+        if (leagues == null) return;
+        try {
+            does.accept(leagues);
+        } catch (RuntimeException failure) {
+            LOG.error("The league could not be written down", failure);
         }
     }
 
@@ -871,6 +910,8 @@ public class GameLobby {
     private CardCatalog cardsOf(String player) { return isRobot(player) ? catalog : access.of(player); }
 
     void seasons(Seasons seasons) { this.seasons = seasons; }
+
+    void leagues(Leagues leagues) { this.leagues = leagues; }
 
     void developers(List<String> names) { developers = List.copyOf(names); }
 

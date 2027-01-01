@@ -325,6 +325,10 @@ public class GameCommandDispatcher {
                     lobby.challenge(authenticatedPlayer, challenge.player(), new Terms(challenge.bestOf(), challenge.ruleset(), Boolean.TRUE.equals(challenge.limited()) ? Terms.Format.LIMITED : Terms.Format.CONSTRUCTED));
                     yield Optional.empty();
                 }
+                case "CHALLENGE_IN_LEAGUE" -> {
+                    lobby.challengeInLeague(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    yield Optional.empty();
+                }
                 case "TRY_ROBOT" -> {
                     UUID deck = payload(command, TryPayload.class).deck();
                     prepare(lobby.tryRobot(authenticatedPlayer, deck, decks), publisher(authenticatedPlayer, command, push), push);

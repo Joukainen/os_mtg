@@ -175,3 +175,38 @@ CREATE TABLE IF NOT EXISTS blocked_player (
     blocked_key VARCHAR(40) NOT NULL,
     PRIMARY KEY (owner_key, blocked_key)
 );
+
+-- Who plays in the league of each month, like 2027-02, or has signed up for it. group_number is missing until the league begins. The note is for the others in the group.
+CREATE TABLE IF NOT EXISTS league_player (
+    league       CHAR(7)      NOT NULL,
+    owner_key    VARCHAR(40)  NOT NULL,
+    group_number INTEGER,
+    signed_at    BIGINT       NOT NULL,
+    note         VARCHAR(120) NOT NULL,
+    PRIMARY KEY (league, owner_key)
+);
+
+-- round is 0 in the groups, and number is then that of the group. winner is 1 or 2, 0 for a draw and -1 until there is one.
+CREATE TABLE IF NOT EXISTS league_match (
+    league      CHAR(7)     NOT NULL,
+    round       INTEGER     NOT NULL,
+    number      INTEGER     NOT NULL,
+    one_key     VARCHAR(40) NOT NULL,
+    two_key     VARCHAR(40) NOT NULL,
+    seed_one    INTEGER     NOT NULL,
+    seed_two    INTEGER     NOT NULL,
+    playing     INTEGER     DEFAULT 0  NOT NULL,
+    winner      INTEGER     DEFAULT -1 NOT NULL,
+    games_one   INTEGER     DEFAULT 0  NOT NULL,
+    games_two   INTEGER     DEFAULT 0  NOT NULL,
+    games_drawn INTEGER     DEFAULT 0  NOT NULL,
+    ended_at    BIGINT,
+    PRIMARY KEY (league, round, one_key, two_key)
+);
+
+-- stage is GROUPS, CUP or OVER.
+CREATE TABLE IF NOT EXISTS league_state (
+    league     CHAR(7)     PRIMARY KEY,
+    stage      VARCHAR(10) NOT NULL,
+    winner_key VARCHAR(40)
+);
