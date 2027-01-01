@@ -68,6 +68,7 @@ const paintedCards = {
   "Giant Growth": ["giant-growth", "18% 45%"],
   "Gloom": ["gloom", "50% 45%"],
   "Goblin King": ["goblin-king", "46% 45%"],
+  "Golgothian Sylex": ["golgothian-sylex", "66% 50%"],
   "Guardian Beast": ["guardian-beast", "50% 45%"],
   "Hellfire": ["hellfire", "50% 50%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
