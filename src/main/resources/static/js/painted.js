@@ -81,6 +81,7 @@ const paintedCards = {
   "Maze of Ith": ["maze-of-ith", "50% 45%"],
   "Millstone": ["millstone", "50% 45%"],
   "Mind Twist": ["mind-twist", "50% 45%"],
+  "Mirror Universe": ["mirror-universe", "20% 45%"],
   "Mishra's Factory": ["mishras-factory", "50% 45%"],
   "Mishra's Workshop": ["mishras-workshop", "38% 35%"],
   "Moat": ["moat", "50% 45%"],
