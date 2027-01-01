@@ -62,6 +62,7 @@ const paintedCards = {
   "Fireball": ["fireball", "50% 45%"],
   "Flash Counter": ["flash-counter", "50% 45%"],
   "Flying Men": ["flying-men", "50% 45%"],
+  "Forcefield": ["forcefield", "60% 45%"],
   "Fork": ["fork", "70% 45%"],
   "Gate to Phyrexia": ["gate-to-phyrexia", "50% 45%"],
   "Giant Growth": ["giant-growth", "18% 45%"],
