@@ -63,6 +63,7 @@ const paintedCards = {
   "Flying Men": ["flying-men", "50% 45%"],
   "Fork": ["fork", "70% 45%"],
   "Gate to Phyrexia": ["gate-to-phyrexia", "50% 45%"],
+  "Giant Growth": ["giant-growth", "18% 45%"],
   "Gloom": ["gloom", "50% 45%"],
   "Guardian Beast": ["guardian-beast", "50% 45%"],
   "Howling Mine": ["howling-mine", "50% 45%"],
