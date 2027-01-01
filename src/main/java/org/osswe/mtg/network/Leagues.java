@@ -34,6 +34,9 @@ class Leagues {
     /** A league does not begin later in the month than this, when the server has been away. */
     static final Duration LATEST = Duration.ofDays(5);
 
+    /** How long before a deadline a time must have been suggested, for the one who suggested it to win when the other never answers. */
+    static final Duration ANSWER_IN_GROUP = Duration.ofDays(3), ANSWER_IN_CUP = Duration.ofDays(1);
+
     enum Stage { GROUPS, CUP, OVER }
 
     /** @param place shared by players who are the same in everything. The three shares are the official tiebreakers
@@ -43,16 +46,20 @@ class Leagues {
     /** @param playing whether it goes on now
      *  @param over    whether there is a result
      *  @param winner  null for a draw, and until it is over
-     *  @param gamesOne how many games the first one won. All are 0 when nobody played, and the one with the best place went on */
-    record Match(String one, String two, boolean playing, boolean over, String winner, int gamesOne, int gamesTwo) {}
+     *  @param unplayed whether the winner won without a match
+     *  @param gamesOne how many games the first one won */
+    record Match(String one, String two, boolean playing, boolean over, String winner, boolean unplayed, int gamesOne, int gamesTwo) {}
 
     record Group(int number, List<Row> rows, List<Match> matches) {}
 
     record Round(Instant ends, List<Match> matches) {}
 
     /** A match of yours that is not over.
-     *  @param note when the opponent can play, in their own words */
-    record Yours(String opponent, String note, Instant before, boolean playing) {}
+     *  @param note when the opponent can play, in their own words
+     *  @param time when one of you has suggested to play, or null
+     *  @param agreed whether the other has said yes to it
+     *  @param answerBefore when the last suggestion must come from you, to win if the opponent never answers */
+    record Yours(String opponent, String note, Instant before, boolean playing, Instant time, boolean suggestedByYou, boolean agreed, Instant answerBefore) {}
 
     /** @param group the number of yours, or null */
     record Current(String month, Instant start, Instant groupsEnd, Instant end, Stage stage, Integer group, List<Group> groups, List<Round> rounds, String winner, List<Yours> yours) {}
@@ -68,11 +75,17 @@ class Leagues {
     record View(Next next, String note, Current current, List<Champion> champions) {}
 
     /** A match as it is stored. In the cup, {@code number} is the place in the round, and otherwise that of the group. */
-    private record Pair(String league, int round, int number, String one, String two, int seedOne, int seedTwo, boolean playing, Integer winner, int gamesOne, int gamesTwo, int drawn) {
+    private record Pair(String league, int round, int number, String one, String two, int seedOne, int seedTwo, boolean playing, Integer winner, int gamesOne, int gamesTwo, int drawn,
+                        boolean unplayed, int suggestedBy, Instant time, boolean agreed, Instant oneAnswered, Instant twoAnswered) {
         boolean has(String key) { return one.equals(key) || two.equals(key); }
         boolean isPair(String key, String other) { return has(key) && has(other) && !key.equals(other); }
         boolean over() { return winner != null; }
         String opponentOf(String key) { return one.equals(key) ? two : one; }
+        /** The one who suggested a time that the other never answered. Empty if both or none of them have said anything. */
+        Optional<String> waitedInVain(Instant before) {
+            if (oneAnswered != null && twoAnswered == null && !oneAnswered.isAfter(before)) return Optional.of(one);
+            return twoAnswered != null && oneAnswered == null && !twoAnswered.isAfter(before) ? Optional.of(two) : Optional.empty();
+        }
         String won() { return winner == null || winner == 0 ? null : winner == 1 ? one : two; }
     }
 
@@ -143,6 +156,21 @@ class Leagues {
         database.sql("DELETE FROM league_player WHERE league = ? AND owner_key = ? AND group_number IS NULL").params(open(now).month().toString(), AccountService.key(player)).update();
     }
 
+    /** Suggests when to play the match against this opponent, or says yes if it is the time that the opponent has suggested. */
+    synchronized void suggest(String player, String opponent, Instant wanted, Instant now) {
+        require();
+        goOn(now);
+        Pair pair = toPlay(player, opponent).orElseThrow(() -> new GameRuleViolation("You have no match to play against " + opponent + " in the league now"));
+        Instant time = wanted.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        int you = pair.one().equals(AccountService.key(player)) ? 1 : 2;
+        boolean agreed = time.equals(pair.time()) && pair.suggestedBy() != you;
+        if (!agreed && !time.isAfter(now)) throw new GameRuleViolation("Choose a time that has not been");
+        if (!time.isBefore(ends(pair))) throw new GameRuleViolation("The match must be played before the deadline");
+        String answered = you == 1 ? "one_answered" : "two_answered";
+        database.sql("UPDATE league_match SET suggested_by = ?, suggested_time = ?, agreed = ?, " + answered + " = COALESCE(" + answered + ", ?) WHERE league = ? AND round = ? AND one_key = ? AND two_key = ?")
+                .params(agreed ? pair.suggestedBy() : you, time.getEpochSecond(), agreed ? 1 : 0, now.getEpochSecond(), pair.league(), pair.round(), pair.one(), pair.two()).update();
+    }
+
     private void require() { if (first == null) throw new GameRuleViolation("There is no league here"); }
 
     /* ---- What the lobby tells ---- */
@@ -188,14 +216,20 @@ class Leagues {
         else {
             boolean same = pair.one().equals(key);
             int won = winner == null ? 0 : AccountService.key(winner).equals(pair.one()) ? 1 : 2;
-            decide(pair, won, same ? gamesOne : gamesTwo, same ? gamesTwo : gamesOne, drawn, now);
+            decide(pair, won, same ? gamesOne : gamesTwo, same ? gamesTwo : gamesOne, drawn, false, now);
         }
         goOn(now);
     }
 
-    private void decide(Pair pair, int winner, int gamesOne, int gamesTwo, int drawn, Instant now) {
-        database.sql("UPDATE league_match SET playing = 0, winner = ?, games_one = ?, games_two = ?, games_drawn = ?, ended_at = ? WHERE league = ? AND round = ? AND one_key = ? AND two_key = ?")
-                .params(winner, gamesOne, gamesTwo, drawn, now.getEpochSecond(), pair.league(), pair.round(), pair.one(), pair.two()).update();
+    /** Wins without a match, which counts as two games to none, like a round without an opponent in a tournament. */
+    private void decideUnplayed(Pair pair, String winner, Instant now) {
+        boolean one = pair.one().equals(winner);
+        decide(pair, one ? 1 : 2, one ? 2 : 0, one ? 0 : 2, 0, true, now);
+    }
+
+    private void decide(Pair pair, int winner, int gamesOne, int gamesTwo, int drawn, boolean unplayed, Instant now) {
+        database.sql("UPDATE league_match SET playing = 0, winner = ?, games_one = ?, games_two = ?, games_drawn = ?, unplayed = ?, ended_at = ? WHERE league = ? AND round = ? AND one_key = ? AND two_key = ?")
+                .params(winner, gamesOne, gamesTwo, drawn, unplayed ? 1 : 0, now.getEpochSecond(), pair.league(), pair.round(), pair.one(), pair.two()).update();
     }
 
     /* ---- How a league goes on ---- */
@@ -251,9 +285,17 @@ class Leagues {
     /** The key of somebody who has deleted the account, see {@link AccountService#delete}. */
     private static boolean isGone(String key) { return key.startsWith("#"); }
 
+    /** The one who is still here, or who waited for an answer. */
+    private static Optional<String> winnerWithoutMatch(Pair pair, Instant before) {
+        if (isGone(pair.one()) != isGone(pair.two())) return Optional.of(isGone(pair.one()) ? pair.two() : pair.one());
+        return pair.waitedInVain(before);
+    }
+
     private Stage endGroups(State state, Instant now) {
+        Instant ends = state.plan().groupsEnd();
+        if (!isDone(pairs(state.league()), ends, now)) return Stage.GROUPS;
+        for (Pair pair : pairs(state.league())) if (!pair.over()) winnerWithoutMatch(pair, ends.minus(ANSWER_IN_GROUP)).ifPresent(winner -> decideUnplayed(pair, winner, now));
         List<Pair> pairs = pairs(state.league());
-        if (!isDone(pairs, state.plan().groupsEnd(), now)) return Stage.GROUPS;
         Map<Integer, List<DraftTable.Standing>> groups = standings(state.league(), pairs);
         List<DraftTable.Standing> ready = groups.values().stream().flatMap(standings -> bestFirst(standings, state.league()).stream()).filter(row -> row.wins() + row.draws() + row.losses() > 0 && !isGone(row.player())).toList();
         Map<String, Integer> places = new HashMap<>(), groupOf = new HashMap<>();
@@ -306,9 +348,10 @@ class Leagues {
         List<Pair> cup = pairs(state.league()).stream().filter(pair -> pair.round() > 0).toList();
         int round = cup.stream().mapToInt(Pair::round).max().orElseThrow();
         List<Pair> pairs = cup.stream().filter(pair -> pair.round() == round).toList();
-        if (!isDone(pairs, state.plan().roundEnds(round, rounds(cup)), now)) return false;
-        // Nobody played, so the one with the best place goes on. The other does, if the best one is gone.
-        for (Pair pair : pairs) if (!pair.over()) decide(pair, isGone(pair.one()) && !isGone(pair.two()) ? 2 : 1, 0, 0, 0, now);
+        Instant ends = state.plan().roundEnds(round, rounds(cup));
+        if (!isDone(pairs, ends, now)) return false;
+        // When neither of them can be blamed more than the other, the one with the best place goes on.
+        for (Pair pair : pairs) if (!pair.over()) decideUnplayed(pair, winnerWithoutMatch(pair, ends.minus(ANSWER_IN_CUP)).orElse(pair.one()), now);
         List<Pair> done = pairs(state.league()).stream().filter(pair -> pair.round() == round).toList();
         if (done.size() == 1) {
             over(state.league(), done.getFirst().won());
@@ -342,8 +385,14 @@ class Leagues {
         return database.sql("SELECT * FROM league_match WHERE league = ? ORDER BY round, number, one_key, two_key").param(league).query((row, number) -> {
             int winner = row.getInt("winner");
             return new Pair(league, row.getInt("round"), row.getInt("number"), row.getString("one_key"), row.getString("two_key"), row.getInt("seed_one"), row.getInt("seed_two"),
-                    row.getInt("playing") == 1, winner < 0 ? null : winner, row.getInt("games_one"), row.getInt("games_two"), row.getInt("games_drawn"));
+                    row.getInt("playing") == 1, winner < 0 ? null : winner, row.getInt("games_one"), row.getInt("games_two"), row.getInt("games_drawn"),
+                    row.getInt("unplayed") == 1, row.getInt("suggested_by"), time(row, "suggested_time"), row.getInt("agreed") == 1, time(row, "one_answered"), time(row, "two_answered"));
         }).list();
+    }
+
+    private static Instant time(java.sql.ResultSet row, String column) throws java.sql.SQLException {
+        long seconds = row.getLong(column);
+        return row.wasNull() ? null : Instant.ofEpochSecond(seconds);
     }
 
     private List<Member> members(String league) {
@@ -369,7 +418,7 @@ class Leagues {
         List<Member> members = members(state.league());
         Map<String, String> names = new HashMap<>();
         database.sql("SELECT name_key, name FROM account JOIN league_player ON owner_key = name_key WHERE league = ?").param(state.league()).query(row -> { names.put(row.getString("name_key"), row.getString("name")); });
-        java.util.function.Function<Pair, Match> shown = pair -> new Match(names.get(pair.one()), names.get(pair.two()), pair.playing(), pair.over(), pair.won() == null ? null : names.get(pair.won()), pair.gamesOne(), pair.gamesTwo());
+        java.util.function.Function<Pair, Match> shown = pair -> new Match(names.get(pair.one()), names.get(pair.two()), pair.playing(), pair.over(), pair.won() == null ? null : names.get(pair.won()), pair.unplayed(), pair.gamesOne(), pair.gamesTwo());
         List<Group> groups = new ArrayList<>();
         standings(state.league(), pairs).forEach((number, rows) -> groups.add(new Group(number, rows.stream().map(row -> new Row(row.place(), names.get(row.player()), row.points(), row.wins(), row.draws(), row.losses(),
                 row.opponentsMatches(), row.games(), row.opponentsGames())).toList(), pairs.stream().filter(pair -> pair.round() == 0 && pair.number() == number).map(shown).toList())));
@@ -378,7 +427,11 @@ class Leagues {
         Map<String, String> notes = new HashMap<>();
         members.forEach(member -> notes.put(member.key(), member.note()));
         List<Yours> yours = state.stage() == Stage.OVER ? List.of() : pairs.stream().filter(pair -> pair.has(you) && !pair.over() && (pair.round() == 0) == (state.stage() == Stage.GROUPS) && !isGone(pair.opponentOf(you)))
-                .map(pair -> new Yours(names.get(pair.opponentOf(you)), notes.get(pair.opponentOf(you)), pair.round() == 0 ? plan.groupsEnd() : plan.roundEnds(pair.round(), count), pair.playing())).toList();
+                .map(pair -> {
+                    Instant before = pair.round() == 0 ? plan.groupsEnd() : plan.roundEnds(pair.round(), count);
+                    return new Yours(names.get(pair.opponentOf(you)), notes.get(pair.opponentOf(you)), before, pair.playing(), pair.time(), pair.time() != null && pair.one().equals(you) == (pair.suggestedBy() == 1), pair.agreed(),
+                            before.minus(pair.round() == 0 ? ANSWER_IN_GROUP : ANSWER_IN_CUP));
+                }).toList();
         return new Current(state.league(), plan.start(), plan.groupsEnd(), plan.end(), state.stage(), members.stream().filter(member -> member.key().equals(you)).map(Member::group).findFirst().orElse(null),
                 groups, rounds, state.winner() == null ? null : names.get(state.winner()), yours);
     }

@@ -22,6 +22,7 @@ window.home = (() => {
     if (name === "shuffle") window.shuffle.listChecks();
     if (name === "robot") window.myRobot.ask();
     if (name === "problems") window.problems.open();
+    if (name === "league") window.league.entered();
     if (["draft", "cube"].includes(name)) window.cube.entered(name);
     scrollTo(0, 0);
   }

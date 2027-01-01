@@ -21,6 +21,8 @@ import java.util.Map;
 class LeagueController {
     record Note(String note) {}
 
+    record Time(String opponent, Instant time) {}
+
     private final Leagues leagues;
 
     LeagueController(Leagues leagues) { this.leagues = leagues; }
@@ -49,6 +51,15 @@ class LeagueController {
     ResponseEntity<Leagues.View> withdraw(Principal player) {
         requireAccount(player);
         leagues.withdraw(player.getName(), Instant.now());
+        return league(player);
+    }
+
+    /** Suggests when to play, or says yes to the time that the opponent has suggested. */
+    @PostMapping("/api/league/time")
+    ResponseEntity<Leagues.View> suggest(Principal player, @RequestBody Time time) {
+        requireAccount(player);
+        if (time.opponent() == null || time.time() == null) throw new GameRuleViolation("Choose a time");
+        leagues.suggest(player.getName(), time.opponent(), time.time(), Instant.now());
         return league(player);
     }
 

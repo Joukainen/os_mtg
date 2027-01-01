@@ -47,6 +47,8 @@ function handleLobby(message) {
   window.home.lobby(lobby);
   window.alarm.lobby(lobby);
   state.lobby = lobby;
+  window.league.lobby(lobby);
+  window.league.draw();
   window.ratings.showSearch();
   window.ratings.result();
   // The news about what the match is worth can come after its first hand.
@@ -113,7 +115,7 @@ function renderChallenges({ incoming, drafts, draftInvitations, players }) {
     name.textContent = shownName(player);
     const limited = player.format === "LIMITED", ready = !limited || limitedDecks.size;
     text.append(markDeveloper(name, player), player.format === "SAME_DRAFT" ? " wants to play again, with the decks from your draft"
-      : ` challenges you to ${lengthText(player.bestOf)}${limited ? ` with decks from drafts.${ready ? "" : " You have kept none yet."}` : window.rulesets.byRules(player.ruleset)}`);
+      : player.format === "LEAGUE" ? " wants to play your match in the league" : ` challenges you to ${lengthText(player.bestOf)}${limited ? ` with decks from drafts.${ready ? "" : " You have kept none yet."}` : window.rulesets.byRules(player.ruleset)}`);
     row.append(...avatarOf(player), text, ...ready ? [lobbyButton("Accept", () => lobbyCommand("ACCEPT_CHALLENGE", { player: player.name }))] : [],
       lobbyButton("Decline", () => lobbyCommand("DECLINE_CHALLENGE", { player: player.name }), true),
       ...player.ruleset === "SWEDISH" ? [] : [lobbyButton("See the rules", () => window.rulesets.explain(player.ruleset), true)]);
@@ -129,7 +131,7 @@ function renderPlayers({ players, outgoing }) {
     name.textContent = shownName(player);
     markDeveloper(name, player);
     const asked = outgoing?.name === player.name;
-    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", WITH_ROBOT: "Playing a robot", DRAFTING_WITH_ROBOTS: "Drafting with robots", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready" : "Ready to play");
+    status.textContent = asked ? `Asked to play ${outgoing.format === "SAME_DRAFT" ? "again" : outgoing.format === "LEAGUE" ? "your match in the league" : lengthText(outgoing.bestOf) + (outgoing.format === "LIMITED" ? " with decks from drafts" : window.rulesets.byRules(outgoing.ruleset))}. Waiting for an answer…` : { PLAYING: "Playing", WITH_ROBOT: "Playing a robot", DRAFTING_WITH_ROBOTS: "Drafting with robots", DRAFTING: "Drafting" }[player.status] || (player.robot ? "Always ready" : "Ready to play");
     row.dataset.status = player.robot ? "ROBOT" : player.status;
     const words = document.createElement("span");
     words.append(name, status);
@@ -148,7 +150,7 @@ function renderMatch(match) {
   $("ruleset-choice").hidden = Boolean(match || limitedDeck());
   if (!match) return;
   const name = shownName(match.opponent), limited = match.format === "LIMITED", fits = limited === Boolean(limitedDeck());
-  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${limited ? " with decks from drafts" : window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${match.format === "LEAGUE" ? " in the league" : limited ? " with decks from drafts" : window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
   $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
     : match.ready ? `Your deck is ready. Waiting for ${name}…`
     : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";

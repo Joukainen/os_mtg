@@ -154,7 +154,7 @@
     & details p { margin-left: 18px; }
   }
 
-  & .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }
+  & .home-page:is(.decks-page, .draft-page, .shuffle-page, .league-page, .me-page) { padding-top: calc(9vh / var(--zoom)); }
   & .decks-page { grid-template-columns: minmax(0, 340px) minmax(0, 520px); justify-content: center; gap: 80px; }
   & #shuffle-kept { margin-top: 26px; }
   & #shuffle-kept-list { margin: 6px 0 0 -10px; padding: 0; list-style: none; }
@@ -253,7 +253,7 @@
   }
   :root #lobby {
     padding: 0 18px 112px;
-    & .home-page, & .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page) { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 128px; }
+    & .home-page, & .home-page:is(.decks-page, .draft-page, .shuffle-page, .league-page, .me-page) { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 128px; }
     & .home-column::before { display: none; }
     & h1 { font-size: 26px; }
     & .say { font-size: 19px; }
@@ -312,7 +312,7 @@
     & .home-nav button { flex-direction: row; justify-content: center; gap: 8px; }
     & .home-nav button[aria-current]::before { height: 36px; }
   }
-  :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .shuffle-page, .me-page), :root[data-start] #lobby .home-page { padding-top: 76px; }
+  :root #lobby .home-page, :root #lobby .home-page:is(.decks-page, .draft-page, .shuffle-page, .league-page, .me-page), :root[data-start] #lobby .home-page { padding-top: 76px; }
   :root #lobby { padding-bottom: 76px; }
 }
 

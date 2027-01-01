@@ -197,7 +197,7 @@ class LeaguesTest {
         Leagues.Current end = current(FEBRUARY.end());
         assertEquals(Stage.OVER, end.stage());
         assertEquals(end.rounds().getFirst().matches().getFirst().one(), end.winner());
-        assertEquals(0, end.rounds().getLast().matches().getFirst().gamesOne());
+        assertTrue(end.rounds().getLast().matches().getFirst().unplayed());
     }
 
     @Test
@@ -230,6 +230,54 @@ class LeaguesTest {
         accounts.delete("Player0");
         made.remove("Player0");
         assertEquals("Player2", view("Player2", DURING).current().winner());
+    }
+
+    private Leagues.Yours yours(String player, String opponent, Instant when) { return view(player, when).current().yours().stream().filter(yours -> yours.opponent().equals(opponent)).findFirst().orElseThrow(); }
+
+    @Test
+    void twoPlayersAgreeOnATime() {
+        players(8);
+        Instant evening = DURING.plus(Duration.ofDays(1)), later = evening.plus(Duration.ofHours(2));
+        current(DURING);
+        assertNull(yours("Player0", "Player3", DURING).time());
+        leagues.suggest("Player0", "player3", evening.plusSeconds(20), DURING);
+        assertEquals(List.of(evening, true, false), List.of(yours("Player0", "Player3", DURING).time(), yours("Player0", "Player3", DURING).suggestedByYou(), yours("Player0", "Player3", DURING).agreed()));
+        assertFalse(yours("Player3", "Player0", DURING).suggestedByYou());
+        leagues.suggest("Player0", "Player3", evening, DURING);
+        assertFalse(yours("Player3", "Player0", DURING).agreed(), "nobody says yes to themselves");
+        leagues.suggest("Player3", "Player0", later, DURING);
+        assertEquals(later, yours("Player0", "Player3", DURING).time());
+        leagues.suggest("Player0", "Player3", later, DURING);
+        assertTrue(yours("Player3", "Player0", DURING).agreed());
+        assertFalse(yours("Player0", "Player3", DURING).suggestedByYou());
+
+        assertEquals("You have no match to play against Player1 in the league now", refusal(() -> leagues.suggest("Player0", "Player1", evening, DURING)));
+        assertEquals("Choose a time that has not been", refusal(() -> leagues.suggest("Player0", "Player4", DURING, DURING)));
+        assertEquals("The match must be played before the deadline", refusal(() -> leagues.suggest("Player0", "Player4", FEBRUARY.groupsEnd(), DURING)));
+    }
+
+    @Test
+    void whoeverNeverAnswersLosesTheMatch() {
+        players(4);
+        current(DURING);
+        Instant evening = FEBRUARY.groupsEnd().minusSeconds(3600), inTime = FEBRUARY.groupsEnd().minus(Duration.ofDays(3)), late = inTime.plusSeconds(1);
+        leagues.suggest("Player3", "Player0", evening, inTime);
+        leagues.suggest("Player2", "Player0", evening, late);
+        leagues.suggest("Player3", "Player1", evening, DURING);
+        leagues.suggest("Player1", "Player3", evening, late);
+        Leagues.Current cup = current(FEBRUARY.groupsEnd());
+        List<Leagues.Match> over = cup.groups().getFirst().matches().stream().filter(Leagues.Match::over).toList();
+        assertEquals(1, over.size());
+        assertEquals("Player3", over.getFirst().winner());
+        assertTrue(over.getFirst().unplayed());
+        assertEquals(List.of("Player3", 3), List.of(cup.groups().getFirst().rows().getFirst().name(), cup.groups().getFirst().rows().getFirst().points()));
+        assertEquals(1938 - 38, ratings.of("Player0", Rating.Kind.RANKED).rating(), "nobody's rating changes without a match");
+
+        // The same in the cup, where the best place only decides when both are silent.
+        String one = cup.rounds().getFirst().matches().getFirst().one(), two = cup.rounds().getFirst().matches().getFirst().two();
+        Instant ends = cup.rounds().getFirst().ends();
+        leagues.suggest(two, one, ends.minusSeconds(60), ends.minus(Duration.ofDays(1)));
+        assertEquals(two, current(ends).winner());
     }
 
     /* ---- In the lobby ---- */

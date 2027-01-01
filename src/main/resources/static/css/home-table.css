@@ -52,11 +52,11 @@
 /* On a phone the painting lies at the top, and the boards below it on the wood. */
 @media (max-width: 900px) {
   :root:has(#lobby:not([hidden])) { --edge: 9px; & body { background: linear-gradient(#17110ee6, #17110e00) 0 0 / 100% 64px no-repeat, linear-gradient(#17110e00 82%, #1a110b) 0 44px / 100% 70vw no-repeat, url("/img/start/table.jpg") 50% 44px / auto 70vw no-repeat, #1a110b; } }
-  :root:is(*, [data-start]) #lobby { padding-inline: 8px; & .home-page:is(*, .decks-page, .draft-page, .shuffle-page, .me-page) { gap: 12px; padding-top: 63vw; } & .home-page > .home-column { padding: 8px 10px; } }
+  :root:is(*, [data-start]) #lobby { padding-inline: 8px; & .home-page:is(*, .decks-page, .draft-page, .shuffle-page, .league-page, .me-page) { gap: 12px; padding-top: 63vw; } & .home-page > .home-column { padding: 8px 10px; } }
 }
 @media (max-width: 900px) and (max-height: 520px) {
   :root:has(#lobby:not([hidden])) body { background: linear-gradient(#17110e80, #17110eb3) fixed, url("/img/start/table.jpg") 50% 30% / cover no-repeat fixed, #1a110b; }
-  :root:is(*, [data-start]) #lobby .home-page:is(*, .decks-page, .draft-page, .shuffle-page, .me-page) { padding-top: 66px; }
+  :root:is(*, [data-start]) #lobby .home-page:is(*, .decks-page, .draft-page, .shuffle-page, .league-page, .me-page) { padding-top: 66px; }
 }
 /* With room enough the board lies to the left, so that the cards on the mat can be seen. */
 @media (min-width: 1600px) and (min-height: 760px) {

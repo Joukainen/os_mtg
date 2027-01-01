@@ -187,6 +187,7 @@ CREATE TABLE IF NOT EXISTS league_player (
 );
 
 -- round is 0 in the groups, and number is then that of the group. winner is 1 or 2, 0 for a draw and -1 until there is one.
+-- suggested_time is when they want to play, and suggested_by is 1 or 2. one_answered is when the first player first suggested a time or said yes to one.
 CREATE TABLE IF NOT EXISTS league_match (
     league      CHAR(7)     NOT NULL,
     round       INTEGER     NOT NULL,
@@ -201,6 +202,12 @@ CREATE TABLE IF NOT EXISTS league_match (
     games_two   INTEGER     DEFAULT 0  NOT NULL,
     games_drawn INTEGER     DEFAULT 0  NOT NULL,
     ended_at    BIGINT,
+    unplayed       INTEGER DEFAULT 0 NOT NULL,
+    suggested_by   INTEGER DEFAULT 0 NOT NULL,
+    suggested_time BIGINT,
+    agreed         INTEGER DEFAULT 0 NOT NULL,
+    one_answered   BIGINT,
+    two_answered   BIGINT,
     PRIMARY KEY (league, round, one_key, two_key)
 );
 
