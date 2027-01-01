@@ -91,6 +91,7 @@ const paintedCards = {
   "Mox Ruby": ["mox-ruby", "50% 45%"],
   "Mox Sapphire": ["mox-sapphire", "50% 45%"],
   "Nevinyrral's Disk": ["nevinyrrals-disk", "50% 45%"],
+  "Nicol Bolas": ["nicol-bolas", "28% 45%"],
   "Paralyze": ["paralyze", "50% 45%"],
   "Power Artifact": ["power-artifact", "0% 45%"],
   "Preacher": ["preacher", "50% 45%"],
