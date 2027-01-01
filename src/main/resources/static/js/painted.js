@@ -53,6 +53,7 @@ const paintedCards = {
   "Counterspell": ["counterspell", "50% 45%"],
   "Dark Ritual": ["dark-ritual", "50% 45%"],
   "Demonic Tutor": ["demonic-tutor", "50% 45%"],
+  "Diamond Valley": ["diamond-valley", "42% 50%"],
   "Disenchant": ["disenchant", "50% 45%"],
   "Disrupting Scepter": ["disrupting-scepter", "50% 45%"],
   "Divine Offering": ["divine-offering", "50% 45%"],
