@@ -47,6 +47,7 @@ const paintedCards = {
   "Clay Statue": ["clay-statue", "50% 45%"],
   "Colossus of Sardia": ["colossus-of-sardia", "51% 45%"],
   "Control Magic": ["control-magic", "50% 45%"],
+  "Copper Tablet": ["copper-tablet", "50% 45%"],
   "Copy Artifact": ["copy-artifact", "50% 45%"],
   "Counterspell": ["counterspell", "50% 45%"],
   "Dark Ritual": ["dark-ritual", "50% 45%"],
