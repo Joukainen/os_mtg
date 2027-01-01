@@ -34,7 +34,7 @@ window.match = (() => {
   function inOrder(names, byColor = false) {
     const key = name => {
       const card = state.catalog.get(name) || {}, land = /\bLand\b/.test(card.typeLine) && !/\bCreature\b/.test(card.typeLine);
-      return [byColor ? colorPlace(name) : land ? 1 : 0, likelyCost(name), kinds.findIndex(kind => new RegExp(`\\b${kind}\\b`).test(card.typeLine)), name];
+      return [byColor ? colorPlace(name) : land ? 2 : hasX(name) ? 1 : 0, likelyCost(name), kinds.findIndex(kind => new RegExp(`\\b${kind}\\b`).test(card.typeLine)), name];
     };
     return names.map(name => [key(name), name]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].localeCompare(b[3])).map(([, name]) => name);
   }
@@ -127,6 +127,19 @@ window.match = (() => {
     }));
   }
 
+  /* ---- The cards with their pictures, or only their names ---- */
+
+  const LAYOUT = "sideboard-layout";
+  let layout = "cards";
+  try { if (localStorage.getItem(LAYOUT) === "names") layout = "names"; } catch { }
+  const onlyNames = () => $("sideboarding").classList.contains("names");
+
+  function chooseLayout(name) {
+    layout = name;
+    try { localStorage.setItem(LAYOUT, name); } catch { /* It is remembered until the page is closed. */ }
+    draw();
+  }
+
   /** Called when the table has been drawn. */
   function drawn(view, live) {
     if (building) build(null);
@@ -155,6 +168,10 @@ window.match = (() => {
     $("sideboarding").classList.toggle("limited", limited);
     $("sideboard-table").hidden = $("sideboard-leave").hidden = Boolean(building);
     drawPlans(limited);
+    // Drafted cards lie in a column for each cost, and that is a layout of its own.
+    $("sideboard-layout").hidden = limited;
+    $("sideboarding").classList.toggle("names", layout === "names" && !limited);
+    for (const button of $("sideboard-layout").children) button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
     for (const [id, pile] of [["sideboard-main", "main"], ["sideboard-side", "sideboard"]]) drawPile($(id), pile, limited);
     const main = count(cards.main), rest = count(cards.sideboard);
     $("sideboard-main-count").textContent = `Deck, ${main} cards`;
@@ -497,7 +514,7 @@ window.match = (() => {
     tile.dataset.name = name;
     tile.dataset.pile = pile;
     copies.className = "copies";
-    tile.append(drawnCard(cardOf(name)), costOf(name), copies);
+    tile.append(drawnCard(cardOf(name)), element("span", "only-name", name), costOf(name), copies);
     tile.querySelector(".game-card").tabIndex = -1;
     return tile;
   }
@@ -511,7 +528,9 @@ window.match = (() => {
     edited();
     const landed = $(to === "main" ? "sideboard-main" : "sideboard-side").querySelector(`[data-name="${CSS.escape(name)}"]`);
     if (landed) bringIntoView(landed);
-    if (!landed || !start || motionOff()) return;
+    if (!landed || motionOff()) return;
+    if (onlyNames()) { landed.animate([{ background: "#e0b04f66" }, { background: "#e0b04f00" }], 700); return; }
+    if (!start) return;
     const end = landed.getBoundingClientRect(), zoom = $("sideboarding").currentCSSZoom || 1, ghost = drawnCard(cardOf(name));
     ghost.classList.add("sideboard-ghost");
     ghost.style.cssText += `left: ${end.left / zoom}px; top: ${end.top / zoom}px; width: ${end.width / zoom}px;`;
@@ -564,7 +583,7 @@ window.match = (() => {
       if (!drag.ghost) {
         drag.ghost = drawnCard(cardOf(drag.tile.dataset.name));
         drag.ghost.classList.add("sideboard-ghost");
-        drag.ghost.style.width = `${drag.tile.offsetWidth}px`;
+        drag.ghost.style.width = `${onlyNames() ? 130 : drag.tile.offsetWidth}px`;
         panel.append(drag.ghost);
         panel.classList.add("dragging");
       }
@@ -598,6 +617,7 @@ window.match = (() => {
       const tile = event.target.closest(".sideboard-tile");
       window.feel?.read(tile, tile && cardOf(tile.dataset.name));
     });
+    for (const button of $("sideboard-layout").children) button.addEventListener("click", () => chooseLayout(button.dataset.layout));
     $("sideboard-begin").addEventListener("change", event => { begin = event.target.value === "me"; changed = true; draw(); });
     $("sideboard-ready").addEventListener("click", () => {
       if (building) {
