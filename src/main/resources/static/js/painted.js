@@ -69,6 +69,7 @@ const paintedCards = {
   "Hurkyl's Recall": ["hurkyls-recall", "50% 45%"],
   "Hypnotic Specter": ["hypnotic-specter", "50% 45%"],
   "Icy Manipulator": ["icy-manipulator", "50% 45%"],
+  "Ivory Tower": ["ivory-tower", "57% 45%"],
   "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
   "Juggernaut": ["juggernaut", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
