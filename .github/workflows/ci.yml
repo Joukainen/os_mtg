@@ -10,8 +10,48 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Build and test (Java 21)
+  # The tests run in five parts at the same time, each about as long as the others.
+  # The last part runs everything that no other part names, so a new test class is always run.
+  test:
+    name: Tests, ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: network games
+            tests: "NetworkGameTest,!NetworkGameTest#rare*,!NetworkGameTest#gamesGoOn*,!NetworkGameTest#another*,!NetworkGameTest#aFace*,!NetworkGameTest#every*,!NetworkGameTest#youStill*"
+          - part: long network games
+            tests: "NetworkGameTest#rare*+gamesGoOn*+another*+aFace*+every*+youStill*"
+          - part: robots
+            tests: "RobotsTest,DeckAdviceTest"
+          - part: shared decks and cards
+            tests: "SharedDecksGamesTest,CardCatalogTest"
+          - part: everything else
+            tests: "!NetworkGameTest,!RobotsTest,!DeckAdviceTest,!SharedDecksGamesTest,!CardCatalogTest"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run the tests
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: mvn --batch-mode --no-transfer-progress test "-Dtest=$TESTS"
+      - name: Name the tests that failed
+        if: failure()
+        run: |
+          grep -hE '^(java|org)\.|<<< (FAILURE|ERROR)!' target/surefire-reports/*.txt | cut -c 1-300 | head -n 20 | sed 's/^/::error::/'
+      - name: Count the tests
+        run: |
+          echo "::notice title=Tests::$(grep -hoE 'Tests run: [0-9]+' target/surefire-reports/*.txt | awk '{ sum += $3 } END { print sum }') tests, ${{ matrix.part }}"
+
+  build:
+    name: Build the program
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -22,12 +62,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Verify
-        run: mvn --batch-mode --no-transfer-progress verify
-      - name: Name the tests that failed
-        if: failure()
-        run: |
-          grep -hE '^(java|org)\.|<<< (FAILURE|ERROR)!' target/surefire-reports/*.txt | cut -c 1-300 | head -n 20 | sed 's/^/::error::/'
+      - name: Build
+        run: mvn --batch-mode --no-transfer-progress package -DskipTests
       - name: Tell the fingerprint of the program
         # The same code has to give the same program on every computer. See ProgramFingerprint.java.
         run: |
@@ -35,3 +71,17 @@ jobs:
           for second in $(seq 60); do if curl -sf http://127.0.0.1:8080/api/program -o program.json; then break; fi; sleep 1; done
           echo "::notice title=Program::$(cat program.json)"
           grep -E '"fingerprint":"[0-9a-f]{64}".*"privateFiles":0' program.json
+
+  verify:
+    name: Build and test (Java 21)
+    needs: [test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part has to be green
+        env:
+          TEST: ${{ needs.test.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "Tests: $TEST, build: $BUILD"
+          test "$TEST" = success && test "$BUILD" = success
