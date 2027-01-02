@@ -23,10 +23,11 @@
 @media (hover: none) { :root:not(:has(#lobby:not([hidden]) .play-page:not([hidden]))) .art-choice span { display: none; } }
 /* A draft, and the cards between two games, lie over the whole page. The two pictures lie on top of them, where there is room. */
 .app-shell:has(#draft:not([hidden]), #sideboarding:not([hidden])) {
-  & > .topbar.topbar { position: static; z-index: auto; }
+  & > .topbar.topbar { display: flex !important; position: static; z-index: auto; }
   & #art-choice.art-choice:not([hidden]) { --w: 23px; position: fixed; z-index: 9; inset: 16px auto auto 20px; width: auto; height: auto; margin: 0; padding: 0; align-items: center; gap: 5px; & #art-swap { margin-top: 0; } }
   &:has(#sideboarding:not([hidden])) #art-choice.art-choice:not([hidden]) { inset: 12px 20px auto auto; }
-  @media (max-width: 760px) { &:has(#draft:not([hidden])) #art-choice.art-choice:not([hidden]) { inset: auto 16px 18px auto; } & #art-choice.art-choice span { display: none; } }
+  @media (min-width: 761px) { &:has(#art-choice:not([hidden])) #sideboarding header { padding-right: 96px; } }
+  @media (max-width: 760px) { &:has(#draft:not([hidden]), #sideboarding:not([hidden])) #art-choice.art-choice:not([hidden]) { --w: 21px; inset: auto 12px 18px auto; } & #art-choice.art-choice span { display: none; } }
 }
 
 :root:has(#lobby:not([hidden])) {
