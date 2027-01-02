@@ -60,6 +60,7 @@ const paintedCards = {
   "Drain Life": ["drain-life", "50% 45%"],
   "Earthquake": ["earthquake", "50% 45%"],
   "Erhnam Djinn": ["erhnam-djinn", "50% 45%"],
+  "Fastbond": ["fastbond", "50% 50%"],
   "Fellwar Stone": ["fellwar-stone", "50% 45%"],
   "Fireball": ["fireball", "50% 45%"],
   "Flash Counter": ["flash-counter", "50% 45%"],
