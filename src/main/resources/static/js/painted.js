@@ -22,6 +22,7 @@ const paintedCards = {
   "Ancestral Recall": ["ancestral-recall", "50% 45%"],
   "Animate Dead": ["animate-dead", "50% 45%"],
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
+  "Argothian Pixies": ["argothian-pixies", "60% 50%"],
   "Armageddon": ["armageddon", "50% 45%"],
   "Atog": ["atog", "50% 45%"],
   "Balance": ["balance", "50% 45%"],
