@@ -1,6 +1,7 @@
 # Client protocol
 
-The client connects to `/ws/games` with a logged-in session and exchanges JSON text messages. The server decides
+The client connects to `/ws/games` with a logged-in session and exchanges JSON text messages. The only binary messages are pictures from a camera, see
+"Chaos Orb and Falling Star". The server decides
 everything: it tells the client which choices exist, and the client answers with one of them. All ids are UUID strings.
 
 ## Versions
@@ -579,6 +580,9 @@ it in `blackjack`: `card` (the name of the flipped card), `flipperId`, `aimIds` 
    flipper, means "I would like to flip a real card on my own table". `ORB_REAL` then asks the opponent, where the option means yes and none
    means no. After a no, `ORB_GENTLEMAN` is asked again without the second option. After a yes, `ORB_HIT` asks the flipper, where the option
    means that it hit and none that it missed. It is a matter of trust, and no playing cards are drawn.
+   While `ORB_HIT` is asked, the flipper may send pictures from a camera as binary messages: one JPEG of at most 64,000 bytes in each, and
+   about ten each second. The server passes them on to the opponent as they are, and keeps nothing. All other pictures are thrown away without an answer.
+   Some may be lost on the way, so each of them must be a whole picture.
 3. `ORB_DRAW`: the option means "draw a card", none means "stand". In gentleman blackjack the opponent draws afterwards.
    While somebody draws in gentleman blackjack, the other player gets `?` for each of their cards and no total. The cards
    are shown when they stand or go over 21. Alone, everything is open.

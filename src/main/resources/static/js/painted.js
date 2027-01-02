@@ -104,6 +104,7 @@ const paintedCards = {
   "Mox Pearl": ["mox-pearl", "50% 45%"],
   "Mox Ruby": ["mox-ruby", "50% 45%"],
   "Mox Sapphire": ["mox-sapphire", "50% 45%"],
+  "Nether Void": ["nether-void", "50% 45%"],
   "Nevinyrral's Disk": ["nevinyrrals-disk", "50% 45%"],
   "Nicol Bolas": ["nicol-bolas", "28% 45%"],
   "Old Man of the Sea": ["old-man-of-the-sea", "29% 45%"],

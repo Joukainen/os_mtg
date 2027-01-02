@@ -100,14 +100,14 @@ window.camera = (() => {
     const root = document.createElement("div"), words = document.createElement("small"), opponent = view.players[1].name;
     root.className = "flip-camera";
     if (watching(view) && seenAt && !hidden) {
-      words.textContent = `This is the camera of ${opponent}. It is not recorded.`;
+      words.textContent = `This is the camera of ${opponent}. The server keeps nothing of it.`;
       root.append(canvas, words);
       addActionButton(root, "Hide the picture", () => { hidden = true; redraw(); }, "secondary");
       return root;
     }
     if (!canShow(view)) return null;
     if (stream) {
-      words.textContent = `Your camera is on. Only ${opponent} sees it, and nothing is recorded.`;
+      words.textContent = `Your camera is on. Only ${opponent} sees it, and the server keeps nothing.`;
       root.append(canvas, words);
       addActionButton(root, "Turn off the camera", () => { stop(); redraw(); }, "secondary");
       addCameras(root, redraw).catch(() => { });

@@ -225,7 +225,10 @@ window.draft = (() => {
   /** Shows what the draft needs now. A game that is on the table comes first. */
   function refresh() {
     const show = Boolean(view) && !inGame();
+    const wasThere = !$("draft").hidden;
     $("draft").hidden = !show || view.phase === "BUILDING";
+    // A card that was held up to be read does not stay when the draft has gone.
+    if (wasThere && $("draft").hidden) window.feel?.read(null);
     if (show && view.building) buildDeck();
     else if (!inGame()) window.match.build(null);
     if ($("draft").hidden) { drawnPack = ""; drawnGrid = null; return; }

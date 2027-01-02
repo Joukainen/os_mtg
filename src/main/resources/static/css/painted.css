@@ -379,7 +379,8 @@
   :root[data-table] .app-shell:has(#game:not([hidden])) {
     & .brand, & .login-link { display: none; }
     & .top-actions { width: 100%; justify-content: space-between; gap: 5px; }
-    & .top-actions select { max-width: 92px; }
+    & .top-actions select { max-width: 74px; }
+    & .top-actions #motion-picker { max-width: 66px; }
     & .game-view { grid-template: "opponent" auto "their-cards" minmax(0, 1fr) "steps" auto "my-cards" minmax(0, 1fr) "me" auto "hand" 108px "side" auto "choices" minmax(150px, 27dvh) / minmax(0, 1fr); }
     & .game-view::before { grid-area: 7 / 1 / -1 / 2; }
     & .player-bar { gap: 12px; padding: 3px 10px; }
