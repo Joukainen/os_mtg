@@ -1287,17 +1287,33 @@ function announceTurn(view, previous) {
   const show = table => {
     if (paintedTables[table] || Object.values(homeTables).some(([name]) => name === table)) document.documentElement.dataset.table = table; else delete document.documentElement.dataset.table;
   };
+  // Any picture the player has. Choosing it without one asks for it.
+  const OWN = window.playmat.TABLE;
+  picker.append(new Option("Your playmat", OWN));
+  if (window.playmat.exists()) paintedTables[OWN] = "Your playmat";
   let chosen = null;
   // A browser that refuses to store anything can still change the table until the page is closed.
   try { chosen = localStorage.getItem("table"); } catch { }
   picker.value = chosen === "plain" || paintedTables[chosen] ? chosen : "bayou";
   show(picker.value);
   picker.addEventListener("change", () => {
+    if (picker.value === OWN && !paintedTables[OWN]) {
+      picker.value = document.documentElement.dataset.table || "plain";
+      window.playmat.open();
+      return;
+    }
     show(picker.value);
     if (state.view && !$("game").hidden) renderGame(state.view);
     if (guest.option?.selected) return;
     guest.own = picker.value;
     try { localStorage.setItem("table", picker.value); } catch { }
+  });
+
+  window.playmat.initialize(table => {
+    if (table) paintedTables[OWN] = "Your playmat"; else delete paintedTables[OWN];
+    if (!table && picker.value !== OWN) return;
+    picker.value = table || "bayou";
+    picker.dispatchEvent(new Event("change"));
   });
 
   // The table of the opponent. Whoever has chosen the plain one keeps it, and it can be changed as any other.
@@ -1330,7 +1346,7 @@ function announceTurn(view, previous) {
   // A few players own a playmat of the owner of the server, and can play on it here too. The others are not told.
   fetch("/api/playmats").then(answer => answer.ok ? answer.json() : []).then(tables => {
     if (!tables.includes("playmat")) return;
-    paintedTables.playmat = "My playmat";
+    paintedTables.playmat = "The OST playmat";
     picker.append(new Option(paintedTables.playmat, "playmat"));
     if (chosen === "playmat" && guest.option?.selected && guest.own === "bayou") guest.own = chosen;
     if (chosen !== "playmat" || picker.value !== "bayou") return;

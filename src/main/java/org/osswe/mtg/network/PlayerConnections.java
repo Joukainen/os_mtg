@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
@@ -62,6 +63,11 @@ public class PlayerConnections {
                 else waiting.clear();
             }
             sender.execute(this::sendWaiting);
+        }
+
+        /** Only the newest picture is of interest, so it is dropped when something else is on its way. */
+        private void sendIfNothingWaits(WebSocketMessage<?> message) {
+            synchronized (waiting) { if (!sending) send(message); }
         }
 
         private void sendWaiting() {
@@ -156,6 +162,11 @@ public class PlayerConnections {
         if (own.isEmpty()) return;
         TextMessage text = text(message);
         own.forEach(connection -> connection.send(text));
+    }
+
+    /** A picture from a camera, which can be lost without harm. */
+    void sendPicture(String player, BinaryMessage picture) {
+        for (Connection connection : connections.values()) if (connection.player.equals(player)) connection.sendIfNothingWaits(picture);
     }
 
     void reply(WebSocketSession session, ServerMessage message) {

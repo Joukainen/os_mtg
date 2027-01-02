@@ -20,6 +20,14 @@ class MessageLimiterTest {
     }
 
     @Test
+    void picturesHaveALimitOfTheirOwn() {
+        MessageLimiter pictures = new MessageLimiter(() -> now, 2, 1);
+        assertEquals(java.util.List.of(Answer.ACCEPT, Answer.ACCEPT, Answer.REFUSE), java.util.stream.Stream.generate(() -> pictures.next("anna")).limit(3).toList());
+        now = now.plusSeconds(2);
+        assertEquals(Answer.ACCEPT, pictures.next("anna"));
+    }
+
+    @Test
     void aFloodIsRefusedAndThenDisconnectedWithoutHarmingOthers() {
         for (int message = 0; message < MessageLimiter.AT_ONCE; message++) assertEquals(Answer.ACCEPT, limiter.next("anna"));
         for (int message = 1; message < MessageLimiter.REFUSED; message++) assertEquals(Answer.REFUSE, limiter.next("anna"));

@@ -817,6 +817,9 @@ class NetworkGameTest {
                 JsonNode decision = view(player).get("decision");
                 String kind = decision.get("kind").asString();
                 kinds.add(kind);
+                // A camera is only shown while a real card is flipped, and only to the opponent.
+                assertEquals(kind.equals("ORB_HIT") ? Optional.of(other(player)) : Optional.empty(), dispatcher.seesFlipOf(player));
+                assertEquals(Optional.empty(), dispatcher.seesFlipOf(other(player)));
                 if (seed >= games && kinds.containsAll(wanted)) return;
                 long revision = view(player).get("revision").asLong();
                 Map<String, ?> answer = kind.equals("PRIORITY") ? act(decision, random) : simpleAnswer(decision, random);

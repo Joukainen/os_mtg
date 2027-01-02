@@ -2,6 +2,7 @@ package org.osswe.mtg.network;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -81,6 +82,24 @@ class PlayerConnectionsTest {
         for (int i = 0; i < 20; i++) connections.sendToPlayer("Bo", message(large));
         assertEquals(CloseStatus.SESSION_NOT_RELIABLE, slow.closed.poll(5, TimeUnit.SECONDS));
         slow.gate.countDown();
+    }
+
+    /** Pictures from a camera never fill the line of a slow client, and never take the place of a message. */
+    @Test
+    void aPictureIsDroppedWhenSomethingElseIsOnItsWay() throws Exception {
+        Client slow = new Client(false), quick = new Client(true);
+        connections.open("Bo", slow.session);
+        connections.open("Anna", quick.session);
+        BinaryMessage picture = new BinaryMessage(new byte[60_000]);
+        connections.sendPicture("Anna", picture);
+        assertNotNull(quick.read.poll(5, TimeUnit.SECONDS));
+        connections.sendToPlayer("Bo", message("first"));
+        for (int i = 0; i < 100; i++) connections.sendPicture("Bo", picture);
+        connections.sendToPlayer("Bo", message("last"));
+        slow.gate.countDown();
+        assertTrue(slow.read.poll(5, TimeUnit.SECONDS).contains("first"));
+        assertTrue(slow.read.poll(5, TimeUnit.SECONDS).contains("last"));
+        assertTrue(slow.closed.isEmpty());
     }
 
     @Test

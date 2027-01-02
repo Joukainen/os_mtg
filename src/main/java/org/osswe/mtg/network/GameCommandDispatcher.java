@@ -546,6 +546,9 @@ public class GameCommandDispatcher {
         if (toldAtOnce.test(player)) tellNews(push);
     }
 
+    /** Who can see what the camera of this player shows now. Nobody can, except while a real card is flipped. */
+    Optional<String> seesFlipOf(String player) { return lobby.roomOf(player).flatMap(room -> room.seesFlipOf(player)); }
+
     /**
      * Tells the players what has changed outside the games, goes on with the drafts, and starts the games that are ready.
      * Call it often, since the time for picks, sideboards and challenges runs out by itself.

@@ -66,6 +66,8 @@ function connect() {
     send("SYNC", state.view ? { gameId: state.gameId } : {});
   });
   socket.addEventListener("message", (event) => {
+    // Everything is text, except pictures from the camera of an opponent who flips a real card.
+    if (event.data instanceof Blob) { window.camera.receive(event.data); return; }
     let message;
     try { message = JSON.parse(event.data); }
     catch { showError("The server sent an invalid JSON message."); return; }

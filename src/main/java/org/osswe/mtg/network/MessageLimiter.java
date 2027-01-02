@@ -19,9 +19,16 @@ final class MessageLimiter {
     private record Allowance(double left, Instant at) {}
 
     private final InstantSource time;
+    private final int atOnce, eachSecond;
     private final Map<String, Allowance> players = new HashMap<>();
 
-    MessageLimiter(InstantSource time) { this.time = time; }
+    MessageLimiter(InstantSource time) { this(time, AT_ONCE, EACH_SECOND); }
+
+    MessageLimiter(InstantSource time, int atOnce, int eachSecond) {
+        this.time = time;
+        this.atOnce = atOnce;
+        this.eachSecond = eachSecond;
+    }
 
     synchronized Answer next(String player) {
         double left = left(player) - 1;
@@ -31,12 +38,12 @@ final class MessageLimiter {
     }
 
     /** Forgets everybody who has not sent much lately. */
-    synchronized void removeOld() { players.keySet().removeIf(player -> left(player) >= AT_ONCE); }
+    synchronized void removeOld() { players.keySet().removeIf(player -> left(player) >= atOnce); }
 
     private double left(String player) {
         Allowance known = players.get(player);
-        if (known == null) return AT_ONCE;
+        if (known == null) return atOnce;
         double seconds = Math.max(0, Duration.between(known.at(), time.instant()).toMillis() / 1000.0);
-        return Math.min(AT_ONCE, known.left() + seconds * EACH_SECOND);
+        return Math.min(atOnce, known.left() + seconds * eachSecond);
     }
 }

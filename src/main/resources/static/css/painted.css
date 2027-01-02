@@ -31,6 +31,8 @@
 :root[data-table="factory-forest"] { --painting: url("/img/battlefields/factory-forest.jpg"); }
 /* A photo of a real playmat with much going on in it, so it lies darker under the cards. The server only sends it to those who own one. */
 :root[data-table="playmat"] { --painting: url("/api/playmats/playmat"); --shade: #17110e80; }
+/* Any picture that the player has chosen. js/playmat.js puts it here, and how dark it lies. */
+:root[data-table="own-playmat"] { --painting: var(--own-playmat); --shade: var(--own-playmat-shade); }
 /* These paintings are lighter than the others, and the writing on them is light too. */
 :root[data-table="scrubland"] { --shade: #17110e3d; }
 :root[data-table="tundra"] { --shade: #17110e5c; }

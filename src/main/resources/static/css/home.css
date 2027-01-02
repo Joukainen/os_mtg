@@ -3,7 +3,24 @@
  * Everybody who is logged in sees the same picture here. The table each player chooses is for the games. A server without the picture shows the painting of the table.
  */
 .table-choice > span { display: none; }
-.brand-logo, .home-nav, .home-me, .art-choice { display: none; }
+.brand-logo, .home-nav, .home-me { display: none; }
+
+/* Which pictures the cards have: two small cards side by side with the logo between them. They are always at the top, also during a game and a draft. */
+.art-choice:not([hidden]) {
+  --w: 23px; position: relative; z-index: 5; display: flex; align-items: center; gap: 4px; flex: none;
+  & button { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; filter: brightness(.78) saturate(.75); transition: filter .2s, rotate .3s; }
+  & button:is(:hover, #art-swap) { filter: none; }
+  & #art-swap { & img { display: block; width: calc(var(--w) * .87); height: calc(var(--w) * .87); } &:hover { rotate: 20deg; } }
+  & button[aria-pressed] > :is(img, i) { display: block; box-sizing: border-box; width: var(--w); height: calc(var(--w) * 1.39); border-radius: 3px; background: #0d0908; box-shadow: 0 4px 10px #000c; }
+  & button[aria-pressed="true"] { filter: none; & > :is(img, i) { box-shadow: 0 0 0 2px #f0b64f, 0 0 16px #f0902f, 0 4px 10px #000c; } & span { color: #f6cf74; } }
+  /* Our card is drawn here as on the table: a frame for artifacts, the painting, and a box for the words. */
+  & button[aria-pressed] > i { position: relative; padding: calc(var(--w) * .15) calc(var(--w) * .08) calc(var(--w) * .5); border: calc(var(--w) * .043) solid #0d0908; background: linear-gradient(#a39a8c, #6c645a); & img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    &::after { content: ""; position: absolute; left: 9%; right: 9%; bottom: 8%; height: 24%; background: repeating-linear-gradient(#5b4c3a 0 1px, #e5d8ba 1px 4px); } }
+  & span { position: absolute; left: 50%; top: calc(var(--w) * 1.5); translate: -50% 0; padding: 1px 8px; border-radius: 99px; background: #17110ee6; color: #d9ccb0; font: 600 13px/1.5 var(--storybook); pointer-events: none; transition: opacity .15s; }
+  /* With a mouse, the word comes when it is over the card. On a phone it is always there on the first page. */
+  @media (hover: hover) { & button:not(:hover, :focus-visible) span { opacity: 0; } }
+}
+@media (hover: none) { :root:not(:has(#lobby:not([hidden]) .play-page:not([hidden]))) .art-choice span { display: none; } }
 
 :root:has(#lobby:not([hidden])) {
   --soft: #d9ccb0; --shade: #17110e;
@@ -40,21 +57,8 @@
     &[aria-current]::before { content: ""; position: absolute; z-index: -1; left: -6px; right: -6px; bottom: -5px; height: 24px; background: radial-gradient(50% 50%, #f0702fd9, #e0b04f59 45%, transparent); }
   }
   & .home-nav svg { display: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  /* Which pictures the cards have: two small cards side by side with the logo between them, that hang down from the menu on the first page. */
-  &:has(.play-page:not([hidden])) .art-choice:not([hidden]) {
-    position: relative; z-index: 5; display: flex; align-items: flex-start; gap: 7px; flex: none; align-self: flex-start; height: 0; padding-top: 7px;
-    & button { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; filter: brightness(.78) saturate(.75); transition: filter .2s, rotate .3s; }
-    & button:is(:hover, #art-swap) { filter: none; }
-    & #art-swap { margin-top: 12px; & img { display: block; width: 40px; height: 40px; } &:hover { rotate: 20deg; } }
-    & button[aria-pressed] > :is(img, i) { display: block; box-sizing: border-box; width: 46px; height: 64px; border-radius: 3px; background: #0d0908; box-shadow: 0 4px 10px #000c; }
-    & button[aria-pressed="true"] { filter: none; & > :is(img, i) { box-shadow: 0 0 0 2px #f0b64f, 0 0 16px #f0902f, 0 4px 10px #000c; } & span { color: #f6cf74; } }
-    /* Our card is drawn here as on the table: a frame for artifacts, the painting, and a box for the words. */
-    & button[aria-pressed] > i { position: relative; padding: 7px 4px 23px; border: 2px solid #0d0908; background: linear-gradient(#a39a8c, #6c645a); & img { display: block; width: 100%; height: 100%; object-fit: cover; }
-      &::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 5px; height: 15px; background: repeating-linear-gradient(#5b4c3a 0 1px, #e5d8ba 1px 4px); } }
-    & span { position: absolute; left: 50%; top: 69px; translate: -50% 0; padding: 1px 8px; border-radius: 99px; background: #17110ee6; color: var(--soft); font: 600 13px/1.5 var(--storybook); pointer-events: none; transition: opacity .15s; }
-    /* With a mouse, the word comes when it is over the card. On a phone it is always there. */
-    @media (hover: hover) { & button:not(:hover, :focus-visible) span { opacity: 0; } }
-  }
+  /* On the first page the two cards are larger, and hang down from the menu. */
+  &:has(.play-page:not([hidden])) .art-choice:not([hidden]) { --w: 46px; align-items: flex-start; gap: 7px; align-self: flex-start; height: 0; padding-top: 7px; & #art-swap { margin-top: 12px; } }
   /* With less room the logo is enough, and the menu stands closer. */
   @media (min-width: 901px) and (max-width: 1560px) { & .brand strong { display: none; } & .topbar { gap: 18px; } }
   @media (min-width: 901px) and (max-width: 1300px) { & .topbar { padding: 0 14px; gap: 10px; } & .home-nav button { padding-inline: 8px; font-size: 16px; } & #table-picker { width: 78px; } & .top-actions { gap: 4px; }

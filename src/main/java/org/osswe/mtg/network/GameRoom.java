@@ -495,6 +495,13 @@ final class GameRoom {
     /** Whether the game waits for a decision from this player. */
     synchronized boolean waitsFor(String player) { return seats.get(player).equals(deciding()); }
 
+    /** Who can see what the camera of this player shows: the opponent, while the player flips a real card. */
+    synchronized Optional<String> seesFlipOf(String player) {
+        Scheduled.Pause paused = state == null ? null : state.scheduled().paused();
+        if (paused == null || paused.reason() != Scheduled.PauseReason.ORB_HIT || !paused.playerId().equals(seats.get(player))) return Optional.empty();
+        return seats.keySet().stream().filter(other -> !other.equals(player)).findFirst();
+    }
+
     synchronized boolean canClaimWin(String player) {
         PlayerId slow = deciding();
         return slow != null && !slow.equals(seats.get(player)) && clock.untilClaim() != null && clock.untilClaim().isZero();

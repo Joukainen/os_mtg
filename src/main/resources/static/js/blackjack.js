@@ -77,7 +77,7 @@ window.blackjack = (() => {
       return `${view.decision.options.length < 2 ? `${opponent} would rather have a blackjack. ` : ""}Alone, you need ${odds(round.lowestHit)}. Against ${opponent}, you must ${round.aimIds.length > 1 ? `have ${range(round.lowestHit)}, and at least as much as them` : "get at least as much as them without passing 21"}.`;
     }
     if (kind === "ORB_HIT") return `Flip a real card on your own table, from at least one foot (30 cm) up. It must turn over completely. Did it hit?`;
-    if (kind === "ORB_REAL") return `${opponent} would like to flip a real card on their own table, and tell us whether it hits. Is that all right with you?`;
+    if (kind === "ORB_REAL") return `${opponent} would like to flip a real card on their own table, and tell us whether it hits. They can show it with their camera. Is that all right with you?`;
     if (round.real) return yours ? `Asking ${opponent} whether you can flip a real card…` : `${opponent} flips a real card on their own table, and tells us whether it hits…`;
     if (kind === "ORB_DRAW") {
       if (!yours) return `Now it is your turn to draw. You need more than ${round.totals[round.flipperId]} to stop ${round.card}.`;
@@ -173,6 +173,7 @@ window.blackjack = (() => {
 
   function show(view) {
     const round = view.blackjack;
+    window.camera.update(view);
     if (!round || !isPainted()) {
       // The result can still be read when the next turn has begun.
       if (!table?.matches(".hit, .miss")) close();
@@ -206,6 +207,8 @@ window.blackjack = (() => {
     table.append(make("p", "", text));
     if (finished && round.real) table.append(make("small", "", round.flipperId === view.you ? "A real flip. We take your word for it." : "A real flip. We take their word for it."));
     if (finished && goesOn(view)) table.append(make("small", "", goesOn(view)));
+    const camera = !finished && window.camera.panel(view, () => { if (table && state.view?.blackjack) show(state.view); });
+    if (camera) table.append(camera);
     if (["ORB_GENTLEMAN", "ORB_DRAW", "ORB_REAL", "ORB_HIT"].includes(view.decision?.kind)) table.append(buttons(round, view));
     document.querySelector(".app-shell").append(table);
     place();
