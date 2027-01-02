@@ -3,7 +3,7 @@
 // Uses $, state, cardData and addActionButton from app.js, and window.painted.
 
 window.originalArt = (() => {
-  const CHOICE = "original-art", SOURCE = "https://cards.scryfall.io/normal/front";
+  const CHOICE = "original-art", SOURCE = "https://cards.scryfall.io";
   let allowed = false, wanted = true, printings = null, asking = false;
   try { wanted = localStorage.getItem(CHOICE) !== "0"; } catch { }
   /** Whether this page may get pictures from there. The server decides that when it is opened, so it is null until the first news. */
@@ -14,7 +14,7 @@ window.originalArt = (() => {
   const painted = new WeakMap();
 
   const isOn = () => allowed && open && wanted && Boolean(printings);
-  const addressOf = ([id, stamp]) => `${SOURCE}/${id[0]}/${id[1]}/${id}.jpg?${stamp}`;
+  const addressOf = ([id, stamp], size = "normal") => `${SOURCE}/${size}/front/${id[0]}/${id[1]}/${id}.jpg?${stamp}`;
 
   /** The printing of this card, or null. Cards with more than one picture take turns, like our basic lands. */
   function printingOf(name, card) {
@@ -84,6 +84,16 @@ window.originalArt = (() => {
     words.append(`Illustrated by ${printing[2]}. ${printing[3]}. © Wizards of the Coast. Picture from `, source);
     figure.append(picture, words);
     root.prepend(figure);
+    sharpen(picture, addressOf(printing, "large"));
+  }
+
+  /** Changes to the larger picture when it has arrived, on a screen that is fine enough to show more than the usual one has. */
+  function sharpen(picture, address) {
+    const USUAL_WIDTH = 488;
+    if ((picture.clientWidth || 300) * devicePixelRatio <= USUAL_WIDTH) return;
+    const larger = new Image();
+    larger.addEventListener("load", () => { picture.src = address; });
+    larger.src = address;
   }
 
   async function fetchPrintings() {
