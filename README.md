@@ -66,4 +66,4 @@ The code has the license [AGPL-3.0](LICENSE). It does not give any rights to Mag
 
 Old School Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
-The names, costs, types and rules texts of the cards come from [Scryfall](https://scryfall.com). The repository has no pictures of Magic cards. Players can choose to see the original cards if the owner of a server allows it: their browser then gets the pictures from Scryfall, and the server never has them.
+The names, costs, types and rules texts of the cards come from [Scryfall](https://scryfall.com). The repository has no pictures of Magic cards. If the owner of a server allows it, players see the original cards until they choose our paintings: their browser gets the pictures from Scryfall, and the server never has them.

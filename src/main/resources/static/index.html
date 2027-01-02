@@ -90,6 +90,10 @@
         <button type="button" data-to="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l9 10h5M3 17h4l2.6-2.9M13.4 9.9 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
         <button type="button" data-to="robot" id="robot-link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9 13v1.5M15 13v1.5"/><circle cx="12" cy="4" r="1"/></svg>My robot</button>
       </nav>
+      <div class="art-choice" id="art-choice" role="group" aria-label="The pictures on your cards" hidden>
+        <button type="button" id="art-original" title="See the cards as they were printed. Your browser gets the pictures from Scryfall."><img alt="" draggable="false"><span>Original</span></button>
+        <button type="button" id="art-painted" title="See our own paintings"><i><img src="/img/cards/black-lotus.jpg" alt="" draggable="false"></i><span>Painted</span></button>
+      </div>
       <div class="match-meta" id="match-meta">NOT IN A GAME</div>
       <div class="top-actions"><button type="button" class="login-link text-button" id="table-ruleset" title="What the rules of this game say" hidden></button><button type="button" class="login-link text-button" id="shuffle-link" title="The numbers that lock the shuffle of this match" hidden>Shuffle</button><a class="login-link" href="/login">Login / switch player</a><button type="button" class="icon-button" id="fullscreen-button" title="Full screen" aria-label="Full screen" hidden>⛶</button><button class="icon-button" id="report-button" title="Report a problem" aria-label="Report a problem">⚑ <span>Report</span></button><button class="icon-button" id="inspector-toggle" aria-label="Inspector" aria-expanded="false" aria-controls="inspector">☷ <span>Inspector</span></button><button type="button" class="home-me" id="home-me" data-to="me" aria-label="Your page"></button></div>
     </header>
@@ -307,7 +311,6 @@
           <form class="sleeve-code" id="sleeve-code" hidden><input id="sleeve-code-text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Code for sleeves"><button class="decision-button secondary">Use code</button></form>
           <label class="me-line">Clan <input id="affiliation" maxlength="16" autocomplete="off" placeholder="No clan"></label>
           <label class="me-line"><input type="checkbox" id="hide-me"> Hide me from the list of players</label>
-          <div id="art-choice" hidden><label class="me-line"><input type="checkbox" id="original-art"> Show the original cards</label><small>Your browser gets the pictures from Scryfall, which sees your network address. Your opponent sees what they have chosen themselves.</small></div>
           <div id="art-owner" hidden></div>
           <p><button type="button" class="login-link text-button" id="receipts-link">Your receipts</button></p>
           <p><a class="login-link" href="/login">Password, log out or switch player</a></p>

@@ -174,7 +174,7 @@ There is a new league every month in Swedish time. First everybody meets everybo
 
 ### Original cards
 
-`originalArt` in the lobby says whether players may choose the pictures of the printed cards now. A client must stop showing them as soon as it is
+`originalArt` in the lobby says whether the pictures of the printed cards may be shown now. The browser shows them until the player chooses our paintings. A client must stop showing them as soon as it is
 false. `/data/original-cards.json` has the first printings of each card: the id at Scryfall, the number in the address, the artist and the set. Show
 the whole card with the name of the artist, and get the picture from Scryfall.
 

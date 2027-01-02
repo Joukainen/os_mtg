@@ -1,17 +1,19 @@
-// The pictures of the printed cards, for players who choose them over our paintings. The browser gets them from Scryfall, and they are not on this server.
+// The pictures of the printed cards, which players see until they choose our paintings instead. The browser gets them from Scryfall, and they are not on this server.
 // The whole card is shown, with the name of the artist on it. What is not there, or has not arrived yet, has our painting. Only what you see yourself changes.
 // Uses $, state, cardData and addActionButton from app.js, and window.painted.
 
 window.originalArt = (() => {
   const CHOICE = "original-art", SOURCE = "https://cards.scryfall.io/normal/front";
-  let allowed = false, wanted = false, printings = null, asking = false;
-  try { wanted = localStorage.getItem(CHOICE) === "1"; } catch { }
+  let allowed = false, wanted = true, printings = null, asking = false;
+  try { wanted = localStorage.getItem(CHOICE) !== "0"; } catch { }
+  /** Whether this page may get pictures from there. The server decides that when it is opened, so it is null until the first news. */
+  let open = null;
   /** The pictures that have arrived (true), and those that could not be fetched (false). */
   const arrived = new Map();
   /** What was painted on each card last, so that it can be painted again when something changes. */
   const painted = new WeakMap();
 
-  const isOn = () => allowed && wanted && Boolean(printings);
+  const isOn = () => allowed && open && wanted && Boolean(printings);
   const addressOf = ([id, stamp]) => `${SOURCE}/${id[0]}/${id[1]}/${id}.jpg?${stamp}`;
 
   /** The printing of this card, or null. Cards with more than one picture take turns, like our basic lands. */
@@ -92,16 +94,28 @@ window.originalArt = (() => {
       if (answer.ok) printings = await answer.json();
     } catch { /* Our own paintings stay. */ }
     asking = false;
-    if (printings) paintAgain();
+    if (!printings) return;
+    drawChoice();
+    paintAgain();
+  }
+
+  /** The two small cards on the start page: the one that was printed, and ours. */
+  function drawChoice() {
+    const lotus = printings?.["Black Lotus"]?.[0], picture = $("art-original").firstElementChild;
+    if (allowed && open && lotus && !picture.src) picture.src = addressOf(lotus);
+    $("art-original").setAttribute("aria-pressed", String(wanted));
+    $("art-painted").setAttribute("aria-pressed", String(!wanted));
   }
 
   /** The server says whether it can be chosen, and the owner can change that at any time. */
   function lobby(news) {
     const before = allowed;
     allowed = Boolean(news.originalArt) && !news.guest;
+    open ??= allowed;
     $("art-choice").hidden = !allowed;
-    $("original-art").checked = wanted;
-    if (allowed && wanted) fetchPrintings();
+    drawChoice();
+    if (allowed && open) fetchPrintings();
+    if (!before && allowed) paintAgain();
     if (before && !allowed) {
       paintAgain();
       document.querySelectorAll(".scan-large").forEach(figure => figure.remove());
@@ -112,8 +126,10 @@ window.originalArt = (() => {
   function choose(yes) {
     wanted = yes;
     try { localStorage.setItem(CHOICE, yes ? "1" : "0"); } catch { }
-    // A page that was opened before they were allowed may not get pictures from there.
-    if (yes) location.reload(); else paintAgain();
+    drawChoice();
+    if (yes && !open) location.reload();
+    else if (yes && !printings) fetchPrintings();
+    else paintAgain();
   }
 
   /** The button for the owner of the server. Nobody else gets an answer. */
@@ -123,13 +139,16 @@ window.originalArt = (() => {
       headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token ? decodeURIComponent(token.slice("XSRF-TOKEN=".length)) : "" } });
     if (!answer.ok) { if (on !== undefined) showError("It was not changed. Try again."); return; }
     const now = (await answer.json()).on, root = $("art-owner"), words = document.createElement("p");
-    words.textContent = `Only you see this: players ${now ? "can" : "cannot"} choose original card pictures.`;
+    words.textContent = `Only you see this: the original card pictures are ${now ? "on. Players see them until they choose our paintings" : "off for everybody"}.`;
     root.replaceChildren(words);
-    addActionButton(root, now ? "Turn them off for everybody now" : "Let players choose them", () => owner(!now).catch(() => showError("It was not changed. Try again.")), "secondary");
+    addActionButton(root, now ? "Turn them off for everybody now" : "Turn them on", () => owner(!now).catch(() => showError("It was not changed. Try again.")), "secondary");
     root.hidden = false;
   }
 
-  function initialize() { $("original-art").addEventListener("change", event => choose(event.target.checked)); }
+  function initialize() {
+    $("art-original").addEventListener("click", () => choose(true));
+    $("art-painted").addEventListener("click", () => choose(false));
+  }
 
   return { lobby, card, inspect, isOn, initialize };
 })();

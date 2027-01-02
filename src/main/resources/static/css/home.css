@@ -3,7 +3,7 @@
  * Everybody who is logged in sees the same picture here. The table each player chooses is for the games. A server without the picture shows the painting of the table.
  */
 .table-choice > span { display: none; }
-.brand-logo, .home-nav, .home-me { display: none; }
+.brand-logo, .home-nav, .home-me, .art-choice { display: none; }
 
 :root:has(#lobby:not([hidden])) {
   --soft: #d9ccb0; --shade: #17110e;
@@ -29,8 +29,6 @@
   & #table-picker option { background: var(--ink); color: var(--bone); }
   & #report-button span { display: none; }
 
-  /* With less room the logo is enough. */
-  @media (min-width: 901px) and (max-width: 1080px) { & .brand strong { display: none; } }
 
   & .home-nav { display: flex; gap: 6px; }
   & .home-nav .waiting { position: absolute; top: 2px; right: -4px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #c8501e; color: #fff; font: 600 12px/18px var(--storybook); text-align: center; box-sizing: border-box; }
@@ -42,6 +40,22 @@
     &[aria-current]::before { content: ""; position: absolute; z-index: -1; left: -6px; right: -6px; bottom: -5px; height: 24px; background: radial-gradient(50% 50%, #f0702fd9, #e0b04f59 45%, transparent); }
   }
   & .home-nav svg { display: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  /* Which pictures the cards have: two small cards, one below the other, that hang down from the menu on the first page. */
+  &:has(.play-page:not([hidden])) .art-choice:not([hidden]) {
+    position: relative; z-index: 5; display: block; flex: none; align-self: flex-start; width: 46px; height: 0;
+    & button { position: absolute; left: 0; top: 7px; padding: 0; border: 0; background: none; cursor: pointer; filter: brightness(.78) saturate(.75); transition: filter .2s, scale .2s; transform-origin: 23px 50%; }
+    & button + button { top: 79px; }
+    & button:hover { filter: none; }
+    & button[aria-pressed="true"] { filter: none; & > :is(img, i) { box-shadow: 0 0 0 2px #f0b64f, 0 0 16px #f0902f, 0 4px 10px #000c; } & span { color: #f6cf74; } }
+    & button > :is(img, i) { display: block; box-sizing: border-box; width: 46px; height: 64px; border-radius: 3px; background: #0d0908; box-shadow: 0 4px 10px #000c; }
+    /* Our card is drawn here as on the table: a frame for artifacts, the painting, and a box for the words. */
+    & button > i { position: relative; padding: 7px 4px 23px; border: 2px solid #0d0908; background: linear-gradient(#a39a8c, #6c645a); & img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      &::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 5px; height: 15px; background: repeating-linear-gradient(#5b4c3a 0 1px, #e5d8ba 1px 4px); } }
+    & span { position: absolute; left: 52px; bottom: 2px; padding: 2px 9px; border-radius: 99px; background: #17110ed9; color: var(--soft); font: 600 13px/1.5 var(--storybook); }
+  }
+  /* With less room the logo is enough, and the menu stands closer. */
+  @media (min-width: 901px) and (max-width: 1320px) { & .brand strong { display: none; } & .topbar { gap: 18px; } }
+  @media (min-width: 901px) and (max-width: 1100px) { & .topbar { padding: 0 14px; gap: 10px; } & .home-nav button { padding-inline: 8px; font-size: 16px; } & #table-picker { width: 78px; } & .top-actions { gap: 4px; } }
   & .home-me { display: block; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
   & :focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 20px; }
 
@@ -241,6 +255,7 @@
     & .app-shell > .topbar { flex-wrap: nowrap; height: 50px; gap: 0 8px; padding: 0 12px; }
     & .app-shell .top-actions { width: auto; gap: 2px; flex-wrap: nowrap; }
     & #table-picker { width: 88px; padding-inline: 4px; text-overflow: ellipsis; }
+    &:has(.play-page:not([hidden])) .art-choice:not([hidden]) { position: absolute; right: 14px; top: 56px; height: auto; & button { left: auto; right: 0; } & span { left: auto; right: 52px; } }
     & #sound-menu div { left: auto; right: 0; }
     & .brand strong { display: none; }
     & .home-nav {
