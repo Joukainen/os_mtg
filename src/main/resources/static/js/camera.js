@@ -14,7 +14,7 @@ window.camera = (() => {
   const flipping = view => view?.phase !== "FINISHED" && view?.decision?.kind === "ORB_HIT";
   const watching = view => Boolean(view?.blackjack?.real) && view.blackjack.result === "PLAYING" && view.blackjack.flipperId !== view.you;
   const isRobot = view => Boolean(state.lobby?.players?.some(player => player.robot && player.name === view.players[1].name));
-  const canShow = view => flipping(view) && !isRobot(view) && Boolean(navigator.mediaDevices?.getUserMedia);
+  const canShow = view => flipping(view) && Boolean(navigator.mediaDevices?.getUserMedia);
 
   function stop() {
     clearInterval(timer);
@@ -61,6 +61,8 @@ window.camera = (() => {
     pen.fillStyle = "#000";
     pen.fillRect(0, 0, WIDTH, HEIGHT);
     pen.drawImage(video, (WIDTH - wide) / 2, (HEIGHT - high) / 2, wide, high);
+    // A robot sees nothing, so the picture never leaves the browser.
+    if (isRobot(state.view)) return;
     const socket = state.socket;
     if (busy || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > LARGEST) return;
     busy = true;
@@ -107,14 +109,14 @@ window.camera = (() => {
     }
     if (!canShow(view)) return null;
     if (stream) {
-      words.textContent = `Your camera is on. Only ${opponent} sees it, and the server keeps nothing.`;
+      words.textContent = isRobot(view) ? `Your camera is on. ${opponent} is a robot and cannot see it, so the picture stays in your browser.` : `Your camera is on. Only ${opponent} sees it, and the server keeps nothing.`;
       root.append(canvas, words);
       addActionButton(root, "Turn off the camera", () => { stop(); redraw(); }, "secondary");
       addCameras(root, redraw).catch(() => { });
       return root;
     }
-    words.textContent = problem || `Only ${opponent} sees it, and it goes off after the flip.`;
-    addActionButton(root, "Show it with your camera", () => start(redraw), "secondary");
+    words.textContent = problem || (isRobot(view) ? `${opponent} is a robot and cannot see it, but you can try your camera here.` : `Only ${opponent} sees it, and it goes off after the flip.`);
+    addActionButton(root, isRobot(view) ? "Try your camera" : "Show it with your camera", () => start(redraw), "secondary");
     root.append(words);
     return root;
   }

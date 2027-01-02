@@ -2,9 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-02 b",
+  version: "2027-01-02 c",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Try your camera alone", "When you flip a real card for Chaos Orb or Falling Star against a robot, you can now turn on your camera there too, and see how your table looks. The robot cannot see it, and the picture stays in your browser."],
+    ["The original cards on the Decks page", "Our signs no longer lie on top of the printed card, and its corners are round."],
     ["The league", "There is a new league every month, and you find it at the top. Sign up with a deck, and write when you can usually play. Everybody meets everybody in a small group, best of three by the Swedish rules, when it suits the two of you. You can change your deck until the league starts, and after that you play with the same one all the way. Suggest a time, and your opponent can say yes with one press. The best play a cup at the end of the month. The matches count for your rank."],
     ["The original cards", "You choose your deck, and you choose your art. The cards now look as they were printed. To play with our own paintings, press the right one of the two small Black Lotuses at the top. They are there during a game and a draft too, and a press on the logo between them changes back and forth. Your opponent sees what they have chosen. Your browser gets the pictures of the original cards from Scryfall."],
     ["Your own playmat", "Play on any picture you like: choose Your playmat in the list of tables. You decide how dark it lies under the cards. Only you see it, and the picture stays in your browser."],
