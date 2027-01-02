@@ -91,6 +91,7 @@ const paintedCards = {
   "Library of Alexandria": ["library-of-alexandria", "50% 45%"],
   "Lightning Bolt": ["lightning-bolt", "50% 45%"],
   "Llanowar Elves": ["llanowar-elves", "52% 45%"],
+  "Lord of the Pit": ["lord-of-the-pit", "70% 50%"],
   "Mahamoti Djinn": ["mahamoti-djinn", "52% 45%"],
   "Mana Drain": ["mana-drain", "50% 45%"],
   "Mana Vault": ["mana-vault", "50% 45%"],
