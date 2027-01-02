@@ -104,9 +104,9 @@
   }
   & :is([data-kind="land"], [data-painted]) .card-art::after { display: none; }
   /* The printed card, whole and as it is, for those who have chosen it. See js/original-art.js. */
-  & .card-scan { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4.5% / 3.2%; pointer-events: none; }
+  & .card-scan { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 7.3% / 5.2%; pointer-events: none; }
   & .game-card[data-scan] { background: #0d0908; & > :is(.card-name, .card-art, .card-type, .card-rules, .mana-cost) { visibility: hidden; } }
-  & .scan-large { margin: 0 0 12px; & img { display: block; width: 100%; max-width: 300px; border-radius: 4.5% / 3.2%; } & figcaption { margin-top: 6px; color: #b9ad94; font-size: 12px; line-height: 1.4; } }
+  & .scan-large { margin: 0 0 12px; & img { display: block; width: 100%; max-width: 300px; border-radius: 7.3% / 5.2%; } & figcaption { margin-top: 6px; color: #b9ad94; font-size: 12px; line-height: 1.4; } }
   /* A creature that came this turn: waves in broken circles of chrome, from one point in the middle of the card. */
   & .summoning-sick .card-art::after { opacity: .25; }
   & .waves {
