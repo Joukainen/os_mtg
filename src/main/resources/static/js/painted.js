@@ -19,6 +19,7 @@ const paintedBasics = {
 /** The other cards that have a painting of their own, in img/cards, and which part of it to show. */
 const paintedCards = {
   "Alabaster Potion": ["alabaster-potion", "50% 45%"],
+  "Ali from Cairo": ["ali-from-cairo", "54% 50%"],
   "Ancestral Recall": ["ancestral-recall", "50% 45%"],
   "Animate Dead": ["animate-dead", "50% 45%"],
   "Ankh of Mishra": ["ankh-of-mishra", "50% 45%"],
@@ -61,6 +62,7 @@ const paintedCards = {
   "Drain Life": ["drain-life", "50% 45%"],
   "Earthquake": ["earthquake", "50% 45%"],
   "Erhnam Djinn": ["erhnam-djinn", "50% 45%"],
+  "Fallen Angel": ["fallen-angel", "45% 50%"],
   "Fastbond": ["fastbond", "50% 50%"],
   "Fellwar Stone": ["fellwar-stone", "50% 45%"],
   "Fireball": ["fireball", "50% 45%"],
