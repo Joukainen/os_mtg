@@ -38,6 +38,21 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # A name of its own for what is kept. What a build without tests has kept lacks the part of Maven that runs them.
+          cache-dependency-path: |
+            pom.xml
+            .github/workflows/ci.yml
+      - name: Fetch what the tests need
+        # Maven's server can refuse when many ask at once. That says nothing about the code, so it is asked again. Anything else is left to the next step.
+        run: |
+          for wait in 20 60 120 0; do
+            if mvn --batch-mode --no-transfer-progress test -Dtest=ManaCostTest > fetch.log 2>&1; then break; fi
+            if ! grep -q 'Could not transfer' fetch.log; then break; fi
+            grep -m 1 -oE 'status code: [0-9]+[^(]*' fetch.log || true
+            sleep "$wait"
+          done
+          # The test that was used for this is counted where it belongs.
+          rm -rf target/surefire-reports
       - name: Run the tests
         env:
           TESTS: ${{ matrix.tests }}
