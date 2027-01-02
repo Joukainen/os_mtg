@@ -148,6 +148,7 @@ window.originalArt = (() => {
   function initialize() {
     $("art-original").addEventListener("click", () => choose(true));
     $("art-painted").addEventListener("click", () => choose(false));
+    $("art-swap").addEventListener("click", () => choose(!wanted));
   }
 
   return { lobby, card, inspect, isOn, initialize };
