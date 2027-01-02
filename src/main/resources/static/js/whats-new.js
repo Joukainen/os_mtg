@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-02 d",
+  version: "2027-01-02 e",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Ten more paintings", "Ali from Cairo, Argothian Pixies, Fallen Angel, Fastbond, Force of Nature, Karakas, Lord of the Pit, The Tabernacle at Pendrell Vale, Transmute Artifact and Whirling Dervish. In one of them the ferryman wants to be paid before anybody comes on board. To play with our own paintings, press the right one of the two small Black Lotuses at the top."],
     ["See what a spell aims at", "The card that a spell or an ability aims at now has a bright ring, and comes to the front when it lies in a pile. So you see which land the Boomerang is for."],
     ["The time on a phone", "On a phone held upright the time no longer lies over your cards. It stands beside whose turn it is, and you find the rest under More."],
     ["Try your camera alone", "When you flip a real card for Chaos Orb or Falling Star against a robot, you can now turn on your camera there too, and see how your table looks. The robot cannot see it, and the picture stays in your browser."],
