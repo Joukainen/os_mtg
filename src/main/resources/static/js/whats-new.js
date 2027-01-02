@@ -2,9 +2,11 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-02 c",
+  version: "2027-01-02 d",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["See what a spell aims at", "The card that a spell or an ability aims at now has a bright ring, and comes to the front when it lies in a pile. So you see which land the Boomerang is for."],
+    ["The time on a phone", "On a phone held upright the time no longer lies over your cards. It stands beside whose turn it is, and you find the rest under More."],
     ["Try your camera alone", "When you flip a real card for Chaos Orb or Falling Star against a robot, you can now turn on your camera there too, and see how your table looks. The robot cannot see it, and the picture stays in your browser."],
     ["The original cards on the Decks page", "Our signs no longer lie on top of the printed card, and its corners are round."],
     ["The league", "There is a new league every month, and you find it at the top. Sign up with a deck, and write when you can usually play. Everybody meets everybody in a small group, best of three by the Swedish rules, when it suits the two of you. You can change your deck until the league starts, and after that you play with the same one all the way. Suggest a time, and your opponent can say yes with one press. The best play a cup at the end of the month. The matches count for your rank."],
