@@ -245,17 +245,17 @@ class LeaguesTest {
         assertTrue(refusal(() -> leagues.signUp("Player4", "", new Leagues.Registered(" ", Map.of("Mountain", 60), null), JANUARY)).contains("name"));
         assertFalse(view("Player4", JANUARY).next().signedUp());
 
-        leagues.changeDeck("Player0", deck(20), JANUARY);
-        leagues.changeDeck("Player0", deck(21), FEBRUARY.start().minusSeconds(1));
+        leagues.changeDeck("Player0", "2027-02", deck(20), JANUARY);
+        leagues.changeDeck("Player0", "2027-02", deck(21), FEBRUARY.start().minusSeconds(1));
         assertEquals(deck(21), view("Player0", JANUARY).next().deck());
-        assertEquals("The league has begun, so your deck can no longer be changed", refusal(() -> leagues.changeDeck("Player0", deck(22), FEBRUARY.start())));
+        assertEquals("The league has begun, so your deck can no longer be changed", refusal(() -> leagues.changeDeck("Player0", "2027-02", deck(22), FEBRUARY.start())));
         assertEquals(deck(21), current(DURING).deck());
         assertEquals(deck(21).main(), leagues.deck("Player0", "Player1").main());
         assertNull(view("Player0", DURING).next().deck());
 
         // The next league has its own deck, and this one stays as it was, also in the cup.
         leagues.signUp("Player0", "", deck(23), DURING);
-        leagues.changeDeck("Player0", deck(24), DURING);
+        leagues.changeDeck("Player0", "2027-03", deck(24), DURING);
         playAll(DURING);
         assertEquals(Stage.CUP, current(DURING).stage());
         assertEquals(deck(21).main(), leagues.deck("Player0", current(DURING).yours().getFirst().opponent()).main());
@@ -273,7 +273,7 @@ class LeaguesTest {
     void theDeckFollowsToTheNextLeagueWhenThereAreTooFew() {
         players(3);
         assertEquals(new Leagues.Next("2027-03", FEBRUARY.next().start(), true, List.of("Player0", "Player1", "Player2"), 4, deck(2)), view("Player2", DURING).next());
-        leagues.changeDeck("Player2", deck(5), DURING);
+        leagues.changeDeck("Player2", "2027-03", deck(5), DURING);
         assertEquals(deck(5), view("Player2", DURING).next().deck());
         accounts.delete("Player2");
         made.remove("Player2");
@@ -284,11 +284,15 @@ class LeaguesTest {
     void somebodyWithoutADeckCanStillChooseOneOnce() {
         players(4);
         database.sql("DELETE FROM league_deck WHERE owner_key = 'player1'").update();
+        current(DURING);
+        leagues.signUp("Player1", "", deck(9), DURING);
         assertNull(view("Player1", DURING).current().deck());
         assertEquals("Player1 has to choose a deck on the league page first", refusal(() -> leagues.deck("Player1", "Player0")));
-        leagues.changeDeck("Player1", deck(1), DURING);
+        leagues.changeDeck("Player1", "2027-02", deck(1), DURING);
         assertEquals(deck(1), view("Player1", DURING).current().deck());
-        assertTrue(refusal(() -> leagues.changeDeck("Player1", deck(2), DURING)).contains("has begun"));
+        assertEquals(deck(9), view("Player1", DURING).next().deck(), "the next league has its own");
+        assertEquals("You have not signed up for this league", refusal(() -> leagues.changeDeck("Player1", "2027-05", deck(1), DURING)));
+        assertTrue(refusal(() -> leagues.changeDeck("Player1", "2027-02", deck(2), DURING)).contains("has begun"));
     }
 
     private Leagues.Yours yours(String player, String opponent, Instant when) { return view(player, when).current().yours().stream().filter(yours -> yours.opponent().equals(opponent)).findFirst().orElseThrow(); }

@@ -99,7 +99,7 @@ window.league = (() => {
     form.append(deckField(deck), make("small", `You can change it until ${day(start)}. After that you play with the same deck and the same sideboard in all your matches.`), label);
     const button = make("button", signedUp ? "Save" : "Sign up", `decision-button${signedUp ? " secondary" : ""}`);
     form.append(button);
-    form.addEventListener("submit", doing(() => ask(signedUp ? "PUT" : "POST", "", { note: note.value, deck: chosenDeck(form) })));
+    form.addEventListener("submit", doing(() => ask(signedUp ? "PUT" : "POST", "", { note: note.value, deck: chosenDeck(form), month: news.next.month })));
     if (signedUp) form.append(lobbyButton("I do not want to play", doing(() => ask("DELETE")), true));
     root.append(form);
   }
@@ -157,7 +157,7 @@ window.league = (() => {
     else if (yours.length) {
       const form = make("form", "", "league-sign-up");
       form.append(deckField(null), make("button", "Play with this deck", "decision-button"));
-      form.addEventListener("submit", doing(() => ask("PUT", "", { deck: chosenDeck(form) })));
+      form.addEventListener("submit", doing(() => ask("PUT", "", { deck: chosenDeck(form), month: news.current.month })));
       root.append(form);
     }
     if (!yours.length) {

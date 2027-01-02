@@ -160,16 +160,17 @@ class Leagues {
         note(player, text);
     }
 
-    /** Only before the league begins. Somebody without a deck that can be played can still choose one after that. */
-    synchronized void changeDeck(String player, Registered deck, Instant now) {
+    /** Only before the league begins. Somebody without a deck that can be played can still choose one after that.
+     *  @param month which league it is for */
+    synchronized void changeDeck(String player, String month, Registered deck, Instant now) {
         require();
         goOn(now);
         Registered checked = checked(player, deck);
         String key = AccountService.key(player);
-        List<String> open = database.sql("SELECT league FROM league_player WHERE owner_key = ? AND group_number IS NULL").param(key).query(String.class).list();
-        if (open.isEmpty()) open = states().stream().map(State::league).filter(league -> members(league).stream().anyMatch(member -> member.key().equals(key)) && deckOf(league, player).isEmpty()).toList();
-        if (open.isEmpty()) throw new GameRuleViolation("The league has begun, so your deck can no longer be changed");
-        open.forEach(league -> keep(league, player, checked));
+        boolean waits = database.sql("SELECT COUNT(*) FROM league_player WHERE owner_key = ? AND league = ? AND group_number IS NULL").params(key, month).query(Integer.class).single() > 0;
+        if (!waits && members(month).stream().noneMatch(member -> member.key().equals(key))) throw new GameRuleViolation("You have not signed up for this league");
+        if (!waits && deckOf(month, player).isPresent()) throw new GameRuleViolation("The league has begun, so your deck can no longer be changed");
+        keep(month, player, checked);
     }
 
     private Registered checked(String player, Registered deck) {

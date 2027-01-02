@@ -19,8 +19,9 @@ import java.util.Map;
 /** Shows the league to a player, who can sign up for the next one. No content when there is none, and for a guest. */
 @RestController
 class LeagueController {
-    /** Each of them is null when it is not changed. The deck is needed to sign up. */
-    record Entry(String note, Leagues.Registered deck) {}
+    /** The note and the deck are null when they are not changed. The deck is needed to sign up.
+     *  @param month which league a changed deck is for, like 2027-02 */
+    record Entry(String note, Leagues.Registered deck, String month) {}
 
     record Time(String opponent, Instant time) {}
 
@@ -44,7 +45,7 @@ class LeagueController {
     @PutMapping("/api/league")
     ResponseEntity<Leagues.View> change(Principal player, @RequestBody Entry entry) {
         requireAccount(player);
-        if (entry.deck() != null) leagues.changeDeck(player.getName(), entry.deck(), Instant.now());
+        if (entry.deck() != null) leagues.changeDeck(player.getName(), entry.month(), entry.deck(), Instant.now());
         if (entry.note() != null) leagues.note(player.getName(), entry.note());
         return league(player);
     }
