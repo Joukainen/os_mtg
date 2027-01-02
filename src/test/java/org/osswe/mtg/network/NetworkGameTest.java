@@ -1769,11 +1769,13 @@ class NetworkGameTest {
         if (answer != null && answer.get("type").asString().equals("CONFIRM_PAYMENT")) {
             assertTrue(received.values().stream().allMatch(List::isEmpty), "Nothing has happened yet");
             JsonNode payment = answer.get("payload");
-            assertFalse(payment.get("taps").isEmpty());
+            assertTrue(!payment.get("taps").isEmpty() || StreamSupport.stream(view(player).get("players").get(0).get("mana").spliterator(), false).anyMatch(amount -> amount.asInt() > 0),
+                    "There is a land to tap, or unspent mana to keep");
             List<String> own = ids(view(player).get("players").get(0).get("battlefield"));
             payment.get("sources").forEach(source -> assertTrue(own.contains(source.get("cardId").asString()), source.toString()));
             Map<String, Object> confirmed = new HashMap<>(decision);
             confirmed.put("taps", payment.get("taps"));
+            confirmed.put("keep", payment.get("keep").asString());
             accept(player, confirmed);
             return;
         }
