@@ -48,6 +48,8 @@
     & small { display: block; color: #c9bda3; font: 400 13px/1.35 var(--plain-text); overflow: hidden; text-overflow: ellipsis; } }
   & .game-card.aimed-at { box-shadow: 0 0 0 3px var(--ember), 0 0 22px 4px #d8602f99; }
   & .game-card.aimed-at.by-them { box-shadow: 0 0 0 3px var(--verdigris), 0 0 22px 4px #6fa39a99; }
+  /* The target on the table. It lies in front of the others in its pile, and its ring is not the one of a card that can be used. */
+  & .card-row .game-card.aimed-at { z-index: 3; box-shadow: 0 0 0 3px #fff3d2, 0 0 0 7px var(--ember), 0 0 30px 12px #ff7a3ab3; }
   & #effects .piled { pointer-events: auto; cursor: default; }
   &:has(.card-row :is(.target-available, .selected)) #effects .piled:not(.target-available), &:has(#spread:not(.aside)) #effects .piled { pointer-events: none; }
 }

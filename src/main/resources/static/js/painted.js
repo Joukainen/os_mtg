@@ -513,11 +513,22 @@ function drawLines(view) {
     const piled = motion.pile.get(from), start = piled?.place || placeOf(from, view), end = motion.pile.get(to)?.place || placeOf(to, view);
     if (!start || !end) continue;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path"), bend = Math.min(70, Math.hypot(end.x - start.x, end.y - start.y) / 5);
-    path.setAttribute("d", `M${start.x} ${start.y}Q${(start.x + end.x) / 2} ${(start.y + end.y) / 2 - (piled ? bend : 0)} ${end.x} ${end.y}`);
+    const over = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - (piled ? bend : 0) }, tip = kind === "block" ? end : atEdge(to, over, end);
+    path.setAttribute("d", `M${start.x} ${start.y}Q${over.x} ${over.y} ${tip.x} ${tip.y}`);
     path.setAttribute("class", kind);
     path.setAttribute("marker-end", `url(#tip-${kind})`);
     svg.append(path);
   }
+}
+
+/** Just inside the edge of a card on the table, so that the arrow does not cover the card it points at. */
+function atEdge(id, from, middle) {
+  const element = state.cards.get(id);
+  if (!element?.isConnected) return middle;
+  const box = element.getBoundingClientRect(), zoom = zoomOfPage(), x = from.x - middle.x, y = from.y - middle.y;
+  // A card turned 45 degrees is a diamond, whose sides are halfway in from the corners of its box.
+  const out = Math.min(box.width / 2 / zoom / Math.abs(x || 1), box.height / 2 / zoom / Math.abs(y || 1)) * (element.matches(".half-turn.tapped") ? .6 : .88);
+  return out < 1 ? { x: middle.x + x * out, y: middle.y + y * out } : middle;
 }
 
 /** From one spell on the stack to another, such as a Counterspell: over the top of the pile, down to the edge of the target that can be seen. */

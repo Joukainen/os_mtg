@@ -64,7 +64,7 @@
   & .piles .stair .game-card.can { box-shadow: 0 0 0 2px #ffd98a, 0 0 14px #e08a3a; }
   & .hand-row .game-card.can { box-shadow: 0 0 0 2px #ffd98a, 0 0 18px #e08a3a; }
   & [data-choice="PRIORITY"] .hand-row .game-card:not(.can, :hover, :focus-visible) { filter: brightness(.68); }
-  & .card-row .game-card.can:not(.target-available, .selected, .will-tap) { box-shadow: 0 0 0 2px #8cc4b9, 0 0 16px #8cc4b9aa; }
+  & .card-row .game-card.can:not(.target-available, .selected, .will-tap, .aimed-at) { box-shadow: 0 0 0 2px #8cc4b9, 0 0 16px #8cc4b9aa; }
   & .game-view:not([data-choice="PRIORITY"]) .game-card.can:not(.selected) { box-shadow: 0 0 0 2px var(--ember), 0 0 18px #f0702faa; cursor: pointer; }
 }
 :root[data-table][data-near]:has(#game:not([hidden])) .inspector { right: 16px; }

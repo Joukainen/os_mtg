@@ -37,7 +37,7 @@
   /* What can be used, or chosen, shines. */
   & .hand-row .game-card.can { box-shadow: 0 0 0 2px #ffd98a, 0 0 14px #e08a3a; }
   & [data-choice="PRIORITY"] .hand-row .game-card:not(.can) { filter: brightness(.72); }
-  & .card-row .game-card.can:not(.target-available, .selected, .will-tap) { box-shadow: 0 0 0 2px #8cc4b9, 0 0 12px #8cc4b9aa; }
+  & .card-row .game-card.can:not(.target-available, .selected, .will-tap, .aimed-at) { box-shadow: 0 0 0 2px #8cc4b9, 0 0 12px #8cc4b9aa; }
   & .game-view:not([data-choice="PRIORITY"]) .game-card.can:not(.selected) { box-shadow: 0 0 0 2px var(--ember), 0 0 16px #f0702faa; }
 
   /* Whose turn it is and what happened last, in two short lines. What can be done now without a card stands beside it. */
