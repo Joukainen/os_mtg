@@ -942,7 +942,7 @@ final class RobotPlayer {
 
         private PlayerDecision decision() {
             return new PlayerDecision(action, card, targets.isEmpty() ? null : targets.getFirst(), x, null, cards, blocks, damage, ability,
-                    targets.size() < 2 ? List.of() : targets.subList(1, targets.size()), List.of(), Map.of(), null, null);
+                    targets.size() < 2 ? List.of() : targets.subList(1, targets.size()), List.of(), Map.of(), null, null, null);
         }
     }
 }

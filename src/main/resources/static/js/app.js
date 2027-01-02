@@ -1436,28 +1436,36 @@ function missingMana(cost, mana) {
 }
 
 /** The server suggests what to tap, and the player can change it by clicking the buttons or the cards on the table. */
-function renderPayment({ cost, taps, sources, reasons }) {
+function renderPayment({ cost, taps, sources, reasons, keep = "" }) {
   const payload = state.sentPayload, root = startPanel(), chosen = new Map(taps.map(tap => [tap.cardId, tap.mana])), buttons = new Map();
   clearTargets();
   root.classList.add("paying");
   const heading = document.createElement("h3");
   heading.append("Pay ", manaSigns(cost), ` for ${findVisibleCard(payload.cardId)?.name || "this"}`);
   root.append(heading);
-  addHint(root, `${reasons.map(reason => paymentReasons[reason]).join(" ")} The marked cards will be tapped. Click one to leave it alone, or another to use it.`.trim());
   const status = document.createElement("p"), pool = Object.entries(state.view.players[0].mana || {}).flatMap(([color, count]) => Array(count).fill(poolLetters[color] || "C"));
   const paidFor = payload?.action === "CAST" ? findVisibleCard(payload.cardId)?.typeLine.toLowerCase() || "" : "";
   for (const { mana, use } of state.view.players[0].limitedMana || []) if (!paidFor.includes(use)) for (const letter of mana) pool.splice(pool.indexOf(letter), 1);
   status.setAttribute("role", "status");
   status.className = "still-missing";
-  root.append(status);
-  const suggested = JSON.stringify([...chosen]), missing = (except = null) => missingMana(cost, [...pool, ...[...chosen].filter(([id]) => id !== except).flatMap(([, mana]) => [...mana])]);
+  // The mana that is in the pool already: each one pays, or is kept for something else.
+  const floating = pool.map(letter => ({ letter, pays: true }));
+  for (const letter of keep) { const one = floating.findLast(mana => mana.pays && mana.letter === letter); if (one) one.pays = false; }
+  const missing = (except = null) => missingMana(cost, [...floating.filter(mana => mana.pays && mana !== except).map(mana => mana.letter),
+    ...[...chosen].filter(([id]) => id !== except).flatMap(([, mana]) => [...mana])]);
+  const choice = () => JSON.stringify([[...chosen], floating.map(mana => mana.pays)]), suggested = choice();
   let pay = null;
   const show = (note = "") => {
     showTaps([...chosen.keys()]);
-    const short = JSON.stringify([...chosen]) === suggested ? "" : missing();
-    status.replaceChildren(...note ? [note, " "] : [], ...short ? ["Still missing ", manaSigns(short)] : []);
-    status.hidden = !note && !short;
-    if (pay) pay.disabled = Boolean(short);
+    const changed = choice() !== suggested, short = changed ? missing() : "";
+    const tooMuch = changed && !short && floating.some(mana => mana.pays && !missing(mana));
+    status.replaceChildren(...note ? [note, " "] : [], ...short ? ["Still missing ", manaSigns(short)] : tooMuch ? ["That is more than it costs. Click the mana you want to keep."] : []);
+    status.hidden = !note && !short && !tooMuch;
+    if (pay) { pay.disabled = Boolean(short) || tooMuch; pay.textContent = chosen.size ? "Tap and pay" : "Pay"; }
+    floating.forEach(mana => {
+      mana.button.setAttribute("aria-pressed", String(mana.pays));
+      mana.button.title = mana.pays ? "Pays for this. Click to keep it." : "You keep this. Click to pay with it.";
+    });
     buttons.forEach((button, id) => {
       button.textContent = chosen.has(id) ? `✓ ${describe(id)}: ${chosen.get(id)}` : describe(id);
       button.setAttribute("aria-pressed", String(chosen.has(id)));
@@ -1473,12 +1481,28 @@ function renderPayment({ cost, taps, sources, reasons }) {
     if (next) chosen.set(id, next); else chosen.delete(id);
     show(useful.length ? "" : `${findVisibleCard(id)?.name || "This"} cannot pay for this.`);
   };
+  if (floating.length) {
+    const row = document.createElement("div"), label = document.createElement("span");
+    row.className = "floating-mana";
+    label.textContent = "Your mana: click what you want to keep.";
+    row.append(label, ...floating.map(mana => {
+      mana.button = Object.assign(document.createElement("button"), { type: "button" });
+      mana.button.append(manaSigns(`{${mana.letter}}`));
+      mana.button.addEventListener("click", () => { mana.pays = !mana.pays; show(); });
+      return mana.button;
+    }));
+    root.append(row);
+  }
+  root.append(status);
+  addHint(root, [...reasons.map(reason => paymentReasons[reason]), floating.length ? "Click a card to tap it, or to leave it alone."
+    : "The marked cards will be tapped. Click one to leave it alone, or another to use it."].filter(Boolean).join(" "));
   for (const source of sources) {
     buttons.set(source.cardId, addActionButton(root, "", () => change(source.cardId), "secondary"));
     window.near?.onTable(buttons.get(source.cardId), source.cardId);
   }
   state.pendingAction = { payment: change };
-  pay = addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })) }), "lead");
+  pay = addActionButton(root, "Tap and pay", () => decide({ ...payload, taps: [...chosen].map(([cardId, mana]) => ({ cardId, mana })),
+    keep: floating.filter(mana => !mana.pays).map(mana => mana.letter).join("") }), "lead");
   addActionButton(root, "Cancel", () => { state.attackNow = null; renderDecision(state.view.decision, state.view); }, "secondary");
   show();
 }

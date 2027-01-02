@@ -114,3 +114,10 @@
 /* What a cost still needs, while the player chooses what to tap. */
 .paying :is(h3, p) .mana-cost { display: inline-flex; max-width: none; vertical-align: -.15em; }
 .paying .still-missing { font-weight: 700; color: var(--ember, #e07a3f) !important; }
+
+/* The mana that is in the pool already. What is pressed pays, and the rest is kept. */
+.paying .floating-mana { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.paying .floating-mana span:first-child { flex-basis: 100%; }
+.paying .floating-mana button { min-width: 44px; min-height: 44px; padding: 4px; display: grid; place-items: center; border: 2px solid transparent; border-radius: 50%; background: none; opacity: .45; cursor: pointer; }
+.paying .floating-mana button[aria-pressed="true"] { border-color: var(--ember, #e07a3f); opacity: 1; }
+.paying .floating-mana .mana-cost { position: static; display: inline-flex; max-width: none; pointer-events: none; }

@@ -22,12 +22,13 @@ import java.util.UUID;
  * @param moreTargets the targets after the first
  * @param bands    for {@code CHOOSE} of attackers, groups of them that attack as bands
  * @param taps     for {@code CAST} and {@code USE_ABILITY}, what to tap for mana first; null to let the server find it
+ * @param keep     with {@code taps}, the mana in the pool that is not spent on this, one letter for each, such as {@code RR}; null to let the server choose
  * @param always   for {@code CHOOSE} of the order of triggers: use this order without asking whenever the same abilities trigger together in this game
  * @param moreBlocks for {@code BLOCK}, all attackers by blocker for creatures that block several
  */
 public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer x, String mana, List<UUID> cards,
                              Map<UUID, UUID> blocks, Map<UUID, Map<UUID, Integer>> damage, String ability,
-                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps, Boolean always) {
+                             List<UUID> moreTargets, List<List<UUID>> bands, Map<UUID, List<UUID>> moreBlocks, List<AutoTap.Tap> taps, String keep, Boolean always) {
     public enum Action {
         PLAY_FIRST, DRAW_FIRST, KEEP, MULLIGAN, PUT_ON_BOTTOM,
         PASS, PASS_TURN, PASS_TURN_NO_RESPONSES, PLAY_LAND, CAST, ADD_MANA, USE_ABILITY,
@@ -53,6 +54,7 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
         }
         damage = damage == null ? Map.of() : damage;
         if (taps != null && taps.stream().anyMatch(tap -> tap == null)) throw new IllegalArgumentException("Lists and maps cannot contain null");
+        if (keep != null && (taps == null || keep.length() > 1_000 || !keep.matches("[WUBRGC]*"))) throw new IllegalArgumentException("keep is mana, and needs taps");
         if (cards.stream().anyMatch(id -> id == null) || moreTargets.stream().anyMatch(id -> id == null) || hasNull(blocks) || hasNull(damage)
                 || damage.values().stream().anyMatch(PlayerDecision::hasNull)) {
             throw new IllegalArgumentException("Lists and maps cannot contain null");
@@ -67,11 +69,11 @@ public record PlayerDecision(Action action, UUID cardId, UUID targetId, Integer 
 
     /** The same decision, with what the server is told to tap for it. */
     PlayerDecision paidWith(List<AutoTap.Tap> chosen) {
-        return new PlayerDecision(action, cardId, targetId, x, mana, cards, blocks, damage, ability, moreTargets, bands, moreBlocks, chosen, always);
+        return new PlayerDecision(action, cardId, targetId, x, mana, cards, blocks, damage, ability, moreTargets, bands, moreBlocks, chosen, null, always);
     }
 
     PlayerDecision withBlocks(Map<UUID, UUID> chosen) {
-        return new PlayerDecision(action, cardId, targetId, x, mana, cards, chosen, damage, ability, moreTargets, bands, moreBlocks, taps, always);
+        return new PlayerDecision(action, cardId, targetId, x, mana, cards, chosen, damage, ability, moreTargets, bands, moreBlocks, taps, keep, always);
     }
 
     private static boolean hasNull(Map<?, ?> map) {

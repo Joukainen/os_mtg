@@ -2,9 +2,10 @@
 // When a new version is published: change the version, move what is worth keeping from "items" to "earlier", and write the new items.
 
 const whatsNew = {
-  version: "2027-01-02 e",
+  version: "2027-01-02 f",
   /** A few words in bold, and a short paragraph. */
   items: [
+    ["Keep the mana you want", "When you have unspent mana, such as three red from Black Lotus, you choose how much of it pays for a spell or an ability. Click the mana you want to keep, and tap other lands for the rest."],
     ["Ten more paintings", "Ali from Cairo, Argothian Pixies, Fallen Angel, Fastbond, Force of Nature, Karakas, Lord of the Pit, The Tabernacle at Pendrell Vale, Transmute Artifact and Whirling Dervish. In one of them the ferryman wants to be paid before anybody comes on board. To play with our own paintings, press the right one of the two small Black Lotuses at the top."],
     ["See what a spell aims at", "The card that a spell or an ability aims at now has a bright ring, and comes to the front when it lies in a pile. So you see which land the Boomerang is for."],
     ["The time on a phone", "On a phone held upright the time no longer lies over your cards. It stands beside whose turn it is, and you find the rest under More."],

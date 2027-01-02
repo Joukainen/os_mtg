@@ -38,6 +38,8 @@ public final class AutoTap {
         /** Something happens because a permanent is tapped, such as damage, or it does not untap. */
         CONSEQUENCE,
         SACRIFICE,
+        /** Mana that was in the pool already would be spent although another card in the hand or an ability could use it, and something else could pay. */
+        FLOATING,
         /** Some mana is left over, and by the rules of this game it costs life if it is not spent. */
         MANA_BURN
     }
@@ -46,9 +48,11 @@ public final class AutoTap {
      * @param taps    what to use; empty if the mana pool is enough
      * @param sources everything the player could use instead
      * @param cost    what is paid, such as {@code {2}{R}}
+     * @param keep    the mana in the pool that would not be spent, one letter for each
+     * @param choice  whether other mana in the pool could have been kept instead
      */
-    public record Plan(List<Tap> taps, Set<Doubt> doubts, List<Source> sources, String cost) {
-        static final Plan NONE = new Plan(List.of(), Set.of(), List.of(), "");
+    public record Plan(List<Tap> taps, Set<Doubt> doubts, List<Source> sources, String cost, String keep, boolean choice) {
+        static final Plan NONE = new Plan(List.of(), Set.of(), List.of(), "", "", false);
     }
 
     /** The game after the permanents have been tapped. */
@@ -161,8 +165,52 @@ public final class AutoTap {
         });
         if (ManaBurn.applies(state) && SpellEngine.available(state, player, card, derived).total() + used.stream().mapToInt(option -> option.mana().total()).sum()
                 > best.get().cost().manaValue()) doubts.add(Doubt.MANA_BURN);
+        Floating floating = floating(best.get(), card, usable);
+        if (floating.replaceable().stream().anyMatch(type -> couldUse(type, card))) doubts.add(Doubt.FLOATING);
         return Optional.of(new Plan(taps(best.get()), doubts, usable.stream().map(options -> new Source(options.getFirst().permanent(),
-                options.stream().map(option -> option.ability().mana()).distinct().toList())).toList(), text(best.get().cost())));
+                options.stream().map(option -> option.ability().mana()).distinct().toList())).toList(), text(best.get().cost()),
+                floating.keep(), !floating.replaceable().isEmpty()));
+    }
+
+    /**
+     * What happens to the mana that was in the pool before anything was tapped.
+     *
+     * @param keep        what is not spent, one letter for each
+     * @param replaceable the types that pay for mana of any type, although something else could have done it
+     */
+    private record Floating(String keep, Set<Character> replaceable) {}
+
+    private Floating floating(Solution best, UUID card, List<List<Option>> usable) {
+        ManaPool before = SpellEngine.available(state, player, card, derived), all = before;
+        for (Option option : best.options()) all = all.plus(option.mana());
+        ManaPool payment = SpellEngine.suggest(all, List.of(best.cost())).orElseThrow();
+        ManaPool left = all.minus(payment);
+        boolean unused = usable.stream().anyMatch(options -> isUnused(options, best.options()));
+        Set<Character> replaceable = new TreeSet<>();
+        // A pool with exactly the right mana is what the player has made for this.
+        if (left.total() > 0 || !best.options().isEmpty()) {
+            Map<Character, Integer> typed = letters(new ManaPool(best.cost().white(), best.cost().blue(), best.cost().black(), best.cost().red(), best.cost().green(), best.cost().colorless()));
+            letters(payment.atMost(before)).forEach((color, count) -> {
+                if (letters(payment).get(color) > typed.getOrDefault(color, 0) && (unused || letters(left).keySet().stream().anyMatch(other -> !other.equals(color)))) replaceable.add(color);
+            });
+        }
+        return new Floating(symbols(left.atMost(before)), replaceable);
+    }
+
+    /** Whether another card in the hand, or an ability of the player's own permanents, could be paid for with this type of mana. */
+    private boolean couldUse(char type, UUID card) {
+        return demand(card).containsKey(type) || state.players().get(player).hand().stream().filter(id -> !id.equals(card)).map(id -> Effects.definition(state, id))
+                .anyMatch(other -> !other.isLand() && (other.manaCost().generic() > 0 || other.manaCost().xSymbols() > 0));
+    }
+
+    private static boolean isUnused(List<Option> options, List<Option> used) {
+        return used.stream().noneMatch(option -> option.permanent().equals(options.getFirst().permanent()));
+    }
+
+    private static String symbols(ManaPool pool) {
+        StringBuilder symbols = new StringBuilder();
+        letters(pool).forEach((letter, count) -> symbols.append(String.valueOf(letter).repeat(count)));
+        return symbols.toString();
     }
 
     /** Taps the permanents. The mana stays in the pool, ready to be spent. */

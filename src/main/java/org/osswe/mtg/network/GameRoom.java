@@ -857,7 +857,7 @@ final class GameRoom {
                 List<UUID> targets = targets(decision);
                 int x = decision.x() != null ? decision.x() : decision.ability() == null || !state.cardInstances().containsKey(decision.cardId()) ? 0
                         : sequencer.impliedX(state, decision.cardId(), decision.ability(), targets).orElse(0);
-                yield paid(actor, decision, targets, x, taps -> sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x, taps));
+                yield paid(actor, decision, targets, x, taps -> sequencer.activateAbility(state, actor, decision.cardId(), decision.ability(), targets, x, taps, kept(decision)));
             }
             case CHOOSE -> decision.bands().isEmpty() ? sequencer.choose(state, actor, decision.cards())
                     : sequencer.declareAttackers(state, actor, decision.cards(), decision.bands());
@@ -879,7 +879,7 @@ final class GameRoom {
         List<UUID> targets = targets(decision);
         if (mode != null && !sequencer.hasAbility(state, actor, decision.cardId(), mode)) throw new GameRuleViolation("Choose one of the spell's effects");
         int x = decision.x() != null ? decision.x() : sequencer.impliedX(state, decision.cardId(), mode, targets).orElse(0);
-        if (decision.mana() == null) return paid(actor, decision, targets, x, taps -> sequencer.castSpell(state, actor, decision.cardId(), mode, targets, x, taps));
+        if (decision.mana() == null) return paid(actor, decision, targets, x, taps -> sequencer.castSpell(state, actor, decision.cardId(), mode, targets, x, taps, kept(decision)));
         return sequencer.castSpell(state, actor, new CastRequest(decision.cardId(), decision.targetId(), x, ManaPool.of(decision.mana()), decision.moreTargets(), mode));
     }
 
@@ -901,11 +901,14 @@ final class GameRoom {
         if (decision.taps() != null) return action.apply(decision.taps());
         AutoTap.Plan plan = sequencer.planPayment(state, actor, decision.cardId(), decision.ability(), targets, x);
         EngineResult result = action.apply(plan.taps());
-        if (!plan.taps().isEmpty() && (automation.get(actor).fullControl() || !plan.doubts().isEmpty())) {
-            throw new ConfirmPayment(new GameView.PaymentView(plan.cost(), plan.taps(), plan.sources(), plan.doubts()));
+        boolean always = automation.get(actor).fullControl();
+        if (!plan.taps().isEmpty() && (always || !plan.doubts().isEmpty()) || plan.choice() && (always || plan.doubts().contains(AutoTap.Doubt.FLOATING))) {
+            throw new ConfirmPayment(new GameView.PaymentView(plan.cost(), plan.taps(), plan.sources(), plan.doubts(), plan.keep()));
         }
         return result;
     }
+
+    private static ManaPool kept(PlayerDecision decision) { return decision.keep() == null ? ManaPool.empty() : ManaPool.of(decision.keep()); }
 
     private static List<UUID> targets(PlayerDecision decision) {
         List<UUID> targets = new ArrayList<>(decision.moreTargets());

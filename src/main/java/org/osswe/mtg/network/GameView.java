@@ -181,6 +181,7 @@ public record GameView(UUID gameId, long revision, UUID you, Phase phase, int tu
      * @param taps    what the server suggests
      * @param sources everything that could be tapped instead, with the mana to choose from
      * @param reasons why the player is asked; empty if it is only because of full control
+     * @param keep    the mana in the pool that would be left, one letter for each
      */
-    public record PaymentView(String cost, List<AutoTap.Tap> taps, List<AutoTap.Source> sources, Set<AutoTap.Doubt> reasons) {}
+    public record PaymentView(String cost, List<AutoTap.Tap> taps, List<AutoTap.Source> sources, Set<AutoTap.Doubt> reasons, String keep) {}
 }

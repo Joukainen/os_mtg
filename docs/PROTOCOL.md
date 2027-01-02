@@ -542,23 +542,26 @@ send `CLAIM_WIN`, or go on waiting. A claim ends the whole game, with all Shahra
 ## Automatic tapping
 
 A `CAST` or `USE_ABILITY` without `taps` lets the server find out what to tap. Lands can still be tapped first with `ADD_MANA`;
-the mana in the pool is always spent before anything more is tapped. The server avoids, in this order: sacrificing, permanents
+the mana in the pool is then spent before anything more is tapped. The server avoids, in this order: sacrificing, permanents
 with a price for being tapped, making more mana than needed, and tapping what you may need for something else, such as colors for
 the other cards in your hand, creatures, and permanents with other abilities.
 
 If there is only one sensible way, the action happens at once. If there is a doubt, or if you have `fullControl`, only you get
 `CONFIRM_PAYMENT`, and nothing has happened:
 
-`{"cost": "{1}{R}", "taps": [{"cardId": ..., "mana": "R"}, ...], "sources": [{"cardId": ..., "mana": ["B", "R"]}, ...], "reasons": ["COLORS"]}`
+`{"cost": "{1}{R}", "taps": [{"cardId": ..., "mana": "R"}, ...], "sources": [{"cardId": ..., "mana": ["B", "R"]}, ...], "reasons": ["COLORS"], "keep": "R"}`
 
 - `sources` is everything you could tap instead, with the mana to choose from.
 - Send the same decision again with `taps`, either the ones you got or others from `sources`. An empty list uses only the mana pool.
+- `keep` is the mana in the pool that would be left, one letter for each. Send `keep` together with `taps` to decide that yourself: what you name stays in
+  the pool, and the rest of the pool and of what you tap pays. Without it, the server chooses.
 - To cancel, send nothing. The question is not repeated in a snapshot.
 - What you send is checked like any other action. Mana that is left over stays in the pool.
 
 | Reason | Meaning |
 |---|---|
 | `COLORS` | another way leaves more of a color that a card in your hand or an ability of yours needs |
+| `FLOATING` | mana that was in the pool already would be spent although a card in your hand or an ability of yours needs its color, and something else could pay instead |
 | `MANA_BURN` | some mana is left over, and it costs life by the rules of this game if it is not spent |
 | `OTHER_USE` | another way leaves a creature, or a permanent with another ability, untapped |
 | `CONSEQUENCE` | tapping it has a price, such as the damage from City of Brass, or it does not untap |

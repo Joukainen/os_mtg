@@ -249,6 +249,16 @@ class NetworkGameTest {
         }
         cheating.put("taps", Arrays.asList((Object) null));
         assertError("INVALID_PAYLOAD", decide("anna", cheating));
+        // What is kept is mana, it is in the pool, and it is said together with what to tap.
+        assertEquals("", question.get("payload").get("keep").asString());
+        Map<String, Object> keeping = new HashMap<>(castBolt("anna"));
+        keeping.put("keep", "R");
+        assertError("INVALID_PAYLOAD", decide("anna", keeping));
+        keeping.put("taps", List.of(Map.of("cardId", land, "mana", "R")));
+        assertError("ILLEGAL_ACTION", decide("anna", keeping));
+        keeping.put("keep", "X");
+        assertError("INVALID_PAYLOAD", decide("anna", keeping));
+        assertEquals(before, send("anna", "SYNC", null, null).get("payload").get("view"), "Nothing was paid");
         automate("anna", List.of(), List.of(), false, false);
         assertNull(decide("anna", castBolt("anna")), "There is only one sensible way to pay");
         JsonNode tapped = StreamSupport.stream(view("anna").get("players").get(0).get("battlefield").spliterator(), false)
@@ -885,7 +895,7 @@ class NetworkGameTest {
         int longest = CATALOG.all().stream().flatMap(card -> card.abilities().stream()).mapToInt(String::length).max().orElseThrow();
         assertTrue(longest * 2 < PlayerDecision.LONGEST_ABILITY, "The longest has " + longest);
         assertThrows(IllegalArgumentException.class, () -> new PlayerDecision(PlayerDecision.Action.USE_ABILITY, null, null, null, null, null, null, null,
-                "x".repeat(PlayerDecision.LONGEST_ABILITY + 1), null, null, null, null, null));
+                "x".repeat(PlayerDecision.LONGEST_ABILITY + 1), null, null, null, null, null, null));
     }
 
     /**

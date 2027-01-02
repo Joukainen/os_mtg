@@ -203,6 +203,52 @@ class AutoTapTest extends CardRulesTest {
         assertFalse(sequencer.castSpell(full, t.one, stone, null, List.of(), 0, List.of()).state().cardInstances().get(mountain).tapped());
     }
 
+    /** Three red mana from Black Lotus can pay for all of Manabarbs, or for the red part only. */
+    @Test
+    void thePlayerDecidesHowMuchOfTheUnspentManaIsUsed() {
+        UUID barbs = hand(t.one, "Manabarbs");
+        for (int i = 0; i < 4; i++) mine("Plains");
+        GameState state = pools(main(), ManaPool.of("RRR"), null);
+        assertEquals(Set.of(), plan(state, barbs, 0).doubts(), "Nothing else can use the mana");
+        assertEquals("", plan(state, barbs, 0).keep());
+        hand(t.one, "Lightning Bolt");
+        state = pools(main(), ManaPool.of("RRR"), null);
+        Plan plan = plan(state, barbs, 0);
+        assertTrue(plan.doubts().contains(Doubt.FLOATING) && plan.choice());
+        assertEquals(1, plan.taps().size());
+        List<Tap> lands = plan.sources().stream().map(source -> new Tap(source.cardId(), "W")).toList();
+        GameState start = state;
+        GameState kept = sequencer.castSpell(start, t.one, barbs, null, List.of(), 0, lands.subList(0, 3), ManaPool.of("RR")).state();
+        assertEquals(ManaPool.of("RR"), kept.players().get(t.one).manaPool());
+        assertEquals(1, kept.stack().size());
+        assertEquals(3, tappedCards(kept).size());
+        assertThrows(GameRuleViolation.class, () -> sequencer.castSpell(start, t.one, barbs, null, List.of(), 0, lands.subList(0, 2), ManaPool.of("RR")), "Too little is left");
+        assertThrows(GameRuleViolation.class, () -> sequencer.castSpell(start, t.one, barbs, null, List.of(), 0, lands, ManaPool.of("RRR")), "The red part must be paid with red");
+        assertThrows(GameRuleViolation.class, () -> sequencer.castSpell(start, t.one, barbs, null, List.of(), 0, lands, ManaPool.of("RRRR")), "Nobody can keep what they do not have");
+    }
+
+    @Test
+    void unspentManaCanBeKeptFromAnAbilityToo() {
+        UUID icy = mine("Icy Manipulator"), target = theirs("Mountain");
+        mine("Plains");
+        GameState state = pools(main(), ManaPool.of("R"), null);
+        UUID plains = plan(state, icy, 0, target).sources().getFirst().cardId();
+        GameState used = sequencer.activateAbility(state, t.one, icy, null, List.of(target), 0, List.of(new Tap(plains, "W")), ManaPool.of("R")).state();
+        assertEquals(ManaPool.of("R"), used.players().get(t.one).manaPool());
+        assertEquals(1, used.stack().size());
+        assertThrows(GameRuleViolation.class, () -> sequencer.activateAbility(state, t.one, icy, null, List.of(target), 0, List.of(), ManaPool.of("R")));
+    }
+
+    @Test
+    void exactlyTheRightManaIsNotAskedAbout() {
+        UUID barbs = hand(t.one, "Manabarbs");
+        hand(t.one, "Lightning Bolt");
+        for (int i = 0; i < 4; i++) mine("Mountain");
+        Plan plan = plan(pools(main(), ManaPool.of("RRRR"), null), barbs, 0);
+        assertEquals(Set.of(), plan.doubts());
+        assertFalse(plan.choice());
+    }
+
     @Test
     void mishrasWorkshopOnlyPaysForArtifacts() {
         UUID workshop = mine("Mishra's Workshop"), stone = hand(t.one, "Fellwar Stone"), bears = hand(t.one, "Hill Giant");

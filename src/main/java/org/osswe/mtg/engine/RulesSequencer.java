@@ -368,30 +368,54 @@ public final class RulesSequencer {
 
     /** Uses mana abilities and casts a spell with the mana. Abilities that trigger go on the stack above the spell (CR 601.2g, 603.3). */
     public EngineResult castSpell(GameState given, PlayerId actor, UUID cardId, String mode, List<UUID> targets, int x, List<AutoTap.Tap> taps) {
+        return castSpell(given, actor, cardId, mode, targets, x, taps, ManaPool.empty());
+    }
+
+    /** @param keep mana in the pool that the player does not spend on this. The player decides how a cost is paid (CR 601.2h) */
+    public EngineResult castSpell(GameState given, PlayerId actor, UUID cardId, String mode, List<UUID> targets, int x, List<AutoTap.Tap> taps, ManaPool keep) {
         GameState state = looked(given);
         if (state.priority().playerWithPriority().filter(actor::equals).isEmpty()) throw new GameRuleViolation("The player does not have priority");
         if (x < 0 || x > 1000) throw new GameRuleViolation("Invalid value for X");
         AutoTap.Paid paid = new AutoTap(spells, this::project, state, project(state), actor).tap(taps);
-        ManaPool payment = suggestPayment(paid.state(), actor, cardId, mode, targets.size(), x)
+        GameState ready = setAside(paid, actor, cardId, keep);
+        ManaPool payment = suggestPayment(ready, actor, cardId, mode, targets.size(), x)
                 .orElseThrow(() -> new GameRuleViolation("There is not enough mana"));
-        EngineResult cast = spells.cast(paid.state(), paid.derived(), actor, new SpellEngine.CastRequest(cardId, targets.isEmpty() ? null : targets.getFirst(), x, payment,
+        EngineResult cast = spells.cast(ready, paid.derived(), actor, new SpellEngine.CastRequest(cardId, targets.isEmpty() ? null : targets.getFirst(), x, payment,
                 targets.isEmpty() ? List.of() : targets.subList(1, targets.size()), mode));
         EventLog events = new EventLog();
         events.addAll(paid.events());
         events.addAll(cast.events());
-        return result(unlessPaused(cast.state(), actor, events), events);
+        return result(unlessPaused(putBack(cast.state(), actor, keep), actor, events), events);
+    }
+
+    /** Takes the mana that the player keeps out of the pool while something else is paid for. */
+    private static GameState setAside(AutoTap.Paid paid, PlayerId actor, UUID spell, ManaPool keep) {
+        if (keep.total() == 0) return paid.state();
+        if (!SpellEngine.available(paid.state(), actor, spell, paid.derived()).contains(keep)) throw new GameRuleViolation("That mana is not in the mana pool");
+        PlayerState player = paid.state().players().get(actor);
+        return Zones.withPlayer(paid.state(), player.withManaPool(player.manaPool().minus(keep)));
+    }
+
+    private static GameState putBack(GameState state, PlayerId actor, ManaPool keep) {
+        PlayerState player = state.players().get(actor);
+        return keep.total() == 0 ? state : Zones.withPlayer(state, player.withManaPool(player.manaPool().plus(keep)));
     }
 
     /** Uses mana abilities and activates another ability with the mana. */
     public EngineResult activateAbility(GameState given, PlayerId actor, UUID permanentId, String ability, List<UUID> targets, int x, List<AutoTap.Tap> taps) {
-        if (taps.isEmpty()) return activateAbility(given, actor, permanentId, ability, targets, x);
+        return activateAbility(given, actor, permanentId, ability, targets, x, taps, ManaPool.empty());
+    }
+
+    /** @param keep as for {@link #castSpell(GameState, PlayerId, UUID, String, List, int, List, ManaPool)} */
+    public EngineResult activateAbility(GameState given, PlayerId actor, UUID permanentId, String ability, List<UUID> targets, int x, List<AutoTap.Tap> taps, ManaPool keep) {
+        if (taps.isEmpty() && keep.total() == 0) return activateAbility(given, actor, permanentId, ability, targets, x);
         GameState state = looked(given);
         if (state.priority().playerWithPriority().filter(actor::equals).isEmpty()) throw new GameRuleViolation("The player does not have priority");
         AutoTap.Paid paid = new AutoTap(spells, this::project, state, project(state), actor).tap(taps);
-        EngineResult used = spells.activateAbility(paid.state(), paid.derived(), actor, permanentId, ability, targets, x, random);
+        EngineResult used = spells.activateAbility(setAside(paid, actor, null, keep), paid.derived(), actor, permanentId, ability, targets, x, random);
         List<EngineEvent> events = new ArrayList<>(paid.events());
         events.addAll(used.events());
-        return afterCosts(new EngineResult(used.state(), events), actor);
+        return afterCosts(new EngineResult(putBack(used.state(), actor, keep), events), actor);
     }
 
     /**
