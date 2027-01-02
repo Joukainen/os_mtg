@@ -87,6 +87,7 @@ const paintedCards = {
   "Jayemdae Tome": ["jayemdae-tome", "50% 45%"],
   "Juggernaut": ["juggernaut", "50% 45%"],
   "Juzám Djinn": ["juzam-djinn", "50% 45%"],
+  "Karakas": ["karakas", "53% 50%"],
   "Khabál Ghoul": ["khabal-ghoul", "50% 45%"],
   "King Suleiman": ["king-suleiman", "50% 45%"],
   "Kird Ape": ["kird-ape", "49% 45%"],
