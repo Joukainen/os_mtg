@@ -141,6 +141,7 @@ const paintedCards = {
   "Tetravus": ["tetravus", "52% 50%"],
   "The Abyss": ["the-abyss", "50% 45%"],
   "The Rack": ["the-rack", "28% 45%"],
+  "The Tabernacle at Pendrell Vale": ["the-tabernacle-at-pendrell-vale", "48% 50%"],
   "Time Vault": ["time-vault", "50% 45%"],
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
