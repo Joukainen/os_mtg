@@ -146,6 +146,7 @@ const paintedCards = {
   "Time Walk": ["time-walk", "50% 45%"],
   "Timetwister": ["timetwister", "50% 45%"],
   "Tormod's Crypt": ["tormods-crypt", "50% 45%"],
+  "Transmute Artifact": ["transmute-artifact", "58% 50%"],
   "Triskelion": ["triskelion", "50% 45%"],
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Walking Dead": ["walking-dead", "50% 45%"],
