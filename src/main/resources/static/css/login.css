@@ -77,6 +77,11 @@ button:disabled { opacity: .6; cursor: default; }
 .welcome > .slogan { margin-bottom: 8px; color: #f0c76a; font: 600 19px/1.35 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
 .welcome > .hint { margin: 7px 0 0; }
 .welcome .quiet { margin-top: 16px; }
+/* What we have, in a few words each. */
+.offers { display: grid; gap: 10px; margin: 22px 0 6px; padding: 0; list-style: none; font-size: 15.5px; line-height: 1.4; text-align: left; }
+.offers li { position: relative; padding-left: 24px; color: #d9ccb0; }
+.offers li::before { content: ""; position: absolute; top: .42em; left: 4px; width: 8px; height: 8px; rotate: 45deg; background: #e0a040; box-shadow: 0 0 10px #ff9a3a99; }
+.offers b { color: #f0d79c; }
 .quiet { border: 1px solid #a9813f; background: none; box-shadow: none; color: #f0d79c; }
 .quiet:hover { background: #a9813f33; }
 
