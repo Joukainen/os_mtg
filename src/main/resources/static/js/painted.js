@@ -1259,7 +1259,7 @@ function announceTurn(view, previous) {
 (() => {
   const line = document.createElement("div");
   line.className = "turn-line";
-  line.innerHTML = '<strong id="turn-whose"></strong><span id="turn-number"></span><span id="turn-waiting"></span>';
+  line.innerHTML = '<strong id="turn-whose"></strong><span id="turn-number"></span><span id="turn-waiting"></span><span id="short-clock"></span>';
   document.querySelector(".middle-rail").prepend(line);
 
   const fan = document.createElement("div");

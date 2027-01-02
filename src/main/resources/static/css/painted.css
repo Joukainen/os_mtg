@@ -241,6 +241,7 @@
     & .turn-line { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 10px; font-size: 14px; color: var(--muted); }
     & #turn-whose { font: 600 22px var(--storybook); color: var(--bone); overflow-wrap: anywhere; }
     & #turn-waiting { grid-column: 1 / -1; }
+    & #short-clock { display: none; }
     & .stack-panel { flex: 0 0 auto; min-height: 0; padding: 0; border: 0; background: none; }
     & .stack-panel:has(.stack-empty) { display: none; }
     & .stack-panel .panel-heading { display: block; margin-bottom: 6px; font: 600 16px var(--storybook); letter-spacing: 0; text-transform: lowercase; color: var(--bone); }

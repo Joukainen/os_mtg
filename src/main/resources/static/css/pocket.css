@@ -46,6 +46,9 @@
   & .turn-line { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; white-space: nowrap; }
   & #turn-whose { font-size: 15px; }
   & #turn-waiting { display: none; }
+  /* The time stands here and never over the cards. Everything about it is under More. */
+  & .turn-line #short-clock { display: inline; color: #f0c25e; font-variant-numeric: tabular-nums; &:empty { display: none; } }
+  & #turn-whose { overflow: hidden; text-overflow: ellipsis; }
   & #shown-panel.only-exiled, & #shown-panel .panel-heading, & #blackjack-panel { display: none; }
   & #shown-panel .stack-item { padding: 3px 8px; }
   & .game-log { position: relative; margin: 0; padding: 0; border: 0; font-size: 12px; line-height: 1.25; }
@@ -85,11 +88,14 @@
   & #pass-turn-button { order: 2; } & #undo-button { order: 3; }
   & #more-button { display: block; order: 4; border: 1px solid #efe4cb3d; background: #efe4cb1a; color: var(--bone); font-family: inherit; }
   & #claim-button:not([hidden]) { order: 0; grid-column: 1 / -1; }
-  & .clock { display: none; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: calc(var(--news) + 1px); padding: 2px 10px; background: #17110ed9; font-size: 11.5px; text-align: center; }
-  & .clock.urgent { display: block; }
+  & .clock { display: none; font-size: 11.5px; text-align: center; }
+  /* Only when waiting can lose the game it gets a line of its own, right above the buttons. What the game asks makes room for it. */
+  & .game-view:not([data-more]) .clock.late { display: block; position: absolute; left: 0; right: 0; bottom: 100%; padding: 1px 10px; background: #7a1d12; font-size: 0; &::before { content: attr(data-short); color: #fff3d2; font: 600 13px/18px var(--plain-text); } }
+  & .decision-dock:has(.clock.late) #decision-panel { margin-bottom: 24px; }
+  & .game-view:not([data-more]):has(.clock.late) { --news: 60px; }
   & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button, #tidy-button) { display: none; }
   & .game-view[data-more] {
-    & .clock { display: block; order: -2; position: static; grid-column: 1 / -1; margin: 0; background: none; }
+    & .clock { display: block; order: -2; grid-column: 1 / -1; margin: 0; }
     & .game-controls > :is(#auto-pass-button, #stop-mode-button, #concede-button) { display: block; order: -1; min-height: 44px; padding: 4px 8px; font-size: 13.5px; }
     & .game-controls { grid-template-columns: repeat(12, 1fr); }
     & #pass-button { grid-column: span 6; } & #pass-turn-button, & #undo-button, & #more-button { grid-column: span 2; }

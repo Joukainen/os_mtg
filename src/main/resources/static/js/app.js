@@ -613,12 +613,21 @@ function setText(element, text) {
   if (element.childNodes.length === 1 && letters.nodeType === Node.TEXT_NODE) { if (letters.data !== text) letters.data = text; } else element.textContent = text;
 }
 
+/** The time in a few words, for a phone held upright: beside whose turn it is, and in a line of its own when the player can lose by waiting. */
+function shortClock(words, late) {
+  const beside = $("short-clock");
+  if (beside) setText(beside, words);
+  $("clock").dataset.short = late;
+  $("clock").classList.toggle("late", Boolean(late));
+}
+
 /** Counts down from what the server sent last. The server alone decides whether a claim is accepted. */
 function renderClock() {
   const { clock, view } = state;
   if (!clock || !view) {
     $("claim-button").hidden = true;
     setText($("clock"), "");
+    shortClock("", "");
     window.seats?.burn(null);
     return;
   }
@@ -635,6 +644,9 @@ function renderClock() {
   setText($("clock"), parts.join(" · "));
   // With little room the time is only shown when it matters now.
   $("clock").classList.toggle("urgent", Boolean(view.waitingFor) && clock.freeTime !== null && free <= 10 || !clock.opponentConnected || yours && claimIn !== null && claimIn <= 60);
+  const late = yours && claimIn !== null && claimIn <= 60, running = Boolean(view.waitingFor) && clock.freeTime !== null && !free;
+  shortClock(!clock.opponentConnected ? theirs && claimIn ? `Offline, win in ${time(claimIn)}` : "Opponent offline" : !running ? "" : yours ? `Your time ${time(clock.yourTime - used)}` : `Their time ${time(clock.opponentsTime - used)}`,
+    late ? claimIn ? `Decide within ${time(claimIn)}` : "Your opponent can claim the win now" : "");
   $("claim-button").hidden = !theirs || claimIn !== 0;
   window.seats?.burn(view.phase === "PLAYING" ? claimIn : null);
 }
