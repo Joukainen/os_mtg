@@ -19,7 +19,8 @@
   & .league-time input { color-scheme: dark; }
   & .league-sign-up { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; & label { display: grid; gap: 6px; width: 100%; } & :is(input, select) { box-sizing: border-box; width: 100%; } }
   & .league-deck strong { display: block; margin-top: 10px; font-size: 14px; }
-  & .league-deck > ul { columns: 2; display: block; & li { break-inside: avoid; } }
+  & .league-page .league-deck > ul { display: block; columns: 2; column-gap: 20px; & li { margin-bottom: 5px; break-inside: avoid; } }
+  & .league-sign-up select { padding: 10px 16px; border: 0; border-radius: 22px; background: #0d0907; color: #f6cf74; font: 15px/1.5 var(--plain-text); cursor: pointer; & optgroup { color: var(--muted); } & option { color: #efe4cb; } }
   & .league-group { display: grid; gap: 8px; }
   & .league-group table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
   & .league-group :is(th, td) { padding: 5px 6px; text-align: right; border-bottom: 1px solid #ffffff17; }
