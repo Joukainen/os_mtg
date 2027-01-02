@@ -217,6 +217,8 @@ window.blackjack = (() => {
   function buttons(round, view) {
     const { kind, options } = view.decision, row = make("div", "blackjack-buttons"), yours = round.flipperId === view.you;
     const answer = cards => () => {
+      // The flip is over, also when the page waits with showing what came of it.
+      if (kind === "ORB_HIT") window.camera.off();
       row.querySelectorAll("button").forEach(button => { button.disabled = true; });
       decide({ action: "CHOOSE", cards });
     };

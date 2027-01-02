@@ -121,5 +121,5 @@ window.camera = (() => {
 
   addEventListener("pagehide", stop);
   new MutationObserver(() => { if ($("game").hidden) { stop(); seenAt = 0; } }).observe($("game"), { attributeFilter: ["hidden"] });
-  return { update, panel, receive, isOn: () => Boolean(stream) };
+  return { update, panel, receive, off: stop, isOn: () => Boolean(stream) };
 })();
