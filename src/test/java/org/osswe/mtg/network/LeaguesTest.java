@@ -89,7 +89,13 @@ class LeaguesTest {
         assertEquals("There is no league here", refusal(() -> leagues.signUp("Player0", "", deck(0), DURING)));
         leagues.begins("Player0", "Player1", true);
         leagues.played("Player0", "Player1", null, 1, 1, 1, DURING);
-        assertEquals(204, controller.league(() -> "Player0").getStatusCode().value());
+        assertEquals(204, new LeagueController(leagues).league(() -> "Player0").getStatusCode().value());
+    }
+
+    @Test
+    void theFirstLeagueIsInFebruary2027UnlessTheServerSaysSomethingElse() {
+        assertEquals(200, controller.league(() -> "Player0").getStatusCode().value());
+        assertFalse(leagues("2027-02").view("Player0", JANUARY).orElseThrow().current() != null);
     }
 
     @Test

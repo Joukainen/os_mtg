@@ -283,6 +283,12 @@ jobs:
           sudo osswe training-games > games.tar
           tar -tf games.tar | grep 'robot-school/Robot-Proxy13-notes.jsonl'
           if sudo journalctl -u osswe.service --no-pager | grep 'could not go on'; then exit 1; fi
+      - name: Say why Caddy did not answer
+        # The log needs a login to GitHub, and these lines do not.
+        if: failure()
+        run: |
+          echo "::error title=Caddy::$(systemctl is-active caddy), listens on $(sudo ss -ltnpH | grep -c caddy) ports"
+          sudo journalctl -u caddy --no-pager -o cat | grep -v '"level":"info"' | tail -n 6 | cut -c1-600 | sed 's/^/::error title=Caddy::/'
       - name: Show the logs
         if: always()
         run: sudo journalctl -u osswe.service -u caddy -u osswe-backup.service -u osswe-trace.service --no-pager | tail -n 150

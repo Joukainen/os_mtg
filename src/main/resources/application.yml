@@ -89,7 +89,7 @@ os-swe:
     players: ${OS_SWE_SEASON_PLAYERS:100}
   # Whether players may choose the pictures of the printed cards, which their browser gets from Scryfall. It only counts until the owner has pressed the button on their own page.
   original-art: ${OS_SWE_ORIGINAL_ART:false}
-  # The month of the first league, like 2027-02. There is a new one every month after that. Without a month there is none, and nobody sees anything of it.
+  # The month of the first league. There is a new one every month after that. With OS_SWE_LEAGUE set to nothing there is none, and nobody sees anything of it.
   league:
     first: ${OS_SWE_LEAGUE:2027-02}
   websocket:
