@@ -151,6 +151,7 @@ const paintedCards = {
   "Underworld Dreams": ["underworld-dreams", "50% 45%"],
   "Walking Dead": ["walking-dead", "50% 45%"],
   "Wheel of Fortune": ["wheel-of-fortune", "50% 45%"],
+  "Whirling Dervish": ["whirling-dervish", "52% 50%"],
   "White Knight": ["white-knight", "50% 45%"],
   "Will-o'-the-Wisp": ["will-o-the-wisp", "50% 45%"],
   "Winter Orb": ["winter-orb", "50% 45%"],
