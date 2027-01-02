@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.osswe.mtg.account.AccountService;
 import org.osswe.mtg.card.CardCatalog;
+import org.osswe.mtg.deck.CardAccess;
 import org.osswe.mtg.draft.Draft;
 import org.osswe.mtg.engine.GameRuleViolation;
 import org.osswe.mtg.network.Leagues.Stage;
@@ -40,10 +41,13 @@ class LeaguesTest {
     @AfterEach
     void clean() {
         made.forEach(accounts::delete);
-        for (String table : List.of("league_player", "league_match", "league_state")) database.sql("DELETE FROM " + table).update();
+        for (String table : List.of("league_player", "league_deck", "league_match", "league_state")) database.sql("DELETE FROM " + table).update();
     }
 
-    private Leagues leagues(String first) { return new Leagues(database, ratings, transactions, first); }
+    private Leagues leagues(String first) { return new Leagues(database, ratings, transactions, CardAccess.forAll(CATALOG), json, first); }
+
+    /** Each player has a deck of their own. */
+    private static Leagues.Registered deck(int player) { return new Leagues.Registered("Deck " + player, Map.of("Mountain", 50, "Forest", 10 + player), Map.of("Plains", 15)); }
 
     private void players(int count) {
         leagues = leagues("2027-02");
@@ -52,7 +56,7 @@ class LeaguesTest {
             accounts.register(name, "correct horse battery staple");
             made.add(name);
             ratings.save(Rating.Kind.RANKED, name, new Rating(1900 - 10 * i, 20, 0, 0), "nobody", Rating.NEW);
-            leagues.signUp(name, "Evenings " + i, JANUARY);
+            leagues.signUp(name, "Evenings " + i, deck(i), JANUARY);
         }
     }
 
@@ -82,7 +86,7 @@ class LeaguesTest {
         leagues = leagues("");
         assertEquals(Optional.empty(), leagues.view("Player0", DURING));
         assertFalse(leagues.canPlay("Player0", "Player1", DURING));
-        assertEquals("There is no league here", refusal(() -> leagues.signUp("Player0", "", DURING)));
+        assertEquals("There is no league here", refusal(() -> leagues.signUp("Player0", "", deck(0), DURING)));
         leagues.begins("Player0", "Player1", true);
         leagues.played("Player0", "Player1", null, 1, 1, 1, DURING);
         assertEquals(204, controller.league(() -> "Player0").getStatusCode().value());
@@ -92,7 +96,7 @@ class LeaguesTest {
     void playersSignUpForTheNextMonth() {
         players(3);
         Leagues.View view = view("player1", JANUARY);
-        assertEquals(new Leagues.Next("2027-02", FEBRUARY.start(), true, List.of("Player0", "Player1", "Player2"), 4), view.next());
+        assertEquals(new Leagues.Next("2027-02", FEBRUARY.start(), true, List.of("Player0", "Player1", "Player2"), 4, deck(1)), view.next());
         assertEquals("Evenings 1", view.note());
         assertNull(view.current());
         assertFalse(view("Stranger", JANUARY).next().signedUp());
@@ -112,7 +116,7 @@ class LeaguesTest {
         players(0);
         accounts.register("Player3", "correct horse battery staple");
         made.add("Player3");
-        leagues.signUp("Player3", "", DURING);
+        leagues.signUp("Player3", "", deck(3), DURING);
         assertEquals("2027-03", current(FEBRUARY.end()).month());
         assertEquals("2027-04", view("Player0", FEBRUARY.end()).next().month());
         assertEquals(List.of(), view("Player0", FEBRUARY.end()).next().waiting());
@@ -232,6 +236,61 @@ class LeaguesTest {
         assertEquals("Player2", view("Player2", DURING).current().winner());
     }
 
+    @Test
+    void theDeckIsLockedWhenTheLeagueBegins() {
+        players(4);
+        assertEquals("Choose the deck you want to play with in the league", refusal(() -> leagues.signUp("Player4", "", null, JANUARY)));
+        assertTrue(refusal(() -> leagues.signUp("Player4", "", new Leagues.Registered("Too small", Map.of("Mountain", 59), null), JANUARY)).contains("60"));
+        assertTrue(refusal(() -> leagues.signUp("Player4", "", new Leagues.Registered("Two", Map.of("Mountain", 58, "Ancestral Recall", 2), null), JANUARY)).contains("Ancestral Recall"));
+        assertTrue(refusal(() -> leagues.signUp("Player4", "", new Leagues.Registered(" ", Map.of("Mountain", 60), null), JANUARY)).contains("name"));
+        assertFalse(view("Player4", JANUARY).next().signedUp());
+
+        leagues.changeDeck("Player0", deck(20), JANUARY);
+        leagues.changeDeck("Player0", deck(21), FEBRUARY.start().minusSeconds(1));
+        assertEquals(deck(21), view("Player0", JANUARY).next().deck());
+        assertEquals("The league has begun, so your deck can no longer be changed", refusal(() -> leagues.changeDeck("Player0", deck(22), FEBRUARY.start())));
+        assertEquals(deck(21), current(DURING).deck());
+        assertEquals(deck(21).main(), leagues.deck("Player0", "Player1").main());
+        assertNull(view("Player0", DURING).next().deck());
+
+        // The next league has its own deck, and this one stays as it was, also in the cup.
+        leagues.signUp("Player0", "", deck(23), DURING);
+        leagues.changeDeck("Player0", deck(24), DURING);
+        playAll(DURING);
+        assertEquals(Stage.CUP, current(DURING).stage());
+        assertEquals(deck(21).main(), leagues.deck("Player0", current(DURING).yours().getFirst().opponent()).main());
+        assertEquals(deck(24), view("Player0", DURING).next().deck());
+
+        // Nobody else gets it.
+        assertFalse(json.writeValueAsString(view("Player1", DURING)).contains("Deck 2"));
+        assertNull(view("Stranger", DURING).current().deck());
+        leagues.withdraw("Player0", DURING);
+        assertNull(view("Player0", DURING).next().deck());
+        assertEquals(deck(21), current(DURING).deck());
+    }
+
+    @Test
+    void theDeckFollowsToTheNextLeagueWhenThereAreTooFew() {
+        players(3);
+        assertEquals(new Leagues.Next("2027-03", FEBRUARY.next().start(), true, List.of("Player0", "Player1", "Player2"), 4, deck(2)), view("Player2", DURING).next());
+        leagues.changeDeck("Player2", deck(5), DURING);
+        assertEquals(deck(5), view("Player2", DURING).next().deck());
+        accounts.delete("Player2");
+        made.remove("Player2");
+        assertEquals(0, database.sql("SELECT COUNT(*) FROM league_deck WHERE owner_key = 'player2'").query(Integer.class).single());
+    }
+
+    @Test
+    void somebodyWithoutADeckCanStillChooseOneOnce() {
+        players(4);
+        database.sql("DELETE FROM league_deck WHERE owner_key = 'player1'").update();
+        assertNull(view("Player1", DURING).current().deck());
+        assertEquals("Player1 has to choose a deck on the league page first", refusal(() -> leagues.deck("Player1", "Player0")));
+        leagues.changeDeck("Player1", deck(1), DURING);
+        assertEquals(deck(1), view("Player1", DURING).current().deck());
+        assertTrue(refusal(() -> leagues.changeDeck("Player1", deck(2), DURING)).contains("has begun"));
+    }
+
     private Leagues.Yours yours(String player, String opponent, Instant when) { return view(player, when).current().yours().stream().filter(yours -> yours.opponent().equals(opponent)).findFirst().orElseThrow(); }
 
     @Test
@@ -308,17 +367,15 @@ class LeaguesTest {
         lobby.leagues(leagues);
         dispatcher = new GameCommandDispatcher(lobby, json);
         made.forEach(player -> dispatcher.connectionChanged(player, () -> true, this::push));
-        Map<String, Object> deck = Map.of("deck", Map.of("Mountain", 60)), challenge = Map.of("player", "Player3");
+        Map<String, Object> challenge = Map.of("player", "Player3");
 
         assertTrue(send("Player0", "CHALLENGE_IN_LEAGUE", Map.of("player", "Player1")).orElseThrow().toString().contains("You have no match to play against Player1 in the league now"));
         accepted("Player0", "CHALLENGE_IN_LEAGUE", challenge);
         JsonNode incoming = latest.get("Player3").get("LOBBY").get("payload").get("incoming").get(0);
         assertEquals(List.of("LEAGUE", 3, "SWEDISH"), List.of(incoming.get("format").asString(), incoming.get("bestOf").asInt(), incoming.get("ruleset").asString()));
         accepted("Player3", "ACCEPT_CHALLENGE", Map.of("player", "Player0"));
-        accepted("Player0", "CHOOSE_DECK", deck);
-        assertFalse(current(now).yours().stream().anyMatch(Leagues.Yours::playing));
-        accepted("Player3", "CHOOSE_DECK", deck);
         assertEquals(List.of("Player3"), current(now).yours().stream().filter(Leagues.Yours::playing).map(Leagues.Yours::opponent).toList());
+        assertTrue(send("Player0", "CHOOSE_DECK", Map.of("deck", Map.of("Mountain", 60))).orElseThrow().toString().contains("You have not agreed to play with anyone"));
         accepted("Player3", "CONCEDE", null);
         assertEquals(0, current(now).groups().getFirst().rows().getFirst().points(), "one game is not the match");
         for (int second = 0; second < 2 * 200 && !lobby.roomOf("Player0").orElseThrow().isOver(); second += 200) {
@@ -333,11 +390,16 @@ class LeaguesTest {
         assertEquals(3, first.points());
         assertEquals(21, ratings.of("Player0", Rating.Kind.RANKED).wins());
 
-        // The time runs out while the two choose their decks.
+        // The time runs out before the opponent answers.
         accepted("Player0", "CHALLENGE_IN_LEAGUE", Map.of("player", "Player4"));
-        accepted("Player4", "ACCEPT_CHALLENGE", Map.of("player", "Player0"));
         database.sql("UPDATE league_match SET winner = 1 WHERE one_key = 'player0' AND two_key = 'player4'").update();
-        assertTrue(send("Player0", "CHOOSE_DECK", deck).orElseThrow().toString().contains("in the league now"));
+        assertTrue(send("Player4", "ACCEPT_CHALLENGE", Map.of("player", "Player0")).orElseThrow().toString().contains("in the league now"));
         assertFalse(lobby.isChoosingDeck("Player4"));
+
+        // When both ask, it starts at once.
+        accepted("Player0", "CHALLENGE_IN_LEAGUE", Map.of("player", "Player7"));
+        accepted("Player7", "CHALLENGE_IN_LEAGUE", Map.of("player", "Player0"));
+        assertFalse(lobby.roomOf("Player7").orElseThrow().isOver());
+        assertEquals(List.of("Player7"), current(now).yours().stream().filter(Leagues.Yours::playing).map(Leagues.Yours::opponent).toList());
     }
 }

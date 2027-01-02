@@ -19,7 +19,8 @@ import java.util.Map;
 /** Shows the league to a player, who can sign up for the next one. No content when there is none, and for a guest. */
 @RestController
 class LeagueController {
-    record Note(String note) {}
+    /** Each of them is null when it is not changed. The deck is needed to sign up. */
+    record Entry(String note, Leagues.Registered deck) {}
 
     record Time(String opponent, Instant time) {}
 
@@ -34,16 +35,17 @@ class LeagueController {
     }
 
     @PostMapping("/api/league")
-    ResponseEntity<Leagues.View> signUp(Principal player, @RequestBody Note note) {
+    ResponseEntity<Leagues.View> signUp(Principal player, @RequestBody Entry entry) {
         requireAccount(player);
-        leagues.signUp(player.getName(), note.note(), Instant.now());
+        leagues.signUp(player.getName(), entry.note(), entry.deck(), Instant.now());
         return league(player);
     }
 
     @PutMapping("/api/league")
-    ResponseEntity<Leagues.View> note(Principal player, @RequestBody Note note) {
+    ResponseEntity<Leagues.View> change(Principal player, @RequestBody Entry entry) {
         requireAccount(player);
-        leagues.note(player.getName(), note.note());
+        if (entry.deck() != null) leagues.changeDeck(player.getName(), entry.deck(), Instant.now());
+        if (entry.note() != null) leagues.note(player.getName(), entry.note());
         return league(player);
     }
 

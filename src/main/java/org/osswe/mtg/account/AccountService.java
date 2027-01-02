@@ -152,6 +152,7 @@ public class AccountService implements UserDetailsService {
         String nobody = "#" + UUID.randomUUID();
         database.sql("UPDATE season_match SET one_key = ? WHERE one_key = ?").params(nobody, key(name)).update();
         database.sql("UPDATE season_match SET two_key = ? WHERE two_key = ?").params(nobody, key(name)).update();
+        database.sql("DELETE FROM league_deck WHERE owner_key = ?").param(key(name)).update();
         database.sql("DELETE FROM league_player WHERE owner_key = ? AND group_number IS NULL").param(key(name)).update();
         database.sql("UPDATE league_player SET owner_key = ?, note = '' WHERE owner_key = ?").params(nobody, key(name)).update();
         database.sql("UPDATE league_match SET one_key = ? WHERE one_key = ?").params(nobody, key(name)).update();

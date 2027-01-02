@@ -540,14 +540,27 @@ public class GameLobby {
         withdrawInvitations(player);
     }
 
-    /** Asks for a match in the league. The terms are the same for everybody. */
-    synchronized void challengeInLeague(String player, String opponent) {
+    /** Asks for a match in the league. The terms are the same for everybody, and the decks are those they have signed up with. It starts at once if the opponent has asked too. */
+    synchronized Optional<GameRoom> challengeInLeague(String player, String opponent) {
         requireLeagueMatch(player, opponent);
         challenge(player, opponent, new Terms(3, Ruleset.SWEDISH, Terms.Format.LEAGUE));
+        return withLeagueDecks(player);
+    }
+
+    /** Starts the match of a pair who have agreed to play in the league. */
+    private Optional<GameRoom> withLeagueDecks(String player) {
+        Challenges.Match match = challenges.matchOf(player).filter(agreed -> agreed.terms().format() == Terms.Format.LEAGUE).orElse(null);
+        if (match == null) return Optional.empty();
+        challenges.leave(player);
+        GameRoom room = start(UUID.randomUUID(), Rating.Kind.RANKED, match.terms().bestOf(), match.one(), leagues.deck(match.one(), match.two()), match.two(), leagues.deck(match.two(), match.one()));
+        league(league -> league.begins(match.one(), match.two(), true));
+        return Optional.of(room);
     }
 
     private void requireLeagueMatch(String player, String opponent) {
         if (leagues == null || !leagues.canPlay(player, opponent, time.instant())) throw new GameRuleViolation("You have no match to play against " + opponent + " in the league now");
+        leagues.deck(player, opponent);
+        leagues.deck(opponent, player);
     }
 
     /**
@@ -604,6 +617,14 @@ public class GameLobby {
             challenges.decline(challenger, player);
             throw new GameRuleViolation("You no longer sit at the same draft table. Challenge each other from the start page instead");
         }
+        if (challenges.incoming(player).contains(challenger) && challenges.terms(challenger, player).format() == Terms.Format.LEAGUE) {
+            try {
+                requireLeagueMatch(player, challenger);
+            } catch (GameRuleViolation late) {
+                challenges.decline(challenger, player);
+                throw late;
+            }
+        }
         challenges.accept(challenger, player);
         if (leavesRobot) {
             GameRoom room = rooms.get(player);
@@ -611,7 +632,7 @@ public class GameLobby {
             rooms.values().removeIf(room::equals);
         }
         withdrawInvitations(player);
-        return withDraftedDecks(player);
+        return withDraftedDecks(player).or(() -> withLeagueDecks(player));
     }
 
     synchronized void decline(String player, String challenger) { challenges.decline(challenger, player); }
@@ -649,23 +670,9 @@ public class GameLobby {
     }
 
     private Optional<GameRoom> choose(String player, DeckList deck) {
-        Challenges.Match agreed = challenges.matchOf(player).orElse(null);
-        boolean inLeague = agreed != null && agreed.terms().format() == Terms.Format.LEAGUE;
-        if (inLeague) {
-            try {
-                requireLeagueMatch(agreed.one(), agreed.two());
-            } catch (GameRuleViolation late) {
-                challenges.leave(player);
-                throw late;
-            }
-        }
         // What a deck from a draft can do depends on the packs, so those matches do not count for the rating.
-        return challenges.choose(player, deck).map(match -> {
-            GameRoom room = start(UUID.randomUUID(), inLeague ? Rating.Kind.RANKED : match.terms().format() == Terms.Format.LIMITED ? null : Rating.Kind.CASUAL, match.terms().bestOf(),
-                    match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two()));
-            if (inLeague) league(league -> league.begins(match.one(), match.two(), true));
-            return room;
-        });
+        return challenges.choose(player, deck).map(match -> start(UUID.randomUUID(), match.terms().format() == Terms.Format.LIMITED ? null : Rating.Kind.CASUAL, match.terms().bestOf(),
+                match.one(), match.decks().get(match.one()), match.two(), match.decks().get(match.two())));
     }
 
     /** Looks for somebody to play with. The game starts by itself, see {@link #startNextGames}. */

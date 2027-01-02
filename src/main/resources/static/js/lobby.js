@@ -151,7 +151,7 @@ function renderMatch(match) {
   $("ruleset-choice").hidden = Boolean(match || limitedDeck());
   if (!match) return;
   const name = shownName(match.opponent), limited = match.format === "LIMITED", fits = limited === Boolean(limitedDeck());
-  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${match.format === "LEAGUE" ? " in the league" : limited ? " with decks from drafts" : window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
+  $("match-title").textContent = `You play ${lengthText(match.bestOf)} against ${name}${limited ? " with decks from drafts" : window.rulesets.byRules(match.ruleset)}. Choose your deck.`;
   $("match-status").textContent = !match.opponentConnected ? `${name} is offline right now.`
     : match.ready ? `Your deck is ready. Waiting for ${name}…`
     : match.opponentReady ? `${name} is ready.` : "The game starts when both decks are chosen.";

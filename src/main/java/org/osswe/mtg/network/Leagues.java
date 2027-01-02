@@ -1,6 +1,9 @@
 package org.osswe.mtg.network;
 
 import org.osswe.mtg.account.AccountService;
+import org.osswe.mtg.card.DeckList;
+import org.osswe.mtg.card.Ruleset;
+import org.osswe.mtg.deck.CardAccess;
 import org.osswe.mtg.draft.DraftTable;
 import org.osswe.mtg.draft.Tiebreakers;
 import org.osswe.mtg.engine.GameRuleViolation;
@@ -10,6 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -28,7 +33,7 @@ import java.util.stream.Stream;
  */
 @Component
 class Leagues {
-    static final int LONGEST_NOTE = 120;
+    static final int LONGEST_NOTE = 120, LONGEST_NAME = 60;
     /** A match that goes on at a deadline can be finished, but nobody waits longer than this. */
     static final Duration WAITS = Duration.ofHours(6);
     /** A league does not begin later in the month than this, when the server has been away. */
@@ -61,12 +66,18 @@ class Leagues {
      *  @param answerBefore when the last suggestion must come from you, to win if the opponent never answers */
     record Yours(String opponent, String note, Instant before, boolean playing, Instant time, boolean suggestedByYou, boolean agreed, Instant answerBefore) {}
 
-    /** @param group the number of yours, or null */
-    record Current(String month, Instant start, Instant groupsEnd, Instant end, Stage stage, Integer group, List<Group> groups, List<Round> rounds, String winner, List<Yours> yours) {}
+    /** The deck that a player plays with in the whole league. Only they can see it.
+     *  @param main the number of copies by card name */
+    record Registered(String name, Map<String, Integer> main, Map<String, Integer> sideboard) {}
+
+    /** @param group the number of yours, or null
+     *  @param deck  yours. Null if you have none that can be played, and then you can still choose one */
+    record Current(String month, Instant start, Instant groupsEnd, Instant end, Stage stage, Integer group, Registered deck, List<Group> groups, List<Round> rounds, String winner, List<Yours> yours) {}
 
     /** @param waiting those who have signed up
-     *  @param fewest  how many it takes */
-    record Next(String month, Instant start, boolean signedUp, List<String> waiting, int fewest) {}
+     *  @param fewest  how many it takes
+     *  @param deck    yours, which you can change until the start, or null */
+    record Next(String month, Instant start, boolean signedUp, List<String> waiting, int fewest, Registered deck) {}
 
     record Champion(String month, String name) {}
 
@@ -97,15 +108,19 @@ class Leagues {
 
     private final JdbcClient database;
     private final Ratings ratings;
+    private final CardAccess access;
+    private final JsonMapper json;
     private final TransactionTemplate together;
     /** Null when there are no leagues here. */
     private final League first;
 
     /** @param first the month of the first league, like 2027-02, or nothing for none */
     @Autowired
-    Leagues(JdbcClient database, Ratings ratings, PlatformTransactionManager transactions, @Value("${os-swe.league.first}") String first) {
+    Leagues(JdbcClient database, Ratings ratings, PlatformTransactionManager transactions, CardAccess access, JsonMapper json, @Value("${os-swe.league.first}") String first) {
         this.database = database;
         this.ratings = ratings;
+        this.access = access;
+        this.json = json;
         together = new TransactionTemplate(transactions);
         this.first = first.isBlank() ? null : new League(YearMonth.parse(first.strip()));
     }
@@ -124,7 +139,7 @@ class Leagues {
         List<Champion> champions = database.sql("SELECT league, name FROM league_state JOIN account ON name_key = winner_key WHERE stage = 'OVER' ORDER BY league DESC LIMIT 12")
                 .query((row, number) -> new Champion(row.getString("league"), row.getString("name"))).list();
         State latest = database.sql("SELECT league, stage, winner_key FROM league_state ORDER BY league DESC LIMIT 1").query(Leagues::state).optional().orElse(null);
-        return Optional.of(new View(new Next(next.month().toString(), next.start(), signedUp, waiting, League.FEWEST), note, latest == null ? null : current(latest, key), champions));
+        return Optional.of(new View(new Next(next.month().toString(), next.start(), signedUp, waiting, League.FEWEST, registered(next.month().toString(), key)), note, latest == null ? null : current(latest, key), champions));
     }
 
     /** The next league that has not begun. */
@@ -133,27 +148,81 @@ class Leagues {
         return next.month().isBefore(first.month()) ? first : next;
     }
 
-    /** Signs up for the next league, or changes the note of a player who has done so. The note follows to a league that goes on. */
-    synchronized void signUp(String player, String note, Instant now) {
+    /** Signs up for the next league, or changes the deck and the note of a player who has done so. The note follows to a league that goes on. */
+    synchronized void signUp(String player, String note, Registered deck, Instant now) {
         require();
         goOn(now);
+        Registered checked = checked(player, deck);
+        String text = text(note);
         database.sql("INSERT INTO league_player (league, owner_key, signed_at, note) VALUES (?, ?, ?, '') ON CONFLICT (league, owner_key) DO NOTHING")
                 .params(open(now).month().toString(), AccountService.key(player), now.getEpochSecond()).update();
-        note(player, note);
+        keep(open(now).month().toString(), player, checked);
+        note(player, text);
+    }
+
+    /** Only before the league begins. Somebody without a deck that can be played can still choose one after that. */
+    synchronized void changeDeck(String player, Registered deck, Instant now) {
+        require();
+        goOn(now);
+        Registered checked = checked(player, deck);
+        String key = AccountService.key(player);
+        List<String> open = database.sql("SELECT league FROM league_player WHERE owner_key = ? AND group_number IS NULL").param(key).query(String.class).list();
+        if (open.isEmpty()) open = states().stream().map(State::league).filter(league -> members(league).stream().anyMatch(member -> member.key().equals(key)) && deckOf(league, player).isEmpty()).toList();
+        if (open.isEmpty()) throw new GameRuleViolation("The league has begun, so your deck can no longer be changed");
+        open.forEach(league -> keep(league, player, checked));
+    }
+
+    private Registered checked(String player, Registered deck) {
+        if (deck == null || deck.main() == null) throw new GameRuleViolation("Choose the deck you want to play with in the league");
+        String name = deck.name() == null ? "" : deck.name().replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
+        if (name.isEmpty() || name.length() > LONGEST_NAME) throw new GameRuleViolation("Give the deck a name with at most " + LONGEST_NAME + " characters");
+        try {
+            DeckList list = DeckList.of(access.of(player), Ruleset.SWEDISH, deck.main(), deck.sideboard());
+            return new Registered(name, list.main(), list.sideboard());
+        } catch (IllegalArgumentException problem) {
+            throw new GameRuleViolation(problem.getMessage());
+        }
+    }
+
+    private void keep(String league, String player, Registered deck) {
+        database.sql("INSERT INTO league_deck (league, owner_key, name, main, sideboard) VALUES (?, ?, ?, ?, ?) ON CONFLICT (league, owner_key) DO UPDATE SET name = excluded.name, main = excluded.main, sideboard = excluded.sideboard")
+                .params(league, AccountService.key(player), deck.name(), json.writeValueAsString(deck.main()), json.writeValueAsString(deck.sideboard())).update();
+    }
+
+    private Registered registered(String league, String key) {
+        return database.sql("SELECT name, main, sideboard FROM league_deck WHERE league = ? AND owner_key = ?").params(league, key)
+                .query((row, number) -> new Registered(row.getString("name"), cards(row.getString("main")), cards(row.getString("sideboard")))).optional().orElse(null);
+    }
+
+    private Map<String, Integer> cards(String text) { return json.readValue(text, new TypeReference<java.util.TreeMap<String, Integer>>() {}); }
+
+    /** Empty if there is none, or if the rules have changed so that it can no longer be played. */
+    private Optional<DeckList> deckOf(String league, String player) {
+        Registered deck = registered(league, AccountService.key(player));
+        if (deck == null) return Optional.empty();
+        try {
+            return Optional.of(DeckList.of(access.of(player), Ruleset.SWEDISH, deck.main(), deck.sideboard()));
+        } catch (IllegalArgumentException problem) {
+            return Optional.empty();
+        }
     }
 
     synchronized void note(String player, String note) {
         require();
+        database.sql("UPDATE league_player SET note = ? WHERE owner_key = ?").params(text(note), AccountService.key(player)).update();
+    }
+
+    private static String text(String note) {
         String text = note == null ? "" : note.replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
         if (text.length() > LONGEST_NOTE) throw new GameRuleViolation("Write at most " + LONGEST_NOTE + " signs");
-        database.sql("UPDATE league_player SET note = ? WHERE owner_key = ?").params(text, AccountService.key(player)).update();
+        return text;
     }
 
     /** Only before the league begins. */
     synchronized void withdraw(String player, Instant now) {
         require();
         goOn(now);
-        database.sql("DELETE FROM league_player WHERE league = ? AND owner_key = ? AND group_number IS NULL").params(open(now).month().toString(), AccountService.key(player)).update();
+        for (String table : List.of("league_deck", "league_player")) database.sql("DELETE FROM " + table + " WHERE league = ? AND owner_key = ?").params(open(now).month().toString(), AccountService.key(player)).update();
     }
 
     /** Suggests when to play the match against this opponent, or says yes if it is the time that the opponent has suggested. */
@@ -181,6 +250,11 @@ class Leagues {
         goOn(now);
         // While the others wait for a match that goes on at the deadline, no new one begins.
         return toPlay(one, two).filter(pair -> now.isBefore(ends(pair))).isPresent();
+    }
+
+    /** The deck that the player has signed up with, for a match that they can play now. */
+    synchronized DeckList deck(String player, String opponent) {
+        return toPlay(player, opponent).flatMap(pair -> deckOf(pair.league(), player)).orElseThrow(() -> new GameRuleViolation(player + " has to choose a deck on the league page first"));
     }
 
     private Instant ends(Pair pair) {
@@ -268,6 +342,9 @@ class Leagues {
 
     /** Moves everybody who waits in this league or an older one. */
     private void move(String to, String league) {
+        String waits = "EXISTS (SELECT 1 FROM league_player WHERE league_player.league = league_deck.league AND league_player.owner_key = league_deck.owner_key AND group_number IS NULL) AND league <= ? AND league <> ?";
+        database.sql("INSERT INTO league_deck (league, owner_key, name, main, sideboard) SELECT ?, owner_key, name, main, sideboard FROM league_deck WHERE " + waits + " ON CONFLICT (league, owner_key) DO NOTHING").params(to, league, to).update();
+        database.sql("DELETE FROM league_deck WHERE " + waits).params(league, to).update();
         database.sql("INSERT INTO league_player (league, owner_key, signed_at, note) SELECT ?, owner_key, signed_at, note FROM league_player WHERE league <= ? AND league <> ? AND group_number IS NULL ON CONFLICT (league, owner_key) DO NOTHING")
                 .params(to, league, to).update();
         database.sql("DELETE FROM league_player WHERE league <= ? AND league <> ? AND group_number IS NULL").params(league, to).update();
@@ -433,6 +510,6 @@ class Leagues {
                             before.minus(pair.round() == 0 ? ANSWER_IN_GROUP : ANSWER_IN_CUP));
                 }).toList();
         return new Current(state.league(), plan.start(), plan.groupsEnd(), plan.end(), state.stage(), members.stream().filter(member -> member.key().equals(you)).map(Member::group).findFirst().orElse(null),
-                groups, rounds, state.winner() == null ? null : names.get(state.winner()), yours);
+                names.containsKey(you) && deckOf(state.league(), names.get(you)).isPresent() ? registered(state.league(), you) : null, groups, rounds, state.winner() == null ? null : names.get(state.winner()), yours);
     }
 }

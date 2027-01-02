@@ -73,8 +73,9 @@ async function refreshDecks(selected = "") {
     ...[["Your decks", savedDecks], ["Decks for everyone", sharedDecks], ["Limited, from drafts", limitedDecks]].filter(([, decks]) => decks.size).map(([label, decks]) => group(label, decks)));
   $("saved-decks").value = findDeck(selected) ? selected : "";
   window.home.decks();
-  // It can come before that script.
+  // It can come before these scripts.
   window.guest?.decks();
+  window.league?.decks();
   if (state.lobby) renderChallenges(state.lobby);
 }
 

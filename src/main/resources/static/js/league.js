@@ -3,6 +3,8 @@
 
 window.league = (() => {
   let news = null, asked = "", drawn = "";
+  /** What the player has written or chosen and not saved yet. */
+  let unsaved = {};
 
   const make = (name, text = "", className = "") => Object.assign(document.createElement(name), { textContent: text, className });
   const day = time => new Date(time).toLocaleString("en-GB", { day: "numeric", month: "long" });
@@ -18,6 +20,7 @@ window.league = (() => {
     const answer = await fetch(`/api/league${path}`, { method, headers, body: body && JSON.stringify(body), cache: "no-store" });
     if (!answer.ok) throw new Error((await answer.json().catch(() => ({}))).message ?? "The league could not be reached. Try again.");
     news = answer.status === 204 ? null : await answer.json();
+    if (method !== "GET" && !path) unsaved = {};
     $("league-link").hidden = !news;
     const waiting = (news?.current?.yours ?? []).filter(match => match.time && !match.suggestedByYou && !match.agreed && !match.playing).length;
     $("league-waiting").hidden = !waiting;
@@ -33,24 +36,70 @@ window.league = (() => {
     try { await work(); } catch (error) { showError(error.message); }
   };
 
+  /* ---- The deck ---- */
+
+  const count = cards => Object.values(cards).reduce((sum, copies) => sum + copies, 0);
+  const sameCards = (one, two) => [[one, two], [two, one]].every(([from, to]) => Object.keys(from).every(name => from[name] === to[name]));
+
+  /** The decks that can be played in the league. The cards are sent, so what is changed on the Decks page later does not change this one. */
+  function deckField(now) {
+    const label = make("label", "Your deck for the whole league"), field = make("select");
+    field.required = !now;
+    field.append(new Option(now ? `${now.name} (the one you have)` : "Choose a deck", ""));
+    for (const [name, decks] of [["Your decks", savedDecks], ["Decks for everyone", sharedDecks]]) {
+      const fitting = [...decks.values()].filter(deck => deck.rulesets.includes("SWEDISH")), group = make("optgroup");
+      group.label = name;
+      group.append(...fitting.map(deck => new Option(deck.name + (deck.creator ? ` by ${deck.creator}` : ""), deck.id)));
+      if (fitting.length) field.append(group);
+    }
+    field.value = findDeck(unsaved.deck) ? unsaved.deck : "";
+    field.addEventListener("change", () => { unsaved.deck = field.value; });
+    label.append(field);
+    return label;
+  }
+
+  function chosenDeck(form) {
+    const deck = findDeck(form.querySelector("select").value);
+    return deck && { name: deck.name, main: deck.main, sideboard: deck.sideboard };
+  }
+
+  /** Only the player sees this. */
+  function aboutDeck(root, { name, main, sideboard }) {
+    const details = make("details", "", "league-deck"), side = count(sideboard);
+    details.append(make("summary", `${name}: ${count(main)} cards${side ? ` and ${side} in the sideboard` : ""}`));
+    for (const [title, cards] of [["Deck", main], ["Sideboard", sideboard]]) {
+      if (!count(cards)) continue;
+      const list = make("ul");
+      list.append(...Object.entries(cards).map(([card, copies]) => make("li", `${copies} ${card}`)));
+      details.append(make("strong", title), list);
+    }
+    root.append(details);
+  }
+
   /* ---- To sign up ---- */
 
   function signUp(root) {
-    const { month: name, start, signedUp, waiting, fewest } = news.next, form = make("form", "", "league-sign-up"), label = make("label", "When can you usually play?"), note = make("input");
+    const { month: name, start, signedUp, waiting, fewest, deck } = news.next, form = make("form", "", "league-sign-up"), label = make("label", "When can you usually play?"), note = make("input");
     root.append(make("h2", `The league in ${month(name)}`));
     const others = waiting.length === 1 ? "1 player has signed up." : `${waiting.length || "No"} players have signed up.`;
     root.append(make("p", `It starts on ${day(start)}. ${others}${waiting.length < fewest ? ` It needs at least ${fewest}.` : ""}`));
     if (waiting.length) root.append(make("p", waiting.join(", "), "league-names"));
     note.maxLength = 120;
-    note.value = news.note;
+    note.value = unsaved.note ?? news.note;
+    note.addEventListener("input", () => { unsaved.note = note.value; });
     note.placeholder = "Evenings after 20, Swedish time";
     note.autocomplete = "off";
     note.id = "league-note";
     label.append(note);
-    form.append(label);
+    if (deck) {
+      aboutDeck(root, deck);
+      const saved = [...savedDecks.values()].find(one => one.name === deck.name);
+      if (saved && !(sameCards(saved.main, deck.main) && sameCards(saved.sideboard, deck.sideboard))) root.append(make("p", `You have changed ${deck.name} on the Decks page since. Choose it below and press Save to play with the new one.`, "league-hint"));
+    }
+    form.append(deckField(deck), make("small", `You can change it until ${day(start)}. After that you play with the same deck and the same sideboard in all your matches.`), label);
     const button = make("button", signedUp ? "Save" : "Sign up", `decision-button${signedUp ? " secondary" : ""}`);
     form.append(button);
-    form.addEventListener("submit", doing(() => ask(signedUp ? "PUT" : "POST", "", { note: note.value })));
+    form.addEventListener("submit", doing(() => ask(signedUp ? "PUT" : "POST", "", { note: note.value, deck: chosenDeck(form) })));
     if (signedUp) form.append(lobbyButton("I do not want to play", doing(() => ask("DELETE")), true));
     root.append(form);
   }
@@ -101,16 +150,23 @@ window.league = (() => {
   }
 
   function yourMatches(root) {
-    const { stage, groupsEnd, rounds, yours, group } = news.current;
+    const { stage, groupsEnd, rounds, yours, group, deck } = news.current;
     if (stage === "OVER" || group === null) return;
     root.append(make("h2", "Your matches"));
+    if (deck) aboutDeck(root, deck);
+    else if (yours.length) {
+      const form = make("form", "", "league-sign-up");
+      form.append(deckField(null), make("button", "Play with this deck", "decision-button"));
+      form.addEventListener("submit", doing(() => ask("PUT", "", { deck: chosenDeck(form) })));
+      root.append(form);
+    }
     if (!yours.length) {
       root.append(make("p", stage === "GROUPS" ? `You have met everybody in your group. The cup starts on ${day(groupsEnd)}, or earlier if all the matches are played.`
         : rounds.some(round => round.matches.some(match => [match.one, match.two].includes(state.lobby?.you.name))) ? "You have no match to play right now." : "You are not in the cup this time."));
       return;
     }
     const last = new Date(new Date(yours[0].before) - 60_000);
-    root.append(make("p", `Play before ${hour(last)}, your time. Best of three, with any deck. It counts for your rank.`));
+    root.append(make("p", `Play before ${hour(last)}, your time. Best of three, and it counts for your rank.`));
     const list = make("ul", "", "league-yours");
     list.append(...yours.map(yourMatch));
     root.append(list);
@@ -173,7 +229,8 @@ window.league = (() => {
     details.append(make("summary", "How the league works"), list);
     list.append(...["There is a new league every month. You sign up before it starts.",
       "Everybody meets everybody in a group of four to seven players. You and your opponent choose when.",
-      "All matches are best of three by the Swedish rules, with any deck. You can change it from match to match.",
+      "You choose your deck when you sign up, with any cards by the Swedish rules. You can change it until the league starts. After that, the deck and the sideboard stay the same in all your matches.",
+      "All matches are best of three, and you can use your sideboard between the games. Before each match, your deck is as you signed up with it.",
       "A win gives three points and a draw one. If the points are the same, the same tiebreakers as in a draft decide.",
       "The groups end on the 21st. Then the best play a cup for the rest of the month.",
       "If you suggested a time in good time and your opponent never answered, you win. If both or none of you said anything, nobody gets points. In the cup, the one with the best place goes on then.",
@@ -185,8 +242,8 @@ window.league = (() => {
     const page = document.querySelector(".league-page");
     if (!news) { if (isOpen()) window.home.show("play"); return; }
     // What somebody is writing stays there.
-    if (!isOpen() || page.contains(document.activeElement) && document.activeElement.matches("input")) return;
-    const now = JSON.stringify([news, state.lobby?.players, state.lobby?.outgoing, state.lobby?.hidden]);
+    if (!isOpen() || page.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+    const now = JSON.stringify([news, state.lobby?.players, state.lobby?.outgoing, state.lobby?.hidden, [...savedDecks.values()], sharedDecks.size]);
     if (now === drawn && page.childElementCount) return;
     drawn = now;
     const left = make("div", "", "home-column"), right = make("div", "", "home-column league-tables"), open = [...page.querySelectorAll("details")].map(details => details.open);
@@ -216,5 +273,8 @@ window.league = (() => {
     ask().catch(error => showError(error.message));
   }
 
-  return { lobby, entered, draw };
+  /** The saved decks are loaded or changed. */
+  const decks = () => { if (news && isOpen()) draw(); };
+
+  return { lobby, entered, draw, decks };
 })();

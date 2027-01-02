@@ -186,6 +186,16 @@ CREATE TABLE IF NOT EXISTS league_player (
     PRIMARY KEY (league, owner_key)
 );
 
+-- The deck that a player has signed up with: the number of copies by card name, as JSON. It can only be changed before the league begins.
+CREATE TABLE IF NOT EXISTS league_deck (
+    league    CHAR(7)     NOT NULL,
+    owner_key VARCHAR(40) NOT NULL,
+    name      VARCHAR(60) NOT NULL,
+    main      TEXT        NOT NULL,
+    sideboard TEXT        NOT NULL,
+    PRIMARY KEY (league, owner_key)
+);
+
 -- round is 0 in the groups, and number is then that of the group. winner is 1 or 2, 0 for a draw and -1 until there is one.
 -- suggested_time is when they want to play, and suggested_by is 1 or 2. one_answered is when the first player first suggested a time or said yes to one.
 CREATE TABLE IF NOT EXISTS league_match (

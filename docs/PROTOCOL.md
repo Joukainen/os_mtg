@@ -159,16 +159,18 @@ Each player has one rating for casual matches and one for ranked. Both are Elo r
 
 There is a new league every month in Swedish time. First everybody meets everybody in a group, and then the best play a cup.
 
-- `GET /api/league` answers 204 when there is none: `{"next": {"month": "2027-03", "start", "signedUp", "waiting": ["Anna"], "fewest"}, "note",
+- `GET /api/league` answers 204 when there is none: `{"next": {"month": "2027-03", "start", "signedUp", "waiting": ["Anna"], "fewest", "deck"}, "note",
   "current", "champions": [{"month", "name"}]}`. `current` is the league that goes on or else the last one, and null before the first:
   `{"month", "start", "groupsEnd", "end", "stage", "group", "groups", "rounds", "winner", "yours"}`. `stage` is `GROUPS`, `CUP` or `OVER`.
   A name is null for somebody who has deleted the account.
 - `yours` are the matches you still have to play: `{"opponent", "note", "before", "playing", "time", "suggestedByYou", "agreed", "answerBefore"}`.
-- `POST /api/league` with `{"note": "Evenings"}` signs up for the next one, `PUT` changes the note, and `DELETE` withdraws before it starts.
+- `POST /api/league` with `{"note": "Evenings", "deck": {"name", "main", "sideboard"}}` signs up for the next one, `PUT` changes what is sent, and
+  `DELETE` withdraws before it starts. The cards are copied, so a saved deck can be changed later without changing this one. `next.deck` and
+  `current.deck` are your own, and nobody else gets them. The deck cannot be changed when the league has begun, unless `current.deck` is null.
 - `POST /api/league/time` with `{"opponent": "Bo", "time": "2027-02-05T19:00:00Z"}` suggests when to play, and says yes if it is the time the
   opponent has suggested. Whoever suggested one in time, before `answerBefore`, and never got an answer wins without a match.
 - `CHALLENGE_IN_LEAGUE` asks an opponent in `yours` to play now. It is a challenge with the `format` `LEAGUE`: best of three by the Swedish
-  rules, and it counts as a ranked match.
+  rules, and it counts as a ranked match. It starts as soon as it is accepted, with the decks that the two signed up with.
 
 ### Original cards
 

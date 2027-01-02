@@ -326,7 +326,8 @@ public class GameCommandDispatcher {
                     yield Optional.empty();
                 }
                 case "CHALLENGE_IN_LEAGUE" -> {
-                    lobby.challengeInLeague(authenticatedPlayer, payload(command, PlayerPayload.class).player());
+                    lobby.challengeInLeague(authenticatedPlayer, payload(command, PlayerPayload.class).player())
+                            .ifPresent(room -> prepare(room, publisher(authenticatedPlayer, command, push), push));
                     yield Optional.empty();
                 }
                 case "TRY_ROBOT" -> {
